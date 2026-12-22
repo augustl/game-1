@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_PLAYGROUND=ON
+cmake --build build --parallel --target playground
+cd build
+exec ./playground "$@"

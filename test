@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+cmake -S . -B build-tests -DCMAKE_BUILD_TYPE=Debug -DBUILD_PLAYGROUND=OFF
+cmake --build build-tests --parallel
+ctest --test-dir build-tests --output-on-failure "$@"

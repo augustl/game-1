@@ -1,0 +1,54 @@
+#include "simulation.hpp"
+#include <utility>
+
+void send(Exchange &e, Controls c, bool changed, bool paused) {
+    std::lock_guard guard(e.mutex);
+    e.paused = paused;
+    if (changed) e.lastInput = Clock::now();
+    auto &p = e.pending;
+    p.thrustAxes = c.thrustAxes;
+    p.rotation = c.rotation;
+    p.look = c.look;
+    p.fine = c.fine;
+    p.mouseX += c.mouseX;
+    p.mouseY += c.mouseY;
+    p.wheel += c.wheel;
+    p.reset |= c.reset;
+    p.swapMode ^= c.swapMode;
+    p.center |= c.center;
+}
+
+std::shared_ptr<const Snapshot> readSnapshot(Exchange &e) {
+    std::lock_guard guard(e.mutex);
+    return e.latest;
+}
+
+void simulate(std::stop_token stop, Exchange &e) {
+    constexpr auto period = std::chrono::round<Clock::duration>(std::chrono::duration<double>(dt));
+    auto deadline = Clock::now();
+    auto state = readSnapshot(e)->state;
+    uint64_t late = 0;
+    while (!stop.stop_requested()) {
+        deadline += period;
+        std::this_thread::sleep_until(deadline);
+        auto now = Clock::now();
+        if (now - deadline > period) ++late;
+        if (now - deadline > std::chrono::milliseconds(250)) deadline = now; // System sleep
+        Controls c;
+        Clock::time_point stamp;
+        {
+            std::lock_guard guard(e.mutex);
+            if (e.paused) continue;
+            stamp = e.lastInput;
+            c = e.pending;
+            e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
+            e.pending.swapMode = e.pending.center = e.pending.reset = false;
+        }
+        state = update(state, c);
+        auto frame = std::make_shared<const Snapshot>(Snapshot{state, Clock::now(), stamp, late});
+        {
+            std::lock_guard guard(e.mutex);
+            frame.swap(e.latest);
+        }
+    }
+}

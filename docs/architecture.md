@@ -22,7 +22,7 @@ Use contiguous arrays for data processed together. Use C++ resource ownership to
 | `prepare` | One snapshot, viewport and view settings | Complete scene description |
 | `render` | Scene and GPU resources | Displayed frame |
 
-The first build can run these steps on one thread. Use a fixed physics step of 1/120 second. If a frame takes several ticks, run all the updates and prepare only the latest state. Keep the same functions when moving physics to a worker.
+The worker runs physics in fixed steps of 1/120 second. If a frame takes several ticks, the next frame uses the latest state. The headless tests can run the same functions on one thread.
 
 ## Test display decisions without drawing
 
@@ -55,14 +55,14 @@ Drawing a new image and uploading all its assets have different costs. Start by 
 
 ## The two-loop experiment
 
-Once a single-threaded flight works, move fixed-step physics to a worker. Keep SDL events, window operations, preparation and presentation on the main thread. Use a monotonic clock for scheduling and tick numbers for simulation time.
+The prototype keeps SDL events, window operations, preparation and presentation on the main thread. A worker owns the simulation. A monotonic clock schedules updates. Tick numbers measure simulation time.
 
-1. Publish each completed state in one replaceable slot. A C++20 `std::atomic<std::shared_ptr<const State>>` can hold the latest value.
+1. Publish each completed state in one replaceable slot. A short mutex protects the exchange of a shared pointer to a const snapshot and the pending input.
 2. At the start of a frame, take a shared reference to the latest snapshot. Keep it alive while preparing the scene. The simulation can replace the slot immediately.
 3. If the display falls behind, read the newest value on the next frame. Never queue old frames for display.
 4. If the display runs faster than physics, reuse the current snapshot. Try interpolation only if repeated poses look rough.
 
-The atomic pointer may use a lock internally. The important guarantee is that the simulation never waits for a whole draw or for vertical sync. A simple swap between two fixed buffers is unsafe if the writer can reach a buffer that the display still reads.
+The lock is released before drawing or running physics. The simulation never waits for a whole draw or for vertical sync. A simple swap between two fixed buffers is unsafe if the writer can reach a buffer that the display still reads.
 
 ### Preserve input
 

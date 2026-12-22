@@ -6,37 +6,42 @@ The fictional drive can run for the whole trip. It has a finite thrust output. T
 
 ## The first landing
 
-Start on a marked pad on a stationary, airless planet. Try a 10 tonne ship with enough upward thrust to accelerate at 2g in free space. Near the surface, gravity pulls down at 1g. With the ship upright, half thrust roughly balances gravity.
+Start on a marked pad on a stationary, airless planet. The prototype uses a 10 tonne ship with enough upward thrust to accelerate at 2g in free space. Near the surface, gravity pulls down at 1g. With the ship upright, half thrust roughly balances gravity.
 
 **Half thrust will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
-Measure clearance at the landing gear. At contact, check descent speed, sideways speed and tilt. Test safe and destructive approaches before setting the limits. Measure the g-load the pilot feels from thrust and contact forces. The meter should read zero in free fall.
+Measure clearance at the landing gear. At contact, check descent speed, sideways speed and tilt. The test limits are 3 m/s down, 2 m/s sideways and 12 degrees of tilt. Hitting a beacon destroys the ship. The gear uses a simple contact envelope. The prototype does not simulate individual struts or structural damage from sustained thrust. Measure the g-load the pilot feels from thrust and contact forces. The meter should read zero in free fall.
 
 ## Controls
 
-Try these bindings with a keyboard and mouse. All thrust directions are relative to the ship.
+Press H for help. Help pauses the simulation. The ship also pauses when the window loses focus. Press P to resume. All thrust directions are relative to the ship.
 
 | Input | Action |
 | --- | --- |
 | W / S | Thrust forward / backward |
 | A / D | Strafe left / right |
 | Space / Left Ctrl | Thrust up / down |
+| Click / Esc | Capture / release the mouse |
 | Mouse vertical / horizontal | Pitch / roll |
+| Arrow keys | Pitch / roll without the mouse |
+| M / C | Switch mouse mode / centre the virtual stick |
 | Q / E | Yaw |
-| Scroll wheel | Set thrust intensity for the movement keys |
-| Hold Shift | Make fine adjustments |
+| Scroll wheel or minus / plus | Change thrust by 5 percentage points per step |
+| Hold Shift | Reduce horizontal thrust and rotation input to 20%. Change thrust in 1 point steps |
 | Hold right mouse button | Look around the cockpit |
+| V | Toggle the downward gear camera |
+| P / H | Pause / show controls |
 | R | Reset the flight test |
 
-Releasing a movement key cuts thrust on that axis. For rotation, try a virtual stick first. Mouse displacement from the centre commands torque. Moving back to the centre cuts torque. The pilot must apply opposite torque to stop the rotation.
+Releasing a movement key cuts thrust on that axis. The mouse starts in virtual stick mode. Mouse displacement from the centre commands torque. Moving back to the centre cuts torque. The pilot must apply opposite torque to stop the rotation.
 
-Compare that with a second mode where each mouse movement applies a short angular impulse. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
+Press M for impulse mode. Each mouse movement applies a short angular impulse. Move the mouse back to cancel the rotation. C centres the virtual stick without stopping rotation. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
 
 ## Cockpit guidance
 
-Show altitude, vertical and horizontal speed relative to the surface, thrust setting, felt g and angular rates. Draw an artificial horizon and a marker for the direction of travel.
+The cockpit shows altitude, vertical and horizontal speed relative to the surface, thrust setting, felt g and angular rates. The pitch ladder marks the local horizon. A green circle with wings marks the direction of travel when it is in view.
 
-The first warning should tell the pilot when there is too little room to stop. Estimate stopping distance from closing speed and available net braking acceleration. If the ship cannot slow down in its current attitude, say so. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
+STOP DIST estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It assumes constant braking acceleration and an immediate burn. A red warning means the available distance or thrust is insufficient. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
 
 ## The test planet
 
@@ -51,7 +56,7 @@ Use metres, kilograms, seconds and double precision. Let R be the planet radius,
 | Height of a point above the sphere | length(**r**) − R |
 | Gravitational acceleration | −μ **r** / length(**r**)³ |
 
-For the first view, intersect each camera ray with the sphere. A surface grid, sunlight, stars and pad markings let the pilot judge motion. Check the horizon from ground level and orbit. Defer the terrain format until we need hills. The drawn surface, landing gear and altimeter must agree on where the ground is.
+The fragment shader intersects each camera ray with the sphere. A surface grid, sunlight, stars and pad markings let the pilot judge motion. Check the horizon from ground level and orbit. Defer the terrain format until we need hills. The drawn surface, landing gear and altimeter must agree on where the ground is.
 
 ## Journey times and gravity
 

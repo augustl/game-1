@@ -1,6 +1,6 @@
 # Playable milestones
 
-First, find out whether manual takeoff and landing are fun. One ship, one pad and one airless sphere are enough to answer that question. All milestones are planned.
+First, find out whether manual takeoff and landing are fun. One ship, one pad and one airless sphere are enough to answer that question. The [flight playground](../README.md#first-flight) is ready for playtesting. The other milestones are planned.
 
 ## 1. Flight playground
 
@@ -11,7 +11,7 @@ First, find out whether manual takeoff and landing are fun. One ship, one pad an
 3. Try the [flight controls](flight.md#controls). Compare two ways to control rotation with the mouse. Test a short hop, a sideways approach and a long braking manoeuvre.
 4. Run the [two-loop experiment](architecture.md#the-two-loop-experiment). Check that physics continues during a slow frame and measure how long a control input takes to appear on screen.
 
-Start ready to fly. Once that works, try a separate [cold and dark start](ship-systems.md). Keep quick resets for flight tests.
+The ship starts ready to fly. A later experiment can add a separate [cold and dark start](ship-systems.md). Keep quick resets for flight tests.
 
 ## 2. Orbital flight
 
