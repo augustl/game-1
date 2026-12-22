@@ -2,6 +2,8 @@
 
 Read the [project overview](README.md) and the design notes for the area you change. Keep the first playable flight small. The roadmap separates that flight from later features.
 
+When the user says “make it so” to start an agreed plan, use the [make-it-so skill](.agents/skills/make-it-so/SKILL.md). Handle routine decisions yourself. If new evidence changes the plan, pause the affected work and ask the user before changing course.
+
 ## Lead with the result
 
 Use the inverted pyramid for documentation, commit messages, review notes and status updates. Give the reader the outcome or decision first. Explain why it matters next. Put supporting detail and alternatives last. A reader who stops after the first paragraph should still know the main point.
