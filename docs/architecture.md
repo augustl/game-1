@@ -1,0 +1,91 @@
+# Engine architecture
+
+The simulation publishes a complete, immutable game state after each tick. The display reads the latest state once per frame. It can take as long as it needs to draw that frame while the simulation continues.
+
+**A slow display can skip snapshots. It must never lose a pilot action.** If the pilot releases a cargo latch during a slow frame, the simulation must release it once. The next frame shows the new latch position even if the display missed the moment it changed.
+
+## One owner for game state
+
+Use plain C++20 data and free functions. One simulation loop owns the current state. Each update returns a new value. Readers may retain earlier values for as long as they need. Local changes while building a result are fine if they cannot affect a published value.
+
+Start with a full copy of the changing state per tick. Keep fixed data such as body radii and orbital parameters in an immutable world definition. Refer to large assets by stable ID. Keep windows, devices, GPU resources and pointers to mutable platform data outside snapshots.
+
+Use contiguous arrays for data processed together. Use C++ resource ownership to release platform resources automatically. Keep the main loop easy to follow. The first design needs no class hierarchy, global service registry or entity component system.
+
+## From input to image
+
+| Operation | Inputs | Result |
+| --- | --- | --- |
+| Poll devices | SDL events and device state | Held axes, motion deltas and discrete actions |
+| `update` | World definition, state, controls, fixed time step | Next game state |
+| Publish | Completed state and timing | Read-only snapshot with a tick number |
+| `prepare` | One snapshot, viewport and view settings | Complete scene description |
+| `render` | Scene and GPU resources | Displayed frame |
+
+The first build can run these steps on one thread. Use a fixed physics step of 1/120 second. If a frame takes several ticks, run all the updates and prepare only the latest state. Keep the same functions when moving physics to a worker.
+
+## Test display decisions without drawing
+
+**The simulation decides what happens. The display decides how to explain it.** A crash must happen even if nobody draws a frame. The crash warning belongs in `prepare`. Both stages can use the same pure function to calculate speed relative to the pad.
+
+At the start of each frame, the display takes one snapshot of the game state itself. Every instrument, the camera and the view outside use that version. The simulation never has to prepare a scene that nobody will see.
+
+Test functions such as `prepare_landing_instruments` with small states. Check the decision before turning it into text, colours and lines. Moving a gauge should not invalidate a braking test.
+
+| Given | Expected display decision |
+| --- | --- |
+| Descent at 10 m/s with constant net braking of 2 m/s² | Minimum stopping distance of 25 m |
+| Same descent with 20 m of clearance | Warn that there is too little room to stop |
+| Same descent with no net braking available | Indicate that the ship cannot stop the descent |
+| Ship and pad moving together at orbital speed | Show zero closing speed |
+| Ship rolls 90 degrees in place | Rotate the horizon and keep altitude unchanged |
+| Drive startup blocked by insufficient coolant flow | Identify low flow on the powered panel |
+| Pallet aboard with a restraint open | Identify the unsecured load |
+| Pallet unloaded without a signature | Show that the job awaits receipt |
+
+Keep a few real graphics tests for projection, clipping and legibility. A correct warning in the scene can still be invisible on screen.
+
+## What the renderer retains
+
+Each prepared scene describes the whole frame. The renderer must be able to jump straight from tick 100 to tick 150. It can draw a cockpit, an orbital map or a forklift view without replaying changes to a second copy of the game.
+
+Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
+
+Drawing a new image and uploading all its assets have different costs. Start by rebuilding the small scene description each frame. Measure preparation time, uploads and GPU time separately before adding caches or comparing consecutive scenes.
+
+## The two-loop experiment
+
+Once a single-threaded flight works, move fixed-step physics to a worker. Keep SDL events, window operations, preparation and presentation on the main thread. Use a monotonic clock for scheduling and tick numbers for simulation time.
+
+1. Publish each completed state in one replaceable slot. A C++20 `std::atomic<std::shared_ptr<const State>>` can hold the latest value.
+2. At the start of a frame, take a shared reference to the latest snapshot. Keep it alive while preparing the scene. The simulation can replace the slot immediately.
+3. If the display falls behind, read the newest value on the next frame. Never queue old frames for display.
+4. If the display runs faster than physics, reuse the current snapshot. Try interpolation only if repeated poses look rough.
+
+The atomic pointer may use a lock internally. The important guarantee is that the simulation never waits for a whole draw or for vertical sync. A simple swap between two fixed buffers is unsafe if the writer can reach a buffer that the display still reads.
+
+### Preserve input
+
+Use the latest sampled value for a held axis. Preserve button presses and accumulated mouse or wheel motion until the simulation consumes each once. A display stall can still delay SDL event polling. Measure that delay. Clear held controls when the window loses focus and choose a pause policy for long stalls.
+
+Keep one-time effects such as sounds separate from replaceable visual snapshots when every occurrence matters.
+
+### Add interpolation only if needed
+
+Publish the last two completed poses and their times together. Interpolate them on one presentation clock. This adds about one tick of delay. Keep the camera, attached objects and guidance on that clock. Reset immediately on a new flight. Never feed interpolated poses back into physics.
+
+### Check the result
+
+- Hold one snapshot across hundreds of updates. Preparing it twice with the same view inputs should produce the same scene.
+- Stall the display for 250 ms during a recorded flight. At 120 Hz the simulation should advance about 30 ticks. Check that the first frame after recovery uses the newest available snapshot.
+- Replay the same controls at the same ticks with different display rates. Compare touchdown time, velocity and outcome. Check that a single mouse impulse applies once.
+- Measure snapshot age, input age, missed tick deadlines, copy time and allocations. Use a thread sanitizer where supported.
+- Test with representative station and freight data before replacing full copies. Consider persistent collections such as [immer](https://github.com/arximboldi/immer) if copying becomes expensive.
+
+## Design references
+
+- [Truly concurrent user interfaces](https://www.augustl.com/blog/2013/truly_concurrent_user_interfaces/) explains how a renderer can read a consistent snapshot. A single writer lets us try this without software transactional memory.
+- [En enkel frontendarkitektur som funker](https://www.kodemaker.no/blogg/2020-01-enkel-arkitektur/) separates display decisions from drawing and passes actions as data.
+- [Bevy](https://docs.rs/bevy/latest/bevy/render/pipelined_rendering/struct.PipelinedRenderingPlugin.html) extracts a render world. The two schedules overlap and meet again before the next extraction.
+- [Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/threaded-rendering-in-unreal-engine) gives the render thread its own copies of the data it needs.
+- [Quake III Arena](https://github.com/id-Software/Quake-III-Arena/blob/master/code/renderer/tr_cmds.c) can pass command buffers to a [render thread](https://github.com/id-Software/Quake-III-Arena/blob/master/code/renderer/tr_backend.c). The producer can still wait for that thread.
