@@ -5,9 +5,11 @@
 ## First flight
 
 1. Leave thrust at 100%. Tap **Space** briefly for a small hop. The ship should settle back on the pad. Press **R** to reset after a crash.
-2. Hold **Space** for about one second and release it. The ship rises about 10 metres before it falls back. Watch **ALT** on the left and vertical speed (**V/S**) on the right.
+2. Hold **Space** for about two seconds and release it. The ship rises about 6 metres before it falls back. Watch **ALT** on the left and vertical speed (**V/S**) on the right.
 3. Press **Space** again as the altitude approaches **STOP DIST**. Start a little early to allow for reaction time. Release thrust as the descent slows. Aim for less than 3 m/s down, 2 m/s sideways and 12 degrees of tilt at touchdown.
-4. Press **V** for the downward view. On the bottom scope, the amber circle shows the pad and the green line shows drift. The top of the scope is ahead of the ship. Use **W A S D** to move and opposite thrust to stop.
+4. Press **V** for the downward view. On the bottom scope, the amber circle shows the pad and the green line shows drift. The top of the scope is ahead of the ship. Hold **Shift** while using **W A S D** for small corrections. Release **W** before releasing **Shift** to avoid firing the main engine.
+
+**W fires the 5.5g main engine.** Reverse thrust gives only 0.1g. For a fast stop, turn the ship around and use **W** again. The white mark on the thrust gauge indicates the 80% setting that roughly balances gravity with **Space** held and the ship level.
 
 Press **H** for the controls. **P** pauses or resumes. Click to steer with the mouse. **Esc** releases it. The [flight guide](docs/flight.md#controls) covers both mouse modes.
 

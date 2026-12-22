@@ -10,7 +10,7 @@ struct Instruments {
     double heading{}, pitch{}, bank{};
     std::optional<double> stop;
     Warning warning{};
-    bool onPad{};
+    bool onPad{}, canLift{};
     bool operator==(const Instruments &) const = default;
 };
 
@@ -22,7 +22,7 @@ struct Scene {
     Mouse mode;
     double throttle, load, stickX, stickY;
     double sink, drift, tiltAtImpact;
-    bool looking;
+    bool looking, fine;
     bool operator==(const Scene &) const = default;
 };
 

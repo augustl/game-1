@@ -30,8 +30,9 @@ Scene prepare(const State &s, bool downView) {
     h.heading = std::atan2(ahead.x, -ahead.z) / rad;
     h.pitch = std::asin(std::clamp(dot(nose, vertical), -1., 1.)) / rad;
     h.bank = std::atan2(dot(s.attitude.apply(right), vertical), dot(s.attitude.apply(up), vertical));
-    const double braking =
-        maxAccel * s.throttle * dot(s.attitude.apply(up), vertical) - length(gravity(s.position));
+    const double braking = (liftThrust / mass) * s.throttle * dot(s.attitude.apply(up), vertical) -
+                           length(gravity(s.position));
+    h.canLift = braking > 0;
     h.stop = stoppingDistance(-h.climb, braking);
     if (!h.stop)
         h.warning = Warning::NoBraking;
@@ -59,5 +60,6 @@ Scene prepare(const State &s, bool downView) {
             s.impactSink,
             s.impactDrift,
             s.impactTilt / rad,
-            downView || s.lookX != 0 || s.lookY != 0};
+            downView || s.lookX != 0 || s.lookY != 0,
+            s.fine};
 }

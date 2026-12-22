@@ -33,12 +33,12 @@ void physics() {
     State s;
     CHECK(update(s, {}).phase == Phase::Parked);
     auto hop = burn(s, up, 120);
-    CHECK(s.tick == 0 && near(altitude(hop.position), 4.905, .001));
-    CHECK(near(hop.velocity.y, 9.81, .001) && near(hop.load, 2));
-    auto coast = burn(hop, {}, 120);
+    CHECK(s.tick == 0 && near(altitude(hop.position), 1.22625, .001));
+    CHECK(near(hop.velocity.y, 2.4525, .001) && near(hop.load, 1.25));
+    auto coast = burn(hop, {}, 30);
     CHECK(near(coast.velocity.y, 0, .002) && coast.load == 0);
     CHECK(burn(coast, {}, 180).phase == Phase::Crashed);
-    auto descent = burn(coast, {}, 120);
+    auto descent = burn(coast, {}, 30);
     auto brake = burn(descent, up, 119);
     CHECK(brake.phase == Phase::Flying);
     CHECK(burn(brake, {}, 30).phase == Phase::Parked);
@@ -48,8 +48,8 @@ void physics() {
     CHECK(near(burn(flying, {}, 12).velocity.x, 23, 1e-5));
     CHECK(near(burn(flying, {}, 12).load, 0));
     auto fast = airborne(500);
-    fast.velocity.x = 10000;
-    CHECK(burn(fast, right, 120).velocity.x > 10019);
+    fast.velocity.z = -10000;
+    CHECK(burn(fast, forward, 120).velocity.z < -10053);
     auto spin = airborne(500);
     spin.rate.y = 90 * rad;
     spin.velocity.x = 120;
@@ -64,6 +64,52 @@ void physics() {
     auto end = burn(orbit, {}, ticks);
     CHECK(near(length(end.position), r, .001));
     CHECK(length(end.position - orbit.position) < 10);
+}
+
+void thrusters() {
+    auto s = airborne(500);
+    CHECK(near(update(s, {forward}).load, 5.5));
+    for (Vec axis : {right, right * -1, forward * -1, up * -1}) {
+        State fired = update(s, {axis});
+        CHECK(near(fired.load, .1));
+        CHECK(near(dot(fired.velocity - update(s, {}).velocity, axis), .1 * g * dt));
+    }
+    for (Vec axis : {forward, forward * -1, right, right * -1})
+        CHECK(near(update(s, {.thrustAxes = axis, .fine = true}).load, .02));
+    auto fineLift = update(s, {.thrustAxes = up, .fine = true});
+    CHECK(near(fineLift.load, 1.25) && prepare(fineLift).fine);
+    s.throttle = .8;
+    CHECK(near(update(s, {up}).load, 1));
+    CHECK(near(update(s, {forward}).load, 4.4));
+    s.throttle = .75;
+    CHECK(!prepare(s).hud.canLift);
+    s.throttle = 1;
+    s.attitude = turn(up * (90 * rad));
+    CHECK(near(update(s, {forward}).velocity.x, -5.5 * g * dt));
+    s.velocity.y = -10;
+    CHECK(near(*prepare(s).hud.stop, 50 / (1.25 * g - length(gravity(s.position)))));
+
+    // Stop commanding torque, coast, then counter the original burn.
+    for (Vec axis : {up, forward, right}) {
+        auto ship = airborne(500);
+        for (int i = 0; i < 120; i++)
+            ship = update(ship, {.rotation = axis});
+        CHECK(near(dot(ship.rate, axis), 7.2 * rad));
+        const auto coast = burn(ship, {}, 120);
+        CHECK(coast.rate == ship.rate && coast.attitude != ship.attitude);
+        ship = coast;
+        for (int i = 0; i < 120; i++)
+            ship = update(ship, {.rotation = axis * -1});
+        CHECK(near(length(ship.rate), 0));
+    }
+}
+
+State turnAround(State s) {
+    // Five seconds of yaw, five seconds of counter-yaw. Maintain lift.
+    for (int i = 0; i < 1200; i++)
+        s = update(s, {.thrustAxes = up, .rotation = up * (i < 600 ? 1 : -1)});
+    CHECK(near(length(s.rate), 0));
+    return s;
 }
 
 void approaches() {
@@ -84,21 +130,22 @@ void approaches() {
     mast.position.y += 1;
     CHECK(update(mast, {}).phase == Phase::Flying);
 
-    // Fly over 2 km, cancel drift, return and touch down. Only pilot axes drive this replay.
-    s = burn({}, up, 240);
-    s = burn(s, {}, 240);
-    s = update(s, {.thrustAxes = up, .wheel = -10});
-    // Gravity points back toward the launch site on the outbound leg.
-    // Extend both forward burns by 25 ms to compensate for the 28 m overshoot.
-    s = burn(s, up + forward, 1743);
-    s = burn(s, up - forward, 1737);
+    // Climb, hold 80% lift and use the main engine for both acceleration and braking.
+    s = burn({}, up, 480);
+    s = burn(s, {}, 120);
+    s = update(s, {.thrustAxes = up, .wheel = -4});
+    s = burn(s, up + forward, 420);
+    s = turnAround(s);
+    s = burn(s, up + forward, 420);
     CHECK(prepare(s).hud.padDistance > 2000);
-    s = burn(s, up - forward, 1737);
-    s = burn(s, up + forward, 1743);
+    CHECK(prepare(s).hud.speed < 2);
+    s = burn(s, up + forward, 420);
+    s = turnAround(s);
+    s = burn(s, up + forward, 420);
     std::printf("final z %.3f speed %.3f alt %.3f\n", s.position.z, s.velocity.z, altitude(s.position));
     CHECK(prepare(s).hud.onPad);
     CHECK(prepare(s).hud.speed < 2);
-    s = update(s, {.wheel = 10});
+    s = update(s, {.wheel = 4});
     while (s.phase == Phase::Flying && s.tick < 9000) {
         const auto hud = prepare(s).hud;
         s = update(s, {hud.climb < -1 && *hud.stop + 1 > hud.clearance ? up : Vec{}});
@@ -138,9 +185,9 @@ void replay() {
     for (int hz : {30, 60, 144}) {
         State s;
         int display = 0;
-        for (int i = 0; i < 600; ++i) {
+        for (int i = 0; i < 720; ++i) {
             Controls c;
-            if (i < 120 || (i >= 360 && i < 479)) c.thrustAxes = up;
+            if (i < 240 || (i >= 360 && i < 599)) c.thrustAxes = up;
             s = update(s, c);
             display += hz;
             while (display >= 120) {
@@ -178,6 +225,7 @@ void stallDisplay() {
 
 int main() {
     physics();
+    thrusters();
     approaches();
     instruments();
     replay();

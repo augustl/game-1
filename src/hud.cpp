@@ -186,9 +186,13 @@ void dashboard(Canvas &p, double w, double h, const Scene &s) {
     p.line(0, y, w, y, hair);
     p.box(x - 65, y - 8, 130, 16, black);
     radar(p, x, y + 47, a);
-    panel(p, 38, y + 21, "THRUST", fmt("%.0f", 100 * s.throttle) + " %", amber);
+    panel(p, 38, y + 21, s.fine ? "FINE JETS" : "THRUST", fmt("%.0f", 100 * s.throttle) + " %",
+          s.fine ? mint : amber);
     for (int i = 0; i < 20; i++)
-        p.box(39 + 7 * i, y + 77, 5, 5, i < 20 * s.throttle ? amber : hair);
+        p.box(39 + 7 * i, y + 77, 5, 5, i < 20 * s.throttle ? (s.fine ? mint : amber) : hair);
+    // Static reference for level flight near the pad.
+    const double hover = mass * g / liftThrust;
+    p.box(38 + 140 * hover, y + 72, 2, 14, paper);
     panel(p, x * .36, y + 21, "GROUND M/S", fmt("%.1f", a.speed), paper);
     panel(p, x * .64, y + 21, "LOAD", fmt("%.2f G", s.load), paper);
     panel(p, x + 94, y + 21, "PAD 01", metres(a.padDistance), amber);
@@ -254,10 +258,10 @@ void help(Canvas &p, double x, double y) {
     p.box(x - 365, y - 242, 730, 484, black);
     p.line(x - 365, y - 242, x + 365, y - 242, mint, 3);
     p.text(x - 330, y - 205, "FLIGHT CONTROLS", 18, paper);
-    constexpr const char *rows[][2] = {{"SPACE / CTRL", "THRUST UP / DOWN"},
-                                       {"W S / A D", "FORWARD BACK / STRAFE"},
+    constexpr const char *rows[][2] = {{"SPACE / CTRL", "LIFT 1.25G / DOWN 0.1G"},
+                                       {"W / S A D", "MAIN 5.5G / JETS 0.1G"},
                                        {"WHEEL / - +", "THRUST LEVEL"},
-                                       {"SHIFT", "FINE HORIZONTAL AND ROTATION"},
+                                       {"SHIFT", "FINE JETS AND ROTATION"},
                                        {"CLICK / ESC", "CAPTURE / RELEASE MOUSE"},
                                        {"MOUSE / Q E", "PITCH AND ROLL / YAW"},
                                        {"ARROWS", "PITCH AND ROLL"},
@@ -326,8 +330,8 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
                    fmt("   TILT %.1f", s.tiltAtImpact),
                12, paper, .5);
         p.text(x, y + 32, "R   RESET FLIGHT", 11, mint, .5);
-    } else if (parked && s.throttle <= .5)
-        notice("RAISE THRUST ABOVE 50 %", amber);
+    } else if (parked && !a.canLift)
+        notice("INCREASE LIFT THRUST", amber);
     else if (parked)
         notice(s.sink > 0 ? "TOUCHDOWN   /   SPACE TO LIFT" : "HOLD SPACE TO LIFT OFF", mint);
     else if (a.warning == Warning::NoBraking)

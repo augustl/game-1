@@ -14,14 +14,15 @@ static void aim(State &s, Controls c) {
 
     // The mouse and keys change angular velocity. Neutral input keeps it.
     const double sensitivity = c.fine ? .2 : 1;
-    Vec delta = c.rotation * (40 * rad * dt * sensitivity);
+    Vec delta = c.rotation * (angularAccel * dt * sensitivity);
     if (!c.look && !c.center) {
         if (s.mode == Mouse::Stick) {
             s.stickX = std::clamp(s.stickX + c.mouseX / 150, -1., 1.);
             s.stickY = std::clamp(s.stickY + c.mouseY / 150, -1., 1.);
-            delta = delta + Vec{-s.stickY, 0, -s.stickX} * (40 * rad * dt * sensitivity);
+            delta = delta + Vec{-s.stickY, 0, -s.stickX} * (angularAccel * dt * sensitivity);
         } else {
-            delta = delta + Vec{-c.mouseY, 0, -c.mouseX} * (.12 * rad * sensitivity);
+            // Each pixel commands the impulse of three milliseconds of full torque.
+            delta = delta + Vec{-c.mouseY, 0, -c.mouseX} * (.003 * angularAccel * sensitivity);
         }
     }
     s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
@@ -54,13 +55,15 @@ State update(State s, Controls c) {
         return initial;
     }
     if (s.phase == Phase::Crashed) return s;
+    s.fine = c.fine;
     s.throttle = std::clamp(s.throttle + c.wheel * (c.fine ? .01 : .05), 0., 1.);
     aim(s, c);
-    if (c.fine) {
-        c.thrustAxes.x *= .2;
-        c.thrustAxes.z *= .2;
-    }
-    const Vec engine = s.attitude.apply(c.thrustAxes) * (maxAccel * s.throttle);
+    // Fine control uses matched horizontal jets so the pilot can undo a small tap.
+    const Vec axes = c.thrustAxes;
+    const double horizontal = c.fine ? .2 * trimThrust : trimThrust;
+    const Vec force{axes.x * horizontal, axes.y * (axes.y > 0 ? liftThrust : trimThrust),
+                    axes.z * (axes.z < 0 && !c.fine ? mainThrust : horizontal)};
+    const Vec engine = s.attitude.apply(force) * (s.throttle / mass);
     const Vec a = engine + gravity(s.position);
     if (s.phase == Phase::Parked && dot(a, s.position) <= 0) return s;
     s.phase = Phase::Flying;

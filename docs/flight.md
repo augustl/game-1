@@ -4,11 +4,26 @@ The pilot controls thrust and rotation independently. In empty space, you can tu
 
 The fictional drive can run for the whole trip. It has a finite thrust output. The pilot has to allow time to brake, and excessive loads can damage the ship. There is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
 
+## Engine ratings
+
+**Use the main engine to build speed and to brake after turning around.** At full thrust one second on W adds about 54 m/s. Cancelling that change with S alone takes 55 seconds. These figures assume a fixed heading and ignore gravity along the flight path.
+
+| Input | Engine | Force at 100% | Acceleration on the 10 tonne ship |
+| --- | --- | ---: | ---: |
+| W | Main | 539.55 kN | 5.5g |
+| Space | Lift | 122.625 kN | 1.25g |
+| S, A, D or Left Ctrl | Manoeuvring jet | 9.81 kN per axis | 0.1g |
+| Shift and W, A, S or D | Fine control | 1.962 kN per axis | 0.02g |
+
+The wheel scales each engine from zero to its rated force. Independent engines can fire together. The small jets model a control function only. The prototype does not simulate gas tanks or propellant consumption.
+
+For a level turn from rest, hold Q for five seconds and then E for five seconds. The first burn builds yaw rate and the second cancels it. At 7.2 degrees per second squared, that turns the ship 180 degrees. Keep enough lift during the turn to stay clear of the ground.
+
 ## The first landing
 
-Start on a marked pad on a stationary, airless planet. The prototype uses a 10 tonne ship with enough upward thrust to accelerate at 2g in free space. Near the surface, gravity pulls down at 1g. With the ship upright, half thrust roughly balances gravity.
+Start on a marked pad on a stationary, airless planet. Full lift gives about 0.25g of upward acceleration after gravity. With the ship upright near the pad, hold Space at 80% thrust to roughly balance gravity. The white mark on the gauge shows that setting.
 
-**Half thrust will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
+**Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
 Measure clearance at the landing gear. At contact, check descent speed, sideways speed and tilt. The test limits are 3 m/s down, 2 m/s sideways and 12 degrees of tilt. Hitting a beacon destroys the ship. The gear uses a simple contact envelope. The prototype does not simulate individual struts or structural damage from sustained thrust. Measure the g-load the pilot feels from thrust and contact forces. The meter should read zero in free fall.
 
@@ -27,11 +42,13 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | M / C | Switch mouse mode / centre the virtual stick |
 | Q / E | Yaw |
 | Scroll wheel or minus / plus | Change thrust by 5 percentage points per step |
-| Hold Shift | Reduce horizontal thrust and rotation input to 20%. Change thrust in 1 point steps |
+| Hold Shift | Use fine horizontal jets and 20% rotation input. Change thrust in 1 point steps |
 | Hold right mouse button | Look around the cockpit |
 | V | Toggle the downward gear camera |
 | P / H | Pause / show controls |
 | R | Reset the flight test |
+
+**Release W before releasing Shift.** While you hold Shift, the gauge reads FINE JETS and W uses a small forward jet. Releasing Shift with W held fires the main engine. Lift stays available at the selected throttle in both modes.
 
 Releasing a movement key cuts thrust on that axis. The mouse starts in virtual stick mode. Mouse displacement from the centre commands torque. Moving back to the centre cuts torque. The pilot must apply opposite torque to stop the rotation.
 

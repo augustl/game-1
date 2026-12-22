@@ -163,7 +163,8 @@ static void smoke(Display &d) {
                 (unsigned long long)latest->state.tick, (unsigned long long)latest->lateTicks);
     if (samples > 0)
         std::printf("Mean input to present: %.1f ms over %d changes\n", totalMs / samples, samples);
-    if (!presented || latest->state.position.y < radius + eyeHeight + 2)
+    const double expectedRise = .5 * (liftThrust / mass - g) * std::pow(latest->state.tick * dt, 2);
+    if (!presented || std::abs(altitude(latest->state.position) - expectedRise) > .01)
         throw std::runtime_error("No liftoff during GPU check");
 }
 
