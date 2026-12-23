@@ -43,9 +43,9 @@ Try a compact local courier, a longer box body, a tractor with a detachable carg
 
 For the first compatibility test, unload one marked pallet from the smallest ship and secure it in the largest with the same forklift. Try a crane later to move the complete module with its contents still secured.
 
-## A complete delivery to try later
+## A complete lunar delivery
 
-A delivery should end when the right person signs for the cargo. The pilot should be able to point to the pallet at every step. Start with one routine job in surface gravity.
+**The [first complete job](roadmap.md#3-complete-a-lunar-freight-job) ends when the right person signs for the cargo.** The pilot should be able to point to the pallet at every step. Start with one routine lunar delivery. Keep the preloaded Dispatch 17 opening separate.
 
 1. **Find the shipment.** Report to dispatch and check the pallet markings against the manifest. A worker may bring the pallet to the apron. At a self-service depot, collect it from the warehouse.
 2. **Load the ship.** Leave the cockpit and get into the forklift. Line up the forks, lift the pallet and drive it to the ship. Load through a cargo door or lower the pallet onto a lift that raises it to deck height.

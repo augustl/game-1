@@ -1,26 +1,20 @@
 # Playable milestones
 
-**The [opening lunar flight](../README.md#first-flight) and its warehouse shift are playable.** Try the route without coaching. Check whether the [work phone](freight.md#the-work-phone), pad markings and instruments give a new pilot enough information to make an attempt.
+**Next, walk from a parked MF-10 to a forklift and back.** Then take one pallet all the way from a lunar warehouse to a signed receipt. Build orbital flight when the next delivery needs it.
+
+The [opening lunar flight](../README.md#first-flight) and its warehouse shift are playable as separate jobs. The next two milestones connect the vehicles and the freight on the surface. Keep the [work phone](freight.md#the-work-phone), vehicle instruments and markings in the world as the player's sources of information.
 
 ## Opening shift
 
-A pilot who lands at North Ridge keeps flying. If the pilot crashes before the first delivery, a rescue crew saves them. The new work order in [Bay 04](freight.md#bay-04) records the rescue and suspended flight clearance. The first shift ends when the player loads one pallet onto another ship. Both outcomes are possible with the normal controls.
+Dispatch 17 starts with the ship loaded. A pilot who lands on Pad 02 keeps flight clearance. If the pilot crashes before the first delivery, a rescue crew saves them. The new work order in [Bay 04](freight.md#bay-04) records the rescue and suspended flight clearance. The shift ends when the player loads one pallet onto another ship. Both outcomes are possible with the normal controls.
 
 Later, give the ground crew a short route back to flying. Try a supervisor who can redirect a worker who wanders off shift or takes too long. Keep instructions in the workplace and make any spoken information available as text. The base should feel like a large, inhabited hometown even if the player can only visit a few work areas.
 
-The flight playground below is still available with `./run --practice`. Milestones 2–5 are planned.
-
-## Death and saved games
-
-**The opening rescue is a one-time story exception.** In the planned career, a fatal accident ends that pilot’s run. The player can load an earlier save or start a new career. There is no automatic respawn, replacement ship or routine rescue after death.
-
-A [blackout](flight.md#pilot-blackout) is temporary. The ship can still be in flight when the pilot wakes up. Test resuming a save during a burn and check that velocity, rotation, fuel, pilot strain and any remaining blackout time survive the load. Preserve the shipment, work order and whether the opening job has ended. Loading a later save must never enable the opening rescue again.
-
-The prototype has no save files yet. R and F5 are playtest controls. The test planet and flights after a successful delivery do not trigger the warehouse rescue.
+Try the route with a first-time pilot and no coaching. Watch how they find the destination, judge when to brake and work out what to do after a crash. Revisit traffic and other approach hazards after that playtest.
 
 ## 1. Flight playground
 
-**Fly a few kilometres and land back on the pad.** A hard impact can destroy the ship. The pilot can reset immediately and try again.
+**Playable with `./run --practice`.** Fly a few kilometres and land back on the pad. A hard impact can destroy the ship. The pilot can reset immediately and try again.
 
 1. Simulate one ship and one sphere without a window. Test gravity, free fall, coasting, rotation, touchdown and impact.
 2. Draw the sphere, grid, pad and cockpit instruments from a single snapshot. Check altitude and the horizon at several points on the sphere.
@@ -29,23 +23,46 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 The ship starts ready to fly. A later experiment can add a separate [cold and dark start](ship-systems.md). Keep quick resets for flight tests.
 
-## 2. Orbital flight
+## 2. Walk between vehicles
 
-**Reach orbit, complete a revolution and land.** Add planetary rotation and show the predicted flight path. Mark the highest and lowest points and any expected surface impact. Measure orbit drift over many revolutions. Compare the prediction with the path the ship follows with its engines off.
+**Leave the pilot seat, walk to the forklift, move it and return to the cockpit.** Start in one loading bay with a parked company ship. Model the route from the seat through the hatch to the floor, the outside of the ship and the forklift cab. The rest of the base can wait.
 
-## 3. Station rendezvous and docking
+Carry the same phone and work order throughout. Make the pilot approach each seat to take control. Keep the [job and the vehicle](architecture.md#walking-and-cargo) separate so getting into the forklift does not suspend flight clearance or start the rescue story.
 
-**Launch, meet a moving station, dock and undock by hand.** Start with a station in low lunar orbit. Show relative velocity, when to brake and how to line up with the port. The pilot must bring the docking hardware into contact.
+The test is a round trip. Move the pallet to a new spot, lower it to the floor and park the forklift. Walk back to the ship and sit down. The pallet and forklift stay where you left them. The ship retains its fuel and throttle setting.
 
-## 4. Solar system
+## 3. Complete a lunar freight job
 
-**Fly from home orbit to the moon and back.** Give the moon a prescribed orbit around the home planet and the planet an orbit around the star. Check that the ship keeps its motion as it moves between reference frames. Fly several routes at different orbital positions before choosing distances and cruise time controls.
+**Deliver one marked pallet from Central to North Ridge and get paid.** Use a routine work order so the opening challenge can still start in flight-ready condition. Keep both depots small and reuse the existing route.
 
-## 5. One complete freight job
+1. Match the pallet to the waybill. Load the MF-10, secure the pallet and park the forklift.
+2. Board the ship. Check the change in loaded mass on the hover gauge and allow for it when braking.
+3. Land at North Ridge. The work order stays open while the pallet is aboard.
+4. Release the restraints. Use the receiving depot's forklift to unload the same pallet. Find the recipient, get a signature and check the payment on the phone.
 
-**Deliver one pallet and get paid.** Leave the cockpit, load and secure the pallet, fly it to another depot, unload it and get a signed receipt. Save and resume during loading to check that the pallet stays in place.
+Verify that the wrong pallet cannot complete the job and that the same receipt cannot pay twice. Save and resume with the pallet on the forks and again with it secured. Try [other freight procedures](freight.md#a-complete-lunar-delivery) after the routine job works.
 
-Connect the forklift shift and the flight into one job with one recipient. Try the [other freight procedures](freight.md) once the routine job works.
+## 4. Orbital flight
+
+**Reach lunar orbit, complete a revolution and land.** Start this work when preparing the first station delivery. The existing flight test already checks a circular orbit around the practice planet. Keep it passing during surface work.
+
+Give the pilot enough fuel for the return burn. Show the predicted flight path, highest and lowest points and expected surface impact on a cockpit instrument. Add surface rotation and test landing on a moving pad. Measure orbit drift over many revolutions. Compare the prediction with the path the ship follows with its engines off.
+
+## 5. Station rendezvous and docking
+
+**Take a shipment to a station in low lunar orbit, dock and undock by hand.** Show relative velocity, when to brake and how to line up with the port. The pilot must bring the docking hardware into contact.
+
+## 6. Solar system
+
+**Carry freight between the moon and home orbit and fly back.** Give the moon a prescribed orbit around the home planet and the planet an orbit around the star. Check that the ship keeps its motion as it moves between reference frames. Fly several routes at different orbital positions before choosing distances and cruise time controls.
+
+## Death and saved games
+
+**The opening rescue is a one-time story exception.** In the planned career, a fatal accident ends that pilot’s run. The player can load an earlier save or start a new career. There is no automatic respawn, replacement ship or routine rescue after death.
+
+A [blackout](flight.md#pilot-blackout) is temporary. The ship can still be in flight when the pilot wakes up. Test resuming a save during a burn and check that velocity, rotation, fuel, pilot strain and any remaining blackout time survive the load. Preserve the shipment, work order and whether the opening job has ended. Loading a later save must never enable the opening rescue again.
+
+The prototype has no save files yet. R and F5 are playtest controls. The test planet and flights after a successful delivery do not trigger the warehouse rescue.
 
 ## From company pilot to ship owner
 

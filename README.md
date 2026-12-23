@@ -40,7 +40,7 @@ Run the `playground` executable in the build directory or its `Release` subdirec
 
 ## Where this is going
 
-The full game will follow a small freight ship through one fictional solar system. Load the cargo, plan when to brake, dock the ship and find the person who can sign for delivery. This prototype covers the first flight and one loading task. You stay in the vehicle for each job. Progress lasts for one session.
+**Next, walk between the parked ship and the forklift.** The goal is to load one pallet, fly it to North Ridge, unload it and collect a signed receipt before taking freight into orbit. Today the flight and loading task are separate. You stay in the vehicle for each job. Progress lasts for one session.
 
 ## Design notes
 

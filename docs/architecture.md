@@ -12,6 +12,16 @@ Start with a full copy of the changing state per tick. Keep fixed data such as b
 
 Use contiguous arrays for data processed together. Use C++ resource ownership to release platform resources automatically. Keep the main loop easy to follow. The first design needs no class hierarchy, global service registry or entity component system.
 
+## Walking and cargo
+
+**Keep one world when the player changes seats.** Today the warehouse job selects the forklift controls and camera. For the [walk between vehicles](roadmap.md#2-walk-between-vehicles), record the player's location separately from the work order. Let `update` route input to the pilot on foot or the occupied vehicle. Let `prepare` choose the view. Leaving a seat must preserve the vehicle and its load.
+
+Keep the coordinates local to the work being done. The forklift can use metres from the bay entrance. A secured pallet can use metres from the cargo hatch. When the pallet changes hands, convert its position and orientation once and keep its identity. Test that it stays in place as the forks lower it onto the deck, then moves with the ship when it takes off.
+
+Keep flight in double precision relative to the current body. A local floor can be flat while the route between depots follows the sphere. Use each depot's local vertical to place its floor. Try the same loading operation at both pads to catch accidental assumptions about which way is up.
+
+The moon is stationary today, so a parked ship has zero velocity in the flight simulation. Keep that assumption inside the flight code. When pads move, landing checks and instruments will need the ship's velocity relative to the surface at contact. A ship moving with the pad must still read zero drift. The warehouse and work order need no orbital calculations.
+
 ## From input to image
 
 | Operation | Inputs | Result |
