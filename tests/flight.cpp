@@ -70,6 +70,11 @@ void physics() {
 void thrusters() {
     auto s = airborne(500);
     CHECK(near(update(s, {forward}).load, 5.5));
+    // Each engine delivers its full rated force during a combined burn.
+    auto combined = update(s, {up + forward + right});
+    Vec thrustG = (combined.velocity - update(s, {}).velocity) * (1 / (g * dt));
+    CHECK(near(thrustG.x, .1) && near(thrustG.y, 1.25) && near(thrustG.z, -5.5));
+    CHECK(near(combined.load, std::hypot(5.5, 1.25, .1)));
     for (Vec axis : {right, right * -1, forward * -1, up * -1}) {
         State fired = update(s, {axis});
         CHECK(near(fired.load, .1));
@@ -124,6 +129,34 @@ void approaches() {
     auto crash = update(s, {});
     CHECK(crash.phase == Phase::Crashed);
     CHECK(update(crash, {.reset = true}).phase == Phase::Parked);
+
+    s = airborne(.005);
+    s.velocity = {0, -1, 0};
+    s.rate.y = 360 * rad;
+    CHECK(update(s, {}).phase == Phase::Crashed);
+
+    // A slow yaw is safe until drift pushes one side of the gear over the limit.
+    s.rate.y = .3;
+    auto gentle = update(s, {});
+    CHECK(gentle.phase == Phase::Parked);
+    CHECK(near(gentle.impactDrift, .3 * std::hypot(4.34, 1.7)));
+    // The gear touches down just before 5 ms, partway through the tick.
+    CHECK(near(gentle.attitude.apply(forward).x, -.3 * .00488, .00001));
+    s.velocity.z = -.85;
+    auto skid = update(s, {});
+    CHECK(skid.phase == Phase::Crashed && prepare(skid).drift > safeDrift);
+    // Turn the wider gear axis into the drift and the same approach is safe.
+    s.attitude = turn(up * (90 * rad));
+    CHECK(update(s, {}).phase == Phase::Parked);
+
+    // Rolling drives one side down too fast even with little sideways motion.
+    s.attitude = {};
+    s.velocity = {0, -2, 0};
+    s.rate = forward * .3;
+    auto roll = update(s, {});
+    CHECK(roll.phase == Phase::Crashed && roll.impactDrift < safeDrift);
+    CHECK(prepare(roll).sink > safeSink && roll.impactTilt < safeTilt);
+
     auto mast = airborne(4);
     mast.position.x = beacon.x;
     mast.position.z = beacon.y;

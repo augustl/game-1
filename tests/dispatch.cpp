@@ -219,6 +219,17 @@ static void approaches() {
     REQUIRE(fly(impact, 360).job == Job::Warehouse);
     REQUIRE(update(impact, {.reset = true}).job == Job::Warehouse);
 
+    // A soft descent onto Pad 02 cannot complete the job while spinning.
+    for (Vec axis : {up, right, forward}) {
+        auto spin = s;
+        spin.attitude = local;
+        spin.velocity = destination() * (-1);
+        spin.rate = axis * (360 * rad);
+        auto crash = update(spin, {});
+        REQUIRE(crash.phase == Phase::Crashed && crash.job == Job::Dispatch);
+        REQUIRE(fly(crash, 360).job == Job::Warehouse);
+    }
+
     // Sweep through a shed in a single tick at either base.
     for (auto frame : {Rotation{}, local}) {
         s.position = frame.apply({-30, moon.radius + eyeHeight + 5, -50});

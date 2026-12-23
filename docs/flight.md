@@ -36,7 +36,7 @@ For a level turn from rest, hold Q for five seconds and then E for five seconds.
 
 **The same thrust on the same mass gives the same felt g in free flight on either world.** The seat pushes the pilot along with the ship. Gravity accelerates the pilot and ship together. With the engines off in free fall, the pilot feels weightless even as the ship picks up speed.
 
-Near the surface, full vertical lift gives the pilot 1.25g. Subtract local gravity to find the upward acceleration relative to the ground. That leaves 0.25g on the practice planet and 1.09g on the moon. All g readings use 9.81 m/s² as the reference.
+Near the surface, full vertical lift gives the pilot 1.25g. Subtract local gravity to find the upward acceleration relative to the ground. That leaves 0.25g on the practice planet and 1.09g on the moon. When parked, the landing gear supports the ship and the meter reads local gravity. All g readings use 9.81 m/s² as the reference.
 
 ## Pilot blackout
 
@@ -56,7 +56,9 @@ At 100%, a one-second lift followed by five seconds on W brings the ship to abou
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
-Measure clearance at the landing gear. At contact, check descent speed, sideways speed and tilt. The test limits are 3 m/s down, 2 m/s sideways and 12 degrees of tilt. Hitting a beacon or building destroys the ship. The gear uses a simple contact envelope. The prototype does not simulate individual struts or structural damage from sustained thrust. Measure the g-load the pilot feels from thrust and contact forces. The meter should read zero in free fall.
+**Keep the ship and each landing foot within 3 m/s down and 2 m/s sideways at touchdown.** Keep tilt within 12 degrees. A level ship can still skid if you leave it yawing. Pitch or roll can drive one foot down too fast. The impact log shows the highest descent speed and the highest sideways speed, even if they occur at different feet. Hitting a beacon or building destroys the ship.
+
+The prototype uses one clearance measurement to detect contact. It then checks the ship centre and four feet against the local surface. The MF-10 model places the feet 4.34 m to either side of the centreline and 1.7 m ahead of and behind the centre. It does not simulate individual struts or structural damage from sustained thrust.
 
 ## Controls
 

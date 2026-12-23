@@ -140,6 +140,8 @@ State update(State s, Controls c) {
     if (s.phase == Phase::Crashed) return s;
     s.fine = c.fine;
     s.throttle = std::clamp(s.throttle + c.wheel * (c.fine ? .01 : .05), 0., 1.);
+    const Rotation startAttitude = s.attitude;
+    const Vec startRate = s.rate;
     aim(s, c);
     // Fine control uses matched horizontal jets so the pilot can undo a small tap.
     const Vec axes = c.thrustAxes;
@@ -183,9 +185,24 @@ State update(State s, Controls c) {
     }
     Vec normal = unit(s.position + s.velocity * hi + a * (.5 * hi * hi));
     Vec impact = s.velocity + a * hi;
-    if (!obstacle) s.position = normal * (radius + eyeHeight);
     s.impactSink = -dot(impact, normal);
     s.impactDrift = length(impact + normal * s.impactSink);
+    if (!obstacle) {
+        s.position = normal * (radius + eyeHeight);
+        // Stop the turn at contact, which can occur partway through the tick.
+        const Vec rate = startRate + (s.rate - startRate) * (hi / dt);
+        s.attitude = startAttitude * turn((startRate + rate) * (.5 * hi));
+
+        // Check the centre and all four feet against the same local surface.
+        for (double x : {-type.gearHalfWidth, type.gearHalfWidth}) {
+            for (double z : {-type.gearHalfLength, type.gearHalfLength}) {
+                const Vec foot = impact + s.attitude.apply(cross(rate, {x, -eyeHeight, z}));
+                const double sink = -dot(foot, normal);
+                s.impactSink = std::max(s.impactSink, sink);
+                s.impactDrift = std::max(s.impactDrift, length(foot + normal * sink));
+            }
+        }
+    }
     s.impactTilt = tilt(s);
     bool safe =
         !obstacle && s.impactSink <= safeSink && s.impactDrift <= safeDrift && s.impactTilt <= safeTilt;

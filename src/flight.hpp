@@ -30,11 +30,12 @@ struct ShipClass {
     double referenceKg;
     double mainN, liftN, jetN;
     double angularAccel;
+    double gearHalfWidth, gearHalfLength; // metres from the ship centre
     bool operator==(const ShipClass &) const = default;
 };
 
 // The same multi-planet freighter operates on both worlds.
-constexpr ShipClass freighter{"MF-10", 10000, 539550, 122625, 9810, 7.2 * rad};
+constexpr ShipClass freighter{"MF-10", 10000, 539550, 122625, 9810, 7.2 * rad, 4.34, 1.7};
 struct Ship {
     ShipClass type{freighter};
     std::string_view owner{"CENTRAL FREIGHT"};
