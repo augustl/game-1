@@ -61,6 +61,14 @@ For the first compatibility test, unload one marked pallet from the smallest shi
 5. **Clear the shipment.** If border control selects the load for inspection, present the manifest or open the hold before unloading.
 6. **Get a receipt.** Release the restraints, unload the pallet and move it to the receiving area. Find the designated recipient and get a signature. A pallet can be in the right building while the job is still open.
 
+## Cleaning and inspection ideas
+
+**Some customers could pay less or refuse a dirty ship.** Put the cleanliness terms in the work order before the pilot accepts. A customer might inspect the cab, cargo bay or exterior. Other customers might only care that the freight arrives intact.
+
+Let the pilot wipe down the dashboard, vacuum the cab and pressure-wash the exterior in a pressurized wash bay. Keep cleaning optional. The current cockpit has visible dirt and working wipers. It does not accumulate dirt between jobs yet.
+
+For a future atmospheric braking run, try a preflight inspection of the heat shield. Lunar dust might hide a damaged seal. Washing the ship could reveal a split that needs repair before entry. Give the pilot a way to spot and fix the defect. Research how abrasive dust affects the chosen shield and seals before assigning a failure risk.
+
 ## What a saved game must remember
 
 Give each shipment a stable identity. Track its location and what supports or restrains it. If the pilot saves with a pallet on the forks, it should still be there when play resumes.

@@ -68,6 +68,8 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 **Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** A crash costs the pilot the keys and leads to a forklift shift. The prototype ends before the pilot can earn money or buy a ship.
 
+Try [cleaning and inspection jobs](freight.md#cleaning-and-inspection-ideas) once the pilot can walk around a parked ship.
+
 Try company shifts with assigned routes, a fuel allowance and a rack of empty cells to return. Give the pilot a chance to buy a modest used ship, even one with less capacity than the company vehicle.
 
 Buying a first ship could open up independent contracts on the work phone. The pilot chooses the load, pays for fuel and maintenance, and decides which trips are worth the risk. Keep the [cargo standard](freight.md#one-cargo-standard-across-the-fleet) familiar across the fleet. Check whether choosing the work makes ownership worthwhile on its own.
