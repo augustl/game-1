@@ -299,6 +299,16 @@ void instruments() {
     CHECK(near(prepare(s).hud.bank, 0));
     CHECK(near(prepare(s).hud.clearance, 50));
     CHECK(near(prepare(s, true).viewForward.x, -1));
+    auto pitch = update(airborne(100), {.mouseX = 11, .mouseY = -100});
+    CHECK(pitch.rate.x > 0 && pitch.rate.z == 0 && prepare(pitch).stickX == 0);
+    auto roll = update(airborne(100), {.mouseX = -100, .mouseY = 12});
+    CHECK(roll.rate.z > 0 && roll.rate.x == 0 && prepare(roll).stickY == 0);
+    auto blend = update(pitch, {.mouseX = 9});
+    CHECK(near(prepare(blend).stickX, 10. / 150) && blend.rate.z < 0);
+    auto diagonal = update(blend, {.mouseX = 20});
+    CHECK(near(prepare(diagonal).stickX, 40. / 150));
+    CHECK(near(prepare(diagonal).stickY, -100. / 150));
+    CHECK(near(update(diagonal, {.center = true}).rate.z, diagonal.rate.z));
     auto stick = update(airborne(100), {.mouseX = 50});
     auto held = update(stick, {});
     CHECK(near(held.rate.z, 2 * stick.rate.z));
@@ -317,6 +327,11 @@ Controls click(Switch button) {
 
 void cockpit() {
     auto s = dispatch();
+    auto checkStick = update(s, {.mouseX = 75, .mouseY = -180});
+    CHECK(prepare(checkStick).stickX == .5 && prepare(checkStick).stickY == -1);
+    CHECK(checkStick.phase == Phase::Parked && checkStick.rate == Vec{} && checkStick.fuelKg == s.fuelKg);
+    auto neutral = update(checkStick, {.center = true});
+    CHECK(!neutral.stickX && !neutral.stickY);
     // Hit the button as seen after a turn and a shift in the seat.
     s.lookX = .5;
     s.lookY = .18;

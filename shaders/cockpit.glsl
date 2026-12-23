@@ -66,6 +66,46 @@ vec3 rail(float edge,float along,float sunlit) {
     return c*(.31+.46*cabinLight+.65*sunlit);
 }
 
+// Side stick on the right armrest. Rotate the ray into the grip's frame
+// around the gimbal so the shaft, thumb rest and hat move together.
+bool sideStick(vec3 v,out vec3 face) {
+    if(v.x<.22 || v.y>-.16 || v.z>-.08) return false;
+    vec3 o=toShip(cabinEye.xyz),r=toShip(v);
+    vec3 pivot=vec3(.423,-.547,-.381);
+    Panel grip=noPanel();
+    vec3 plastic=vec3(.12,.147,.16);
+    housing(grip,o.xzy,r.xzy,vec3(.407,-.304,-.552),vec3(.168,.302,.171),
+            vec2(0),vec4(0),alloy*.66);
+    housing(grip,o.xzy,r.xzy,pivot.xzy,vec3(.121,.115,.018),vec2(0),vec4(0),gasket);
+    vec3 y=normalize(vec3(.31*stick.x,1.,-.27*stick.y));
+    vec3 x=normalize(cross(y,vec3(-.56,0,.83)));
+    mat3 basis=mat3(x,y,cross(x,y));
+    o=(o-pivot)*basis;
+    r=r*basis;
+    // Ribbed rubber gaiter and handle.
+    housing(grip,o,r,vec3(0,.045,.020),vec3(.042,.095,.040),vec2(0),vec4(0),gasket);
+    housing(grip,o,r,vec3(0,.108,.025),vec3(.056,.116,.058),vec2(0,.13),vec4(0),plastic);
+    for(int i=0;i<4;++i) {
+        float size=.108-.014*float(i);
+        housing(grip,o.xzy,r.xzy,vec3(0,0,.009+.011*float(i)),vec3(size,size,.01),
+                vec2(0),vec4(0),plastic);
+    }
+    // Bevelled switch head, amber collar and a guarded red pushbutton.
+    housing(grip,o,r,vec3(-.009,.166,.032),vec3(.103,.079,.073),vec2(0,.37),vec4(0),plastic);
+    housing(grip,o,r,vec3(-.009,.167,.035),vec3(.094,.071,.009),vec2(0,.37),vec4(0),gasket);
+    housing(grip,o,r,vec3(-.011,.123,.032),vec3(.079,.006,.048),vec2(0),vec4(0),safety);
+    housing(grip,o,r,vec3(-.029,.166,.043),vec3(.041,.041,.017),vec2(0,.37),vec4(0),alloy);
+    housing(grip,o,r,vec3(-.029,.168,.047),vec3(.032,.032,.013),vec2(0,.37),vec4(0),gasket);
+    housing(grip,o,r,vec3(.014,.177,.042),vec3(.025,.025,.018),vec2(0,.37),vec4(0),alloy);
+    housing(grip,o,r,vec3(.014,.179,.046),vec3(.018,.018,.009),vec2(0,.37),vec4(0),vec3(.95,.21,.07));
+    housing(grip,o,r,vec3(-.029,.169,.050),vec3(.025,.007,.006),vec2(0,.37),vec4(0),alloy);
+    housing(grip,o,r,vec3(-.029,.169,.050),vec3(.007,.025,.006),vec2(0,.37),vec4(0),alloy);
+    housing(grip,o,r,vec3(.015,.150,.040),vec3(.024,.004,.008),vec2(0,.37),vec4(0),safety);
+    if(grip.t>1.) return false;
+    face=panelColor(grip)*(.48+.52*cabinLight);
+    return true;
+}
+
 // Intersect the convex pressure hull from inside. Each plane points outwards.
 const int front=0, quarter=1, side=2, chin=3, roof=4, floorPan=5, aft=6, corner=7, header=8;
 struct Skin { float t; int part; vec3 normal; };

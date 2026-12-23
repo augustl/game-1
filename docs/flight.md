@@ -112,7 +112,9 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 
 **Release W before releasing Shift.** While the panel reads **FINE**, W uses a small forward jet even with the reversers deployed. Releasing Shift with W held fires the main engine in its selected direction. Lift stays available at the selected throttle in both modes.
 
-The pointer starts free. In virtual stick mode, hold the left button and move the mouse away from the starting point to apply torque. Release the button to cut torque. The pilot must apply opposite torque to stop the rotation.
+**Hold the left mouse button away from the switches to move the stick on the right armrest.** Try it on the pad to check the travel. In flight, hold the stick off centre to apply torque. Release the button to centre the stick. The pilot must apply opposite torque to stop the rotation.
+
+Virtual stick mode ignores small movements across the main axis. For example, a 100 pixel pull with 12 pixels of sideways movement gives pure pitch. Between 12 and 28 pixels, roll comes in gradually. At 28 pixels and above, both axes respond fully. The grip and the small indicator on the engine panel show the filtered command.
 
 Press M for impulse mode. Each mouse movement with the left button held applies a short angular impulse. Move the mouse back to cancel the rotation. C centres the virtual stick without stopping rotation. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
 

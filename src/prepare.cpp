@@ -178,6 +178,7 @@ Scene prepare(const State &s, bool downView) {
     const Rotation view = s.attitude * (downView ? turn(right * (-90 * rad)) : gaze);
     // The panel bank stays in the resting cockpit frame as the pilot looks around.
     const Rotation toView = Rotation{gaze.w, gaze.v * (-1)} * rest;
+    const Stick stick = stickPosition(s);
     const auto &cab = s.cockpit;
     Gear gear = cab.retractionTicks == 0            ? Gear::Down
                 : cab.retractionTicks == gearTravel ? Gear::Up
@@ -197,8 +198,8 @@ Scene prepare(const State &s, bool downView) {
             .mode = s.mode,
             .throttle = s.throttle,
             .load = s.load,
-            .stickX = s.stickX,
-            .stickY = s.stickY,
+            .stickX = stick.x,
+            .stickY = stick.y,
             .sink = s.impactSink,
             .drift = s.impactDrift,
             .tiltAtImpact = s.impactTilt / rad,

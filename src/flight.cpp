@@ -25,11 +25,24 @@ static void lookAround(State &s, Controls c) {
     }
 }
 
+// Ignore drift close to either main axis. Blend back to a full diagonal
+// without rounding the pilot's primary input or changing angular momentum.
+Stick stickPosition(const State &s) {
+    if (s.mode == Mouse::Impulse) return {s.stickX, s.stickY};
+    auto axis = [](double value, double other) {
+        if (std::abs(value) >= std::abs(other)) return value;
+        double ratio = std::abs(value / other);
+        // Travel is stored in fractions of 150 pixels. Include roundoff at the boundary.
+        if (ratio <= .12 + 1e-12) return 0.;
+        double t = std::min(1., (ratio - .12) / (.28 - .12));
+        return value * t * t * (3 - 2 * t);
+    };
+    return {axis(s.stickX, s.stickY), axis(s.stickY, s.stickX)};
+}
+
 static Vec aim(State &s, Controls c) {
     if (c.swapMode) s.mode = s.mode == Mouse::Stick ? Mouse::Impulse : Mouse::Stick;
     if (c.center || c.swapMode || c.look) s.stickX = s.stickY = 0;
-    if (s.phase != Phase::Flying) return {};
-
     // The mouse and keys change angular velocity. Neutral input keeps it.
     const double angularAccel = s.ship.type.angularAccel;
     const double sensitivity = c.fine ? .2 : 1;
@@ -38,13 +51,18 @@ static Vec aim(State &s, Controls c) {
         if (s.mode == Mouse::Stick) {
             s.stickX = std::clamp(s.stickX + c.mouseX / 150, -1., 1.);
             s.stickY = std::clamp(s.stickY + c.mouseY / 150, -1., 1.);
-            delta = delta + Vec{-s.stickY, 0, -s.stickX} * (angularAccel * dt * sensitivity);
+            const Stick stick = stickPosition(s);
+            delta = delta + Vec{-stick.y, 0, -stick.x} * (angularAccel * dt * sensitivity);
         } else {
+            // Show the pulse on the grip for one tick. The impulse is independent of grip travel.
+            s.stickX = std::clamp(c.mouseX * .003 / dt, -1., 1.);
+            s.stickY = std::clamp(c.mouseY * .003 / dt, -1., 1.);
             // Each pixel commands the impulse of three milliseconds of full torque.
             delta = delta + Vec{-c.mouseY, 0, -c.mouseX} * (.003 * angularAccel * sensitivity);
         }
     }
-    return delta;
+    // The pilot can check stick travel on the pad without firing the jets.
+    return s.phase == Phase::Flying ? delta : Vec{};
 }
 
 static bool hitsStructure(Vec start, Vec end, Structure building) {

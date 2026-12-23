@@ -332,6 +332,10 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "cockpit.png");
     checkMouse(d);
     checkSwitches(d, s);
+    auto bank = update(s, {.mouseX = -150, .mouseY = 150});
+    render(d, prepare(bank), {}, "stick.png");
+    render(d, prepare(update(s, {.mouseX = 150, .mouseY = -150})), {}, "pull.png");
+    render(d, prepare(update(s, {.panX = 245, .panY = 188})), {}, "armrest.png");
     constexpr float scrollSteps[][2] = {{3, 1}, {-3, -1}, {.25f, .25f}};
     for (auto [amount, expected] : scrollSteps) {
         Exchange wheel;

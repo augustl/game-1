@@ -43,7 +43,8 @@ struct LiftCameras {
 // Orientation of the instrument bank and the resting gaze in the ship.
 inline const Rotation cockpitRest = turn(right * (-12 * rad));
 
-constexpr double cockpitScale = 1.;
+// Leave room for the top of the side stick under the phone.
+constexpr double cockpitScale = .90;
 
 // Button centres and dimensions in the same frame as the instrument housings.
 constexpr Vec gloveButton{.963, -.264, -.931}, firstButton{-.914, -.277, -.925};

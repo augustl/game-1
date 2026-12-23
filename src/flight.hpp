@@ -154,7 +154,8 @@ struct State {
     EngineOutput output{};
     bool primaryThrustRequested{};
     Mouse mode{Mouse::Stick};
-    double stickX{}, stickY{}, lookX{}, lookY{}, zoom{1};
+    double stickX{}, stickY{}; // Raw travel. Keep small motions until the pilot crosses the axis filter.
+    double lookX{}, lookY{}, zoom{1};
     LookReturn lookReturn{};
     double impactSink{}, impactDrift{}, impactTilt{};
     bool operator==(const State &) const = default;
@@ -174,4 +175,8 @@ inline double tilt(const State &s) {
     return std::acos(std::fmin(1., std::fmax(-1., dot(s.attitude.apply(up), unit(s.position)))));
 }
 
+struct Stick {
+    double x, y;
+};
+Stick stickPosition(const State &s);
 State update(State s, Controls c);

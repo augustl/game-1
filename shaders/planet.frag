@@ -16,7 +16,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 stripCentre, stripArt;
     vec4 fittings; // cover, wiper, swept arc, focal length
     vec4 systems;  // headlights, floods, tint, gear extension
-    vec4 worldToShip, sunlight;
+    vec4 worldToShip, sunlight, stick;
     vec4 signals;  // position lights, hazards, red beacon, white strobe
     vec4 gear;     // half width, half length, height, stroke
 };
@@ -279,14 +279,14 @@ bool flightDeck(vec3 v,out vec3 face) {
         housing(hit,eyeLocal,v,vec3(.34,-.148,-.86),vec3(.241,.113,.12),vec2(-.12,.04),
                 vec4(771,425,161,75),rubber);
     if(v.x>-.28*v.z) {
-        housing(hit,eyeLocal,v,vec3(.554,-.323,-.756),vec3(.207,.303,.22),vec2(-.30,.18),
+        housing(hit,eyeLocal,v,vec3(.554,-.256,-.756),vec3(.207,.303,.22),vec2(-.30,.18),
                 console.w>.5?vec4(0):vec4(950,474,164,246),rubber);
         if(console.w>.5)
-            housing(hit,eyeLocal,v,vec3(.518,-.254,-.695),vec3(.187,.348,.055),vec2(-.30,.18),
+            housing(hit,eyeLocal,v,vec3(.518,-.187,-.695),vec3(.187,.348,.055),vec2(-.30,.18),
                     vec4(955,417,154,291),rubber);
         for(int side=-1;side<=1;side+=2) {
             float k=float(side);
-            housing(hit,eyeLocal,v,vec3(.512+.102*k,-.261,-.675+.031*k),
+            housing(hit,eyeLocal,v,vec3(.512+.102*k,-.194,-.675+.031*k),
                     vec3(.022,.094,.092),vec2(-.30,.18),vec4(0),shell);
         }
     }
@@ -388,7 +388,7 @@ void main() {
     vec3 v=toCabin(ray);
     // Skip the glass, cabin and exterior for rays stopped by an instrument.
     vec3 face;
-    if(flightDeck(v,face)) {
+    if(sideStick(v,face) || flightDeck(v,face)) {
         color=vec4(face,1.);
         return;
     }

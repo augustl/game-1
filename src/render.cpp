@@ -111,6 +111,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{double(s.headlights), double(s.floods), s.tint}, s.gearExtension},
         {s.worldToShip.v, s.worldToShip.w},
         {sunDirection, double(s.cabinLight)},
+        {{s.stickX, s.stickY, 0}, 0},
         {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
         {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke}};
     auto faces = instrumentFaces(s, ui.down);
