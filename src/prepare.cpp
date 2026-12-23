@@ -40,6 +40,47 @@ static EnginePanel enginePanel(const State &s) {
     return panel;
 }
 
+Switch cockpitHit(const Scene &s, double x, double y) {
+    if (s.job == Job::Warehouse || s.phone.held || s.phase == Phase::Crashed) return Switch::None;
+    const auto q = s.cabinToView;
+    const Vec ray = Rotation{q.w, q.v * (-1)}.apply({x, -y, -focalLength * cockpitScale * s.zoom});
+    if (ray.z >= 0) return Switch::None;
+    auto relativeHit = [&](Vec centre) {
+        return s.cabinEye + ray * ((centre.z - s.cabinEye.z) / ray.z) - centre;
+    };
+    auto hits = [&](Vec button) {
+        Vec p = relativeHit(button);
+        return std::abs(p.x) <= buttonWidth / 2 && std::abs(p.y) <= buttonHeight / 2;
+    };
+    if (hits(gloveButton)) return Switch::Glovebox;
+    for (int i = 0; i < int(Switch::Glovebox); ++i)
+        if (hits(firstButton - up * (i * buttonStep))) return Switch(i);
+    Vec p = relativeHit(stripCentre);
+    double u = strip.w / 2 + p.x / stripScale, v = strip.h / 2 - p.y / stripScale;
+    for (int i = 0; i < 5; ++i)
+        if (rocker(i).contains(u, v)) return Switch(int(Switch::Cabin) + i);
+    if (cooler.contains(u, v)) return Switch::Cooler;
+    if (warmer.contains(u, v)) return Switch::Warmer;
+    return Switch::None;
+}
+
+static double travel(int ticks, int total) {
+    double t = double(ticks) / total;
+    return t * t * (3 - 2 * t);
+}
+
+// Approximate accessory demand on a regulated 28 V bus. The drive draws
+// directly from the cell and does not pass through this meter.
+static double busAmps(const Cockpit &c, Gear gear, bool amber, bool red, bool white) {
+    double watts = 280 + 56 * c.cabinLight + 840 * c.headlights + 560 * c.floods;
+    watts += 28 * c.nav + 84 * amber + 56 * red + 140 * white;
+    watts += 420 * std::min(1., std::abs(c.setC - c.insideC));
+    if (c.wipeTicks) watts += c.wiper == Wiper::Fast ? 140 : 84;
+    if (gear == Gear::Lowering || gear == Gear::Raising) watts += 1120;
+    if (c.coverTicks > 0 && c.coverTicks < coverTravel) watts += 28;
+    return watts / 28;
+}
+
 Scene prepare(const State &s, bool downView) {
     // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
     Rotation torso = turn(s.rider.lean);
@@ -91,7 +132,7 @@ Scene prepare(const State &s, bool downView) {
     const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
-    h.clearance = std::max(0., altitude(s.position, s.body));
+    h.clearance = std::max(0., altitude(s.position, s.body) + gearRetraction(s.cockpit));
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
     h.bankTilt = tilt(s) / rad;
@@ -132,11 +173,19 @@ Scene prepare(const State &s, bool downView) {
         h.warning = Warning::TooLow;
 
     // Look down slightly through the windscreen. Aim straight down for the gear camera.
-    const Rotation rest = turn(right * (-12 * rad));
+    const Rotation rest = cockpitRest;
     const Rotation gaze = downView ? head * rest : head * look * rest;
     const Rotation view = s.attitude * (downView ? turn(right * (-90 * rad)) : gaze);
     // The panel bank stays in the resting cockpit frame as the pilot looks around.
     const Rotation toView = Rotation{gaze.w, gaze.v * (-1)} * rest;
+    const auto &cab = s.cockpit;
+    Gear gear = cab.retractionTicks == 0            ? Gear::Down
+                : cab.retractionTicks == gearTravel ? Gear::Up
+                : cab.gearUp                        ? Gear::Raising
+                                                    : Gear::Lowering;
+    bool amber = cab.hazards && s.tick % 90 < 45;
+    bool red = cab.beacon && s.tick % 144 < 24;
+    bool white = cab.strobe && s.tick % 120 < 10;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
     return {.hud = h,
             .eye = downView ? s.position : s.position + s.attitude.apply(offset),
@@ -163,7 +212,31 @@ Scene prepare(const State &s, bool downView) {
             .orderClosed = s.job == Job::Delivered,
             .zoom = downView ? 1 : s.zoom,
             .cabinToView = toView,
-            .cabinEye = turn(right * (12 * rad)).apply(offset),
+            .cabinEye = Rotation{rest.w, rest.v * (-1)}.apply(offset),
+            .cover = travel(cab.coverTicks, coverTravel),
+            .blade = travel(std::min(cab.wipeTicks, 2 * wipeStroke - cab.wipeTicks), wipeStroke),
+            .swept = travel(cab.sweptTicks, wipeStroke),
+            .gloveboxOpen = cab.gloveboxOpen,
+            .headlights = cab.headlights,
+            .floods = cab.floods,
+            .cabinLight = cab.cabinLight,
+            .nav = cab.nav,
+            .wiper = cab.wiper,
+            .tint = cab.tint,
+            .busAmps = busAmps(cab, gear, amber, red, white),
+            .onBattery = h.fuelFraction == 0,
+            .hazards = cab.hazards,
+            .beacon = cab.beacon,
+            .strobe = cab.strobe,
+            .amberFlash = amber,
+            .redFlash = red,
+            .whiteFlash = white,
+            .setC = cab.setC,
+            .insideC = cab.insideC,
+            .outsideC = cab.outsideC,
+            .gear = gear,
+            .gearExtension = 1 - double(cab.retractionTicks) / gearTravel,
+            .worldToShip = {s.attitude.w, s.attitude.v * (-1)},
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
 }

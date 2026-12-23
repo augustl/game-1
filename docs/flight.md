@@ -76,6 +76,8 @@ At 100%, a one-second lift followed by five seconds on W brings the ship to abou
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
+**Land with the gear down and locked.** The MF-10 starts with the gear down. If you retract it during flight, click **GEAR** again at least two seconds before touchdown. Wait for the green lamp. Contact with the gear up or moving counts as a crash even at low speed.
+
 **Keep the ship and each landing foot within 3 m/s down and 2 m/s sideways at touchdown.** Keep tilt within 12 degrees. A level ship can still skid if you leave it yawing. Pitch or roll can drive one foot down too fast. The impact log shows the highest descent speed and the highest sideways speed, even if they occur at different feet. Hitting a beacon or building destroys the ship.
 
 The prototype uses one clearance measurement to detect contact. It then checks the ship centre and four feet against the local surface. The MF-10 model places the feet 4.34 m to either side of the centreline and 1.7 m ahead of and behind the centre. It does not simulate individual struts or structural damage from sustained thrust.
@@ -91,7 +93,9 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | A / D | Strafe left / right |
 | Space / Left Ctrl | Thrust up / down |
 | T | Undock or dock the work phone |
-| Hold left mouse button and move vertically / horizontally | Pitch / roll |
+| Click a cockpit switch | Operate the switch |
+| Hold left mouse button on a knob and drag up / down | Increase / decrease the setting |
+| Hold left mouse button elsewhere and move vertically / horizontally | Pitch / roll |
 | Release the button or press Esc during a drag | Free the pointer and centre the stick |
 | Arrow keys | Pitch / roll without the mouse |
 | M / C | Switch mouse mode / centre the virtual stick |
@@ -111,6 +115,26 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 The pointer starts free. In virtual stick mode, hold the left button and move the mouse away from the starting point to apply torque. Release the button to cut torque. The pilot must apply opposite torque to stop the rotation.
 
 Press M for impulse mode. Each mouse movement with the left button held applies a short angular impulse. Move the mouse back to cancel the rotation. C centres the virtual stick without stopping rotation. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
+
+## Cockpit switches
+
+**Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. The controls below have no keyboard shortcuts. The pilot can look through the lower windows to judge motion over the pad. V still gives a fixed view straight down.
+
+| Marking | What it does |
+| --- | --- |
+| HEAD / FLOOD | Light the route ahead / illuminate the ground under and around the ship |
+| WIPE 1X | Run the two windscreen wipers once |
+| Wiper knob | Drag up or down through OFF, AUTO, MED and FAST, or click to cycle. AUTO waits four seconds between sweeps. The blades park after switch-off. |
+| TINT | Drag up to cut glare or down to clear the glass. The amber digits show the setting from 0 to 100%. |
+| GEAR | Raise or lower the landing gear in flight. The lamp is green when locked down, amber in transit and dark when stowed. Weight on the gear prevents retraction. |
+| CAB | Switch the interior lights on or off. The instruments have their own backlights. |
+| HAZ | Flash the amber hazard lights |
+| NAV | Switch on steady red port, green starboard and white tail lights |
+| BCN / STRB | Switch the red beacon / white strobes on or off |
+| − / + on the thermostat | Set cabin temperature between 16 and 28 °C. IN shows cabin temperature. OUT estimates the temperature of the roof skin in sunlight or shade. |
+| OPEN / CLOSE beside the phone | Raise or lower the glovebox shutter |
+
+The [28 V meter](ship-systems.md#accessory-power) shows how much current the equipment draws. Try switching on the headlights while parked.
 
 ## Cockpit guidance
 

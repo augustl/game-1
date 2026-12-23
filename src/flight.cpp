@@ -179,6 +179,52 @@ static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}) {
     return body;
 }
 
+static Cockpit operate(const State &s, const Controls &input) {
+    auto clicks = input.clicks;
+    auto cab = s.cockpit;
+    if (clicks[size_t(Switch::Cabin)]) cab.cabinLight = !cab.cabinLight;
+    if (clicks[size_t(Switch::Hazards)]) cab.hazards = !cab.hazards;
+    if (clicks[size_t(Switch::Nav)]) cab.nav = !cab.nav;
+    if (clicks[size_t(Switch::Beacon)]) cab.beacon = !cab.beacon;
+    if (clicks[size_t(Switch::Strobe)]) cab.strobe = !cab.strobe;
+    int adjust = int(clicks[size_t(Switch::Warmer)]) - int(clicks[size_t(Switch::Cooler)]);
+    cab.setC = std::clamp(cab.setC + adjust, 16, 28);
+    cab.insideC += (cab.setC - cab.insideC) * dt / 8;
+    // Outside is the roof skin in vacuum. Approximate radiative equilibrium
+    // with a 200 K shaded floor and a 390 K sun-facing surface.
+    const Vec sun = unit(sunDirection);
+    double along = dot(s.position, sun);
+    bool shadow = along < 0 && length(s.position - sun * along) < s.body.radius;
+    double exposure = shadow ? 0 : std::max(0., dot(s.attitude.apply(up), sun));
+    constexpr double shaded = 200., sunlit = 390.;
+    double radiation = std::lerp(std::pow(shaded, 4), std::pow(sunlit, 4), exposure);
+    double skin = std::sqrt(std::sqrt(radiation)) - 273.15;
+    cab.outsideC += (skin - cab.outsideC) * dt / 45;
+
+    if (clicks[size_t(Switch::Head)]) cab.headlights = !cab.headlights;
+    if (clicks[size_t(Switch::Flood)]) cab.floods = !cab.floods;
+    if (clicks[size_t(Switch::Glovebox)]) cab.gloveboxOpen = !cab.gloveboxOpen;
+    cab.coverTicks = std::clamp(cab.coverTicks + (cab.gloveboxOpen ? 1 : -1), 0, coverTravel);
+    cab.tint = std::clamp(cab.tint + input.tintDelta, 0., 1.);
+    if (input.wiperSteps || clicks[size_t(Switch::WipeMode)]) {
+        int mode = int(cab.wiper);
+        if (clicks[size_t(Switch::WipeMode)]) mode = (mode + 1) % 4;
+        cab.wiper = Wiper(std::clamp(mode + input.wiperSteps, 0, 3));
+        cab.intervalTicks = 0;
+    }
+    if (cab.intervalTicks > 0) --cab.intervalTicks;
+    bool repeat = cab.wiper != Wiper::Off && !cab.intervalTicks;
+    if (!cab.wipeTicks && (repeat || clicks[size_t(Switch::Wipe)])) cab.wipeTicks = 2 * wipeStroke;
+    if (cab.wipeTicks) {
+        cab.wipeTicks = std::max(0, cab.wipeTicks - (cab.wiper == Wiper::Fast ? 2 : 1));
+        cab.sweptTicks = std::min(wipeStroke, std::max(cab.sweptTicks, 2 * wipeStroke - cab.wipeTicks));
+        if (!cab.wipeTicks && cab.wiper == Wiper::Interval) cab.intervalTicks = int(4 / dt);
+    }
+    if (s.phase == Phase::Flying && clicks[size_t(Switch::Gear)]) cab.gearUp = !cab.gearUp;
+    cab.retractionTicks = std::clamp(cab.retractionTicks + (cab.gearUp ? 1 : -1), 0, gearTravel);
+    return cab;
+}
+
 State update(State s, Controls c) {
     ++s.tick;
     if (c.restart) {
@@ -233,6 +279,9 @@ State update(State s, Controls c) {
         return initial;
     }
     if (s.phase == Phase::Crashed) return s;
+    const double startRetraction = gearRetraction(s.cockpit);
+    s.cockpit = operate(s, s.phone.held ? Controls{} : c);
+    const double retraction = gearRetraction(s.cockpit);
     s.fine = c.fine;
     s.throttle = std::clamp(s.throttle + c.wheel * (c.fine ? .01 : .05), 0., 1.);
     // A return to zero via different wheel steps can leave a rounding residue.
@@ -274,7 +323,7 @@ State update(State s, Controls c) {
         Rotation local = turn(right * (routeLength / radius));
         obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body, true);
     }
-    if (!obstacle && altitude(next, s.body) > 0) {
+    if (!obstacle && altitude(next, s.body) + retraction > 0) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
         s.velocity = s.velocity + (a + engine + gravity(next, s.body)) * (.5 * dt);
@@ -286,7 +335,8 @@ State update(State s, Controls c) {
     double lo = 0, hi = dt;
     for (int i = 0; !obstacle && i < 18; ++i) {
         double t = (lo + hi) * .5;
-        if (altitude(s.position + s.velocity * t + a * (.5 * t * t), s.body) > 0)
+        double clearance = altitude(s.position + s.velocity * t + a * (.5 * t * t), s.body);
+        if (clearance + std::lerp(startRetraction, retraction, t / dt) > 0)
             lo = t;
         else
             hi = t;
@@ -296,7 +346,8 @@ State update(State s, Controls c) {
     s.impactSink = -dot(impact, normal);
     s.impactDrift = length(impact + normal * s.impactSink);
     if (!obstacle) {
-        s.position = normal * (radius + eyeHeight);
+        double contactHeight = eyeHeight - std::lerp(startRetraction, retraction, hi / dt);
+        s.position = normal * (radius + contactHeight);
         // Stop the turn at contact, which can occur partway through the tick.
         const Vec rate = startRate + (s.rate - startRate) * (hi / dt);
         s.attitude = startAttitude * turn((startRate + rate) * (.5 * hi));
@@ -304,7 +355,7 @@ State update(State s, Controls c) {
         // Check the centre and all four feet against the same local surface.
         for (double x : {-type.gearHalfWidth, type.gearHalfWidth}) {
             for (double z : {-type.gearHalfLength, type.gearHalfLength}) {
-                const Vec foot = impact + s.attitude.apply(cross(rate, {x, -eyeHeight, z}));
+                const Vec foot = impact + s.attitude.apply(cross(rate, {x, -contactHeight, z}));
                 const double sink = -dot(foot, normal);
                 s.impactSink = std::max(s.impactSink, sink);
                 s.impactDrift = std::max(s.impactDrift, length(foot + normal * sink));
@@ -314,8 +365,9 @@ State update(State s, Controls c) {
     s.impactTilt = tilt(s);
     Rotation toSeat{s.attitude.w, s.attitude.v * (-1)};
     s.rider = sway(s.rider, s.tick, seatAccel * hi - toSeat.apply(impact));
-    bool safe =
-        !obstacle && s.impactSink <= safeSink && s.impactDrift <= safeDrift && s.impactTilt <= safeTilt;
+    const bool locked = startRetraction == 0 && retraction == 0;
+    bool safe = !obstacle && locked && s.impactSink <= safeSink && s.impactDrift <= safeDrift &&
+                s.impactTilt <= safeTilt;
     s.phase = safe ? Phase::Parked : Phase::Crashed;
     if (!safe) {
         s.output = {};

@@ -12,10 +12,18 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
     vec4 cabinEye;   // xyz from the resting eye, w fuel gauge fitted
+    vec4 restUp, gloveButton, firstButton; // w switch spacing, width and height
+    vec4 stripCentre, stripArt;
+    vec4 fittings; // cover, wiper, swept arc, focal length
+    vec4 systems;  // headlights, floods, tint, gear extension
+    vec4 worldToShip, sunlight;
+    vec4 signals;  // position lights, hazards, red beacon, white strobe
+    vec4 gear;     // half width, half length, height, stroke
 };
 layout(location=0) out vec4 color;
 
-const vec3 sun = vec3(.531, .175, -.829);
+#define sun sunlight.xyz
+#define cabinLight sunlight.w
 const vec3 paint = vec3(.89,.88,.79);
 const vec3 amber = vec3(.99,.43,.09);
 const vec3 lamp = vec3(.37,.96,1.0);
@@ -64,12 +72,13 @@ vec3 sky(vec3 d) {
         }
         c+=vec3(.14,.36,.59)*exp(-abs(disc-1.)*47.);
     }
+    vec3 skyBase=c;
     float r=length(d-normalize(sun));
     vec3 axis = normalize(sun);
     float streak = abs(dot(d-axis,viewY.xyz));
     c+=vec3(1.,.72,.42)*(.009/(r+.01)+.55*exp(-r*23.)+.28*exp(-streak*570.-r*5.));
     c+=vec3(1.,.94,.78)*(1.-smoothstep(.012,.014,r));
-    return c;
+    return console.y>.5?c:mix(c,skyBase,smoothstep(0.,.86,systems.z));
 }
 
 float stripe(float d, float width, float aa) {
@@ -192,7 +201,7 @@ vec3 blastWall(vec3 hit,vec3 extent) {
     return c;
 }
 
-vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c,bool second) {
+vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
     ro.y-=viewZ.w;
     vec3 inv=1./(d+vec3(1.e-9));
     for(int i=0;i<4;++i) {
@@ -246,13 +255,13 @@ vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c,bool second) {
 
 // The panel bank is fixed to the hull. Coordinates are metres from the
 // pilot's eye in the resting view, before the pilot turns their head.
-vec3 flightDeck(vec3 background,vec3 v) {
-    if(v.z>=0. || v.y>0.) return background;
+bool flightDeck(vec3 v,out vec3 face) {
+    if(v.z>=0. || v.y>.04 || v.y<1.02*v.z) return false;
     Panel hit=noPanel();
     vec3 eyeLocal=cabinEye.xyz;
     vec3 shell=vec3(.19,.23,.25), rubber=vec3(.057,.071,.078);
-    housing(hit,eyeLocal,v,vec3(0,-.486,-.938),vec3(1.99,.60,.32),vec2(0),
-            vec4(90,32,1100,321),shell);
+    housing(hit,eyeLocal,v,vec3(0,-.427,-.938),vec3(1.99,.48,.32),vec2(0),
+            vec4(90,32,1100,255),shell);
     housing(hit,eyeLocal,v,vec3(0,-.186,-.91),vec3(2.02,.038,.37),vec2(0),vec4(0),rubber);
     // Left to right: engines, motion, attitude and braking.
     housing(hit,eyeLocal,v,vec3(-.60,-.352,-.789),vec3(.195,.284,.19),vec2(.21,.14),
@@ -269,66 +278,120 @@ vec3 flightDeck(vec3 background,vec3 v) {
     if(cabinEye.w>.5)
         housing(hit,eyeLocal,v,vec3(.34,-.148,-.86),vec3(.241,.113,.12),vec2(-.12,.04),
                 vec4(771,425,161,75),rubber);
-    housing(hit,eyeLocal,v,vec3(.554,-.323,-.756),vec3(.207,.303,.22),vec2(-.30,.18),
-            console.w>.5?vec4(0):vec4(950,474,164,246),rubber);
-    if(console.w>.5)
-        housing(hit,eyeLocal,v,vec3(.518,-.254,-.695),vec3(.187,.348,.055),vec2(-.30,.18),
-                vec4(955,417,154,291),rubber);
-    for(int side=-1;side<=1;side+=2) {
-        float k=float(side);
-        housing(hit,eyeLocal,v,vec3(.512+.102*k,-.261,-.675+.031*k),
-                vec3(.022,.094,.092),vec2(-.30,.18),vec4(0),shell);
+    if(v.x>-.28*v.z) {
+        housing(hit,eyeLocal,v,vec3(.554,-.323,-.756),vec3(.207,.303,.22),vec2(-.30,.18),
+                console.w>.5?vec4(0):vec4(950,474,164,246),rubber);
+        if(console.w>.5)
+            housing(hit,eyeLocal,v,vec3(.518,-.254,-.695),vec3(.187,.348,.055),vec2(-.30,.18),
+                    vec4(955,417,154,291),rubber);
+        for(int side=-1;side<=1;side+=2) {
+            float k=float(side);
+            housing(hit,eyeLocal,v,vec3(.512+.102*k,-.261,-.675+.031*k),
+                    vec3(.022,.094,.092),vec2(-.30,.18),vec4(0),shell);
+        }
     }
-    return hit.t<1.e6?panelColor(hit):background;
+    // Glovebox and switch bezels.
+    if(v.x>-.52*v.z) {
+        housing(hit,eyeLocal,v,vec3(1.027,-.416,-.937),vec3(.348,.422,.27),vec2(0),vec4(0),shell);
+        housing(hit,eyeLocal,v,vec3(1.027,-.461,-.932),vec3(.315,.298,.03),vec2(0),vec4(0),rubber);
+        housing(hit,eyeLocal,v,vec3(1.027,-.461,-.928),vec3(.293,.274,.02),vec2(0),
+                vec4(1124,402,150,136),shell);
+    }
+    vec3 size=vec3(gloveButton.w,firstButton.w,.025);
+    if(v.x>0.) {
+        housing(hit,eyeLocal,v,gloveButton.xyz,size,vec2(0),vec4(632,356,132,58),rubber);
+    }
+    if(v.x<.62*v.z) {
+        housing(hit,eyeLocal,v,firstButton.xyz+vec3(0,-2.5*restUp.w,-.006),
+                vec3(.148,.36,.035),vec2(0),vec4(0),rubber);
+        for(int i=0;i<6;++i)
+            housing(hit,eyeLocal,v,firstButton.xyz-vec3(0,float(i)*restUp.w,0),
+                    size,vec2(0),vec4(3,150+i*48,84,40),rubber);
+    }
+    housing(hit,eyeLocal,v,vec3(-.235,-.058,-.90),vec3(.262,.074,.13),
+            vec2(0),vec4(780,356,157,58),rubber);
+    housing(hit,eyeLocal,v,stripCentre.xyz,vec3(stripArt.zw*stripCentre.w,.115),
+            vec2(0),stripArt,rubber);
+    if(hit.t>=1.e6) return false;
+    face=panelColor(hit);
+    // The atlas coordinates follow each face as the pilot looks around.
+    // Warm dust gathers on paint and leaves the bright legends readable.
+    if(hit.pixel.x>=0.) {
+        vec2 p=hit.pixel;
+        float smear=noise(p*.047)*.65+noise(p*.21)*.35;
+        float speck=hash(floor(p*1.8));
+        float dirt=smoothstep(.34,.81,smear)*(.09+.12*speck)+.12*step(.985,speck);
+        if(p.y<287. && p.x>90.) dirt+=.13*smoothstep(85.,125.,abs(p.y-159.));
+        else dirt*=.48;
+        float surface=1.-smoothstep(.26,.65,max(face.r,max(face.g,face.b)));
+        face=mix(face,vec3(.48,.374,.255),dirt*surface);
+    }
+    if(cabinLight<.5) {
+        // Backlit displays and switch legends remain readable.
+        float lit=smoothstep(.26,.65,max(face.r,max(face.g,face.b)));
+        if(hit.pixel.x<0. || (hit.pixel.x<351. && hit.pixel.y<501. && hit.pixel.x>100.)) lit=0.;
+        face*=.45+.55*lit;
+    }
+    return true;
 }
 
-// Work in the pilot's resting view. The frames and instruments stay with the hull.
-vec3 cockpit(vec3 c, vec3 v) {
-    vec3 glass=cabinEye.xyz+v*((1.6+cabinEye.z)/max(.001,-v.z));
-    vec2 p=vec2(glass.x,-glass.y)*(360./(.68*1.6));
-    vec2 a=abs(p);
-    vec3 rubber=vec3(.035,.048,.056), steel=vec3(.18,.215,.236);
-    float grain=hash(floor(p))-.5;
-    if(v.z>0.) {
-        vec2 wall=v.xy/max(.15,v.z);
-        return rubber+steel*.22*step(.85,fract(wall.x*4.));
+vec3 shipDirection(vec3 d) {
+    vec3 q=worldToShip.xyz;
+    return d+2.*cross(q,cross(q,d)+worldToShip.w*d);
+}
+
+#include "cockpit.glsl"
+
+// Illuminate the nearest visible surface in metres relative to the ship.
+// In vacuum there is no visible cone between a lamp and the surface.
+vec3 exteriorLights(vec3 p) {
+    float dist2=dot(p,p);
+    vec3 light=vec3(0.);
+    if(systems.x>.5 && p.z<-1.6) {
+        vec3 beam=p-vec3(sign(p.x)*2.1,-1.,-1.6);
+        float axis=dot(normalize(beam),normalize(vec3(.08*sign(p.x),-.135,-1)));
+        float spot=smoothstep(.93,.996,axis)+.36*smoothstep(.85,.976,axis);
+        light+=vec3(.69,.77,.81)*spot/(1.+dist2/1740.);
     }
-    // The canopy has a central windshield, two quarter lights and a roof.
-    float arch=min(318.+p.y, 506.+.29*p.y-a.x);
-    arch=min(arch, (716.+p.y-a.x)*.68);
-    float strut=arch<0.?-arch:arch;
-    vec3 reflected=vec3(.055,.085,.105);
-    c+=reflected*(.18+.53*exp(-.05*strut)+.45*exp(-.01*abs(a.x+1.85*p.y-12.)));
-    if(p.y < -318. || a.x > 780. || p.y>191.-.20*max(0.,a.x-370.)) {
-        c=steel*(.37+.17*step(.76,fract(p.x*.012)))+grain*.025;
-        if(p.y > 190.) c*=.52;
+    if(systems.y>.5 && p.y<-.8) {
+        // Four broad pools overlap under the load deck.
+        vec3 q=vec3(abs(p.x)-3.,p.y+.8,abs(p.z)-2.);
+        float pool=smoothstep(.06,.72,-normalize(q).y);
+        light+=vec3(.85,.82,.69)*pool/(1.+dot(q,q)/175.);
     }
-    if(strut<26.) {
-        c=rubber;
-        if(strut<21.) c=steel*(.42+.46*smoothstep(-17.,17.,arch));
-        if(strut<13.) c=mix(rubber,steel,.42)+grain*.045;
-        if(strut<10.) c=rubber*1.45;
-        if(abs(strut-19.)<1.) c=steel*1.4;
-        if(abs(arch-24.)<1.) c=vec3(.52,.53,.45);
-        float bolt=length(vec2(arch,mod(p.y+31.,62.)-31.));
-        if(bolt<5.) c=bolt<3.5?steel:rubber*.6;
-    }
-    if(console.z>.5) {
-        vec2 g=p-vec2(204.,-92.);
-        float angle=atan(g.y,g.x);
-        float crack=abs(sin(angle*5.+.17*sin(length(g)*.13)))*length(g);
-        c+=vec3(.65)*exp(-.009*length(g))*step(crack,1.1);
-        c*=vec3(.72,.55,.5);
-    }
-    return flightDeck(c,v);
+    vec3 side=p.x<0.?vec3(.82,.025,.01):vec3(.015,.71,.32);
+    float edge=smoothstep(1.,4.,abs(p.x));
+    vec3 nav=p.z>abs(p.x)?vec3(.84):side*edge;
+    vec3 flash=signals.x*nav*.62+signals.y*vec3(1.,.42,.035)*edge;
+    flash+=signals.z*vec3(.68,.025,.018)+signals.w*vec3(.65,.75,.9)*edge;
+    return light+flash/(1.+dist2/58.);
+}
+
+// The downward camera sees the pads fold out of frame as the legs retract.
+vec3 landingFeet(vec3 background,vec3 ray) {
+    if(ray.y>=0. || systems.w<=0.) return background;
+    float height=gear.z-gear.w*(1.-systems.w);
+    vec2 p=abs(ray.xz)*(-height/ray.y)-gear.xy;
+    if(plate(p,vec2(.48,.35),.13)>0.) return background;
+    vec3 c=plate(p,vec2(.42,.29),.09)>0.?gasket:alloy;
+    if(abs(p.y)<.21 && p.x>-.18) c=gasket*1.5;
+    if(abs(p.y)<.13 && p.x>-.13) c=alloy*(1.7-abs(p.y)*6.);
+    if(length(p)<.155) c=gasket;
+    if(length(p)<.114) c=safety;
+    return c;
 }
 
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
     uv*=viewY.w/(720.*console.x);
-    vec3 ray=normalize(vec3(.68*uv.x,-.68*uv.y,-1.));
-    vec3 q=-cabin.xyz;
-    vec3 v=ray+2.*cross(q,cross(q,ray)+cabin.w*ray);
+    vec3 ray=normalize(vec3(uv.x,-uv.y,-fittings.w/360.));
+    vec3 v=toCabin(ray);
+    // Skip the glass, cabin and exterior for rays stopped by an instrument.
+    vec3 face;
+    if(flightDeck(v,face)) {
+        color=vec4(face,1.);
+        return;
+    }
     // The landing camera is fixed to the ship. The pilot sees its video on
     // a screen 1.45 m away, behind the instrument bank.
     vec2 pixel=vec2(0.);
@@ -349,6 +412,13 @@ void main() {
         if(route.w>0.) c=nearB?markers(eye.xyz,d,t,c,false):markers(atB(eye.xyz),atB(d),t,c,true);
         c=nearB?markers(atB(eye.xyz),atB(d),t,c,true):markers(eye.xyz,d,t,c,false);
     }
+    vec3 localRay=shipDirection(d);
+    if(t<500. && (systems.x+systems.y+dot(signals,vec4(1.)))>0.) {
+        vec3 p=localRay*t;
+        if(console.y<.5) p+=toShip(cabinEye.xyz);
+        c+=exteriorLights(p)*(.3+min(c,vec3(.7)))*(1.-smoothstep(360.,500.,t));
+    }
+    if(console.y>.5) c=landingFeet(c,localRay);
     c*=max(.4,1.-.08*dot(uv,uv));
     if(console.y<.5) c=cockpit(c,v);
     else {
@@ -360,7 +430,6 @@ void main() {
         if(offset.x>540. && offset.x<546. && pixel.y>=24. && pixel.y<475.) c=vec3(.36,.4,.41);
         if(pixel.y>0. && pixel.y<24. && offset.x<160.)
             c+=textureLod(faces,pixel/sheetSize,0.).rgb;
-        c=flightDeck(c,v);
     }
     color=vec4(c,1.);
 }

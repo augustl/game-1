@@ -99,9 +99,20 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[2].halfSize, 0},
         {ridgeWall.centre, 0},
         {ridgeWall.halfSize, 0},
-        {{scale * s.zoom, double(ui.down), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
+        {{scale * cockpitScale * s.zoom, double(ui.down), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
         {s.cabinToView.v, s.cabinToView.w},
-        {s.cabinEye, double(s.hud.fuelFraction.has_value())}};
+        {s.cabinEye, double(s.hud.fuelFraction.has_value())},
+        {cockpitRest.apply(up), buttonStep},
+        {gloveButton, buttonWidth},
+        {firstButton, buttonHeight},
+        {stripCentre, stripScale},
+        {{strip.x, strip.y, strip.w}, strip.h},
+        {{s.cover, s.blade, s.swept}, focalLength},
+        {{double(s.headlights), double(s.floods), s.tint}, s.gearExtension},
+        {s.worldToShip.v, s.worldToShip.w},
+        {sunDirection, double(s.cabinLight)},
+        {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
+        {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke}};
     auto faces = instrumentFaces(s, ui.down);
     check(SDL_SetRenderTarget(r, d.faces));
     check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));

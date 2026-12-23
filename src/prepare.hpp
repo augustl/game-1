@@ -40,6 +40,24 @@ struct LiftCameras {
     bool operator==(const LiftCameras &) const = default;
 };
 
+// Orientation of the instrument bank and the resting gaze in the ship.
+inline const Rotation cockpitRest = turn(right * (-12 * rad));
+
+constexpr double cockpitScale = 1.;
+
+// Button centres and dimensions in the same frame as the instrument housings.
+constexpr Vec gloveButton{.963, -.264, -.931}, firstButton{-.914, -.277, -.925};
+constexpr double buttonWidth = .128, buttonHeight = .052, buttonStep = .060, focalLength = 360. / .68;
+
+// Each design pixel on the dashboard switch strip covers 1.5 mm.
+constexpr Vec stripCentre{-.102, -.14, -.845};
+constexpr double stripScale = .0015;
+constexpr TouchArea strip{354, 421, 412, 66};
+constexpr TouchArea rocker(int i) { return {5. + i * 44, 6, 40, 54}; }
+constexpr TouchArea cooler{228, 11, 32, 44}, warmer{375, 11, 32, 44};
+
+enum class Gear { Down, Raising, Up, Lowering };
+
 struct Scene {
     Instruments hud;
     Vec eye, viewRight, viewUp, viewForward;
@@ -57,6 +75,17 @@ struct Scene {
     double zoom{1};
     Rotation cabinToView{};
     Vec cabinEye{}; // Displacement from the resting cockpit view.
+    double cover{}, blade{}, swept{}; // Normalised travel of the cover, wipers and cleaned area.
+    bool gloveboxOpen{}, headlights{}, floods{}, cabinLight{}, nav{};
+    Wiper wiper{};
+    double tint{}, busAmps{};
+    bool onBattery{};
+    bool hazards{}, beacon{}, strobe{}, amberFlash{}, redFlash{}, whiteFlash{};
+    int setC{};
+    double insideC{}, outsideC{};
+    Gear gear{};
+    double gearExtension{};
+    Rotation worldToShip{};
     double visionLoss{}, crashFade{};
     bool rescued{};
     Warehouse bay{};
@@ -67,4 +96,6 @@ struct Scene {
 };
 
 std::optional<double> stoppingDistance(double sink, double braking);
+// Pointer offset from the centre in design pixels.
+Switch cockpitHit(const Scene &scene, double x, double y);
 Scene prepare(const State &s, bool downView = false);

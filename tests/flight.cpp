@@ -309,6 +309,94 @@ void instruments() {
     CHECK(near(update(impulse, {.panY = 100}).rate.x, 0));
 }
 
+Controls click(Switch button) {
+    Controls c;
+    c.clicks.set(size_t(button));
+    return c;
+}
+
+void cockpit() {
+    auto s = dispatch();
+    // Hit the button as seen after a turn and a shift in the seat.
+    s.lookX = .5;
+    s.lookY = .18;
+    s.rider.lean = {.04, 0, -.02};
+    const double focal = focalLength * cockpitScale;
+    auto view = prepare(s);
+    Vec p = view.cabinToView.apply(gloveButton - view.cabinEye);
+    s = update(s, {.zoomWheel = 12});
+    auto zoomed = prepare(s);
+    CHECK(zoomed.zoom == 3 && prepare(s, true).zoom == 1);
+    Vec q = zoomed.cabinToView.apply(gloveButton - zoomed.cabinEye);
+    CHECK(cockpitHit(zoomed, -q.x * focal * 3 / q.z, q.y * focal * 3 / q.z) ==
+          Switch::Glovebox);
+    CHECK(cockpitHit(view, -p.x * focal / p.z, p.y * focal / p.z) == Switch::Glovebox);
+    CHECK(cockpitHit(prepare({}), 0, 0) == Switch::None);
+    CHECK(cockpitHit(prepare({}), -523 * cockpitScale, 296 * cockpitScale) == Switch::Tint);
+    CHECK(cockpitHit(prepare({}), -523 * cockpitScale, 261 * cockpitScale) == Switch::WipeMode);
+
+    s = update({}, click(Switch::Glovebox));
+    s = burn(s, {}, coverTravel / 2 - 1);
+    CHECK(near(prepare(s).cover, .5));
+    s = burn(update(s, click(Switch::Glovebox)), {}, coverTravel);
+    CHECK(!s.cockpit.gloveboxOpen && prepare(s).cover == 0);
+    s = update(s, {.tintDelta = 1.3});
+    CHECK(prepare(s).tint == 1);
+    CHECK(near(prepare(update(s, {.tintDelta = -.4})).tint, .6));
+
+    s = burn(update({}, click(Switch::Wipe)), {}, wipeStroke - 1);
+    CHECK(prepare(s).blade == 1);
+    s = burn(s, {}, wipeStroke);
+    CHECK(prepare(s).blade == 0 && prepare(s).swept == 1);
+    s = burn(update(s, click(Switch::WipeMode)), {}, 2 * wipeStroke - 1);
+    CHECK(s.cockpit.wiper == Wiper::Interval && s.cockpit.intervalTicks == 480);
+    CHECK(burn(s, {}, 479).cockpit.wipeTicks == 0);
+    CHECK(burn(s, {}, 480).cockpit.wipeTicks > 0);
+    s = update(s, {.wiperSteps = 1});
+    CHECK(s.cockpit.wiper == Wiper::Medium && s.cockpit.wipeTicks == 2 * wipeStroke - 1);
+    s = update(s, {.wiperSteps = 3});
+    CHECK(s.cockpit.wiper == Wiper::Fast && s.cockpit.wipeTicks == 2 * wipeStroke - 3);
+    s = update(s, click(Switch::WipeMode));
+    CHECK(s.cockpit.wiper == Wiper::Off && s.cockpit.wipeTicks > 0);
+    CHECK(!burn(s, {}, 2 * wipeStroke).cockpit.wipeTicks);
+
+    auto lit = update(dispatch(), click(Switch::Head));
+    CHECK(prepare(lit).busAmps == prepare(dispatch()).busAmps + 30);
+    lit = update(lit, click(Switch::Flood));
+    CHECK(prepare(lit).busAmps == 62 && !prepare(lit).onBattery);
+    lit.fuelKg = 0;
+    CHECK(prepare(lit).onBattery && prepare(lit).headlights);
+    auto warm = update({}, click(Switch::Warmer));
+    CHECK(warm.cockpit.setC == 22 && warm.cockpit.insideC > 21);
+    CHECK(prepare(warm).busAmps > prepare({}).busAmps);
+    CHECK(burn(warm, {}, 6000).cockpit.insideC > 21.99);
+    auto shaded = airborne(500);
+    shaded.position = unit(sunDirection) * -length(shaded.position);
+    CHECK(update(shaded, {}).cockpit.outsideC < update(airborne(500), {}).cockpit.outsideC);
+
+    auto gear = click(Switch::Gear);
+    CHECK(update({}, gear).cockpit.retractionTicks == 0);
+    s = update(airborne(500), gear);
+    CHECK(prepare(s).gear == Gear::Raising);
+    s = burn(s, {}, gearTravel - 1);
+    CHECK(prepare(s).gear == Gear::Up && near(prepare(s).gearExtension, 0));
+    auto belly = s;
+    belly.position.y = radius + eyeHeight - 1.099;
+    belly.velocity = up * -1;
+    CHECK(update(belly, {}).phase == Phase::Crashed);
+    s = update(s, gear);
+    CHECK(prepare(s).gear == Gear::Lowering);
+    auto partial = s;
+    partial.position.y = radius + eyeHeight - gearRetraction(s.cockpit) + .001;
+    partial.velocity = {};
+    CHECK(update(partial, {}).phase == Phase::Crashed);
+    s = burn(s, {}, gearTravel - 1);
+    CHECK(prepare(s).gear == Gear::Down && prepare(s).gearExtension == 1);
+    s.position.y = radius + eyeHeight + .001;
+    s.velocity = up * -1;
+    CHECK(update(s, {}).phase == Phase::Parked);
+}
+
 void replay() {
     // Sample the same short flight at three display cadences.
     State result{};
@@ -360,6 +448,7 @@ int main() {
     reversers();
     approaches();
     instruments();
+    cockpit();
     replay();
     stallDisplay();
     std::puts("Flight checks passed");

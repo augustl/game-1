@@ -1,5 +1,6 @@
 #pragma once
 #include "warehouse.hpp"
+#include <bitset>
 #include <cstdint>
 #include <string_view>
 
@@ -58,12 +59,22 @@ struct Phone {
     bool operator==(const Phone &) const = default;
 };
 
+// The first six controls form the vertical switch bank on the left.
+enum class Switch {
+    Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
+    Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer, None
+};
+using Clicks = std::bitset<size_t(Switch::None)>;
+
 struct Controls {
     Vec thrustAxes{}; // right, up, aft
     Vec rotation{};   // pitch up, yaw left, roll left
     double mouseX{}, mouseY{}, wheel{};
     bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{}, toggleReverser{};
     PhoneAction phone{};
+    Clicks clicks{};
+    double tintDelta{};
+    int wiperSteps{};
     double panX{}, panY{}, zoomWheel{};
     bool recenterView{};
 };
@@ -99,6 +110,28 @@ struct EngineOutput {
     bool operator==(const EngineOutput &) const = default;
 };
 
+constexpr Vec sunDirection{.531, .175, -.829};
+
+enum class Wiper { Off, Interval, Medium, Fast };
+struct Cockpit {
+    bool headlights{}, floods{}, gloveboxOpen{};
+    double tint{};
+    Wiper wiper{};
+    int intervalTicks{};
+    bool cabinLight{true}, hazards{}, nav{}, beacon{}, strobe{};
+    int setC{21};
+    double insideC{21}, outsideC{12};
+    bool gearUp{};
+    int retractionTicks{}; // Zero when down and locked.
+    int coverTicks{}, wipeTicks{}, sweptTicks{};
+    bool operator==(const Cockpit &) const = default;
+};
+constexpr int coverTravel = 48, wipeStroke = 90, gearTravel = 240;
+constexpr double gearStroke = 1.1; // metres from full extension to the belly
+inline double gearRetraction(const Cockpit &cab) {
+    return gearStroke * cab.retractionTicks / gearTravel;
+}
+
 struct State {
     uint64_t tick{};
     Job job{Job::Practice};
@@ -110,6 +143,7 @@ struct State {
     uint64_t impactTick{};
     Warehouse bay{};
     Phone phone{};
+    Cockpit cockpit{};
     Vec position{0, body.radius + eyeHeight, 0}, velocity{};
     Rotation attitude{};
     Vec rate{}; // radians per second about body axes, equal principal moments

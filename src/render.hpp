@@ -21,6 +21,9 @@ struct Display {
 };
 struct Overlay {
     bool paused{}, help{}, down{};
+    Switch knob{Switch::None};
+    float detentMotion{};
+    bool stepped{};
     Uint64 lookStart{};
     float lookMotion{};
     Uint8 drag{}; // The mouse button that owns the current drag, or zero.

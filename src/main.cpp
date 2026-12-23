@@ -13,6 +13,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     bool changed = false;
     auto release = [&] {
         ui.drag = 0;
+        ui.knob = Switch::None;
+        ui.detentMotion = 0;
+        ui.stepped = false;
         c.center = true;
         c.mouseX = c.mouseY = 0;
     };
@@ -37,7 +40,18 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
                 if (event.button.button == SDL_BUTTON_LEFT && shown.job != Job::Warehouse) {
-                    ui.drag = SDL_BUTTON_LEFT;
+                    int w, h;
+                    check(SDL_GetWindowSize(d.window, &w, &h));
+                    const double k = panelScale(w, h);
+                    auto hit = cockpitHit(prepare(shown, ui.down), (event.button.x - w * .5) / k,
+                                          (event.button.y - h * .5) / k);
+                    if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode) {
+                        ui.drag = SDL_BUTTON_LEFT;
+                        ui.knob = hit;
+                    } else {
+                        c.clicks.set(size_t(hit));
+                        changed = true;
+                    }
                 } else if (event.button.button == SDL_BUTTON_RIGHT && !ui.down) {
                     ui.drag = SDL_BUTTON_RIGHT;
                     ui.lookStart = event.button.timestamp;
@@ -50,6 +64,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 if (ui.drag == SDL_BUTTON_RIGHT && ui.lookMotion <= 4 &&
                     event.button.timestamp - ui.lookStart <= SDL_MS_TO_NS(240))
                     c.recenterView = true;
+                if (ui.knob == Switch::WipeMode && !ui.stepped) c.clicks.set(size_t(ui.knob));
                 release();
                 changed = true;
             }
@@ -59,6 +74,16 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 ui.lookMotion += std::abs(event.motion.xrel) + std::abs(event.motion.yrel);
                 c.panX += event.motion.xrel;
                 c.panY += event.motion.yrel;
+                changed = true;
+            } else if (ui.knob == Switch::WipeMode) {
+                ui.detentMotion -= event.motion.yrel;
+                int steps = int(ui.detentMotion / 28);
+                ui.detentMotion -= steps * 28;
+                ui.stepped |= steps != 0;
+                c.wiperSteps += steps;
+                changed = true;
+            } else if (ui.knob == Switch::Tint) {
+                c.tintDelta -= event.motion.yrel / 140.;
                 changed = true;
             } else if (ui.drag) {
                 c.mouseX += event.motion.xrel;
@@ -212,6 +237,66 @@ static void checkMouse(Display &d) {
         throw std::runtime_error("Look return failed or changed roll");
 }
 
+static void checkSwitches(Display &d, State s) {
+    int w, h;
+    check(SDL_GetWindowSize(d.window, &w, &h));
+    Overlay ui;
+    const float k = panelScale(w, h) * cockpitScale;
+    auto click = [&](int x, int y, Switch expected) {
+        SDL_Event event{};
+        event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        event.button.button = SDL_BUTTON_LEFT;
+        event.button.x = w * .5f + (x - 640) * k;
+        event.button.y = h * .5f + (y - 360) * k;
+        check(SDL_PushEvent(&event));
+        event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+        check(SDL_PushEvent(&event));
+        Exchange e;
+        if (!poll(d, e, ui, s) || !e.pending.clicks[size_t(expected)] || ui.drag)
+            throw std::runtime_error("Cockpit switch missed");
+        s = update(s, e.pending);
+    };
+    click(1187, 510, Switch::Glovebox);
+    click(117, 527, Switch::Head);
+    click(117, 553, Switch::Flood);
+    click(117, 587, Switch::Wipe);
+    for (int i = 0; i < 48; ++i) s = update(s, {});
+    render(d, prepare(s), {}, "switches.png");
+    auto closeup = update(s, {.tintDelta = .37, .panX = -259, .panY = 78});
+    render(d, prepare(update(closeup, {.zoomWheel = 10})), {}, "dials.png");
+    render(d, prepare(s, true), {.down = true}, "floods.png");
+    click(1187, 510, Switch::Glovebox);
+    click(117, 621, Switch::WipeMode);
+    SDL_Event turn{};
+    turn.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    turn.button.button = SDL_BUTTON_LEFT;
+    turn.button.x = w * .5f - 523 * k;
+    turn.button.y = h * .5f + 296 * k;
+    check(SDL_PushEvent(&turn));
+    SDL_Event move{};
+    move.type = SDL_EVENT_MOUSE_MOTION;
+    move.motion.yrel = -140;
+    check(SDL_PushEvent(&move));
+    turn.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    check(SDL_PushEvent(&turn));
+    Exchange tint;
+    if (!poll(d, tint, ui, s) || tint.pending.tintDelta != 1 || ui.drag)
+        throw std::runtime_error("Tint drag missed");
+    s = update(s, tint.pending);
+    click(117, 690, Switch::Gear);
+    click(406, 448, Switch::Cabin);
+    click(448, 448, Switch::Hazards);
+    click(489, 448, Switch::Nav);
+    click(530, 448, Switch::Beacon);
+    click(572, 448, Switch::Strobe);
+    click(612, 448, Switch::Cooler);
+    click(750, 448, Switch::Warmer);
+    for (int i = 0; i < 120; ++i) s = update(s, {});
+    render(d, prepare(s), {}, "tinted.png");
+    if (s.cockpit.gloveboxOpen || s.cockpit.tint != 1 || s.cockpit.gearUp || s.stickX || s.stickY)
+        throw std::runtime_error("Cockpit switches changed flight controls or failed");
+}
+
 static void smoke(Display &d) {
     State s = dispatch();
     render(d, prepare(s), {}, "pad.png");
@@ -246,6 +331,7 @@ static void smoke(Display &d) {
     if (!prepare(s).showNavigation) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
     checkMouse(d);
+    checkSwitches(d, s);
     constexpr float scrollSteps[][2] = {{3, 1}, {-3, -1}, {.25f, .25f}};
     for (auto [amount, expected] : scrollSteps) {
         Exchange wheel;
@@ -263,6 +349,11 @@ static void smoke(Display &d) {
     for (int i = 0; i < 400; i++)
         s = update(s, {.thrustAxes = up});
     render(d, prepare(s, true), {.down = true}, "gear.png");
+    render(d, prepare(update(s, {.panY = 345})), {}, "footwell.png");
+    render(d, prepare(update(s, {.panX = 1046})), {}, "bulkhead.png");
+    render(d, prepare(update(s, {.panX = 520})), {}, "starboard.png");
+    render(d, prepare(update(s, {.panY = -470})), {}, "roof.png");
+    render(d, prepare(update(s, {.panY = 498})), {}, "seat.png");
 
     Exchange input;
     Overlay ui;

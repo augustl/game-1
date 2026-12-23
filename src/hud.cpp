@@ -422,25 +422,165 @@ void fuelGauge(Canvas &p, double fraction) {
     }
 }
 
+void dial(Canvas &p, int y, double level) {
+    p.plate(3, y - 20, 84, 40, 4, metal);
+    p.circle(66, y, 15, edge, 7);
+    p.circle(66, y, 9, rubber, 12);
+    double angle = (level - .5) * 270 * rad;
+    p.line(66, y, 66 + 14 * std::sin(angle), y - 14 * std::cos(angle), amber, 3);
+}
+
+void tintReadout(Canvas &p, int value) {
+    // Seven segments per digit, clockwise from the top with the middle last.
+    constexpr int pattern[] = {63, 6, 91, 79, 102, 109, 125, 7, 127, 111};
+    p.plate(5, 355, 34, 24, 2, rubber);
+    p.box(7, 357, 30, 20, {.09, .038, .01, 1});
+    for (int i = 0; i < 3; ++i) {
+        int x = 29 - i * 10;
+        int mask = value || i == 0 ? pattern[value % 10] : 0;
+        value /= 10;
+        auto segment = [&](int bit, int u, int v, int w, int h) {
+            p.box(x + u, 359 + v, w, h, mask & (1 << bit) ? amber : Color{.19, .078, .021, 1});
+        };
+        segment(0, 1, 0, 6, 2);
+        segment(1, 6, 2, 2, 5);
+        segment(2, 6, 9, 2, 5);
+        segment(3, 1, 14, 6, 2);
+        segment(4, 0, 9, 2, 5);
+        segment(5, 0, 2, 2, 5);
+        segment(6, 1, 7, 6, 2);
+    }
+    p.text(40, 363, "%", 8, paper);
+}
+
+void cabinFittings(Canvas &p, const Scene &s) {
+    // Physical switches on the left edge of the instrument bank.
+    auto button = [&](int index, std::string_view label, Color lamp) {
+        int y = 150 + 48 * index;
+        p.plate(3, y, 84, 40, 4, edge);
+        p.plate(5, y + 2, 80, 37, 3, metal);
+        p.text(45, y + 8, label, 11, paper, .5);
+        p.box(25, y + 27, 40, 5, lamp);
+    };
+    button(0, "HEAD", s.headlights ? mint : rubber);
+    button(1, "FLOOD", s.floods ? mint : rubber);
+    button(2, "WIPE 1X", s.blade > 0 ? mint : rubber);
+    constexpr std::string_view modes[] = {"OFF", "AUTO", "MED", "FAST"};
+    dial(p, 314, int(s.wiper) / 3.);
+    for (int i = 0; i < 4; ++i) {
+        double a = (i - 1.5) * 90 * rad;
+        p.box(65 + std::sin(a) * 17, 313 - std::cos(a) * 17, 3, 3, paper);
+    }
+    p.box(6, 302, 40, 24, rubber);
+    p.text(26, 309, modes[int(s.wiper)], 10, mint, .5);
+    dial(p, 362, s.tint);
+    p.text(8, 345, "TINT", 8, paper);
+    tintReadout(p, int(std::round(100 * s.tint)));
+    button(5, "GEAR", s.gear == Gear::Down ? mint : s.gear == Gear::Up ? rubber : amber);
+    p.plate(780, 356, 157, 58, 6, rubber);
+    p.box(786, 362, 145, 46, lcd);
+    p.text(793, 368, s.onBattery ? "BATT" : "CELL", 10, s.onBattery ? amber : dim);
+    p.text(793, 387, "28 V", 10, paper);
+    p.text(925, 375, fmt("%.1f A", s.busAmps), 13, mint, 1);
+    p.plate(632, 356, 132, 58, 6, edge);
+    p.plate(636, 360, 124, 50, 4, metal);
+    p.text(698, 374, s.gloveboxOpen ? "CLOSE" : "OPEN", 18, paper, .5);
+    p.box(673, 398, 50, 4, s.gloveboxOpen ? mint : amber);
+
+    // Backlit rocker switches and a single-zone thermostat.
+    p.ox = strip.x;
+    p.oy = strip.y;
+    p.plate(0, 0, strip.w, strip.h, 7, rubber);
+    p.plate(2, 2, strip.w - 4, strip.h - 4, 5, metal);
+    auto light = [&](int i, std::string_view label, bool on, Color indicator) {
+        auto r = rocker(i);
+        p.plate(r.x, r.y, r.w, r.h, 3, black);
+        p.box(r.x + 2, r.y + (on ? 5 : 2), 36, 43, metal);
+        p.box(r.x + 2, r.y + (on ? 48 : 2), 36, 3, edge);
+        p.text(r.x + 20, 17, label, 9, paper, .5);
+        p.box(r.x + 8, 34, 24, 6, on ? indicator : rubber);
+    };
+    light(0, "CAB", s.cabinLight, mint);
+    light(1, "HAZ", s.hazards, s.amberFlash ? amber : orange);
+    light(2, "NAV", s.nav, mint);
+    light(3, "BCN", s.beacon, s.redFlash ? paper : alarm);
+    light(4, "STRB", s.strobe, s.whiteFlash ? paper : dim);
+    for (auto key : {cooler, warmer}) {
+        p.plate(key.x, key.y, key.w, key.h, 4, rubber);
+        bool heat = key.x == warmer.x;
+        p.text(key.x + 16, 25, heat ? "+" : "-", 16, heat ? amber : mint, .5);
+    }
+    p.box(264, 6, 107, 54, lcd);
+    p.text(270, 12, "SET", 10, dim);
+    p.text(270, 30, fmt("%.0f", s.setC), 18, mint);
+    p.text(305, 14, "IN", 9, dim);
+    p.text(365, 13, fmt("%.1f", s.insideC), 10, paper, 1);
+    p.text(305, 36, "OUT", 9, dim);
+    p.text(365, 36, fmt("%.0f", s.outsideC), 10, paper, 1);
+    p.ox = p.oy = 0;
+
+    // Freight slip on the floor.
+    p.box(14, 40, 64, 90, paper);
+    p.box(18, 45, 56, 12, metal);
+    p.text(46, 48, "FREIGHT", 6, paper, .5);
+    for (int i = 0; i < 6; ++i) {
+        p.box(19, 62 + 6 * i, 33 - i % 3 * 4, 2, edge);
+        p.box(61, 62 + 6 * i, 11, 2, metal);
+    }
+    for (int i = 0; i < 17; ++i) p.box(19 + i * 3, 109, 1 + i % 2, 12, rubber);
+
+    // Service books and first aid pouch behind the sliding shutter.
+    p.box(1124, 402, 150, 136, black);
+    for (int i = 0; i < 3; ++i) {
+        int x = 1131 + 19 * i, y = 414 + 9 * i;
+        p.box(x, y, 17, 530 - y, i == 1 ? amber : edge);
+        p.box(x + 3, y + 6, 11, 20, paper);
+        p.box(x + 3, y + 9, 11, 3, rubber);
+        p.box(x, 508, 17, 6, rubber);
+    }
+    p.plate(1191, 442, 76, 88, 8, {.57, .11, .05, 1});
+    p.box(1195, 451, 68, 4, rubber);
+    p.box(1212, 481, 34, 10, paper);
+    p.box(1224, 469, 10, 34, paper);
+    p.box(1124, 515, 150, 23, metal);
+
+    // Draw only the portion of the shutter still above the sill.
+    double height = 136 * (1 - s.cover);
+    p.box(1124, 402, 150, height, metal);
+    for (int i = 0; i < 10; ++i) {
+        double y = 402 + height - i * 14;
+        if (y < 409) break;
+        p.box(1124, y - 7, 150, 2, edge);
+        p.box(1124, y - 5, 150, 4, rubber);
+    }
+    if (height > 30) {
+        p.plate(1152, 404 + height - 30, 94, 18, 3, rubber);
+        p.box(1158, 406 + height - 30, 82, 5, edge);
+    }
+}
+
 void flightDeck(Canvas &p, const Scene &s, bool gear) {
+    cabinFittings(p, s);
     auto &a = s.hud;
     if (gear) p.text(640, 7, "CAM 02   /   LANDING GEAR", 10, mint, .5);
 
     // The backplate occupies a separate strip above the individual faces.
-    p.plate(90, 32, 1100, 321, 18, rubber);
-    p.plate(94, 36, 1092, 313, 14, metal);
+    p.plate(90, 32, 1100, 255, 18, rubber);
+    p.plate(94, 36, 1092, 247, 14, metal);
     for (double x : {132., 1148.}) {
         p.plate(x - 24, 85, 48, 139, 5, rubber);
         for (int n = 0; n < 10; n++)
             p.box(x - 19, 93 + 13 * n, 38, 5, metal);
-        for (double y : {65., 247., 329.}) screw(p, x, y);
+        for (double y : {65., 247.}) screw(p, x, y);
     }
-    for (int n = 0; n < 18; n++) {
-        double x = 196 + 49 * n;
-        p.plate(x, 266, 35, 43, 4, rubber);
-        p.box(x + 5, 274, 25, 7, n % 4 == 0 ? amber : n % 3 == 0 ? mint : edge);
-        p.box(x + 5, 294, 25, 6, metal);
-    }
+    // Enamel sign on the aft pressure door.
+    p.box(380, 356, 240, 66, rubber);
+    p.box(383, 359, 234, 60, amber);
+    p.text(500, 364, "CARGO", 26, rubber, .5);
+    p.box(383, 395, 234, 24, rubber);
+    p.text(500, 401, "KEEP CLOSED", 12, paper, .5);
+    for (double x : {394., 606.}) screw(p, x, 376);
+
     liftPlacard(p, s);
     engineMonitor(p, s);
     motionMonitor(p, a);
@@ -459,14 +599,18 @@ void flightDeck(Canvas &p, const Scene &s, bool gear) {
         p.text(904, y, fmt("%+.1f", std::abs(item.second) < .05 ? 0 : item.second), 11, paper, 1);
     }
     bool lost = s.phase == Phase::Crashed;
-    p.box(792, 650, 119, 26, lost ? alarm : metal);
+    bool unlocked = s.gear != Gear::Down;
+    p.box(792, 650, 119, 26, lost ? alarm : unlocked ? amber : metal);
     p.text(851, 658,
            lost                         ? "IMPACT"
+           : s.gear == Gear::Raising    ? "GEAR IN"
+           : s.gear == Gear::Lowering   ? "GEAR OUT"
+           : s.gear == Gear::Up         ? "GEAR UP"
            : s.phase == Phase::Parked   ? "GEAR LOAD"
            : a.warning != Warning::None ? "SINK RATE"
-                                        : "GEAR FREE",
+                                        : "GEAR DOWN",
            10,
-           lost                         ? black
+           lost || unlocked             ? black
            : a.warning != Warning::None ? amber
                                         : mint,
            .5);
