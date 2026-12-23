@@ -11,6 +11,7 @@
             std::exit(1);                                                                              \
         }                                                                                              \
     } while (false)
+constexpr double radius = practice.radius;
 bool near(double a, double b, double eps = 1e-6) {
     return std::abs(a - b) < eps;
 }
@@ -27,13 +28,13 @@ State burn(State s, Vec thrust, int ticks) {
 }
 
 void physics() {
-    CHECK(near(length(gravity(up * radius)), g));
-    CHECK(near(gravity(right * (2 * radius)).x, -g / 4));
-    CHECK(near(altitude(right * (radius + eyeHeight + 30)), 30));
+    CHECK(near(length(gravity(up * radius, practice)), g));
+    CHECK(near(gravity(right * (2 * radius), practice).x, -g / 4));
+    CHECK(near(altitude(right * (radius + eyeHeight + 30), practice), 30));
     State s;
     CHECK(update(s, {}).phase == Phase::Parked);
     auto hop = burn(s, up, 120);
-    CHECK(s.tick == 0 && near(altitude(hop.position), 1.22625, .001));
+    CHECK(s.tick == 0 && near(altitude(hop.position, practice), 1.22625, .001));
     CHECK(near(hop.velocity.y, 2.4525, .001) && near(hop.load, 1.25));
     auto coast = burn(hop, {}, 30);
     CHECK(near(coast.velocity.y, 0, .002) && coast.load == 0);
@@ -87,7 +88,7 @@ void thrusters() {
     s.attitude = turn(up * (90 * rad));
     CHECK(near(update(s, {forward}).velocity.x, -5.5 * g * dt));
     s.velocity.y = -10;
-    CHECK(near(*prepare(s).hud.stop, 50 / (1.25 * g - length(gravity(s.position)))));
+    CHECK(near(*prepare(s).hud.stop, 50 / (1.25 * g - length(gravity(s.position, practice)))));
 
     // Stop commanding torque, coast, then counter the original burn.
     for (Vec axis : {up, forward, right}) {
@@ -142,7 +143,8 @@ void approaches() {
     s = burn(s, up + forward, 420);
     s = turnAround(s);
     s = burn(s, up + forward, 420);
-    std::printf("final z %.3f speed %.3f alt %.3f\n", s.position.z, s.velocity.z, altitude(s.position));
+    std::printf("final z %.3f speed %.3f alt %.3f\n", s.position.z, s.velocity.z,
+                altitude(s.position, practice));
     CHECK(prepare(s).hud.onPad);
     CHECK(prepare(s).hud.speed < 2);
     s = update(s, {.wheel = 4});

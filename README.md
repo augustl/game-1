@@ -1,17 +1,16 @@
 # Space trucking
 
-**Run `./run` to fly the first prototype.** Take off from Pad 01 on an airless planet, fly a few kilometres and try to land again. You control all six axes. There is no flight assistance.
+**Run `./run` to take Dispatch 17 from Central to North Ridge.** The two bases are 2 km apart on an airless moon. Land on Pad 02 to keep your pilot clearance. A crash before delivery puts you on the ground crew in Bay 04.
 
 ## First flight
 
-1. Leave thrust at 100%. Tap **Space** briefly for a small hop. The ship should settle back on the pad. Press **R** to reset after a crash.
-2. Hold **Space** for about two seconds and release it. The ship rises about 6 metres before it falls back. Watch **ALT** on the left and vertical speed (**V/S**) on the right.
-3. Press **Space** again as the altitude approaches **STOP DIST**. Start a little early to allow for reaction time. Release thrust as the descent slows. Aim for less than 3 m/s down, 2 m/s sideways and 12 degrees of tilt at touchdown.
-4. Press **V** for the downward view. On the bottom scope, the amber circle shows the pad and the green line shows drift. The top of the scope is ahead of the ship. Hold **Shift** while using **W A S D** for small corrections. Release **W** before releasing **Shift** to avoid firing the main engine.
+The work phone starts in the magnetic dock with the destination and range in view. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
-**W fires the 5.5g main engine.** Reverse thrust gives only 0.1g. For a fast stop, turn the ship around and use **W** again. The white mark on the thrust gauge indicates the 80% setting that roughly balances gravity with **Space** held and the ship level.
+Central Freight’s MF-10 starts on Pad 01 facing North Ridge with the throttle at 100%. The plate above the throttle lists level lift settings for a 10 tonne ship. The HOVER gauge accounts for local gravity and ship mass. **Space** fires the lift engines. **W** fires the 5.5g main engine. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The ship keeps moving and rotating when you release the controls. The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
-Press **H** for the controls. **P** pauses or resumes. Click to steer with the mouse. **Esc** releases it. The [flight guide](docs/flight.md#controls) covers both mouse modes.
+Press **H** for the controls of the vehicle you are in. **V** changes the view. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
+
+To start in the warehouse, run `./run --forklift`. For the original single-pad flight test at Earth gravity, run `./run --practice`.
 
 ## Build and test
 
@@ -23,7 +22,7 @@ brew install cmake sdl3 glslang spirv-cross
 ./run
 ```
 
-Use `./test -V` to see the flight replay and display stall results. Headless tests need only a C++20 compiler, threads and CMake 3.21 or later. Use `./run --smoke` to capture five views under `build/` and measure the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
+Use `./test -V` to see the flight replay, display stall and freight test results. Headless tests need only a C++20 compiler, threads and CMake 3.21 or later. Use `./run --smoke` to exercise phone input, capture game views under `build/` and measure the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
 
 The game uses SDL 3.4 or later. The macOS build uses Metal. Linux and Windows builds target Vulkan and require a Vulkan driver, SDL3 development files, CMake and glslang on the search path. Only macOS has been tested. For a native CMake build, run the following commands from the project root.
 
@@ -33,16 +32,17 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Run the `playground` executable in the build directory or its `Release` subdirectory. Keep the build directory in place. The executable reads its compiled planet shader from there.
+Run the `playground` executable in the build directory or its `Release` subdirectory. Keep the build directory in place. The executable reads both compiled shaders from there.
 
 ## Where this is going
 
-The full game will follow a small freight ship through one fictional solar system. Load the cargo, plan when to brake, dock the ship and find the person who can sign for delivery. For now the pilot stays in the seat and the planet is stationary.
+The full game will follow a small freight ship through one fictional solar system. Load the cargo, plan when to brake, dock the ship and find the person who can sign for delivery. This prototype covers the first flight and one loading task. You stay in the vehicle for each job. Progress lasts for one session.
 
 ## Design notes
 
 - [Playable milestones](docs/roadmap.md) set a flight or job to complete at each stage.
 - [Flight and world design](docs/flight.md) covers controls, gravity and journey times.
+- [Fuel cell design](docs/fuel-cells.md) describes the planned fuel supply, manual cartridge changes and braking reserves.
 - [Ship systems](docs/ship-systems.md) describes an optional cold and dark start.
 - [Freight operations](docs/freight.md) follows a pallet from the warehouse to a signed receipt.
 - [Engine architecture](docs/architecture.md) explains how to run physics independently of rendering and test cockpit decisions without a GPU.

@@ -2,7 +2,20 @@
 
 The pilot controls thrust and rotation independently. In empty space, you can turn the ship around and keep travelling in the same direction. To slow down, apply thrust against your direction of travel.
 
-The fictional drive can run for the whole trip. It has a finite thrust output. The pilot has to allow time to brake, and excessive loads can damage the ship. There is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
+The pilot has to allow time to brake, and a hard landing can destroy the ship. There is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
+
+## The company freighter
+
+**Central Freight assigns the pilot an MF-10 multi-planet freighter.** The same ship flies Dispatch 17 on the moon and the practice flight at Earth gravity. It starts at 10 tonnes with the throttle set to 100%. The work order on the phone identifies the model and owner.
+
+The pilot sets thrust manually. The engines deliver the same force on both worlds. A placard above the throttle gives the approximate lift settings for a level ship at its reference mass. The **HOVER** reading and white mark use the current mass and local gravity. Divide weight by maximum lift force to get the required fraction of full lift.
+
+| World | Surface gravity | Printed setting at 10 tonnes | Level lift near the pad |
+| --- | ---: | ---: | ---: |
+| Moon | 0.16g | 13% | 12.8% |
+| Practice planet | 1g | 80% | 80.0% |
+
+For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. The plate stays the same. Above 100% required lift, the ship cannot hover upright on its lift engines. The prototype keeps the starting mass fixed during play. The [fuel cell design](fuel-cells.md) explains how that will change.
 
 ## Engine ratings
 
@@ -15,17 +28,35 @@ The fictional drive can run for the whole trip. It has a finite thrust output. T
 | S, A, D or Left Ctrl | Manoeuvring jet | 9.81 kN per axis | 0.1g |
 | Shift and W, A, S or D | Fine control | 1.962 kN per axis | 0.02g |
 
-The wheel scales each engine from zero to its rated force. Independent engines can fire together. The small jets model a control function only. The prototype does not simulate gas tanks or propellant consumption.
+The wheel scales each engine from zero to its rated force. Independent engines can fire together. The small jets model a control function only. The prototype does not consume fuel yet.
 
 For a level turn from rest, hold Q for five seconds and then E for five seconds. The first burn builds yaw rate and the second cancels it. At 7.2 degrees per second squared, that turns the ship 180 degrees. Keep enough lift during the turn to stay clear of the ground.
 
+## What the pilot feels
+
+**The same thrust on the same mass gives the same felt g in free flight on either world.** The seat pushes the pilot along with the ship. Gravity accelerates the pilot and ship together. With the engines off in free fall, the pilot feels weightless even as the ship picks up speed.
+
+Near the surface, full vertical lift gives the pilot 1.25g. Subtract local gravity to find the upward acceleration relative to the ground. That leaves 0.25g on the practice planet and 1.09g on the moon. All g readings use 9.81 m/s² as the reference.
+
+## Pilot blackout
+
+**Ease off if your peripheral vision starts to darken.** Sustained thrust builds strain. Lower thrust lets the pilot recover. The seat supports the pilot better under forward acceleration than under the same load along the head-to-foot axis. The model uses acceleration in the ship frame. Speed and gravitational acceleration in free fall do not cause blackout.
+
+In the current tuning, a rested pilot at 5.5g forward starts to lose peripheral vision after 6.4 seconds and passes out after 16 seconds. A second burn before full recovery can cause an earlier blackout. These timings are gameplay estimates. The model does not predict individual medical limits or injuries.
+
+During the six seconds of unconsciousness, the pilot releases the flight controls. The ship coasts and keeps rotating under the usual flight rules. The selected throttle stays where the pilot left it. Sight returns over the last two seconds. Held keys take effect again when the pilot wakes. The ground can arrive first.
+
 ## The first landing
 
-Start on a marked pad on a stationary, airless planet. Full lift gives about 0.25g of upward acceleration after gravity. With the ship upright near the pad, hold Space at 80% thrust to roughly balance gravity. The white mark on the gauge shows that setting.
+**Land inside the 24 m radius of Pad 02 at North Ridge.** The phone starts in the magnetic dock and shows the surface distance and bearing relative to the nose. Its scope shows the pad in amber and horizontal drift in green. The top of the scope is ahead of the ship. Press V to look down. A safe landing away from the pad leaves the job open.
+
+Hold Shift and scroll to set 13% for a slight upward acceleration with Space held on the moon. The same throttle setting also scales the main engine.
+
+At 100%, a one-second lift followed by five seconds on W brings the ship to about 971 km/h. The pad is less than five seconds ahead. A 180 degree turn from rest takes ten seconds with the standard yaw manoeuvre. If the pilot coasts, the ship passes over the pad and crashes beyond it. The simulation applies the usual landing limits throughout this flight.
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
-Measure clearance at the landing gear. At contact, check descent speed, sideways speed and tilt. The test limits are 3 m/s down, 2 m/s sideways and 12 degrees of tilt. Hitting a beacon destroys the ship. The gear uses a simple contact envelope. The prototype does not simulate individual struts or structural damage from sustained thrust. Measure the g-load the pilot feels from thrust and contact forces. The meter should read zero in free fall.
+Measure clearance at the landing gear. At contact, check descent speed, sideways speed and tilt. The test limits are 3 m/s down, 2 m/s sideways and 12 degrees of tilt. Hitting a beacon or building destroys the ship. The gear uses a simple contact envelope. The prototype does not simulate individual struts or structural damage from sustained thrust. Measure the g-load the pilot feels from thrust and contact forces. The meter should read zero in free fall.
 
 ## Controls
 
@@ -36,7 +67,8 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | W / S | Thrust forward / backward |
 | A / D | Strafe left / right |
 | Space / Left Ctrl | Thrust up / down |
-| Click / Esc | Capture / release the mouse |
+| T | Undock or dock the work phone |
+| Click / Esc | Capture / release the mouse in flight |
 | Mouse vertical / horizontal | Pitch / roll |
 | Arrow keys | Pitch / roll without the mouse |
 | M / C | Switch mouse mode / centre the virtual stick |
@@ -46,7 +78,8 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Hold right mouse button | Look around the cockpit |
 | V | Toggle the downward gear camera |
 | P / H | Pause / show controls |
-| R | Reset the flight test |
+| R | Reset the current flight or advance past the crash report |
+| F5 | Start a new lunar dispatch |
 
 **Release W before releasing Shift.** While you hold Shift, the gauge reads FINE JETS and W uses a small forward jet. Releasing Shift with W held fires the main engine. Lift stays available at the selected throttle in both modes.
 
@@ -56,13 +89,15 @@ Press M for impulse mode. Each mouse movement applies a short angular impulse. M
 
 ## Cockpit guidance
 
-The cockpit shows altitude, vertical and horizontal speed relative to the surface, thrust setting, felt g and angular rates. The pitch ladder marks the local horizon. A green circle with wings marks the direction of travel when it is in view.
+The cockpit shows altitude, vertical and horizontal speed relative to the surface, thrust setting, felt g and angular rates. The central instrument shows heading, pitch, tilt and the local horizon. The white square on the left shows virtual stick deflection. Hold the right mouse button and look around to see how the instruments sit in the cockpit.
 
-STOP DIST estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It assumes constant braking acceleration and an immediate burn. A red warning means the available distance or thrust is insufficient. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
+STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It assumes constant braking acceleration and an immediate burn. A red reading means there is too little room to brake. Red dashes mean the selected lift cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
 
-## The test planet
+## The moon and practice planet
 
-Use a sphere with a radius of 600 km and surface gravity of 9.81 m/s². That gives the pilot familiar weight and a short climb to orbital speed. The implied density is much higher than Earth's. This is a deliberate compromise.
+Dispatch 17 starts on a stationary moon with a radius of 150 km and surface gravity of 0.16g. The two pads are 2 km apart along the surface. Each has its own local vertical. The planet in the sky is scenery.
+
+The practice planet has a radius of 600 km and surface gravity of 9.81 m/s². Its high density gives the pilot familiar weight and a short climb to orbital speed. Both worlds are airless.
 
 Use metres, kilograms, seconds and double precision. Let R be the planet radius, g the surface gravity and **r** the displacement from the planet centre.
 
@@ -81,6 +116,6 @@ Aim for roughly 10–30 minutes of play on many transfers. Most jobs link the ho
 
 At 1g, a ship that accelerates for 15 minutes and brakes for 15 minutes covers about 7,940 km between stationary endpoints in empty space. Actual routes depend on the motion of both endpoints, gravity and time spent on approach. Fly representative routes before choosing the final distances or adding time acceleration during cruise.
 
-Start with prescribed orbits. Calculate the position and velocity of each body from simulation time. This keeps routes predictable and lets us place planets without mutual perturbations. Try a moon with a radius of 150 km and surface gravity of 0.16g.
+Start with prescribed orbits. Calculate the position and velocity of each body from simulation time. This keeps routes predictable and lets us place planets without mutual perturbations.
 
 For the ship, first try one dominant gravity source per region. Preserve position and velocity when changing reference frames. Account for the motion of a rotating pad. Test for sudden changes in acceleration and check that station orbits remain stable. Compare with gravity from several bodies if the transitions disrupt flight. Full N-body simulation and relativity are outside the first design.

@@ -13,6 +13,7 @@ static void aim(State &s, Controls c) {
     if (s.phase != Phase::Flying) return;
 
     // The mouse and keys change angular velocity. Neutral input keeps it.
+    const double angularAccel = s.ship.type.angularAccel;
     const double sensitivity = c.fine ? .2 : 1;
     Vec delta = c.rotation * (angularAccel * dt * sensitivity);
     if (!c.look && !c.center) {
@@ -29,8 +30,29 @@ static void aim(State &s, Controls c) {
     s.rate = s.rate + delta;
 }
 
-// Sweep a small cylindrical landing envelope past the four perimeter masts.
-static bool hitsBeacon(Vec start, Vec end) {
+// Sweep the ship past each base in its local frame.
+static bool hitsBase(Vec start, Vec end, Body body) {
+    const double radius = body.radius;
+    if (body == moon && start.y > 0 && std::min(start.y, end.y) < radius + eyeHeight + 25) {
+        // Intersect the segment swept by the landing envelope with each building.
+        for (auto building : buildings) {
+            Vec local = start - up * (radius + eyeHeight) - building.centre;
+            Vec delta = end - start;
+            double lo = 0, hi = 1;
+            auto overlaps = [&](double x, double dx, double half) {
+                half += 1.5;
+                if (std::abs(dx) < 1e-10) return std::abs(x) < half;
+                double a = (-half - x) / dx, b = (half - x) / dx;
+                lo = std::max(lo, std::min(a, b));
+                hi = std::min(hi, std::max(a, b));
+                return lo <= hi;
+            };
+            Vec h = building.halfSize;
+            if (overlaps(local.x, delta.x, h.x) && overlaps(local.y, delta.y, h.y) &&
+                overlaps(local.z, delta.z, h.z))
+                return true;
+        }
+    }
     if (std::min(start.y, end.y) > radius + eyeHeight + beacon.z || start.y < 0) return false;
     Vec delta = end - start;
     double horizontal = delta.x * delta.x + delta.z * delta.z;
@@ -46,12 +68,73 @@ static bool hitsBeacon(Vec start, Vec end) {
     return false;
 }
 
+static Phone usePhone(Phone p, PhoneAction action) {
+    if (action == PhoneAction::Toggle) {
+        p.held = !p.held;
+        p.seen = true;
+    } else if (p.held) {
+        if (action == PhoneAction::Job) p.waybill = false;
+        if (action == PhoneAction::Waybill) p.waybill = true;
+    }
+    return p;
+}
+
+// Gameplay tuning for a seated pilot. The seat back supports more sustained load
+// than the head-to-foot axis. Gravity acts on the pilot and ship together.
+static Pilot feelLoad(Pilot pilot, Vec seatG) {
+    if (pilot.unconsciousTicks > 0) {
+        --pilot.unconsciousTicks;
+        if (pilot.unconsciousTicks == 0) pilot.strain = .35;
+        return pilot;
+    }
+    const double effort = std::hypot(seatG.x / 3., seatG.y / 3., seatG.z / 4.);
+    // A full main burn at reference mass takes 16 seconds to exhaust a rested pilot.
+    const double rate = std::max(-.1, (effort - 1) / 6.);
+    pilot.strain = std::clamp(pilot.strain + dt * rate, 0., 1.);
+    if (pilot.strain >= 1 - 1e-10) pilot.unconsciousTicks = int(6 / dt);
+    return pilot;
+}
+
 State update(State s, Controls c) {
     ++s.tick;
+    if (c.restart) {
+        auto fresh = dispatch();
+        fresh.tick = s.tick;
+        fresh.phone.seen = s.phone.seen;
+        return fresh;
+    }
+    // Momentary controls spring back to neutral. Never cancel momentum or rotation.
+    if (s.pilot.unconsciousTicks > 0) c = {.center = true, .reset = c.reset};
+    s.phone = usePhone(s.phone, c.phone);
+    // Reading a job frees the pointer. Engines and inertia still work.
+    if (s.phone.held) {
+        c.center = true;
+        c.mouseX = c.mouseY = c.wheel = 0;
+        c.look = c.swapMode = false;
+    }
+    if (s.job == Job::Warehouse) {
+        if (c.reset) {
+            s.bay = {};
+            s.phone.held = false;
+        } else
+            s.bay =
+                drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y, c.thrustAxes.y > 0, dt);
+        return s;
+    }
+    if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
+        if (c.reset || s.tick - s.impactTick >= 360) {
+            s.job = Job::Warehouse;
+            s.pilot = {};
+            s.phone = {.seen = s.phone.seen};
+            s.phase = Phase::Parked;
+        }
+        return s;
+    }
     if (c.reset) {
-        State initial;
+        State initial = s.job == Job::Practice ? State{} : dispatch();
         initial.tick = s.tick;
         initial.mode = s.mode;
+        initial.phone.seen = s.phone.seen;
         return initial;
     }
     if (s.phase == Phase::Crashed) return s;
@@ -60,44 +143,63 @@ State update(State s, Controls c) {
     aim(s, c);
     // Fine control uses matched horizontal jets so the pilot can undo a small tap.
     const Vec axes = c.thrustAxes;
-    const double horizontal = c.fine ? .2 * trimThrust : trimThrust;
-    const Vec force{axes.x * horizontal, axes.y * (axes.y > 0 ? liftThrust : trimThrust),
-                    axes.z * (axes.z < 0 && !c.fine ? mainThrust : horizontal)};
-    const Vec engine = s.attitude.apply(force) * (s.throttle / mass);
-    const Vec a = engine + gravity(s.position);
-    if (s.phase == Phase::Parked && dot(a, s.position) <= 0) return s;
+    const auto &type = s.ship.type;
+    const double horizontal = c.fine ? .2 * type.jetN : type.jetN;
+    const Vec force{axes.x * horizontal, axes.y * (axes.y > 0 ? type.liftN : type.jetN),
+                    axes.z * (axes.z < 0 && !c.fine ? type.mainN : horizontal)};
+    const Vec seatAccel = force * (s.throttle / s.ship.massKg);
+    const Vec engine = s.attitude.apply(seatAccel);
+    const Vec a = engine + gravity(s.position, s.body);
+    if (s.phase == Phase::Parked && dot(a, s.position) <= 0) {
+        s.pilot = feelLoad(s.pilot, up * s.load);
+        return s;
+    }
     s.phase = Phase::Flying;
-    s.load = length(engine) / g;
+    s.load = length(seatAccel) / g;
+    s.pilot = feelLoad(s.pilot, seatAccel * (1 / g));
 
     // Velocity Verlet for inverse-square gravity, constant thrust over one tick.
     const Vec next = s.position + s.velocity * dt + a * (.5 * dt * dt);
-    const bool mast = hitsBeacon(s.position, next);
-    if (!mast && altitude(next) > 0) {
-        s.velocity = s.velocity + (a + engine + gravity(next)) * (.5 * dt);
+    const double radius = s.body.radius;
+    bool obstacle = hitsBase(s.position, next, s.body);
+    if (s.job != Job::Practice) {
+        Rotation local = turn(right * (routeLength / radius));
+        obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body);
+    }
+    if (!obstacle && altitude(next, s.body) > 0) {
+        s.velocity = s.velocity + (a + engine + gravity(next, s.body)) * (.5 * dt);
         s.position = next;
         return s;
     }
 
     // Locate first gear contact within the tick so a late burn cannot hide a crash.
     double lo = 0, hi = dt;
-    for (int i = 0; !mast && i < 18; ++i) {
+    for (int i = 0; !obstacle && i < 18; ++i) {
         double t = (lo + hi) * .5;
-        if (altitude(s.position + s.velocity * t + a * (.5 * t * t)) > 0)
+        if (altitude(s.position + s.velocity * t + a * (.5 * t * t), s.body) > 0)
             lo = t;
         else
             hi = t;
     }
     Vec normal = unit(s.position + s.velocity * hi + a * (.5 * hi * hi));
     Vec impact = s.velocity + a * hi;
-    if (!mast) s.position = normal * (radius + eyeHeight);
+    if (!obstacle) s.position = normal * (radius + eyeHeight);
     s.impactSink = -dot(impact, normal);
     s.impactDrift = length(impact + normal * s.impactSink);
     s.impactTilt = tilt(s);
     bool safe =
-        !mast && s.impactSink <= safeSink && s.impactDrift <= safeDrift && s.impactTilt <= safeTilt;
+        !obstacle && s.impactSink <= safeSink && s.impactDrift <= safeDrift && s.impactTilt <= safeTilt;
     s.phase = safe ? Phase::Parked : Phase::Crashed;
+    if (!safe) {
+        s.pilot = {};
+        s.phone.held = false;
+        s.lookX = s.lookY = 0;
+    }
     s.velocity = s.rate = {};
     s.stickX = s.stickY = 0;
-    s.load = 1;
+    s.load = s.body.surfaceG / g;
+    s.impactTick = s.tick;
+    if (safe && s.job == Job::Dispatch && surfaceDistance(s.body, normal, destination()) <= padRadius)
+        s.job = Job::Delivered;
     return s;
 }

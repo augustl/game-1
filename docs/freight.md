@@ -1,10 +1,51 @@
 # Freight operations
 
-A delivery ends when the right person signs for the cargo. The pilot has to move the freight from the warehouse to the ship, secure it, fly it to the destination and unload it. The player should be able to point to the pallet at every step.
+**The first job is to fly a pump assembly from Central to North Ridge.** The ship starts loaded. A safe landing on Pad 02 counts as delivery. If you crash first, a crew rescues you. Dispatch suspends your flight clearance and assigns you to load another ship at Central. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening job.
 
-Start with one routine job in surface gravity. The pleasure should come from doing familiar work well, even on a shift with no surprises.
+## The work phone
 
-## A routine delivery
+**Give each piece of information a source in the game.** Put assignments, changes of duty and receipts on the phone. Put speed and equipment readings on the vehicle. Use numbers on pallets and cargo doors to identify a load. Keep the windscreen clear of mission text, portraits and route markers.
+
+**The player handles the phone.** In the ship, press T to take the phone off the magnetic dock. Press T again to put it back and restore navigation. In the forklift, T takes the phone out or puts it away.
+
+The app accepts taps on **Work Order** and **Waybill**. It has no text entry. The pointer controls the phone while you hold it. The vehicle keeps moving and the keyboard still controls it.
+
+The first prompt introduces T. After that, a small T and phone icon stay in the bottom left when the phone is out of your hands. H opens an optional control reference. The player can read every job without sound.
+
+The current warehouse management system (WMS) has one job at a time. Later, try scanning labels with the phone and signing up with several dispatch services. Each service could offer different jobs.
+
+## Bay 04
+
+Load the marked pallet into Ship 17. Match the number on the crate to the number above the cargo door. The forklift display shows fork height, deck height and what supports the load. Run `./run --forklift` to try the shift directly.
+
+| Input | Action |
+| --- | --- |
+| W / S | Drive forward / reverse |
+| A / D | Steer with the rear wheels |
+| Space | Brake |
+| E / Q | Raise / lower forks |
+| V | Switch between the cab and chase views |
+| T | Check the work order and waybill |
+| H / P | Show controls / pause |
+| R / F5 | Reset the bay / restart the lunar flight |
+
+Slide the forks into the pallet pockets and lift. Raise the pallet clear of the sill before driving into the hatch. Lower the pallet fully onto the deck. The restraints engage automatically and the display reads **SECURED**. You can back out and leave the pallet aboard. This is the end of the current shift.
+
+The prototype tracks the load on the floor, on the forks or aboard the ship. The forklift uses a simple steering and contact model. The pallet cannot tip or slide off the forks yet.
+
+## One cargo standard across the fleet
+
+**Design the ships like a family of commercial road vehicles.** A delivery van, a box truck and a semi can all collect the same pallet at the same depot. Keep the pilot, forklift and cargo hardware at the same scale across the fleet. The MF-10 is the first playable model. The other sizes are design ideas.
+
+Use the Bay 04 pallet as the common unit. Keep the fork pockets, deck guides, restraint points and label positions consistent. A small depot should be able to transfer a pallet between two makes of ship without unpacking it. Standardize the cargo interface and leave room for different cabs, engines and loading equipment.
+
+Try a compact local courier, a longer box body, a tractor with a detachable cargo module and a two-module combination. Add rows of pallet positions while keeping the cab and loading door familiar. Test the turning clearance at the depot, time spent loading, available thrust at gross mass and room to brake. A small ship should still win some jobs because it fits the pad or costs less to run.
+
+For the first compatibility test, unload one marked pallet from the smallest ship and secure it in the largest with the same forklift. Try a crane later to move the complete module with its contents still secured.
+
+## A complete delivery to try later
+
+A delivery should end when the right person signs for the cargo. The pilot should be able to point to the pallet at every step. Start with one routine job in surface gravity.
 
 1. **Find the shipment.** Report to dispatch and check the pallet markings against the manifest. A worker may bring the pallet to the apron. At a self-service depot, collect it from the warehouse.
 2. **Load the ship.** Leave the cockpit and get into the forklift. Line up the forks, lift the pallet and drive it to the ship. Load through a cargo door or lower the pallet onto a lift that raises it to deck height.
@@ -22,5 +63,7 @@ Track custody, inspection status and proof of delivery separately. The depot may
 ## Equipment to try
 
 A depot forklift gives each stop its own routine. A compact lift carried on the ship lets the pilot serve remote sites at the cost of payload capacity. Try both with the same pallet. Air freight rollers and locking rails are useful models for a standard cargo deck.
+
+For larger loads, try a gantry crane that moves whole shipping containers between the apron and the hold.
 
 In orbit, a forklift needs traction and a floating pallet keeps its momentum. Try guide rails, tethers and mechanical catches when we add freight handling in free fall.

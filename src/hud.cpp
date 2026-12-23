@@ -72,14 +72,37 @@ std::string_view glyph(char c) {
 struct Canvas {
     std::vector<SDL_Vertex> v;
     float scale;
-    SDL_Vertex point(double x, double y, Color c) const {
-        return {{float(x * scale), float(y * scale)}, c, {}};
+    double ox{}, oy{};
+    Rotation orientation{};
+    struct Projected {
+        SDL_Vertex vertex;
+        bool inFront;
+    };
+    Projected point(double x, double y, Color c) const {
+        double depth = 1;
+        if (orientation.w != 1) {
+            const double focal = 360 / .68;
+            auto ray = orientation.apply({x - 640, 360 - y, -focal});
+            depth = -ray.z;
+            double k = focal / std::max(depth, 1.);
+            x = 640 + ray.x * k;
+            y = 360 - ray.y * k;
+        }
+        return {{{float((x + ox) * scale), float((y + oy) * scale)}, c, {}}, depth > 0};
     }
-    void quad(SDL_Vertex a, SDL_Vertex b, SDL_Vertex c, SDL_Vertex d) {
-        v.insert(v.end(), {a, b, c, a, c, d});
+    void quad(Projected a, Projected b, Projected c, Projected d) {
+        if (!a.inFront && !b.inFront && !c.inFront && !d.inFront) return;
+        v.insert(v.end(), {a.vertex, b.vertex, c.vertex, a.vertex, c.vertex, d.vertex});
     }
     void box(double x, double y, double w, double h, Color c) {
         quad(point(x, y, c), point(x + w, y, c), point(x + w, y + h, c), point(x, y + h, c));
+    }
+    void plate(double x, double y, double w, double h, double cut, Color c) {
+        box(x, y + cut, w, h - 2 * cut, c);
+        quad(point(x + cut, y, c), point(x + w - cut, y, c), point(x + w, y + cut, c),
+             point(x, y + cut, c));
+        quad(point(x, y + h - cut, c), point(x + w, y + h - cut, c), point(x + w - cut, y + h, c),
+             point(x + cut, y + h, c));
     }
     void line(double x, double y, double u, double z, Color c, double width = 1.4) {
         double len = std::hypot(u - x, z - y);
@@ -135,29 +158,6 @@ std::string metres(double n) {
     return n >= 1000 ? fmt("%.2f KM", n / 1000) : fmt("%.1f M", n);
 }
 
-void tape(Canvas &p, double x, double y, bool left, double value) {
-    double k = left ? 1 : -1;
-    double step = left ? (value < 80 ? 2 : value < 400 ? 10 : 100) : (std::abs(value) < 40 ? 2 : 20);
-    int base = int(std::floor(value / step));
-    for (int i = base - 7; i <= base + 7; ++i) {
-        if (left && i < 0) continue;
-        double v = y + (value / step - i) * 17;
-        if (std::abs(v - y) > 113 || std::abs(v - y) < 24) continue;
-        bool major = i % 5 == 0;
-        p.line(x, v, x - k * (major ? 18 : 9), v, mint);
-        if (major) p.text(x - k * 25, v - 4, fmt("%.0f", i * step), 9, paper, left ? 1 : 0);
-    }
-    double a = left ? x - 133 : x + 7;
-    p.box(a, y - 21, 126, 42, glass);
-    p.line(x, y - 21, x, y + 21, mint, 2.8);
-    p.line(x, y, x + k * 9, y, mint, 2);
-    std::string reading =
-        fmt(left ? (value < 1000 ? "%.1f" : "%.0f") : (std::abs(value) < 100 ? "%+.1f" : "%+.0f"),
-            std::abs(value) < .05 ? 0 : value);
-    p.text(a + 63, y - 9, reading, std::min(19., 104. / reading.size()), paper, .5);
-    p.text(a + 63, y - 40, left ? "ALT  M" : "V/S  M/S", 10, mint, .5);
-}
-
 void radar(Canvas &p, double x, double y, const Instruments &h) {
     p.circle(x, y, 41, hair);
     p.circle(x, y, 22, hair, 1);
@@ -174,86 +174,6 @@ void radar(Canvas &p, double x, double y, const Instruments &h) {
     p.line(x + 5, y + 4, x, y - 4, paper, 2);
 }
 
-void panel(Canvas &p, double x, double y, std::string_view title, std::string_view val, Color color) {
-    p.text(x, y, title, 10, dim);
-    p.text(x, y + 25, val, 17, color);
-}
-
-void dashboard(Canvas &p, double w, double h, const Scene &s) {
-    const auto &a = s.hud;
-    double x = w * .5, y = h - 99;
-    p.box(0, y, w, 100, black);
-    p.line(0, y, w, y, hair);
-    p.box(x - 65, y - 8, 130, 16, black);
-    radar(p, x, y + 47, a);
-    panel(p, 38, y + 21, s.fine ? "FINE JETS" : "THRUST", fmt("%.0f", 100 * s.throttle) + " %",
-          s.fine ? mint : amber);
-    for (int i = 0; i < 20; i++)
-        p.box(39 + 7 * i, y + 77, 5, 5, i < 20 * s.throttle ? (s.fine ? mint : amber) : hair);
-    // Static reference for level flight near the pad.
-    const double hover = mass * g / liftThrust;
-    p.box(38 + 140 * hover, y + 72, 2, 14, paper);
-    panel(p, x * .36, y + 21, "GROUND M/S", fmt("%.1f", a.speed), paper);
-    panel(p, x * .64, y + 21, "LOAD", fmt("%.2f G", s.load), paper);
-    panel(p, x + 94, y + 21, "PAD 01", metres(a.padDistance), amber);
-    panel(p, x * 1.47, y + 21, "STOP DIST", a.stop ? metres(*a.stop) : "---",
-          a.warning == Warning::None ? paper : alarm);
-    p.text(w - 163, y + 21, "RATE  DEG/S", 10, dim);
-    int j = 0;
-    for (auto axis : std::array<std::pair<const char *, double>, 3>{
-             {{"P", s.rates.x}, {"R", -s.rates.z}, {"Y", -s.rates.y}}}) {
-        double v = y + 43 + 15 * j++;
-        p.text(w - 163, v, axis.first, 9, mint);
-        p.text(w - 43, v, fmt("%+.1f", std::abs(axis.second) < .05 ? 0 : axis.second), 10, paper, 1);
-    }
-}
-
-void guidance(Canvas &p, double x, double y, const Scene &s) {
-    const auto &a = s.hud;
-    // Pitch ladder projected about the ship's forward axis.
-    double f = y / .68;
-    if (!s.looking) {
-        double cx = x, cy = y - f * std::tan(12 * rad);
-        auto rung = [&](double u, double v) {
-            return std::pair{cx + u * std::cos(a.bank) - v * std::sin(a.bank),
-                             cy + u * std::sin(a.bank) + v * std::cos(a.bank)};
-        };
-        for (int tick = -90; tick <= 90; tick += 10) {
-            if (std::abs(a.pitch - tick) > 18) continue;
-            for (double k : {-1., 1.}) {
-                double d = f * std::tan((a.pitch - tick) * rad);
-                auto [a1, b1] = rung(47 * k, d);
-                auto [a2, b2] = rung((tick == 0 ? 136 : 82) * k, d);
-                auto [a3, b3] = rung(47 * k, d + (tick >= 0 ? 6 : -6));
-                if (b1 < 85 || b2 < 85) continue;
-                p.line(a1, b1, a2, b2, tick == 0 ? mint : hair);
-                p.line(a1, b1, a3, b3, tick == 0 ? mint : hair);
-                if (k > 0) p.text(a2 + 8, b2 - 4, fmt("%+.0f", tick), 8, mint);
-            }
-        }
-        p.line(x - 26, cy, x - 10, cy, paper, 2);
-        p.line(x - 10, cy, x, cy + 6, paper, 2);
-        p.line(x + 10, cy, x, cy + 6, paper, 2);
-        p.line(x + 26, cy, x + 10, cy, paper, 2);
-        p.box(x - 2, cy - 2, 4, 4, paper);
-        if (s.mode == Mouse::Stick && (s.stickX || s.stickY)) {
-            double u = x + s.stickX * 78, v = cy + s.stickY * 78;
-            p.line(x, cy, u, v, amber);
-            p.circle(u, v, 6, amber, 2);
-        }
-    }
-    if (s.direction.z > .1) {
-        double u = x + f * s.direction.x / s.direction.z;
-        double v = y - f * s.direction.y / s.direction.z;
-        if (v > 80 && v < 2 * y - 125 && std::abs(u - x) < x - 180) {
-            p.circle(u, v, 8, mint, 2);
-            p.line(u - 19, v, u - 8, v, mint, 2);
-            p.line(u + 8, v, u + 19, v, mint, 2);
-            p.line(u, v - 8, u, v - 15, mint, 2);
-        }
-    }
-}
-
 void help(Canvas &p, double x, double y) {
     p.box(x - 365, y - 242, 730, 484, black);
     p.line(x - 365, y - 242, x + 365, y - 242, mint, 3);
@@ -267,7 +187,7 @@ void help(Canvas &p, double x, double y) {
                                        {"ARROWS", "PITCH AND ROLL"},
                                        {"M / C", "CHANGE MODE / CENTRE STICK"},
                                        {"RIGHT MOUSE / V", "LOOK AROUND / GEAR CAMERA"},
-                                       {"R / P", "RESET / PAUSE"}};
+                                       {"T / R / F5", "PHONE / RESET / NEW RUN"}};
     int j = 0;
     for (auto &row : rows) {
         double v = y - 157 + 27 * j++;
@@ -275,72 +195,430 @@ void help(Canvas &p, double x, double y) {
         p.text(x - 69, v, row[1], 11, paper);
     }
     p.text(x - 330, y + 135, "LAND UNDER 3 M/S DOWN   2 M/S DRIFT   12 DEG TILT", 11, amber);
-    p.text(x - 330, y + 162, "RADAR   AMBER PAD   GREEN DRIFT   NO AUTO BRAKING", 11, dim);
+    p.text(x - 330, y + 162, "P   PAUSE        RADAR   AMBER PAD   GREEN DRIFT", 11, dim);
     p.text(x, y + 206, "H   RESUME", 11, mint, .5);
+}
+
+constexpr Color rubber{.044, .055, .062, 1}, metal{.19, .22, .24, 1}, edge{.36, .4, .41, 1};
+constexpr Color lcd{.025, .065, .066, 1}, orange{.97, .46, .12, 1};
+
+void screw(Canvas &p, double x, double y) {
+    p.circle(x, y, 3, rubber, 3);
+    p.circle(x, y, 2, edge, 2);
+    p.line(x - 2, y + 2, x + 2, y - 2, rubber);
+}
+
+void bezel(Canvas &p, double x, double y, double w, double h) {
+    p.plate(x - 3, y - 2, w + 6, h + 7, 10, black);
+    p.plate(x, y, w, h, 8, edge);
+    p.plate(x, y + 2, w, h - 2, 8, metal);
+    p.plate(x + 6, y + 6, w - 12, h - 11, 4, rubber);
+    p.box(x + 11, y + 11, w - 22, h - 22, lcd);
+    p.box(x + 12, y + 11, w - 24, 2, hair);
+    for (double u : {x + 5, x + w - 5})
+        for (double v : {y + 6, y + h - 6})
+            screw(p, u, v);
+}
+
+void navUnit(Canvas &p, const Scene &s) {
+    const auto &a = s.hud;
+    // The spring arms and magnetic contact stay behind when the phone comes out.
+    p.plate(950, 474, 164, 246, 12, rubber);
+    p.plate(967, 490, 130, 203, 12, metal);
+    p.circle(1032, 570, 45, rubber, 10);
+    p.circle(1032, 570, 38, edge, 2);
+    for (int i = 0; i < 5; i++)
+        p.box(1013 + 8 * i, 569, 5, 7, amber);
+    p.text(1032, 634, "MAG DOCK", 11, paper, .5);
+    p.text(1032, 657, "NAV / USB", 9, dim, .5);
+    if (s.showNavigation) {
+        p.plate(955, 417, 154, 291, 14, black);
+        p.plate(958, 420, 148, 284, 12, orange);
+        p.plate(961, 424, 142, 277, 12, rubber);
+        p.box(1010, 431, 44, 4, metal);
+        p.box(969, 443, 126, 232, lcd);
+        p.box(969, 443, 126, 23, s.orderClosed ? mint : amber);
+        p.text(1032, 449,
+               s.job == Job::Practice ? "PRACTICE"
+               : s.orderClosed        ? "RECEIVED"
+                                      : "LAND AT",
+               11, black, .5);
+        p.text(1032, 477, s.job == Job::Practice ? "CENTRAL" : "NORTH RIDGE", 10, paper, .5);
+        p.text(1032, 496, s.job == Job::Practice ? "PAD 01" : "PAD 02", 12, paper, .5);
+        radar(p, 1032, 565, a);
+        double bearing = std::atan2(a.padRight, a.padAhead) / rad;
+        p.text(1032, 620, metres(a.padDistance), 13, amber, .5);
+        p.text(1032, 649, a.onPad ? "ON SITE" : fmt("%+.0f DEG", bearing), 11, mint, .5);
+        p.box(1015, 685, 34, 5, metal);
+    }
+    for (double x : {939, 1107}) {
+        p.plate(x, 543, 19, 78, 4, black);
+        p.box(x + 2, 549, 15, 66, metal);
+        for (int i = 0; i < 5; i++)
+            p.box(x + 2, 566 + i * 8, 15, 3, rubber);
+    }
+}
+
+void attitude(Canvas &p, const Scene &s) {
+    auto &a = s.hud;
+    bezel(p, 518, 492, 244, 204);
+    p.text(640, 514, fmt("HDG %03.0f", std::fmod(std::round(a.heading) + 360, 360)), 12, paper, .5);
+    // Clip pitch lines to the round artificial horizon.
+    double cx = 640, cy = 600;
+    double nx = -std::sin(a.bank), ny = std::cos(a.bank);
+    for (int i = -55; i <= 55; i++) {
+        double d = std::sqrt(55. * 55 - i * i);
+        Color c = i < 2 * a.pitch ? Color{.085, .225, .29, 1} : Color{.28, .18, .11, 1};
+        p.line(cx + nx * i - ny * d, cy + ny * i + nx * d, cx + nx * i + ny * d, cy + ny * i - nx * d,
+               c, 1.6);
+    }
+    for (int n = -90; n <= 90; n += 10) {
+        double v = (a.pitch - n) * 2;
+        if (std::abs(v) > 50) continue;
+        double d = n == 0 ? std::sqrt(55. * 55 - v * v) : 14;
+        p.line(cx + nx * v - ny * d, cy + ny * v + nx * d, cx + nx * v + ny * d, cy + ny * v - nx * d,
+               paper, n ? 1 : 2);
+    }
+    p.circle(cx, cy, 56, hair, 2);
+    for (int k : {-1, 1}) {
+        p.line(cx + k * 32, cy, cx + k * 8, cy, amber, 3);
+        p.line(cx + k * 8, cy, cx, cy + 6, amber, 3);
+    }
+    p.text(541, 670, fmt("P %+.1f", a.pitch), 10, mint);
+    p.text(737, 670, fmt("TILT %.1f", a.bankTilt), 10, a.bankTilt > 12 ? amber : mint, 1);
+}
+
+void liftPlacard(Canvas &p, const Scene &s) {
+    // Printed on the instrument hood. Only the gauge below responds to a change of load.
+    constexpr Color enamel{.81, .8, .69, 1}, ink{.09, .105, .11, 1}, ochre{.97, .67, .17, 1};
+    p.plate(111, 376, 239, 124, 12, rubber);
+    p.plate(115, 380, 231, 116, 9, edge);
+    p.plate(117, 382, 227, 112, 7, metal);
+    p.plate(126, 388, 209, 100, 4, enamel);
+    p.box(126, 388, 209, 24, ochre);
+    p.text(137, 395, s.ship.type.model, 11, ink);
+    p.text(323, 395, "LEVEL LIFT", 11, ink, 1);
+    p.box(126, 412, 209, 2, ink);
+    p.text(137, 421, "LUNAR", 11, ink);
+    p.text(323, 420, fmt("%.0f %%", 100 * s.hud.lunarLift), 13, ink, 1);
+    p.box(136, 439, 189, 1, edge);
+    p.text(137, 447, "TERRESTRIAL", 11, ink);
+    p.text(323, 446, fmt("%.0f %%", 100 * s.hud.terrestrialLift), 13, ink, 1);
+    p.box(126, 465, 209, 23, ink);
+    p.text(230, 472, fmt("%.0f T / CHECK LOAD", s.ship.type.referenceKg / 1000), 10, enamel, .5);
+    for (double x : {121, 340})
+        for (double y : {402, 475})
+            screw(p, x, y);
+}
+
+void flightDeck(Canvas &p, const Scene &s, bool gear) {
+    auto &a = s.hud;
+    p.orientation = s.cabinToView;
+    if (gear) {
+        // The gear video fills a monitor above the instrument bank.
+        p.box(-1800, -1400, 4800, 1424, rubber);
+        p.box(-1800, 24, 1900, 470, rubber);
+        p.box(1180, 24, 1900, 470, rubber);
+        for (double x : {94, 1180})
+            p.box(x, 25, 6, 448, edge);
+        p.text(640, 7, "CAM 02   /   LANDING GEAR", 10, mint, .5);
+        for (double k : {-1., 1.}) {
+            p.line(640 + k * 10, 245, 640 + k * 28, 245, mint);
+            p.line(640, 245 + k * 10, 640, 245 + k * 28, mint);
+        }
+    }
+    p.box(-1600, 490, 4600, 1300, rubber);
+    p.plate(89, 465, 1102, 525, 55, edge);
+    p.plate(89, 469, 1102, 525, 55, metal);
+    p.plate(88, 477, 1104, 525, 52, rubber);
+    p.plate(100, 483, 1080, 326, 46, metal);
+    for (int i : {0, 1}) {
+        double x = i ? 1136 : 111;
+        for (int n = 0; n < 9; n++)
+            p.box(x, 541 + 12 * n, 34, 6, rubber);
+        screw(p, x + 17, 671);
+    }
+    liftPlacard(p, s);
+    // Power and control column.
+    bezel(p, 158, 503, 146, 194);
+    p.text(231, 525, s.fine ? "FINE JETS" : "THRUST", 10, dim, .5);
+    p.text(231, 548, fmt("%.0f %%", 100 * s.throttle), 17, amber, .5);
+    for (int i = 0; i < 20; i++)
+        p.box(181 + i * 5, 577, 4, 7, i < 20 * s.throttle ? amber : metal);
+    if (a.localLift <= 1) p.box(181 + 100 * a.localLift, 574, 2, 14, paper);
+    p.text(231, 592, fmt("HOVER %.1f%%", 100 * a.localLift), 10, a.localLift > 1 ? alarm : mint, .5);
+    p.text(231, 610, fmt("%.2f G", s.load), 11, paper, .5);
+    p.text(182, 642, s.mode == Mouse::Stick ? "STICK" : "PULSE", 9, dim);
+    p.circle(256, 648, 21, hair);
+    p.line(237, 648, 275, 648, hair);
+    p.line(256, 629, 256, 667, hair);
+    p.box(253 + s.stickX * 17, 645 + s.stickY * 17, 6, 6, mint);
+    bezel(p, 315, 498, 191, 199);
+    auto row = [&](double y, const char *label, double value, Color ink) {
+        p.text(337, y, label, 10, dim);
+        p.text(482, y + 17, fmt(std::abs(value) < 1000 ? "%.1f" : "%.0f", value), 18, ink, 1);
+    };
+    row(520, "ALT M", a.clearance, mint);
+    row(574, "V/S M/S", a.climb, a.climb < -safeSink ? amber : paper);
+    row(628, "GROUND M/S", a.speed, paper);
+    attitude(p, s);
+    bezel(p, 774, 503, 155, 194);
+    p.text(850, 524, "STOP M", 10, dim, .5);
+    p.text(850, 544, a.stop ? fmt(*a.stop < 10000 ? "%.1f" : "%.0f", *a.stop) : "---", 14,
+           a.warning == Warning::None ? paper : alarm, .5);
+    p.text(850, 572, "RATE DEG/S", 9, dim, .5);
+    int i = 0;
+    for (auto item : std::array<std::pair<const char *, double>, 3>{
+             {{"P", s.rates.x}, {"R", -s.rates.z}, {"Y", -s.rates.y}}}) {
+        double y = 591 + i++ * 18;
+        p.text(798, y, item.first, 10, mint);
+        p.text(904, y, fmt("%+.1f", std::abs(item.second) < .05 ? 0 : item.second), 11, paper, 1);
+    }
+    bool lost = s.phase == Phase::Crashed;
+    p.box(792, 650, 119, 26, lost ? alarm : metal);
+    p.text(851, 658,
+           lost                         ? "IMPACT"
+           : s.phase == Phase::Parked   ? "GEAR LOAD"
+           : a.warning != Warning::None ? "SINK RATE"
+                                        : "GEAR FREE",
+           10,
+           lost                         ? black
+           : a.warning != Warning::None ? amber
+                                        : mint,
+           .5);
+    navUnit(p, s);
+    for (int n = 0; n < 18; n++) {
+        double x = 163 + 43 * n;
+        p.plate(x, 706, 31, 25, 4, rubber);
+        p.box(x + 6, 711, 19, 4, n % 4 == 0 ? amber : n % 3 == 0 ? mint : edge);
+    }
+    if (lost) {
+        p.box(329, 514, 163, 164, rubber);
+        p.text(410, 529, "IMPACT LOG", 12, alarm, .5);
+        p.text(343, 566, fmt("V/S   %.1f", s.sink), 11, paper);
+        p.text(343, 597, fmt("DRIFT %.1f", s.drift), 11, paper);
+        p.text(343, 628, fmt("TILT  %.1f", s.tiltAtImpact), 11, paper);
+    }
+    p.orientation = {};
+}
+
+void liftCab(Canvas &p, const Scene &s) {
+    // Steel mounting bracket on the right post.
+    p.line(1073, 783, 1048, 554, black, 58);
+    p.line(1070, 783, 1045, 554, metal, 42);
+    p.plate(907, 460, 264, 208, 18, black);
+    p.plate(910, 463, 258, 200, 16, orange);
+    bezel(p, 921, 474, 236, 156);
+    p.text(944, 496, "LIFT 07", 11, amber);
+    p.text(1133, 496, fmt("%.1f M/S", s.bay.speed), 12, paper, 1);
+    p.box(943, 518, 189, 1, hair);
+    p.text(944, 531, "FORK", 11, dim);
+    p.text(1133, 529, fmt("%.2f M", s.bay.lift), 14, mint, 1);
+    p.text(944, 559, "DECK", 11, dim);
+    p.text(1133, 557, fmt("%.2f M", deck), 14, paper, 1);
+    const char *status = "";
+    switch (s.loadStatus) {
+    case LoadStatus::Waiting:
+        status = "EMPTY";
+        break;
+    case LoadStatus::Aligned:
+        status = "FORKS IN";
+        break;
+    case LoadStatus::Carrying:
+        status = "ON FORKS";
+        break;
+    case LoadStatus::AtHatch:
+        status = "IN HOLD";
+        break;
+    case LoadStatus::Secured:
+        status = "SECURED";
+        break;
+    }
+    p.text(1038, 590, status, 14, mint, .5);
+    for (int i = 0; i < 5; i++)
+        p.plate(934 + 44 * i, 636, 33, 16, 3, rubber);
+    p.circle(1040, 644, 4, mint, 3);
+    // Steering wheel rim below the mast.
+    p.circle(360, 877, 203, black, 36);
+    p.circle(360, 876, 202, metal, 24);
+    p.circle(360, 876, 204, rubber, 18);
+}
+
+void handset(Canvas &p, const Scene &s) {
+    const bool bay = s.job == Job::Warehouse;
+    const bool test = s.job == Job::Practice;
+    const bool done = s.orderClosed;
+    constexpr Color yellow{.97, .66, .11, 1}, navy{.045, .15, .33, 1}, grey{.71, .74, .72, 1};
+    constexpr Color ink{.07, .105, .12, 1}, white{.93, .96, .91, 1}, lcdWhite{.84, .87, .82, 1};
+    p.plate(4, 9, 340, 653, 29, {0, 0, 0, .6});
+    p.plate(-5, 167, 24, 100, 5, metal);
+    p.plate(326, 202, 18, 56, 5, orange);
+    p.plate(0, 0, 340, 656, 26, black);
+    p.plate(3, 3, 334, 648, 24, edge);
+    p.plate(5, 5, 330, 644, 22, rubber);
+    p.plate(9, 11, 322, 630, 18, yellow);
+    p.plate(16, 15, 308, 619, 14, ink);
+    for (int k : {0, 1}) {
+        for (double x : {3., 289.}) {
+            double y = k ? 601 : 0;
+            p.plate(x, y, 48, 55, 14, rubber);
+            screw(p, x + 24, y + 24);
+        }
+    }
+    for (int i = 0; i < 11; i++)
+        p.box(127 + 8 * i, 24, 4, 9, black);
+    p.circle(89, 29, 5, metal, 3);
+    p.box(240, 26, 9, 5, mint);
+    p.box(21, 51, 298, 552, lcdWhite);
+    p.box(21, 51, 298, 24, black);
+    p.text(31, 58, "LUNA TEL   2G", 10, paper);
+    p.text(274, 58, "42%", 10, paper, 1);
+    p.box(283, 58, 25, 10, metal);
+    p.box(285, 60, 10, 6, paper);
+    p.box(21, 75, 298, 42, navy);
+    p.text(32, 88, "WMS MOBILE", 15, white);
+    p.text(307, 91, "V3.14", 10, white, 1);
+    auto button = [&](TouchArea b, const char *name, bool active) {
+        p.box(b.x, b.y, b.w, b.h, active ? ink : white);
+        p.box(b.x + 2, b.y + 2, b.w - 2, b.h - 2, active ? white : ink);
+        p.box(b.x + 2, b.y + 2, b.w - 4, b.h - 4, active ? yellow : grey);
+        p.text(b.x + b.w * .5, b.y + (b.h - 12) * .5, name, 12, ink, .5);
+    };
+    bool bill = s.phone.waybill;
+    button(jobTab, "WORK ORDER", !bill);
+    button(billTab, "WAYBILL", bill);
+    p.box(30, 174, 280, 33, ink);
+    p.text(40, 185, test ? "TEST FLIGHT" : bay ? "WH-0017" : "FL-0017", 12, white);
+    p.text(300, 185, done ? "CLOSED" : "OPEN", 12, done ? mint : yellow, 1);
+    auto row = [&](int i, const char *key, std::string_view value) {
+        int height = bill || (bay && !s.rescued) || test ? 48 : 37;
+        int y = 207 + i * height;
+        p.box(30, y, 280, height, i % 2 ? lcdWhite : white);
+        p.box(30, y + height - 1, 280, 1, grey);
+        p.box(118, y, 1, height, grey);
+        p.text(40, y + height / 2 - 6, key, 11, navy);
+        p.text(127, y + height / 2 - 6, value, 12, ink);
+    };
+    if (test) {
+        row(0, "UNIT", "FLIGHT TEST");
+        row(1, "SITE", "PAD 01");
+        row(2, "GRAVITY", "1.00 G");
+        row(3, "CARGO", "NONE");
+    } else if (bill) {
+        row(0, "CARGO", "PUMP ASSEMBLY");
+        row(1, "QTY", "1 PALLET");
+        row(2, "LABEL", "17");
+        row(3, "TO", "NORTH RIDGE 02");
+        p.box(30, 420, 280, 138, white);
+        for (int i = 0; i < 61; i++)
+            p.box(49 + 4 * i, 435, 1 + (i * i + 3 * i + 1) % 3, 74, ink);
+        p.text(170, 525, "CENTRAL-000017", 11, ink, .5);
+    } else {
+        row(0, "DUTY", bay ? "GROUND CREW" : "PILOT");
+        row(1, "SITE", bay ? "CENTRAL / BAY 04" : "A  CENTRAL 01");
+        row(2, "TO", bay ? "SHIP 17" : "B  NORTH RIDGE");
+        row(3, "CARGO", "PUMP ASSEMBLY");
+        row(4, "FLIGHT", bay ? "SUSPENDED" : "CLEARED");
+        if (s.rescued) row(5, "REPORT", "PILOT RESCUED");
+        if (!bay) {
+            row(5, "SHIP", s.ship.type.model);
+            row(6, "OWNER", s.ship.owner);
+        }
+        p.box(30, 480, 280, 86, white);
+        p.text(41, 496, done ? "RECEIPT" : "ASSIGNMENT", 10, navy);
+        p.text(41, 530,
+               done ? (bay ? "CARGO SECURED" : "DELIVERY RECEIVED")
+                    : (bay ? "LOAD PALLET 17" : "LAND ON PAD 02"),
+               14, ink);
+    }
+    p.text(170, 616, "RUGGED   /   CT 4", 10, dim, .5);
+    p.line(289, 37, 307, 44, edge);
+    p.line(294, 37, 306, 43, edge);
+    p.line(14, 492, 10, 534, rubber, 2);
+}
+
+void tunnelVision(Canvas &p, double w, double h, double loss) {
+    // Draw over the whole view, including the instrument panel and phone.
+    p.ox = p.oy = 0;
+    if (loss >= 1) {
+        p.box(0, 0, w, h, {0, 0, 0, 1});
+        return;
+    }
+    const double radius = std::hypot(w, h) * .51;
+    const double inner = radius * std::max(0., 1 - loss * 1.4);
+    const double outer = radius * (1.4 - loss * 1.2);
+    auto point = [&](int i, double distance, double opacity) {
+        const double angle = i * 5 * rad;
+        return p.point(w * .5 + distance * std::cos(angle), h * .5 + distance * std::sin(angle),
+                       {0, 0, 0, float(opacity)});
+    };
+    const double dimming = std::max(0., (loss - .72) / .28);
+    for (int i = 0; i < 72; ++i) {
+        p.quad(point(i, inner, dimming), point(i, outer, 1), point(i + 1, outer, 1),
+               point(i + 1, inner, dimming));
+        if (outer < radius)
+            p.quad(point(i, outer, 1), point(i, radius, 1), point(i + 1, radius, 1),
+                   point(i + 1, outer, 1));
+    }
+}
+
+void liftHelp(Canvas &p) {
+    p.box(325, 150, 630, 420, black);
+    p.line(325, 150, 955, 150, amber, 3);
+    p.text(367, 186, "LIFT 07   /   CONTROLS", 16, amber);
+    const char *rows[] = {
+        "W S         FORWARD / REVERSE",   "A D         REAR STEERING",  "SPACE       BRAKE",
+        "E Q         RAISE / LOWER FORKS", "V           CAB / CHASE",    "T           PHONE",
+        "R           RESET BAY",           "F5          RESTART FLIGHT", "P           PAUSE"};
+    int i = 0;
+    for (auto row : rows)
+        p.text(367, 236 + 30 * i++, row, 12, paper);
+    p.text(640, 532, "H   CLOSE", 11, mint, .5);
 }
 } // namespace
 
 std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int height) {
-    float scale = std::min(width / 1180.f, height / 680.f);
-    Canvas p{{}, scale};
-    p.v.reserve(42000);
-    double w = width / scale, h = height / scale, x = w * .5, y = h * .5;
-    const auto &a = s.hud;
-    bool crash = s.phase == Phase::Crashed, parked = s.phase == Phase::Parked;
-    Color state = crash ? alarm : mint;
-    p.box(33, 30, 6, 33, state);
-    p.text(54, 30,
-           crash    ? "IMPACT"
-           : parked ? (a.onPad ? "ON PAD" : "LANDED")
-                    : "IN FLIGHT",
-           14, state);
-    p.text(54, 54, ui.down ? "GEAR CAM" : "FLIGHT TEST  /  01", 9, dim);
-    p.text(w - 34, 31, s.mode == Mouse::Stick ? "VIRTUAL STICK" : "MOUSE IMPULSE", 12, paper, 1);
-    p.text(w - 34, 54, ui.captured ? "ESC RELEASE   H HELP" : "CLICK TO STEER   H HELP", 9, dim, 1);
+    const float scale = panelScale(width, height);
+    const double w = width / scale, h = height / scale;
+    Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
+    p.v.reserve(46000);
+    if (s.job == Job::Warehouse) {
+        if (!ui.down) liftCab(p, s);
+    } else
+        flightDeck(p, s, ui.down);
 
-    double heading = std::fmod(a.heading + 360, 360);
-    for (int i = int(heading) - 22; i <= int(heading) + 22; i++) {
-        double u = x + (i - heading) * 8.5;
-        if (std::abs(u - x) < 34) continue;
-        p.line(u, 47, u, i % 5 == 0 ? 34 : 41, i % 5 == 0 ? mint : hair);
-        if (i % 10 == 0) p.text(u, 56, fmt("%03.0f", (i + 360) % 360), 9, dim, .5);
+    if (s.phone.held) {
+        p.box(-p.ox, -p.oy, w, h, {0, 0, 0, .34});
+        p.ox += 470;
+        p.oy += 32;
+        handset(p, s);
+    } else if (s.showTip) {
+        p.plate(500, 335, 280, 50, 7, glass);
+        p.text(640, 352, "T   PICK UP PHONE", 15, paper, .5);
+    } else {
+        p.ox = 0;
+        p.oy = h - 53;
+        p.plate(16, 0, 62, 37, 6, glass);
+        p.text(27, 13, "T", 12, paper);
+        p.plate(50, 7, 15, 24, 2, paper);
+        p.box(52, 10, 11, 16, black);
+        p.box(56, 27, 3, 2, black);
     }
-    p.text(x, 32, fmt("%03.0f", std::fmod(std::round(heading), 360)), 17, mint, .5);
-    p.line(x - 6, 58, x, 64, mint, 2);
-    p.line(x + 6, 58, x, 64, mint, 2);
-    tape(p, 172, y, true, a.clearance);
-    tape(p, w - 172, y, false, a.climb);
-    guidance(p, x, y, s);
-    dashboard(p, w, h, s);
-
-    auto notice = [&](std::string_view msg, Color c) {
-        double width = msg.size() * 11 + 46;
-        p.box(x - width * .5, h - 172, width, 34, glass);
-        p.text(x, h - 160, msg, 11, c, .5);
-    };
-    if (ui.help)
-        help(p, x, y);
-    else if (ui.paused)
-        notice("PAUSED   /   P TO RESUME", paper);
-    else if (crash) {
-        p.box(x - 290, y - 64, 580, 128, black);
-        p.text(x, y - 40, a.clearance > 0.001 ? "BEACON IMPACT" : "SHIP LOST", 19, alarm, .5);
-        p.text(x, y - 1,
-               fmt("DOWN %.1f", s.sink) + fmt("   DRIFT %.1f", s.drift) +
-                   fmt("   TILT %.1f", s.tiltAtImpact),
-               12, paper, .5);
-        p.text(x, y + 32, "R   RESET FLIGHT", 11, mint, .5);
-    } else if (parked && !a.canLift)
-        notice("INCREASE LIFT THRUST", amber);
-    else if (parked)
-        notice(s.sink > 0 ? "TOUCHDOWN   /   SPACE TO LIFT" : "HOLD SPACE TO LIFT OFF", mint);
-    else if (a.warning == Warning::NoBraking)
-        notice("NO VERTICAL BRAKING", alarm);
-    else if (a.warning == Warning::TooLow)
-        notice("INSUFFICIENT STOPPING DISTANCE", alarm);
-    else if (a.bankTilt > safeTilt / rad && a.clearance < 50)
-        notice("CHECK LANDING ANGLE", amber);
-    else if (a.speed > safeDrift && a.clearance < 10 && a.climb < 0)
-        notice("REDUCE DRIFT", amber);
+    if (s.visionLoss > 0) tunnelVision(p, w, h, s.visionLoss);
+    if (s.crashFade > 0) {
+        p.ox = p.oy = 0;
+        p.box(0, 0, w, h, {0, 0, 0, float(s.crashFade)});
+    }
+    p.ox = w * .5 - 640;
+    p.oy = h * .5 - 360;
+    if (ui.help) {
+        if (s.job == Job::Warehouse)
+            liftHelp(p);
+        else
+            help(p, 640, 360);
+    } else if (ui.paused) {
+        p.box(480, 332, 320, 56, black);
+        p.text(640, 354, "PAUSED   /   P TO RESUME", 11, paper, .5);
+    }
     return std::move(p.v);
 }

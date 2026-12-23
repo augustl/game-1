@@ -1,0 +1,288 @@
+#include "prepare.hpp"
+#include <cstdio>
+#include <cstdlib>
+
+#define REQUIRE(x)                                                                                     \
+    do {                                                                                               \
+        if (!(x)) {                                                                                    \
+            std::fprintf(stderr, "Line %d failed: %s\n", __LINE__, #x);                                \
+            std::exit(1);                                                                              \
+        }                                                                                              \
+    } while (false)
+
+static State fly(State s, int ticks, Controls c = {}) {
+    for (int i = 0; i < ticks; ++i)
+        s = update(s, c);
+    return s;
+}
+
+static void phone() {
+    auto start = dispatch();
+    REQUIRE(prepare(start).showTip && prepare(start).showNavigation);
+    auto s = update(start, {.phone = PhoneAction::Toggle});
+    REQUIRE(s.phone.held && !prepare(s).showTip && !prepare(s).showNavigation);
+    REQUIRE(phoneHit(170, 12) == PhoneAction::None);
+    REQUIRE(phoneHit(120, 505) == PhoneAction::None);
+    s = update(s, {.phone = phoneHit(225, 130)});
+    REQUIRE(s.phone.waybill && s.phone.held);
+    s = update(s, {.phone = PhoneAction::Toggle});
+    REQUIRE(prepare(s).showNavigation);
+    s = update(s, {.phone = PhoneAction::Toggle});
+    REQUIRE(s.phone.waybill && s.phone.held);
+    s = update(s, {.phone = phoneHit(65, 130)});
+    REQUIRE(!s.phone.waybill);
+    s = update(s, {.phone = PhoneAction::Toggle});
+    REQUIRE(prepare(s).showNavigation && !s.phone.held && !prepare(s).showTip);
+    auto look = update(s, {.mouseX = 60, .look = true});
+    REQUIRE(prepare(look).cabinToView != prepare(s).cabinToView);
+    s = fly(s, 30, {.thrustAxes = up});
+    auto coast = update(s, {});
+    s = update(s, {.mouseX = 50, .mouseY = 30, .wheel = -6, .phone = PhoneAction::Toggle});
+    REQUIRE(s.position == coast.position && s.rate == coast.rate && s.throttle == coast.throttle);
+    s = update(s, {.phone = phoneHit(120, 560)});
+    REQUIRE(s.phone.held && !prepare(s).showNavigation);
+    s = update(s, {.phone = PhoneAction::Toggle});
+    REQUIRE(!s.phone.held && prepare(s).showNavigation);
+    REQUIRE(start == dispatch());
+}
+
+static void verticalLift() {
+    auto lunar = update(dispatch(), {.thrustAxes = up});
+    auto planet = update({}, {.thrustAxes = up});
+    REQUIRE(std::abs(lunar.load - 1.25) < 1e-6 && planet.load == lunar.load);
+    const double lunarG = lunar.velocity.y / (dt * g);
+    const double planetG = planet.velocity.y / (dt * g);
+    REQUIRE(std::abs(lunarG - 1.09) < .001 && std::abs(planetG - .25) < .001);
+    // A single tick of lift on the practice planet puts the gear back down next tick.
+    for (auto ship : {lunar, planet}) {
+        auto coast = update(fly(ship, 119, {.thrustAxes = up}), {});
+        REQUIRE(coast.phase == Phase::Flying && coast.load == 0);
+    }
+    std::printf("Full lift %.2fg felt, %.2fg up on moon, %.2fg up on practice planet\n", lunar.load,
+                lunarG, planetG);
+}
+
+static void liftSettings() {
+    State planet;
+    auto lunar = dispatch();
+    REQUIRE(lunar.ship == planet.ship && lunar.ship.type == freighter);
+    REQUIRE(lunar.ship.owner == "CENTRAL FREIGHT");
+    REQUIRE(lunar.throttle == 1 && planet.throttle == 1);
+    for (auto s : {lunar, planet}) {
+        const auto h = prepare(s).hud;
+        REQUIRE(std::round(100 * h.lunarLift) == 13);
+        REQUIRE(std::round(100 * h.terrestrialLift) == 80);
+        const double level = s.body == moon ? .128 : .8;
+        REQUIRE(std::abs(h.localLift - level) < .0001);
+        s.throttle = level - .01;
+        REQUIRE(update(s, {.thrustAxes = up}).phase == Phase::Parked);
+        s.throttle = level + .01;
+        REQUIRE(update(s, {.thrustAxes = up}).phase == Phase::Flying);
+    }
+
+    // Additional cargo changes the gauge and braking, but the printed plate stays put.
+    auto heavy = planet;
+    heavy.ship.massKg *= 1.1;
+    auto h = prepare(heavy).hud;
+    REQUIRE(std::abs(h.localLift - .88) < .0001);
+    REQUIRE(h.terrestrialLift == prepare(planet).hud.terrestrialLift);
+    heavy.throttle = .8;
+    REQUIRE(!prepare(heavy).hud.canLift);
+    REQUIRE(update(heavy, {.thrustAxes = up}).phase == Phase::Parked);
+    heavy.throttle = 1;
+    REQUIRE(std::abs(update(heavy, {.thrustAxes = up}).load - 1.25 / 1.1) < 1e-6);
+    heavy.phase = planet.phase = Phase::Flying;
+    heavy.velocity = planet.velocity = up * -4;
+    REQUIRE(prepare(heavy).hud.stop.value() > prepare(planet).hud.stop.value());
+}
+
+static void fullPowerApproach() {
+    // A five-second main burn leaves less than five seconds to the pad.
+    auto s = fly(dispatch(), 120, {.thrustAxes = up});
+    s = fly(s, 600, {.thrustAxes = forward});
+    const auto h = prepare(s).hud;
+    REQUIRE(s.phase == Phase::Flying && s.throttle == 1);
+    REQUIRE(std::abs(h.speed - 269.775) < .1);
+    REQUIRE(h.padDistance / h.speed < 5);
+    s = fly(s, 600);
+    REQUIRE(prepare(s).hud.padAhead < 0 && s.job == Job::Dispatch);
+    while (s.phase == Phase::Flying && s.tick < 3600)
+        s = update(s, {});
+    REQUIRE(s.phase == Phase::Crashed && s.impactDrift > safeDrift);
+    REQUIRE(fly(s, 360).job == Job::Warehouse);
+    std::printf("Full power: %.1f km/h after 5 s, impact at %.2f s after liftoff\n", h.speed * 3.6,
+                s.tick * dt);
+}
+
+static void blackout() {
+    auto start = dispatch();
+    start.position.y += 10000;
+    start.phase = Phase::Flying;
+    start.load = 0;
+    const Controls burn{.thrustAxes = forward};
+    auto brief = fly(start, 5 * 120, burn);
+    REQUIRE(prepare(brief).visionLoss == 0 && brief.pilot.unconsciousTicks == 0);
+    auto tunnel = fly(brief, 7 * 120, burn);
+    REQUIRE(prepare(tunnel).visionLoss > 0 && prepare(tunnel).visionLoss < 1);
+    REQUIRE(prepare(tunnel, true).visionLoss == prepare(tunnel).visionLoss);
+    REQUIRE(fly(tunnel, 9 * 120).pilot.strain == 0);
+
+    // Seat load, not speed or planetary gravity, drives the effect.
+    auto coast = start;
+    coast.velocity = forward * 5000;
+    REQUIRE(fly(coast, 20 * 120).pilot == Pilot{});
+    auto upright = start;
+    upright.ship.type.liftN = upright.ship.type.mainN;
+    REQUIRE(fly(upright, 5 * 120, {.thrustAxes = up}).pilot.strain > brief.pilot.strain);
+    auto out = fly(tunnel, 4 * 120, burn);
+    REQUIRE(out.pilot.unconsciousTicks == 720 && prepare(out).visionLoss == 1);
+    REQUIRE(update(out, {.reset = true}).pilot == Pilot{});
+
+    out.rate = up * .1;
+    out.stickX = .5;
+    auto drifting = fly(out, 5 * 120,
+                        {.thrustAxes = up + forward,
+                         .rotation = right,
+                         .mouseX = 45,
+                         .wheel = -1,
+                         .phone = PhoneAction::Toggle});
+    REQUIRE(drifting == fly(out, 5 * 120));
+    REQUIRE(drifting.load == 0 && drifting.rate == out.rate && drifting.attitude != out.attitude);
+    REQUIRE(length(drifting.position - out.position) > 4000 && !drifting.phone.held);
+    REQUIRE(prepare(drifting).visionLoss == .5);
+    auto awake = fly(drifting, 120);
+    REQUIRE(awake.pilot.unconsciousTicks == 0 && prepare(awake).visionLoss == 0);
+    REQUIRE(update(awake, burn).load > 5);
+    REQUIRE(fly(awake, 16 * 120, burn).pilot.unconsciousTicks > 0);
+
+    // An unconscious pilot can still hit the surface. Only Dispatch 17 leads to a rescue.
+    out.position = up * (moon.radius + eyeHeight + .01);
+    out.velocity = up * -10;
+    auto impact = update(out, {.thrustAxes = up});
+    REQUIRE(impact.phase == Phase::Crashed);
+    auto rescue = fly(impact, 360);
+    REQUIRE(prepare(rescue).rescued && rescue.pilot == Pilot{});
+    REQUIRE(prepare(rescue).visionLoss == 0 && rescue.job == Job::Warehouse);
+    REQUIRE(!prepare(State{.job = Job::Warehouse}).rescued);
+    out.job = Job::Delivered;
+    auto later = fly(out, 361);
+    REQUIRE(later.phase == Phase::Crashed && !prepare(later).rescued);
+}
+
+static void firstRun() {
+    auto s = dispatch();
+    REQUIRE(std::abs(prepare(s).hud.padDistance - 2000) < .001 && !prepare(s).hud.onPad);
+    REQUIRE(std::abs(s.load - .16) < 1e-6 && prepare(s).hud.atCentral);
+    REQUIRE(prepare(s).hud.padAhead > 1999 && prepare(s).hud.padRight == 0);
+    REQUIRE(prepare(s).showNavigation && !prepare(s).orderClosed);
+    // A short hop back to A is neither a delivery nor a crash.
+    auto hop = fly(fly(s, 15, {.thrustAxes = up}), 300);
+    REQUIRE(hop.job == Job::Dispatch && hop.phase == Phase::Parked);
+    s = fly(s, 120, {.thrustAxes = up});
+    s = fly(s, 818);
+    REQUIRE(altitude(s.position, s.body) > 40);
+    s = update(s, {.thrustAxes = up, .wheel = -17});
+    s = update(s, {.thrustAxes = up, .wheel = -2, .fine = true});
+    REQUIRE(std::abs(s.throttle - .13) < .001);
+    s = fly(s, 1512, {.thrustAxes = up + forward});
+    s = fly(s, 600, {.thrustAxes = up, .rotation = up});
+    s = fly(s, 600, {.thrustAxes = up, .rotation = up * (-1)});
+    s = fly(s, 1512, {.thrustAxes = up + forward});
+    std::printf("Lunar arrival %.2f m from pad centre at %.2f m/s\n", prepare(s).hud.padDistance,
+                prepare(s).hud.speed);
+    REQUIRE(prepare(s).hud.onPad && s.job == Job::Dispatch);
+    s = update(s, {.wheel = 18});
+    while (s.phase == Phase::Flying && s.tick < 10000) {
+        auto h = prepare(s).hud;
+        s = update(s, {h.climb < -1 && h.stop.value() + .5 > h.clearance ? up : Vec{}});
+    }
+    REQUIRE(s.job == Job::Delivered && s.phase == Phase::Parked);
+    REQUIRE(prepare(s).hud.onPad && prepare(s).orderClosed);
+    auto restarted = update(s, {.restart = true});
+    REQUIRE(restarted.job == Job::Dispatch && restarted.tick == s.tick + 1);
+}
+
+static void approaches() {
+    auto s = dispatch();
+    s.phase = Phase::Flying;
+    const auto local = turn(right * (-routeLength / moon.radius));
+    // Touch down just outside the painted area. A hard landing dead centre still fails.
+    s.position = local.apply({padRadius + 1, moon.radius + eyeHeight + .001, 0});
+    s.velocity = destination() * (-1);
+    auto miss = update(s, {});
+    REQUIRE(miss.phase == Phase::Parked && miss.job == Job::Dispatch && !prepare(miss).hud.onPad);
+    s.position = destination() * (moon.radius + eyeHeight + .001);
+    s.velocity = destination() * (-4);
+    auto impact = update(s, {});
+    REQUIRE(impact.phase == Phase::Crashed && impact.job == Job::Dispatch);
+    REQUIRE(fly(impact, 359).job == Job::Dispatch);
+    REQUIRE(fly(impact, 360).job == Job::Warehouse);
+    REQUIRE(update(impact, {.reset = true}).job == Job::Warehouse);
+
+    // Sweep through a shed in a single tick at either base.
+    for (auto frame : {Rotation{}, local}) {
+        s.position = frame.apply({-30, moon.radius + eyeHeight + 5, -50});
+        s.velocity = frame.apply(right * (-8000));
+        REQUIRE(update(s, {}).phase == Phase::Crashed);
+    }
+}
+
+static void warehouse() {
+    auto s = fly(dispatch(), 60, {.thrustAxes = up});
+    s = fly(s, 880);
+    REQUIRE(s.phase == Phase::Crashed && s.job == Job::Dispatch);
+    s = fly(s, 360);
+    REQUIRE(s.job == Job::Warehouse && prepare(s).loadStatus == LoadStatus::Waiting);
+    REQUIRE(!prepare(s).showNavigation && !s.phone.held && !prepare(s).orderClosed);
+    s = update(s, {.phone = PhoneAction::Toggle});
+    REQUIRE(s.phone.held);
+    s = update(s, {.phone = PhoneAction::Toggle});
+    REQUIRE(!s.phone.held && !prepare(s).showNavigation);
+    auto home = s;
+    auto away = fly(s, 230, {.thrustAxes = forward + right});
+    REQUIRE(away.bay.truck.x > 0 && away.bay.heading > 0);
+    REQUIRE(fly(away, 1, {.reset = true}).bay == home.bay);
+    // Empty lift outside the pockets must leave the pallet behind.
+    auto raised = fly(s, 200, {.rotation = up * (-1)});
+    REQUIRE(raised.bay.support == Support::Floor);
+    REQUIRE(raised.bay.pallet == s.bay.pallet);
+    auto over = fly(fly(s, 400, {.rotation = up * (-1)}), 400, {.thrustAxes = forward});
+    over = fly(over, 400, {.rotation = up});
+    REQUIRE(over.bay.lift > 1.6 && over.bay.support == Support::Floor);
+    s = fly(s, 400, {.thrustAxes = forward});
+    REQUIRE(prepare(s).loadStatus == LoadStatus::Aligned);
+    auto before = s.bay.pallet;
+    s = fly(s, 70, {.rotation = up * (-1)});
+    REQUIRE(s.bay.support == Support::Forks && s.bay.pallet.z == before.z);
+    auto lowered = fly(s, 70, {.rotation = up});
+    REQUIRE(lowered.bay.support == Support::Floor && lowered.bay.pallet == before);
+    s = fly(s, 1400, {.thrustAxes = forward});
+    REQUIRE(s.bay.pallet.z > hatch && s.bay.support == Support::Forks);
+    s = fly(s, 200, {.rotation = up * (-1)});
+    auto partial = fly(s, 120, {.thrustAxes = forward});
+    REQUIRE(partial.bay.pallet.z < hatch + .73 && partial.bay.pallet.z > hatch - .73);
+    partial = fly(partial, 300, {.rotation = up});
+    REQUIRE(partial.bay.pallet.y >= deck && partial.bay.support == Support::Forks);
+    s = fly(s, 350, {.thrustAxes = forward});
+    REQUIRE(prepare(s).loadStatus == LoadStatus::AtHatch);
+    s = fly(s, 300, {.rotation = up});
+    REQUIRE(prepare(s).loadStatus == LoadStatus::Secured);
+    REQUIRE(s.bay.pallet.y == deck && prepare(s).orderClosed);
+    auto loaded = s.bay.pallet;
+    s = fly(s, 300, {.thrustAxes = forward * (-1)});
+    REQUIRE(s.bay.truck.z > hatch + 4 && s.bay.pallet == loaded);
+    auto restarted = update(s, {.restart = true});
+    REQUIRE(restarted.job == Job::Dispatch && restarted.tick == s.tick + 1);
+}
+
+int main() {
+    phone();
+    verticalLift();
+    liftSettings();
+    fullPowerApproach();
+    blackout();
+    firstRun();
+    approaches();
+    warehouse();
+    std::puts("Dispatch and warehouse checks passed");
+}

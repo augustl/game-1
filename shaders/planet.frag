@@ -5,6 +5,10 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 viewY;      // w output height
     vec4 viewZ;      // w radius
     vec4 site;       // beacon x, z, height, pad radius
+    vec4 route;      // destination normal, arc length (zero in practice)
+    vec4 unusedBay[3];
+    vec4 buildings[6];
+    vec4 console, cabin;
 };
 layout(location=0) out vec4 color;
 
@@ -39,6 +43,24 @@ vec3 sky(vec3 d) {
         float star=exp(-dot(off,off)*(i==0 ? 125. : 46.));
         c+=vec3(.85,.92,1.)*star*smoothstep(.95-.04*band,1.,n)*(i==0 ? .94 : .48);
     }
+    if(route.w>0.) {
+        // The parent planet is a distant backdrop in this local flight.
+        vec3 axis=normalize(vec3(-.315,.159,-1.));
+        vec3 off=(d-axis)/.102;
+        float disc=length(off);
+        if(disc<1.) {
+            vec3 n=normalize(off-axis*sqrt(1.-disc*disc));
+            vec2 p=n.xy*3.4;
+            float land=noise(p)+.36*noise(p*4.)+.22*noise(p*11.);
+            vec3 globe=mix(vec3(.04,.24,.46),vec3(.37,.44,.31),smoothstep(.82,.91,land));
+            vec2 cloud=vec2(p.x,p.y*2.+noise(p*2.));
+            float vapor=noise(cloud)+.46*noise(cloud*4.)+.24*noise(cloud*10.);
+            globe=mix(globe,vec3(.94),smoothstep(.83,1.25,vapor));
+            globe+=vec3(.19,.4,.6)*pow(disc,9.);
+            c=globe*(.11+.97*smoothstep(-.04,.75,dot(n,sun)));
+        }
+        c+=vec3(.14,.36,.59)*exp(-abs(disc-1.)*47.);
+    }
     float r=length(d-normalize(sun));
     vec3 axis = normalize(sun);
     float streak = abs(dot(d-axis,viewY.xyz));
@@ -58,7 +80,7 @@ float grid(vec2 p,float scale,float width,vec2 aa) {
 }
 
 // Painted approach lane and concentric landing marks share the sphere's contact surface.
-vec3 deck(vec2 p,vec2 aa,float grain) {
+vec3 deck(vec2 p,vec2 aa,float grain,bool second) {
     float r=length(p), edge=site.w;
     float w=max(.002,length(aa)*.5);
     vec2 q=abs(p);
@@ -81,12 +103,15 @@ vec3 deck(vec2 p,vec2 aa,float grain) {
             if(q.y>4.8) c=mix(c,amber,stripe(q.y+.43*q.x-7.,.28,w)*stripe(q.x,2.6,w));
         }
         if(q.y>11.) {
-            float u=abs(p.x+1.05);
+            float labelX=p.y<0.?p.x:-p.x;
+            float u=abs(labelX+1.05);
             float v=abs(q.y-14.3);
             float zero=stripe(max(u-.78,v-1.65),.22,w);
-            float one=max(stripe(p.x-1.3,.24,w)*stripe(v,1.85,w),
-                          stripe(p.x-.97,.35,w)*stripe(q.y-15.83,.32,w));
-            c=mix(c,paint,max(zero,one));
+            float one=max(stripe(labelX-1.3,.24,w)*stripe(v,1.85,w),
+                          stripe(labelX-.97,.35,w)*stripe(q.y-15.83,.32,w));
+            float two=max(stripe(v-1.65,.22,w),stripe(v,.19,w))*stripe(labelX-1.2,1.,w);
+            two=max(two,stripe(labelX-(q.y>14.3?2.:.4),.2,w)*stripe(v,1.65,w));
+            c=mix(c,paint,max(zero,second?two:one));
         }
     }
     if(q.y>18. && q.x<5.) c=mix(c,paint,.8*stripe(q.x-3.7,.35,w)*step(.5,fract(q.y*.8)));
@@ -95,9 +120,13 @@ vec3 deck(vec2 p,vec2 aa,float grain) {
     return c*(.85+.24*grain);
 }
 
+vec3 atB(vec3 p) { return vec3(p.x,dot(p,route.xyz),dot(p.yz,vec2(-route.z,route.y))); }
+
 vec3 ground(vec3 d,float t) {
     vec3 hit=eye.xyz+d*t;
-    vec2 p=hit.xz;
+    bool second = route.w>0. && hit.z < -.5*route.w;
+    vec3 local=second?atB(hit):hit;
+    vec2 p=local.xz;
     vec2 aa=max(vec2(.0001),fwidth(p)*.65);
     float r=length(p);
     float grain=hash(floor(p*140.));
@@ -106,25 +135,39 @@ vec3 ground(vec3 d,float t) {
     vec3 c=mix(vec3(.25,.238,.236),vec3(.56,.54,.51),rock);
     c+=.16*(fine-.5)+.08*(grain-.5);
     c+=vec3(.115,.13,.145)*(grid(p,10.,.035,aa)+grid(p,100.,.13,aa)+grid(p,1000.,1.,aa));
-    if(hit.y>0. && r<site.w) c=deck(p,aa,grain);
-    if(hit.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<450.) {
+    if(local.y>0. && r<site.w) c=deck(p,aa,grain,second);
+    if(local.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<450.) {
         float lane=stripe(abs(p.x)-3.,.09,aa.x);
         c=mix(c,paint,.75*lane);
         c=mix(c,amber,.85*stripe(p.x,.14,aa.x)*step(.4,fract(p.y*.12)));
     }
     // Long shadows from four perimeter markers.
-    if(hit.y>0. && r<80.) {
+    if(local.y>0. && r<80.) {
         float dz=mod(p.y+site.y,2.*site.y);
         float dx=abs(p.x-sun.x*dz/sun.z)-site.x;
         if(dz < -site.z*sun.z/sun.y) c*=1.-.7*stripe(dx,.36,.05+aa.x);
+    }
+    if(route.w>0. && local.y>0. && abs(p.x)<14. && r>site.w && abs(p.y)<225.) {
+        float dist=length(vec2(abs(p.x)-8.,mod(p.y+6.,12.)-6.));
+        c+=lamp*exp(-dist*2.);
+    }
+    // Sunlit side and cast shadows tie the sheds to the surface.
+    if(route.w>0. && local.y>0. && r<230.) {
+        vec3 foot=vec3(p.x,0.,p.y);
+        for(int i=0;i<3;i++) {
+            vec3 q=(buildings[i*2].xyz-foot)/sun;
+            vec3 size=buildings[i*2+1].xyz/abs(sun);
+            vec3 a=q-size,b=q+size;
+            if(max(max(a.x,a.y),a.z)<min(min(b.x,b.y),b.z)) c*=.32;
+        }
     }
     float light=dot(normalize(hit),sun);
     c*=.11+.89*smoothstep(-.01,.17,light);
     return mix(c,vec3(.38,.398,.43),.27*smoothstep(70.,2200.,t)*max(0.,light)*5.);
 }
 
-vec3 markers(vec3 d,float maxT,vec3 c) {
-    vec3 ro=vec3(eye.x,eye.y-viewZ.w,eye.z);
+vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c) {
+    ro.y-=viewZ.w;
     vec3 inv=1./(d+vec3(1.e-9));
     for(int i=0;i<4;++i) {
         vec3 base=vec3((i<2?-1.:1.)*site.x,0.,(i%2==0?-1.:1.)*site.y);
@@ -146,11 +189,78 @@ vec3 markers(vec3 d,float maxT,vec3 c) {
         float f=length(normalize(delta)-d);
         if(dot(delta,d)<maxT+.65) c+=lamp*.62*exp(-f*length(delta)*1.9);
     }
+    if(route.w>0.) {
+        // Two low freight sheds and the operations tower.
+        for(int i=0;i<3;i++) {
+            bool tower=i==2;
+            vec3 centre=buildings[2*i].xyz;
+            vec3 extent=buildings[2*i+1].xyz;
+            vec3 a=(centre-ro)*inv-extent*abs(inv);
+            vec3 b=(centre-ro)*inv+extent*abs(inv);
+            float t=max(max(a.x,a.y),a.z);
+            if(t<=0. || t>=maxT || t>min(min(b.x,b.y),b.z)) continue;
+            maxT=t;
+            vec3 hit=ro+t*d-centre;
+            float x=a.z>a.x ? hit.x : hit.z;
+            float y=hit.y;
+            vec3 wall=mix(vec3(.34,.32,.29),vec3(.14,.16,.17),step(.9,fract(x*.4)));
+            if(y<1. && fract((x+4.)/10.)<.8 && !tower) wall=vec3(.085,.097,.11)+.07*fract(y*2.);
+            if(abs(y-2.)<.5) wall=amber;
+            if(tower && y>8.) wall=vec3(.06,.085,.12);
+            if((abs(y-3.6)<.45 || (tower && y>8. && y<10.5)) && fract(x*.55)<.68) wall=vec3(1.,.84,.54);
+            if(tower && y>11.35) wall=vec3(1.,.19,.06);
+            c=wall*(t==a.y?1.4:a.x>a.z?.93:.74);
+        }
+    }
+    return c;
+}
+
+// Work in the pilot's resting view. The frames and instruments stay with the hull.
+vec3 cockpit(vec3 c, vec3 ray) {
+    vec3 q=-cabin.xyz;
+    vec3 v=ray+2.*cross(q,cross(q,ray)+cabin.w*ray);
+    vec2 p=vec2(v.x,-v.y)*(360./.68)/max(.001,-v.z);
+    vec2 a=abs(p);
+    vec3 rubber=vec3(.035,.048,.056), steel=vec3(.18,.215,.236);
+    float grain=hash(floor(p))-.5;
+    if(v.z>0.) {
+        vec2 wall=v.xy/max(.15,v.z);
+        return rubber+steel*.22*step(.85,fract(wall.x*4.));
+    }
+    // The canopy has a central windshield, two quarter lights and a roof.
+    float arch=min(318.+p.y, 506.+.29*p.y-a.x);
+    arch=min(arch, (716.+p.y-a.x)*.68);
+    float strut=arch<0.?-arch:arch;
+    vec3 reflected=vec3(.055,.085,.105);
+    c+=reflected*(.18+.53*exp(-.05*strut)+.45*exp(-.01*abs(a.x+1.85*p.y-12.)));
+    if(p.y < -318. || a.x > 780. || p.y>191.-.20*max(0.,a.x-370.)) {
+        c=steel*(.37+.17*step(.76,fract(p.x*.012)))+grain*.025;
+        if(p.y > 190.) c*=.52;
+    }
+    if(strut<26.) {
+        c=rubber;
+        if(strut<21.) c=steel*(.42+.46*smoothstep(-17.,17.,arch));
+        if(strut<13.) c=mix(rubber,steel,.42)+grain*.045;
+        if(strut<10.) c=rubber*1.45;
+        if(abs(strut-19.)<1.) c=steel*1.4;
+        if(abs(arch-24.)<1.) c=vec3(.52,.53,.45);
+        float bolt=length(vec2(arch,mod(p.y+31.,62.)-31.));
+        if(bolt<5.) c=bolt<3.5?steel:rubber*.6;
+    }
+    if(console.z>.5) {
+        vec2 g=p-vec2(204.,-92.);
+        float angle=atan(g.y,g.x);
+        float crack=abs(sin(angle*5.+.17*sin(length(g)*.13)))*length(g);
+        c+=vec3(.65)*exp(-.009*length(g))*step(crack,1.1);
+        c*=vec3(.72,.55,.5);
+    }
     return c;
 }
 
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
+    uv*=viewY.w/(720.*console.x);
+    if(console.y>.5) uv=(uv+vec2(0.,.32))*1.75;
     vec3 d=normalize(viewZ.xyz+.68*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // Factoring |eye|^2-R^2 preserves centimetres at pad level.
     float b=dot(eye.xyz,d), k=eye.w*(2.*viewZ.w+eye.w);
@@ -158,7 +268,13 @@ void main() {
     bool visible=b<0. && disc>=0.;
     float t=visible ? k/(-b+sqrt(max(0.,disc))) : 1.e15;
     vec3 c=visible ? ground(d,t) : sky(d);
-    if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) c=markers(d,t,c);
-    c*=1.-.10*dot(uv,uv);
+    if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {
+        bool nearB=route.w>0. && eye.z<-.5*route.w;
+        if(route.w>0.) c=nearB?markers(eye.xyz,d,t,c):markers(atB(eye.xyz),atB(d),t,c);
+        c=nearB?markers(atB(eye.xyz),atB(d),t,c):markers(eye.xyz,d,t,c);
+    }
+    c*=max(.4,1.-.08*dot(uv,uv));
+    if(console.y<.5) c=cockpit(c,normalize(vec3(.68*uv.x,-.68*uv.y,-1.)));
+    else c=mix(c,vec3(dot(c,vec3(.25,.55,.20)))*vec3(.64,1.,.89),.43);
     color=vec4(c,1.);
 }

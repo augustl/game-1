@@ -1,0 +1,108 @@
+#include "warehouse.hpp"
+#include <algorithm>
+
+static Vec facing(double angle) {
+    return {std::sin(angle), 0, -std::cos(angle)};
+}
+static Vec tines(const Warehouse &w) {
+    return w.truck + facing(w.heading) * forkReach;
+}
+
+static bool aligned(const Warehouse &w) {
+    Vec offset = w.pallet - tines(w);
+    Vec f = facing(w.heading);
+    return std::abs(dot(offset, f)) < .35 && std::abs(dot(offset, cross(f, up))) < .24 &&
+           std::abs(std::sin(w.heading - w.palletAngle)) < .19;
+}
+
+// Project the pallet footprint onto the loading lane.
+static double halfDepth(const Warehouse &w) {
+    return .73 * std::abs(std::cos(w.palletAngle)) + 1.02 * std::abs(std::sin(w.palletAngle));
+}
+
+static bool inHold(const Warehouse &w) {
+    return w.pallet.z + halfDepth(w) < hatch && std::abs(w.pallet.x) < .8 &&
+           std::abs(std::sin(w.palletAngle)) < .23;
+}
+
+static bool overPallet(const Warehouse &w) {
+    Vec offset = w.pallet - tines(w), f = facing(w.heading);
+    return std::abs(dot(offset, f)) < 1.7 && std::abs(dot(offset, cross(f, up))) < 1.5;
+}
+
+static bool overDeck(const Warehouse &w) {
+    return tines(w).z - std::abs(std::cos(w.heading)) < hatch;
+}
+
+LoadStatus loadStatus(const Warehouse &w) {
+    if (w.support == Support::Ship) return LoadStatus::Secured;
+    if (w.support == Support::Forks) return inHold(w) ? LoadStatus::AtHatch : LoadStatus::Carrying;
+    return aligned(w) && w.lift <= slot ? LoadStatus::Aligned : LoadStatus::Waiting;
+}
+
+static bool entersWall(Vec p, double margin) {
+    return std::abs(p.x) + margin > 9.5 || p.z + margin > 15;
+}
+
+static bool blocked(const Warehouse &w) {
+    Vec fork = tines(w), tip = fork + facing(w.heading);
+    if (entersWall(w.truck, 1.45) || entersWall(tip, .7) || w.truck.z < hatch + 1.06) return true;
+    if (overDeck(w) && (w.lift < deck + .08 || std::abs(tip.x) > 1.5)) return true;
+    Vec delta = w.pallet - w.truck;
+    delta.y = 0;
+    if (w.support == Support::Forks) {
+        if (entersWall(w.pallet, 1.2)) return true;
+        if (w.pallet.z - halfDepth(w) < hatch) {
+            double width =
+                1.02 * std::abs(std::cos(w.palletAngle)) + .73 * std::abs(std::sin(w.palletAngle));
+            if (w.pallet.y < deck || std::abs(w.pallet.x) + width > 1.94) return true;
+        }
+    } else {
+        if (length(delta) < 1.94) return true;
+        // Low forks can slide into the pallet pockets. Raised forks hit the load.
+        if (overPallet(w) && w.lift > w.pallet.y + slot && w.lift < w.pallet.y + 1.66) return true;
+    }
+    return false;
+}
+
+Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brake, double seconds) {
+    // Drive the rear wheels around the front axle. Steering reverses when backing up.
+    bool loaded = w.support == Support::Forks;
+    double target = brake ? 0 : pedal * (loaded ? 1.8 : 2.8);
+    double step = seconds * (brake ? 4.5 : pedal == 0 ? 2.4 : 1.35);
+    Warehouse next = w;
+    next.speed += std::clamp(target - w.speed, -step, step);
+    double travel = next.speed * seconds;
+    double turnAngle = steer * travel * .48;
+    next.heading += turnAngle;
+    next.truck = w.truck + facing(w.heading) * (.8 + travel) - facing(next.heading) * .8;
+    if (loaded) {
+        next.pallet = next.truck + turn(up * (-turnAngle)).apply(w.pallet - w.truck);
+        next.palletAngle += turnAngle;
+    }
+    if (!blocked(next))
+        w = next;
+    else
+        w.speed = 0;
+
+    double height = std::clamp(w.lift + lever * seconds * .7, .09, 2.25);
+    if (overDeck(w)) height = std::max(height, deck + .08);
+    if (!loaded && overPallet(w) && w.lift >= w.pallet.y + 1.66)
+        height = std::max(height, w.pallet.y + 1.66);
+    if (!loaded && height > w.lift && w.lift <= w.pallet.y + slot && height >= w.pallet.y + slot) {
+        if (aligned(w) && w.support == Support::Floor) {
+            w.support = Support::Forks;
+            loaded = true;
+        } else if (overPallet(w))
+            height = w.pallet.y + slot;
+    }
+    if (loaded) {
+        // The skid must clear the sill until the entire load is on the cargo deck.
+        if (w.pallet.z - halfDepth(w) < hatch && !inHold(w)) height = std::max(height, deck + slot);
+        const double surface = inHold(w) ? deck : 0;
+        w.pallet.y = std::max(surface, height - slot);
+        if (height <= surface + slot) w.support = inHold(w) ? Support::Ship : Support::Floor;
+    }
+    w.lift = height;
+    return w;
+}

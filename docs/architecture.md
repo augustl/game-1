@@ -30,7 +30,9 @@ The worker runs physics in fixed steps of 1/120 second. If a frame takes several
 
 At the start of each frame, the display takes one snapshot of the game state itself. Every instrument, the camera and the view outside use that version. The simulation never has to prepare a scene that nobody will see.
 
-Test functions such as `prepare_landing_instruments` with small states. Check the decision before turning it into text, colours and lines. Moving a gauge should not invalidate a braking test.
+Test `prepare` with small states. For example, the docked phone shows navigation. Picking it up frees the pointer and leaves the mount empty. The simulation keeps the position of the phone and the selected tab in the snapshot. SDL translates window coordinates into phone coordinates and sends the selected action to the simulation.
+
+Check the decision before turning it into text, colours and lines. Moving a gauge should not invalidate a braking test.
 
 | Given | Expected display decision |
 | --- | --- |

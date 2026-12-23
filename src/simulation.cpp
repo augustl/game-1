@@ -14,6 +14,8 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     p.mouseY += c.mouseY;
     p.wheel += c.wheel;
     p.reset |= c.reset;
+    p.restart |= c.restart;
+    if (c.phone != PhoneAction::None) p.phone = c.phone;
     p.swapMode ^= c.swapMode;
     p.center |= c.center;
 }
@@ -41,8 +43,9 @@ void simulate(std::stop_token stop, Exchange &e) {
             if (e.paused) continue;
             stamp = e.lastInput;
             c = e.pending;
+            e.pending.phone = PhoneAction::None;
             e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
-            e.pending.swapMode = e.pending.center = e.pending.reset = false;
+            e.pending.swapMode = e.pending.center = e.pending.reset = e.pending.restart = false;
         }
         state = update(state, c);
         auto frame = std::make_shared<const Snapshot>(Snapshot{state, Clock::now(), stamp, late});

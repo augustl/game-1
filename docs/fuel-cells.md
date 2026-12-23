@@ -1,0 +1,44 @@
+# Fuel cells and refuelling
+
+**The only fictional propulsion technology is an extremely dense fuel cell.** A small cartridge holds enough energy and propellant for a useful freight run. The engine consumes its contents and expels exhaust to produce thrust. The pilot has to carry enough for the arrival burn.
+
+This is the design for a later milestone. The [MF-10](flight.md#the-company-freighter) currently has fixed mass and unlimited burns. In this setting a fuel cell is a replaceable fuel cartridge. The name comes from the crews who handle it.
+
+## Give every burn a cost
+
+Track the mass remaining in each cell. Include the casing, fuel, cargo and equipment in the ship's mass. Use the force of each firing engine to calculate its fuel use. Opposing jets still burn fuel when their forces cancel. Coasting in free fall uses no propulsion fuel. Hovering, accelerating and braking all consume it.
+
+Keep thrust ratings fixed. A lighter ship accelerates faster as it burns fuel. A heavier load needs more fuel for the same change in velocity. Extra cells take up space and count against payload limits.
+
+**The route stays open even when the pilot cannot afford to stop.** Show remaining delta-v on the flight computer alongside the estimated change in velocity needed for arrival and landing. A negative reserve is information the pilot can act on. When the last usable cell runs dry, the ship continues on its trajectory.
+
+Try a starter load that covers several lunar deliveries. Test two departures for the home planet with the same cells and freight. A fast transfer could leave too little for braking. A slower transfer with a longer coast might leave enough to land. Check both against the actual orbits before choosing capacities. Later, consider routes that use gravity assists or atmospheric braking where the ship can survive the heat and loads.
+
+## Try one cartridge at a workbench
+
+Build one section of hull, one socket and two cells before building a fuel depot. Test whether a player can change a cell by watching and listening to the mechanism. Keep the same task possible with the sound off.
+
+Use **FC-12** as a working name. Try a stout cylinder with a folding handle large enough for a gloved hand, a protective cage, a colour band and a narrow illuminated inspection window. Put the pressure indicator and mechanical lock flag on the socket where the operator can see them with the handle extended. Give each cell a serial number, inspection sticker and scannable return label.
+
+### Change a cell
+
+Start with the ship parked and the drive shut down.
+
+1. Open the compartment and pull the handle out of its recess. The handle clicks into position.
+2. Turn it a quarter turn against the resistance of the isolation valves. A short hiss accompanies the release of trapped line pressure. Watch the pressure indicator drop.
+3. Wait for the lock flag to move. The latch releases with a clunk and a spring pushes the cell out about 15 cm. The rails still support its weight.
+4. Pull the cell along the rails and set it in the return rack. Carry a replacement back to the ship.
+5. Align the key and slide the new cell home. Turn the handle back. The clamps draw the coupling tight, the valves open and the line pressurizes.
+6. Check the gauge, lock flag and green lamp. Fold the handle down and close the hatch.
+
+Residual pressure blocks the latch. A cell that sits short of its stop prevents the handle from locking. A dented casing could bind on a rail. Let the operator find the fault by inspecting the parts and trying the mechanism.
+
+### Let the hardware make the sound
+
+Tie each sound to a physical event. The handle clicks, the valves hiss, the slide runs along its guides and the clamps seat with a low knock. In a pressurized hangar the operator can hear the vent. In vacuum, vibrations can reach the suit through gloves and tools. A distant release makes no sound through empty space. Match each audible change with visible movement or an indicator.
+
+## Make cells ordinary freight
+
+Try several suppliers using the same coupling. Mark compatible sizes on the socket and cell. Wear, repairs and faded depot labels should tell the history of a cartridge. Make a pallet of full cells and a rack of empties valid consignments for the [same fleet](freight.md#one-cargo-standard-across-the-fleet).
+
+A company driver might have a fuel allowance and owe the depot every empty cell at the end of a shift. An owner might pay a deposit, scan returns with the work phone and choose whether to buy expensive replacements at a remote station. Try that routine before adding a wider fuel economy.

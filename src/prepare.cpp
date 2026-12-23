@@ -7,21 +7,61 @@ std::optional<double> stoppingDistance(double sink, double braking) {
     return .5 * sink * sink / braking;
 }
 
+PhoneAction phoneHit(double x, double y) {
+    if (jobTab.contains(x, y)) return PhoneAction::Job;
+    if (billTab.contains(x, y)) return PhoneAction::Waybill;
+    return PhoneAction::None;
+}
+
+static double visionLoss(Pilot pilot) {
+    // Sight returns over the final two seconds before control returns.
+    if (pilot.unconsciousTicks > 0) return std::min(1., pilot.unconsciousTicks * dt / 2);
+    return std::clamp((pilot.strain - .4) / .6, 0., 1.);
+}
+
 Scene prepare(const State &s, bool downView) {
+    if (s.job == Job::Warehouse) {
+        Scene bay{};
+        bay.job = s.job;
+        bay.phone = s.phone;
+        bay.rescued = s.impactTick != 0;
+        bay.showTip = !s.phone.seen && !bay.rescued;
+        bay.bay = s.bay;
+        bay.loadStatus = loadStatus(s.bay);
+        bay.orderClosed = bay.loadStatus == LoadStatus::Secured;
+        Rotation yaw = turn(up * (-s.bay.heading));
+        // Third-person chase view or a close view down the mast.
+        Vec offset = yaw.apply({-4.65, 0, 4.95});
+        // Swing up over the truck as the camera approaches stacked freight or the ship.
+        double reach = 1;
+        if (offset.x != 0)
+            reach = std::min(reach, (std::copysign(9., offset.x) - s.bay.truck.x) / offset.x);
+        if (offset.z < 0) reach = std::min(reach, (hatch + .4 - s.bay.truck.z) / offset.z);
+        bay.eye = s.bay.truck + (downView ? up * 5.35 + offset * reach : yaw.apply({0, 2.15, .35}));
+        double pitch = downView ? -25 - 40 * (1 - reach) : -18;
+        auto view = yaw * turn(up * ((downView ? -29 : 0) * rad)) * turn(right * (pitch * rad));
+        bay.viewRight = view.apply(right);
+        bay.viewUp = view.apply(up);
+        bay.viewForward = view.apply(forward);
+        return bay;
+    }
+    const double radius = s.body.radius;
     const Vec vertical = unit(s.position);
     const Vec nose = s.attitude.apply(forward);
     Vec across = cross(nose, vertical);
     if (length(across) < 1e-7) across = s.attitude.apply(right);
     across = unit(across);
     const Vec ahead = cross(vertical, across);
-    const Vec home = up * (radius + eyeHeight) - s.position;
+    const Vec target = s.job == Job::Practice ? up : destination();
+    const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
-    h.clearance = std::max(0., altitude(s.position));
+    h.clearance = std::max(0., altitude(s.position, s.body));
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
     h.bankTilt = tilt(s) / rad;
-    h.padDistance = radius * std::atan2(length(cross(vertical, up)), dot(vertical, up));
+    h.padDistance = surfaceDistance(s.body, vertical, target);
+    h.atCentral = s.job != Job::Practice && surfaceDistance(s.body, vertical, up) <= padRadius;
     h.padRight = dot(across, home);
     h.padAhead = dot(ahead, home);
     h.driftRight = dot(across, s.velocity);
@@ -30,8 +70,13 @@ Scene prepare(const State &s, bool downView) {
     h.heading = std::atan2(ahead.x, -ahead.z) / rad;
     h.pitch = std::asin(std::clamp(dot(nose, vertical), -1., 1.)) / rad;
     h.bank = std::atan2(dot(s.attitude.apply(right), vertical), dot(s.attitude.apply(up), vertical));
-    const double braking = (liftThrust / mass) * s.throttle * dot(s.attitude.apply(up), vertical) -
-                           length(gravity(s.position));
+    const auto &type = s.ship.type;
+    const double localGravity = length(gravity(s.position, s.body));
+    h.lunarLift = levelLift(type.referenceKg, moon.surfaceG, type.liftN);
+    h.terrestrialLift = levelLift(type.referenceKg, practice.surfaceG, type.liftN);
+    h.localLift = levelLift(s.ship.massKg, localGravity, type.liftN);
+    const double lift = type.liftN * s.throttle / s.ship.massKg;
+    const double braking = lift * dot(s.attitude.apply(up), vertical) - localGravity;
     h.canLift = braking > 0;
     h.stop = stoppingDistance(-h.climb, braking);
     if (!h.stop)
@@ -40,26 +85,37 @@ Scene prepare(const State &s, bool downView) {
         h.warning = Warning::TooLow;
 
     // Look down slightly through the windscreen. Aim straight down for the gear camera.
-    const Rotation view =
-        s.attitude * turn(up * (-s.lookX)) * turn(right * (downView ? -90 * rad : -12 * rad - s.lookY));
-    Vec x = view.apply(right), y = view.apply(up), z = view.apply(forward);
-    Vec v = length(s.velocity) > .05 ? unit(s.velocity) : Vec{};
-    return {h,
-            s.position,
-            x,
-            y,
-            z,
-            s.rate * (1 / rad),
-            {dot(v, x), dot(v, y), dot(v, z)},
-            s.phase,
-            s.mode,
-            s.throttle,
-            s.load,
-            s.stickX,
-            s.stickY,
-            s.impactSink,
-            s.impactDrift,
-            s.impactTilt / rad,
-            downView || s.lookX != 0 || s.lookY != 0,
-            s.fine};
+    const Rotation gaze = downView ? turn(right * (-90 * rad))
+                                   : turn(up * (-s.lookX)) * turn(right * (-12 * rad - s.lookY));
+    const Rotation view = s.attitude * gaze;
+    // The dashboard lies in the plane of the resting view. Project it from the pilot's gaze.
+    const Rotation toView =
+        downView ? Rotation{} : Rotation{gaze.w, gaze.v * (-1)} * turn(right * (-12 * rad));
+    const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
+    return {.hud = h,
+            .eye = s.position,
+            .viewRight = view.apply(right),
+            .viewUp = view.apply(up),
+            .viewForward = view.apply(forward),
+            .rates = s.rate * (1 / rad),
+            .phase = s.phase,
+            .mode = s.mode,
+            .throttle = s.throttle,
+            .load = s.load,
+            .stickX = s.stickX,
+            .stickY = s.stickY,
+            .sink = s.impactSink,
+            .drift = s.impactDrift,
+            .tiltAtImpact = s.impactTilt / rad,
+            .fine = s.fine,
+            .job = s.job,
+            .body = s.body,
+            .ship = s.ship,
+            .phone = s.phone,
+            .showTip = !s.phone.seen && s.phase == Phase::Parked && s.job == Job::Dispatch,
+            .showNavigation = !s.phone.held,
+            .orderClosed = s.job == Job::Delivered,
+            .cabinToView = toView,
+            .visionLoss = visionLoss(s.pilot),
+            .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
 }

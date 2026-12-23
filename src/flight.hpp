@@ -1,44 +1,103 @@
 #pragma once
-#include "math.hpp"
+#include "warehouse.hpp"
 #include <cstdint>
+#include <string_view>
 
 constexpr double dt = 1.0 / 120, g = 9.81;
-constexpr double radius = 600000, eyeHeight = 3, padRadius = 24;
+constexpr double eyeHeight = 3, padRadius = 24, routeLength = 2000;
+struct Body {
+    double radius, surfaceG;
+    bool operator==(const Body &) const = default;
+};
+constexpr Body practice{600000, g}, moon{150000, .16 * g};
+enum class Job { Practice, Dispatch, Delivered, Warehouse };
+inline Vec destination() {
+    return turn(right * (-routeLength / moon.radius)).apply(up);
+}
+inline double surfaceDistance(Body body, Vec normal, Vec target) {
+    return body.radius * std::atan2(length(cross(normal, target)), dot(normal, target));
+}
+// Local coordinates at each pad, shared by collision checks and the planet shader.
+struct Structure {
+    Vec centre, halfSize;
+};
+constexpr Structure buildings[] = {
+    {{-59, 5, -50}, {19, 5, 15}}, {{67, 5, -50}, {19, 5, 15}}, {{-41, 12, -76}, {4, 12, 4}}};
 constexpr Vec beacon{13, 22, 4.5}; // x and z offsets, mast height in metres
-constexpr double mass = 10000; // kg
-// Rated force in newtons for each independently fired thruster group.
-constexpr double mainThrust = 539550, liftThrust = 122625, trimThrust = 9810;
-constexpr double angularAccel = 7.2 * rad;
+
+struct ShipClass {
+    std::string_view model;
+    double referenceKg;
+    double mainN, liftN, jetN;
+    double angularAccel;
+    bool operator==(const ShipClass &) const = default;
+};
+
+// The same multi-planet freighter operates on both worlds.
+constexpr ShipClass freighter{"MF-10", 10000, 539550, 122625, 9810, 7.2 * rad};
+struct Ship {
+    ShipClass type{freighter};
+    std::string_view owner{"CENTRAL FREIGHT"};
+    double massKg{type.referenceKg};
+    bool operator==(const Ship &) const = default;
+};
+
+constexpr double levelLift(double massKg, double gravityMps2, double liftN) {
+    return massKg * gravityMps2 / liftN;
+}
 constexpr double safeSink = 3, safeDrift = 2, safeTilt = 12 * rad;
 
 enum class Phase { Parked, Flying, Crashed };
 enum class Mouse { Stick, Impulse };
+enum class PhoneAction { None, Toggle, Job, Waybill };
+struct Phone {
+    bool held{}, seen{}, waybill{};
+    bool operator==(const Phone &) const = default;
+};
+
 struct Controls {
     Vec thrustAxes{}; // right, up, aft
     Vec rotation{};   // pitch up, yaw left, roll left
     double mouseX{}, mouseY{}, wheel{};
-    bool fine{}, look{}, center{}, swapMode{}, reset{};
+    bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{};
+    PhoneAction phone{};
+};
+
+struct Pilot {
+    double strain{}; // 0 rested, 1 loss of consciousness
+    int unconsciousTicks{};
+    bool operator==(const Pilot &) const = default;
 };
 
 struct State {
     uint64_t tick{};
-    Vec position{0, radius + eyeHeight, 0}, velocity{};
+    Job job{Job::Practice};
+    Body body{practice};
+    Ship ship{};
+    Pilot pilot{};
+    uint64_t impactTick{};
+    Warehouse bay{};
+    Phone phone{};
+    Vec position{0, body.radius + eyeHeight, 0}, velocity{};
     Rotation attitude{};
     Vec rate{}; // radians per second about body axes, equal principal moments
     Phase phase{Phase::Parked};
     bool fine{};
-    double throttle{1}, load{1};
+    double throttle{1}, load{body.surfaceG / g};
     Mouse mode{Mouse::Stick};
     double stickX{}, stickY{}, lookX{}, lookY{};
     double impactSink{}, impactDrift{}, impactTilt{};
     bool operator==(const State &) const = default;
 };
 
-inline double altitude(Vec p) {
-    return length(p) - radius - eyeHeight;
+inline State dispatch() {
+    return {.job = Job::Dispatch, .body = moon};
 }
-inline Vec gravity(Vec p) {
-    return unit(p) * (-g * radius * radius / dot(p, p));
+inline double altitude(Vec p, Body body) {
+    return length(p) - body.radius - eyeHeight;
+}
+inline Vec gravity(Vec p, Body body) {
+    return unit(p) * (-body.surfaceG * body.radius * body.radius / dot(p, p));
 }
 inline double tilt(const State &s) {
     return std::acos(std::fmin(1., std::fmax(-1., dot(s.attitude.apply(up), unit(s.position)))));

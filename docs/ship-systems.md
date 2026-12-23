@@ -6,14 +6,14 @@ The pilot should be able to start with the ship powered down and bring each syst
 
 ## A possible departure
 
-The first design to try uses a battery, an auxiliary power unit (APU) and a cooling loop. The drive can supply power once it is running. Something else has to power its controls and pumps during startup.
+The first design to try uses a battery, an auxiliary power unit (APU) and a cooling loop. The [fuel cells](fuel-cells.md) supply the drive once it is running. A battery or ground connection powers the first controls. Check that a cell is seated and locked before pressurizing the feed line.
 
 | Pilot action | Expected response |
 | --- | --- |
 | Connect the battery or ground power | The electrical panel lights up. The pilot can check voltage. |
 | Start the APU | The auxiliary supply comes online and can carry the pumps. |
 | Switch on the coolant pumps | The flow gauge rises. The drive can start once flow is sufficient. |
-| Start the main power supply | The main bus takes the load. The pilot can disconnect external power. |
+| Check the cell lock and start the main power supply | The main bus takes the load. The pilot can disconnect external power. |
 | Power the flight instruments and check the controls | The pilot can verify the instruments and confirm that thrust demand is zero. |
 | Arm the thrusters | The ship accepts thrust commands. |
 

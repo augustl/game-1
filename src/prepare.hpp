@@ -8,21 +8,41 @@ struct Instruments {
     double padDistance{}, padRight{}, padAhead{};
     double driftRight{}, driftAhead{};
     double heading{}, pitch{}, bank{};
+    // The placard assumes reference mass. The gauge uses the actual load and local gravity.
+    double lunarLift{}, terrestrialLift{}, localLift{};
     std::optional<double> stop;
     Warning warning{};
-    bool onPad{}, canLift{};
+    bool onPad{}, atCentral{}, canLift{};
     bool operator==(const Instruments &) const = default;
 };
+
+// Coordinates on the hand-held device, in a 340 by 656 design space.
+struct TouchArea {
+    double x, y, w, h;
+    bool contains(double u, double v) const { return u >= x && u < x + w && v >= y && v < y + h; }
+};
+constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
+PhoneAction phoneHit(double x, double y);
 
 struct Scene {
     Instruments hud;
     Vec eye, viewRight, viewUp, viewForward;
-    Vec rates, direction; // degrees/s and velocity direction in view coordinates
+    Vec rates; // degrees/s
     Phase phase;
     Mouse mode;
     double throttle, load, stickX, stickY;
     double sink, drift, tiltAtImpact;
-    bool looking, fine;
+    bool fine;
+    Job job{};
+    Body body{};
+    Ship ship{};
+    Phone phone{};
+    bool showTip{}, showNavigation{}, orderClosed{};
+    Rotation cabinToView{};
+    double visionLoss{}, crashFade{};
+    bool rescued{};
+    Warehouse bay{};
+    LoadStatus loadStatus{};
     bool operator==(const Scene &) const = default;
 };
 

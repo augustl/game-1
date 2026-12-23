@@ -1,13 +1,18 @@
 #pragma once
 #include "prepare.hpp"
 #include <SDL3/SDL.h>
+#include <algorithm>
+
+inline float panelScale(int w, int h) {
+    return std::min(w / 1180.f, h / 720.f);
+}
 
 struct Display {
     SDL_Window *window{};
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
-    SDL_GPUShader *shader{};
-    SDL_GPURenderState *world{};
+    SDL_GPUShader *shader{}, *bayShader{};
+    SDL_GPURenderState *world{}, *warehouse{};
     ~Display();
     Display() = default;
     Display(const Display &) = delete;
