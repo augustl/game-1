@@ -70,6 +70,11 @@ void physics() {
 void thrusters() {
     auto s = airborne(500);
     CHECK(near(update(s, {forward}).load, 5.5));
+    // A parked ship held by its gear still puts the main burn through the seat.
+    State parked;
+    auto held = burn(parked, forward, 120);
+    CHECK(held.phase == Phase::Parked && held.load > 5);
+    CHECK(held.pilot.strain > .05);
     // Each engine delivers its full rated force during a combined burn.
     auto combined = update(s, {up + forward + right});
     Vec thrustG = (combined.velocity - update(s, {}).velocity) * (1 / (g * dt));
