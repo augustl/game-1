@@ -20,6 +20,7 @@ struct Instruments {
     double heading{}, pitch{}, bank{};
     // The placard assumes reference mass. The gauge uses the actual load and local gravity.
     double lunarLift{}, terrestrialLift{}, localLift{};
+    std::optional<double> fuelFraction; // Practice has no fuel limit.
     std::optional<double> stop;
     Warning warning{};
     bool onPad{}, atCentral{}, canLift{};

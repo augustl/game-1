@@ -23,7 +23,9 @@ struct Structure {
 };
 constexpr Structure buildings[] = {
     {{-59, 5, -50}, {19, 5, 15}}, {{67, 5, -50}, {19, 5, 15}}, {{-41, 12, -76}, {4, 12, 4}}};
+constexpr Structure ridgeWall{{0, 60, -94}, {300, 60, 4}};
 constexpr Vec beacon{13, 22, 4.5}; // x and z offsets, mast height in metres
+constexpr double cellCapacityKg = 300, dispatchFuelKg = 54, exhaustSpeed = 100000; // m/s
 
 struct ShipClass {
     std::string_view model;
@@ -88,6 +90,7 @@ struct State {
     Job job{Job::Practice};
     Body body{practice};
     Ship ship{};
+    double fuelKg{}; // Included in ship.massKg. Practice has an unlimited supply.
     Pilot pilot{};
     uint64_t impactTick{};
     Warehouse bay{};
@@ -108,7 +111,8 @@ struct State {
 };
 
 inline State dispatch() {
-    return {.job = Job::Dispatch, .body = moon};
+    return {.job = Job::Dispatch, .body = moon, .fuelKg = dispatchFuelKg,
+            .attitude = turn(up * (7.2 * rad))};
 }
 inline double altitude(Vec p, Body body) {
     return length(p) - body.radius - eyeHeight;

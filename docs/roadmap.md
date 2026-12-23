@@ -57,7 +57,7 @@ Buying a first ship could open up independent contracts on the work phone. The p
 
 ## Fuel and range
 
-**Give the pilot a finite supply of [dense fuel cells](fuel-cells.md).** First, try a manual cartridge change at a single socket. Check that the player can diagnose a stuck latch with sound off. Then connect fuel use to thrust and ship mass. Compare two journeys to the home planet with different braking reserves. Keep the destination reachable even when the pilot risks running dry on arrival.
+**Dispatch 17 uses a partly spent [fuel cell](fuel-cells.md).** The next step is a manual cartridge change at a single socket. Check that the player can diagnose a stuck latch with sound off. Later, compare two journeys to the home planet with different braking reserves. Keep the destination reachable even when the pilot risks running dry on arrival.
 
 ## Later experiment with a real phone
 

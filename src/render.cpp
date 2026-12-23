@@ -84,6 +84,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[1].halfSize, 0},
         {buildings[2].centre, 0},
         {buildings[2].halfSize, 0},
+        {ridgeWall.centre, 0},
+        {ridgeWall.halfSize, 0},
         {{panelScale(w, h), double(ui.down), double(s.phase == Phase::Crashed)}, 0},
         {s.cabinToView.v, s.cabinToView.w}};
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));

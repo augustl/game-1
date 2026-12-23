@@ -1,6 +1,6 @@
 # Space trucking
 
-**Run `./run` to take Dispatch 17 from Central to North Ridge.** The two bases are 2 km apart on an airless moon. Land on Pad 02 to keep your pilot clearance. A crash before delivery puts you on the ground crew in Bay 04.
+**Run `./run` to take Dispatch 17 from Central to North Ridge.** Pad 02 is 2 km away, slightly to your right. You have 18% fuel and a blast wall behind the landing pad. Land safely to keep your pilot clearance. A crash before delivery puts you on the ground crew in Bay 04.
 
 ## First flight
 
@@ -46,7 +46,7 @@ The full game will follow a small freight ship through one fictional solar syste
 
 - [Playable milestones](docs/roadmap.md) set a flight or job to complete at each stage.
 - [Flight and world design](docs/flight.md) covers controls, gravity and journey times.
-- [Fuel cell design](docs/fuel-cells.md) describes the planned fuel supply, manual cartridge changes and braking reserves.
+- [Fuel cells](docs/fuel-cells.md) covers the opening fuel allowance and plans for manual cartridge changes.
 - [Ship systems](docs/ship-systems.md) describes an optional cold and dark start.
 - [Freight operations](docs/freight.md) follows a pallet from the warehouse to a signed receipt.
 - [Engine architecture](docs/architecture.md) explains how to run physics independently of rendering and test cockpit decisions without a GPU.

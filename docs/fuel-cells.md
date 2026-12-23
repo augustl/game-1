@@ -2,17 +2,23 @@
 
 **The only fictional propulsion technology is an extremely dense fuel cell.** A small cartridge holds enough energy and propellant for a useful freight run. The engine consumes its contents and expels exhaust to produce thrust. The pilot has to carry enough for the arrival burn.
 
-This is the design for a later milestone. The [MF-10](flight.md#the-company-freighter) currently has fixed mass and unlimited burns. In this setting a fuel cell is a replaceable fuel cartridge. The name comes from the crews who handle it.
+## Dispatch 17
 
-## Give every burn a cost
+**The [MF-10](flight.md#the-company-freighter) starts with 54 kg in a 300 kg cell.** The cockpit reads 18%. Both tested approaches use about half that allowance. A full main burn alone can empty the cell in ten seconds, before a rested pilot blacks out. The practice flight keeps unlimited fuel.
 
-Track the mass remaining in each cell. Include the casing, fuel, cargo and equipment in the ship's mass. Use the force of each firing engine to calculate its fuel use. Opposing jets still burn fuel when their forces cancel. Coasting in free fall uses no propulsion fuel. Hovering, accelerating and braking all consume it.
+The starting mass of 10 tonnes includes the remaining fuel. Each burn reduces the ship’s mass. The prototype divides the sum of the engine impulses by an effective exhaust speed of 100 km/s to get the fuel used. A full steering command on one axis costs as much fuel as one manoeuvring jet. Holding a turn rate with the controls centred costs nothing. Cancelling that rotation costs fuel.
+
+The last fuel goes to all active thrusters in proportion to their demand. When the cell is empty, gravity and inertia still govern the flight. Resetting the flight restores the starting allowance. Cartridge changes are planned.
+
+## Planned range and refuelling
+
+Track the mass remaining in each cell separately. Include the casing, fuel, cargo and equipment in the ship's mass. Opposing jets should still burn fuel when their forces cancel.
 
 Keep thrust ratings fixed. A lighter ship accelerates faster as it burns fuel. A heavier load needs more fuel for the same change in velocity. Extra cells take up space and count against payload limits.
 
 **The route stays open even when the pilot cannot afford to stop.** Show remaining delta-v on the flight computer alongside the estimated change in velocity needed for arrival and landing. A negative reserve is information the pilot can act on. When the last usable cell runs dry, the ship continues on its trajectory.
 
-Try a starter load that covers several lunar deliveries. Test two departures for the home planet with the same cells and freight. A fast transfer could leave too little for braking. A slower transfer with a longer coast might leave enough to land. Check both against the actual orbits before choosing capacities. Later, consider routes that use gravity assists or atmospheric braking where the ship can survive the heat and loads.
+Try a full cell that covers several lunar deliveries. Test two departures for the home planet with the same cells and freight. A fast transfer could leave too little for braking. A slower transfer with a longer coast might leave enough to land. Check both against the actual orbits before choosing capacities. Later, consider routes that use gravity assists or atmospheric braking where the ship can survive the heat and loads.
 
 ## Try one cartridge at a workbench
 

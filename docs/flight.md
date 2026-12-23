@@ -17,7 +17,7 @@ The pilot sets thrust manually. The engines deliver the same force on both world
 | Moon | 0.16g | 13% | 12.8% |
 | Practice planet | 1g | 80% | 80.0% |
 
-For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. The plate stays the same. Above 100% required lift, the ship cannot hover upright on its lift engines. The prototype keeps the starting mass fixed during play. The [fuel cell design](fuel-cells.md) explains how that will change.
+For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. The plate stays the same. Above 100% required lift, the ship cannot hover upright on its lift engines. On Dispatch 17, the ship gets lighter as it burns [fuel](fuel-cells.md). Practice flights have unlimited fuel and fixed mass.
 
 ## Engine ratings
 
@@ -33,7 +33,7 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 
 **The wheel controls the main engine in either direction and the lift engines.** A, D, S and Left Ctrl fire their jets at full power even at zero throttle. Hold Shift to use W, A, S and D at 20% jet power. The downward jet stays at full power. Rotation also works at zero throttle.
 
-Independent engines can fire together. The prototype does not consume fuel yet.
+Independent engines can fire together. Each firing engine draws from the same fuel cell.
 
 ## Braking with the reversers
 
@@ -68,7 +68,9 @@ During the six seconds of unconsciousness, the pilot releases the flight control
 
 Hold Shift and scroll to set 13% for a slight upward acceleration with Space held on the moon. The same throttle setting also scales the main engine.
 
-At 100%, a one-second lift followed by five seconds on W brings the ship to about 971 km/h. The pad is less than five seconds ahead. A 180 degree turn from rest takes ten seconds with the standard yaw manoeuvre. If the pilot coasts, the ship passes over the pad and crashes beyond it. The simulation applies the usual landing limits throughout this flight.
+**Pad 02 starts 7.2 degrees to the right of the nose.** Use E to start turning right and Q to stop the turn. A 120 m blast wall stands 90 m beyond the pad centre. Its painted 02 marks the approach. The wall spans 600 m, so flying straight ahead can still put you into it.
+
+At 100%, a one-second lift followed by five seconds on W brings the ship to about 973 km/h. That uses over half the starting fuel. If you coast, you hit the wall about 11 seconds after liftoff.
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
@@ -92,7 +94,7 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Arrow keys | Pitch / roll without the mouse |
 | M / C | Switch mouse mode / centre the virtual stick |
 | Q / E | Yaw |
-| Scroll wheel or minus / plus | Change main and lift throttle by 5 percentage points per step |
+| Scroll wheel or minus / plus | Change main and lift throttle by up to 5 percentage points per wheel event or 5 per keypress |
 | Hold Shift | Use fine horizontal jets and 20% rotation input. Adjust throttle in 1 point steps |
 | Hold right mouse button | Look around the cockpit |
 | V | Toggle the downward gear camera |
@@ -114,7 +116,9 @@ The left panel shows the throttle setting and the direction selected for the mai
 
 The central instrument shows heading, pitch, tilt and the local horizon. The instrument to its right shows angular rates. Hold the right mouse button and look around to see how the instruments sit in the cockpit.
 
-STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It assumes constant braking acceleration and an immediate burn. A red reading means there is too little room to brake. Red dashes mean the selected lift cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
+**FUEL** shows the percentage of a full cell remaining. Dispatch 17 starts at 18%. A controlled flight can leave about 9% at touchdown. The gauge turns red at 5%. When the cell runs dry, all thrusters cut out. The ship keeps moving and rotating.
+
+STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It assumes constant braking acceleration and an immediate lift-only burn. A red reading means there is too little room to brake. Red dashes mean the selected lift or remaining fuel cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
 
 ## The moon and practice planet
 

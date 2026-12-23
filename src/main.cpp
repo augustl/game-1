@@ -1,6 +1,7 @@
 #include "render.hpp"
 #include "simulation.hpp"
 #include <SDL3/SDL_main.h>
+#include <algorithm>
 #include <stdexcept>
 #include <cstdio>
 #include <exception>
@@ -46,7 +47,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             break;
         case SDL_EVENT_MOUSE_WHEEL:
-            c.wheel += event.wheel.y;
+            // One detent can arrive as several lines. Preserve fractional trackpad motion.
+            c.wheel += std::clamp(event.wheel.y, -1.f, 1.f);
             changed = true;
             break;
         case SDL_EVENT_KEY_UP:
@@ -157,6 +159,17 @@ static void smoke(Display &d) {
     phoneInput(toggle, PhoneAction::Toggle);
     if (!prepare(s).showNavigation) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
+    constexpr float scrollSteps[][2] = {{3, 1}, {-3, -1}, {.25f, .25f}};
+    for (auto [amount, expected] : scrollSteps) {
+        Exchange wheel;
+        Overlay controls;
+        SDL_Event scroll{};
+        scroll.type = SDL_EVENT_MOUSE_WHEEL;
+        scroll.wheel.y = amount;
+        check(SDL_PushEvent(&scroll));
+        if (!poll(d, wheel, controls, s) || wheel.pending.wheel != expected)
+            throw std::runtime_error("Unexpected throttle wheel step");
+    }
     render(d, prepare(update(s, {.thrustAxes = up})), {}, "throttle.png");
     render(d, prepare(update(s, {.mouseX = 180, .mouseY = 45, .look = true})), {}, "side.png");
     s = update(s, {.wheel = 20});
@@ -202,8 +215,20 @@ static void smoke(Display &d) {
     render(d, prepare(s, true), {.down = true}, "loaded.png");
     s = dispatch();
     s.phone.seen = true;
-    s.position = destination() * (moon.radius + eyeHeight + 60);
+    const auto ridge = turn(right * (-routeLength / moon.radius));
+    s.attitude = ridge;
+    s.position = ridge.apply({0, moon.radius + eyeHeight + 53, 175});
     s.phase = Phase::Flying;
+    s.velocity = ridge.apply({0, -2, -53});
+    s.fuelKg = dispatchFuelKg * .55;
+    s.ship.massKg -= dispatchFuelKg - s.fuelKg;
+    render(d, prepare(update(s, {})), {}, "approach.png");
+    auto dry = s;
+    dry.ship.massKg -= dry.fuelKg;
+    dry.fuelKg = 0;
+    render(d, prepare(update(dry, {.thrustAxes = up, .wheel = 20})), {}, "empty.png");
+    s.position = destination() * (moon.radius + eyeHeight + 60);
+    s.velocity = {};
     render(d, prepare(s, true), {.down = true}, "ridge.png");
     s.position = destination() * (moon.radius + eyeHeight + .001);
     s.velocity = destination() * -1;

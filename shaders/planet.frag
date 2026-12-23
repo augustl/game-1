@@ -7,7 +7,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 site;       // beacon x, z, height, pad radius
     vec4 route;      // destination normal, arc length (zero in practice)
     vec4 unusedBay[3];
-    vec4 buildings[6];
+    vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
 };
 layout(location=0) out vec4 color;
@@ -152,13 +152,13 @@ vec3 ground(vec3 d,float t) {
         c+=lamp*exp(-dist*2.);
     }
     // Sunlit side and cast shadows tie the sheds to the surface.
-    if(route.w>0. && local.y>0. && r<230.) {
+    if(route.w>0. && local.y>0. && r<(second?900.:230.)) {
         vec3 foot=vec3(p.x,0.,p.y);
-        for(int i=0;i<3;i++) {
+        for(int i=0;i<(second?4:3);i++) {
             vec3 q=(buildings[i*2].xyz-foot)/sun;
             vec3 size=buildings[i*2+1].xyz/abs(sun);
             vec3 a=q-size,b=q+size;
-            if(max(max(a.x,a.y),a.z)<min(min(b.x,b.y),b.z)) c*=.32;
+            if(max(max(a.x,a.y),a.z)<min(min(b.x,b.y),b.z)) c*=i==3?.58:.32;
         }
     }
     float light=dot(normalize(hit),sun);
@@ -166,7 +166,30 @@ vec3 ground(vec3 d,float t) {
     return mix(c,vec3(.38,.398,.43),.27*smoothstep(70.,2200.,t)*max(0.,light)*5.);
 }
 
-vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c) {
+vec3 blastWall(vec3 hit,vec3 extent) {
+    vec2 p=vec2(hit.x,hit.y+extent.y);
+    float x=abs(p.x);
+    float rib=abs(mod(p.x+10.,20.)-10.);
+    float seam=abs(mod(p.y+3.,6.)-3.);
+    vec3 c=mix(vec3(.19,.22,.24),vec3(.34,.36,.36),hash(floor(p/vec2(20.,6.))));
+    if(seam<.17 || rib<1.) c*=.36;
+    if(rib<.55) c=vec3(.13,.15,.17);
+    if(p.y<6. || hit.y>extent.y-7.)
+        c=fract((x+p.y)/12.)<.5?amber:vec3(.065,.074,.08);
+    if(abs(x-26.)<2.) c=paint;
+    if(abs(x-26.)<1. && fract(p.y/12.)<.42) c=amber;
+    // Pad number painted between the two vertical approach stripes.
+    vec2 q=vec2(x-10.,hit.y);
+    if(abs(q.x)<8. && abs(q.y)<16.) {
+        bool stroke=abs(q.y)>12. || abs(q.x)>4.;
+        if(p.x>0.) stroke=abs(q.y)>12. || abs(q.y)<2. || (q.y>0.?q.x:-q.x)>4.;
+        if(stroke) c=paint;
+    }
+    if(hit.y>extent.y-2. && rib<2.) c=vec3(1.7,.13,.04);
+    return c;
+}
+
+vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c,bool second) {
     ro.y-=viewZ.w;
     vec3 inv=1./(d+vec3(1.e-9));
     for(int i=0;i<4;++i) {
@@ -190,8 +213,7 @@ vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c) {
         if(dot(delta,d)<maxT+.65) c+=lamp*.62*exp(-f*length(delta)*1.9);
     }
     if(route.w>0.) {
-        // Two low freight sheds and the operations tower.
-        for(int i=0;i<3;i++) {
+        for(int i=0;i<(second?4:3);i++) {
             bool tower=i==2;
             vec3 centre=buildings[2*i].xyz;
             vec3 extent=buildings[2*i+1].xyz;
@@ -201,6 +223,10 @@ vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c) {
             if(t<=0. || t>=maxT || t>min(min(b.x,b.y),b.z)) continue;
             maxT=t;
             vec3 hit=ro+t*d-centre;
+            if(i==3) {
+                c=t==a.z?blastWall(hit,extent):vec3(.21,.23,.24);
+                continue;
+            }
             float x=a.z>a.x ? hit.x : hit.z;
             float y=hit.y;
             vec3 wall=mix(vec3(.34,.32,.29),vec3(.14,.16,.17),step(.9,fract(x*.4)));
@@ -270,8 +296,8 @@ void main() {
     vec3 c=visible ? ground(d,t) : sky(d);
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {
         bool nearB=route.w>0. && eye.z<-.5*route.w;
-        if(route.w>0.) c=nearB?markers(eye.xyz,d,t,c):markers(atB(eye.xyz),atB(d),t,c);
-        c=nearB?markers(atB(eye.xyz),atB(d),t,c):markers(eye.xyz,d,t,c);
+        if(route.w>0.) c=nearB?markers(eye.xyz,d,t,c,false):markers(atB(eye.xyz),atB(d),t,c,true);
+        c=nearB?markers(atB(eye.xyz),atB(d),t,c,true):markers(eye.xyz,d,t,c,false);
     }
     c*=max(.4,1.-.08*dot(uv,uv));
     if(console.y<.5) c=cockpit(c,normalize(vec3(.68*uv.x,-.68*uv.y,-1.)));

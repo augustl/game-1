@@ -110,25 +110,64 @@ static void liftSettings() {
 }
 
 static void fullPowerApproach() {
-    // A five-second main burn leaves less than five seconds to the pad.
+    // Even flying straight off the stand puts the blast wall in the way.
     auto s = fly(update(dispatch(), {.wheel = 20}), 120, {.thrustAxes = up});
     s = fly(s, 600, {.thrustAxes = forward});
     const auto h = prepare(s).hud;
     REQUIRE(s.phase == Phase::Flying && s.throttle == 1);
-    REQUIRE(std::abs(h.speed - 269.775) < .1);
+    REQUIRE(std::abs(h.speed - 270.15) < .1);
     REQUIRE(h.padDistance / h.speed < 5);
     s = fly(s, 600);
     REQUIRE(prepare(s).hud.padAhead < 0 && s.job == Job::Dispatch);
     while (s.phase == Phase::Flying && s.tick < 3600)
         s = update(s, {});
     REQUIRE(s.phase == Phase::Crashed && s.impactDrift > safeDrift);
+    REQUIRE(altitude(s.position, moon) > 40 && s.fuelKg > 0);
+    auto atWall = turn(right * (routeLength / moon.radius)).apply(s.position);
+    REQUIRE(std::abs(atWall.z - ridgeWall.centre.z) < ridgeWall.halfSize.z + 4);
     REQUIRE(fly(s, 360).job == Job::Warehouse);
     std::printf("Full power: %.1f km/h after 5 s, impact at %.2f s after liftoff\n", h.speed * 3.6,
                 s.tick * dt);
 }
 
+static void fuel() {
+    auto s = dispatch();
+    s.phase = Phase::Flying;
+    s.position.y += 200;
+    s.throttle = 1;
+    REQUIRE(prepare(s).hud.fuelFraction == dispatchFuelKg / cellCapacityKg);
+    REQUIRE(!prepare(State{}).hud.fuelFraction);
+    auto coast = fly(s, 120);
+    REQUIRE(coast.fuelKg == s.fuelKg && coast.ship.massKg == s.ship.massKg);
+    auto turn = fly(s, 120, {.rotation = up});
+    REQUIRE(turn.fuelKg < s.fuelKg && fly(turn, 120).fuelKg == turn.fuelKg);
+    auto waste = fly(s, 11 * 120, {.thrustAxes = forward});
+    REQUIRE(waste.fuelKg == 0 && waste.phase == Phase::Flying && waste.pilot.unconsciousTicks == 0);
+    REQUIRE(std::abs(waste.ship.massKg - (s.ship.massKg - dispatchFuelKg)) < 1e-6);
+
+    // Half a tick of fuel must give every firing engine half its usual impulse.
+    auto type = s.ship.type;
+    const double impulse = (type.liftN + type.mainN + 2 * type.jetN) * dt;
+    s.fuelKg = .5 * impulse / exhaustSpeed;
+    s.velocity = up * -10;
+    REQUIRE(!prepare(s).hud.stop);
+    auto last = update(s, {.thrustAxes = up + forward + right, .rotation = up});
+    REQUIRE(last.fuelKg == 0 && last.output.main == .5 && last.output.lift == .5);
+    REQUIRE(last.output.jets.x == .5 && std::abs(last.rate.y - .5 * type.angularAccel * dt) < 1e-10);
+    auto dry = update(last, {.thrustAxes = up + forward + right, .rotation = up});
+    auto falling = update(last, {});
+    REQUIRE(dry.velocity == falling.velocity && dry.position == falling.position);
+    REQUIRE(dry.rate == last.rate && dry.attitude == falling.attitude && dry.output == EngineOutput{});
+    REQUIRE(!prepare(dry).hud.canLift && !prepare(dry).hud.stop && prepare(dry).hud.fuelFraction == 0);
+    auto crash = fly(dry, 12 * 120, {.thrustAxes = up});
+    REQUIRE(crash.phase == Phase::Crashed && fly(crash, 360).job == Job::Warehouse);
+    REQUIRE(update(dry, {.reset = true}).fuelKg == dispatchFuelKg);
+}
+
 static void blackout() {
     auto start = dispatch();
+    // A full test cell outlasts the pilot. The dispatch ration runs dry first.
+    start.fuelKg = cellCapacityKg;
     start.throttle = 1;
     start.position.y += 10000;
     start.phase = Phase::Flying;
@@ -148,7 +187,10 @@ static void blackout() {
     auto upright = start;
     upright.ship.type.liftN = upright.ship.type.mainN;
     REQUIRE(fly(upright, 5 * 120, {.thrustAxes = up}).pilot.strain > brief.pilot.strain);
-    auto out = fly(tunnel, 4 * 120, burn);
+    auto out = tunnel;
+    while (out.tick < 16 * 120 && !out.pilot.unconsciousTicks)
+        out = update(out, burn);
+    REQUIRE(out.tick > 15 * 120);
     REQUIRE(out.pilot.unconsciousTicks == 720 && prepare(out).visionLoss == 1);
     REQUIRE(update(out, {.reset = true}).pilot == Pilot{});
 
@@ -167,7 +209,8 @@ static void blackout() {
     auto awake = fly(drifting, 120);
     REQUIRE(awake.pilot.unconsciousTicks == 0 && prepare(awake).visionLoss == 0);
     REQUIRE(update(awake, burn).load > 5);
-    REQUIRE(fly(awake, 16 * 120, burn).pilot.unconsciousTicks > 0);
+    // A lighter ship and residual strain bring the second blackout forward.
+    REQUIRE(fly(awake, 12 * 120, burn).pilot.unconsciousTicks > 0);
 
     // An unconscious pilot can still hit the surface. Only Dispatch 17 leads to a rescue.
     out.position = up * (moon.radius + eyeHeight + .01);
@@ -187,7 +230,7 @@ static void firstRun() {
     auto s = dispatch();
     REQUIRE(std::abs(prepare(s).hud.padDistance - 2000) < .001 && !prepare(s).hud.onPad);
     REQUIRE(std::abs(s.load - .16) < 1e-6 && prepare(s).hud.atCentral);
-    REQUIRE(prepare(s).hud.padAhead > 1999 && prepare(s).hud.padRight == 0);
+    REQUIRE(prepare(s).hud.padAhead > 1980 && prepare(s).hud.padRight > 240);
     REQUIRE(prepare(s).showNavigation && !prepare(s).orderClosed);
     // A short hop back to A is neither a delivery nor a crash.
     s = update(s, {.wheel = 20});
@@ -195,27 +238,44 @@ static void firstRun() {
     REQUIRE(hop.job == Job::Dispatch && hop.phase == Phase::Parked);
     REQUIRE(hop.throttle == 1);
     s = fly(s, 120, {.thrustAxes = up});
-    s = fly(s, 818);
+    // Turn right and cancel the yaw during the climb.
+    s = fly(s, 120, {.rotation = up * -1});
+    s = fly(s, 120, {.rotation = up});
+    s = fly(s, 578);
+    REQUIRE(std::abs(prepare(s).hud.padRight) < .01 && length(s.rate) < 1e-6);
     REQUIRE(altitude(s.position, s.body) > 40);
     s = update(s, {.thrustAxes = up, .wheel = -17});
     s = update(s, {.thrustAxes = up, .wheel = -2, .fine = true});
     REQUIRE(std::abs(s.throttle - .13) < .001);
-    s = fly(s, 1512, {.thrustAxes = up + forward});
-    s = fly(s, 600, {.thrustAxes = up, .rotation = up});
-    s = fly(s, 600, {.thrustAxes = up, .rotation = up * (-1)});
-    s = fly(s, 1512, {.thrustAxes = up + forward});
-    std::printf("Lunar arrival %.2f m from pad centre at %.2f m/s\n", prepare(s).hud.padDistance,
-                prepare(s).hud.speed);
-    REQUIRE(prepare(s).hud.onPad && s.job == Job::Dispatch);
-    s = update(s, {.wheel = 18});
-    while (s.phase == Phase::Flying && s.tick < 10000) {
-        auto h = prepare(s).hud;
-        s = update(s, {h.climb < -1 && h.stop.value() + .5 > h.clearance ? up : Vec{}});
+    const auto aligned = s;
+    for (bool reverse : {true, false}) {
+        if (reverse) {
+            s = fly(aligned, 1214, {.thrustAxes = up + forward});
+            s = update(s, {.thrustAxes = up, .toggleReverser = true});
+            s = fly(s, 119, {.thrustAxes = up});
+            s = fly(s, 5264, {.thrustAxes = up + forward});
+        } else {
+            s = fly(aligned, 1512, {.thrustAxes = up + forward});
+            s = fly(s, 600, {.thrustAxes = up, .rotation = up});
+            s = fly(s, 600, {.thrustAxes = up, .rotation = up * (-1)});
+            s = fly(s, 1512, {.thrustAxes = up + forward});
+        }
+        REQUIRE(prepare(s).hud.onPad && s.job == Job::Dispatch);
+        s = update(s, {.wheel = 18});
+        while (s.phase == Phase::Flying && s.tick < 10000) {
+            auto h = prepare(s).hud;
+            s = update(s, {h.climb < -1 && h.stop.value() + .5 > h.clearance ? up : Vec{}});
+        }
+        REQUIRE(s.job == Job::Delivered && s.phase == Phase::Parked);
+        REQUIRE(prepare(s).hud.onPad && prepare(s).orderClosed);
+        const double used = 1 - s.fuelKg / dispatchFuelKg;
+        REQUIRE(used > .45 && used < .55);
+        std::printf("Lunar landing with %s: %.2f m from centre, %.1f%% of starting fuel used\n",
+                    reverse ? "reversers" : "turnaround", prepare(s).hud.padDistance, 100 * used);
     }
-    REQUIRE(s.job == Job::Delivered && s.phase == Phase::Parked);
-    REQUIRE(prepare(s).hud.onPad && prepare(s).orderClosed);
     auto restarted = update(s, {.restart = true});
     REQUIRE(restarted.job == Job::Dispatch && restarted.tick == s.tick + 1);
+    REQUIRE(restarted.fuelKg == dispatchFuelKg && restarted.attitude == dispatch().attitude);
 }
 
 static void approaches() {
@@ -235,9 +295,22 @@ static void approaches() {
     REQUIRE(fly(impact, 360).job == Job::Warehouse);
     REQUIRE(update(impact, {.reset = true}).job == Job::Warehouse);
 
+    // Cross the entire wall in one tick. Its top and ends are real limits.
+    s.position = local.apply({0, moon.radius + eyeHeight + 90, -70});
+    s.velocity = local.apply(forward * 6000);
+    REQUIRE(update(s, {}).phase == Phase::Crashed);
+    s.position = local.apply({0, moon.radius + eyeHeight + 130, -70});
+    REQUIRE(update(s, {}).phase == Phase::Flying);
+    s.position = local.apply({310, moon.radius + eyeHeight + 90, -70});
+    REQUIRE(update(s, {}).phase == Phase::Flying);
+    s.position = {0, moon.radius + eyeHeight + 90, -70};
+    s.velocity = forward * 6000;
+    REQUIRE(update(s, {}).phase == Phase::Flying);
+
     // A soft descent onto Pad 02 cannot complete the job while spinning.
     for (Vec axis : {up, right, forward}) {
         auto spin = s;
+        spin.position = destination() * (moon.radius + eyeHeight + .001);
         spin.attitude = local;
         spin.velocity = destination() * (-1);
         spin.rate = axis * (360 * rad);
@@ -307,6 +380,7 @@ int main() {
     verticalLift();
     liftSettings();
     fullPowerApproach();
+    fuel();
     blackout();
     firstRun();
     approaches();

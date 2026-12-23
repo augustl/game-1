@@ -103,10 +103,15 @@ Scene prepare(const State &s, bool downView) {
     h.lunarLift = levelLift(type.referenceKg, moon.surfaceG, type.liftN);
     h.terrestrialLift = levelLift(type.referenceKg, practice.surfaceG, type.liftN);
     h.localLift = levelLift(s.ship.massKg, localGravity, type.liftN);
-    const double lift = type.liftN * s.throttle / s.ship.massKg;
+    if (s.job != Job::Practice) h.fuelFraction = s.fuelKg / cellCapacityKg;
+    const double lift = h.fuelFraction == 0 ? 0 : type.liftN * s.throttle / s.ship.massKg;
     const double braking = lift * dot(s.attitude.apply(up), vertical) - localGravity;
     h.canLift = braking > 0;
     h.stop = stoppingDistance(-h.climb, braking);
+    // A lift-only stop must fit in the remaining fuel at the selected throttle.
+    if (h.fuelFraction && h.climb < 0 && braking > 0 &&
+        type.liftN * s.throttle * (-h.climb / braking) > s.fuelKg * exhaustSpeed)
+        h.stop.reset();
     if (!h.stop)
         h.warning = Warning::NoBraking;
     else if (*h.stop > h.clearance)

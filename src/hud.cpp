@@ -316,7 +316,10 @@ void engineMonitor(Canvas &p, const Scene &s) {
     const auto &h = s.hud;
     const auto &e = h.engines;
     bezel(p, 158, 503, 146, 194);
-    if (e.zeroThrottle) {
+    if (h.fuelFraction == 0) {
+        p.box(174, 519, 114, 18, alarm);
+        p.text(231, 523, "FUEL EMPTY", 10, black, .5);
+    } else if (e.zeroThrottle) {
         p.box(174, 519, 114, 18, amber);
         p.text(231, 523, "THROTTLE 0", 10, black, .5);
     } else {
@@ -427,6 +430,18 @@ void motionMonitor(Canvas &p, const Instruments &h) {
     p.text(489, 671, "M/S", 9, dim, 1);
 }
 
+void fuelGauge(Canvas &p, double fraction) {
+    bezel(p, 774, 427, 155, 68);
+    const Color ink = fraction <= .05 ? alarm : fraction < .2 ? amber : mint;
+    p.text(792, 446, "FUEL", 10, paper);
+    p.text(911, 444, fraction > 0 && fraction < .001 ? "<0.1%" : fmt("%.1f%%", 100 * fraction),
+           12, ink, 1);
+    for (int i = 0; i < 20; ++i) {
+        p.box(792 + 6 * i, 464, 5, 11, metal);
+        p.box(792 + 6 * i, 464, 5, 11 * std::clamp(20 * fraction - i, 0., 1.), ink);
+    }
+}
+
 void flightDeck(Canvas &p, const Scene &s, bool gear) {
     auto &a = s.hud;
     p.orientation = s.cabinToView;
@@ -458,6 +473,7 @@ void flightDeck(Canvas &p, const Scene &s, bool gear) {
     engineMonitor(p, s);
     motionMonitor(p, a);
     attitude(p, s);
+    if (a.fuelFraction) fuelGauge(p, *a.fuelFraction);
     bezel(p, 774, 503, 155, 194);
     p.text(850, 524, "STOP M", 10, dim, .5);
     p.text(850, 544, a.stop ? fmt(*a.stop < 10000 ? "%.1f" : "%.0f", *a.stop) : "---", 14,

@@ -1,7 +1,7 @@
 #include "flight.hpp"
 #include <algorithm>
 
-static void aim(State &s, Controls c) {
+static Vec aim(State &s, Controls c) {
     if (c.swapMode) s.mode = s.mode == Mouse::Stick ? Mouse::Impulse : Mouse::Stick;
     if (c.center || c.swapMode || c.look) s.stickX = s.stickY = 0;
     if (c.look) {
@@ -10,7 +10,7 @@ static void aim(State &s, Controls c) {
     } else {
         s.lookX = s.lookY = 0;
     }
-    if (s.phase != Phase::Flying) return;
+    if (s.phase != Phase::Flying) return {};
 
     // The mouse and keys change angular velocity. Neutral input keeps it.
     const double angularAccel = s.ship.type.angularAccel;
@@ -26,32 +26,33 @@ static void aim(State &s, Controls c) {
             delta = delta + Vec{-c.mouseY, 0, -c.mouseX} * (.003 * angularAccel * sensitivity);
         }
     }
-    s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
-    s.rate = s.rate + delta;
+    return delta;
+}
+
+static bool hitsStructure(Vec start, Vec end, Structure building) {
+    Vec local = start - up * (moon.radius + eyeHeight) - building.centre;
+    Vec delta = end - start;
+    double lo = 0, hi = 1;
+    auto overlaps = [&](double x, double dx, double half) {
+        half += 1.5;
+        if (std::abs(dx) < 1e-10) return std::abs(x) < half;
+        double a = (-half - x) / dx, b = (half - x) / dx;
+        lo = std::max(lo, std::min(a, b));
+        hi = std::min(hi, std::max(a, b));
+        return lo <= hi;
+    };
+    Vec h = building.halfSize;
+    return overlaps(local.x, delta.x, h.x) && overlaps(local.y, delta.y, h.y) &&
+           overlaps(local.z, delta.z, h.z);
 }
 
 // Sweep the ship past each base in its local frame.
-static bool hitsBase(Vec start, Vec end, Body body) {
+static bool hitsBase(Vec start, Vec end, Body body, bool northRidge = false) {
     const double radius = body.radius;
-    if (body == moon && start.y > 0 && std::min(start.y, end.y) < radius + eyeHeight + 25) {
-        // Intersect the segment swept by the landing envelope with each building.
-        for (auto building : buildings) {
-            Vec local = start - up * (radius + eyeHeight) - building.centre;
-            Vec delta = end - start;
-            double lo = 0, hi = 1;
-            auto overlaps = [&](double x, double dx, double half) {
-                half += 1.5;
-                if (std::abs(dx) < 1e-10) return std::abs(x) < half;
-                double a = (-half - x) / dx, b = (half - x) / dx;
-                lo = std::max(lo, std::min(a, b));
-                hi = std::min(hi, std::max(a, b));
-                return lo <= hi;
-            };
-            Vec h = building.halfSize;
-            if (overlaps(local.x, delta.x, h.x) && overlaps(local.y, delta.y, h.y) &&
-                overlaps(local.z, delta.z, h.z))
-                return true;
-        }
+    if (body == moon && start.y > 0) {
+        if (northRidge && hitsStructure(start, end, ridgeWall)) return true;
+        for (auto building : buildings)
+            if (hitsStructure(start, end, building)) return true;
     }
     if (std::min(start.y, end.y) > radius + eyeHeight + beacon.z || start.y < 0) return false;
     Vec delta = end - start;
@@ -115,6 +116,21 @@ static void fireEngines(State &s, Controls c) {
     s.output = out;
 }
 
+// One full steering axis costs as much as one manoeuvring jet. Count each
+// axis separately, including the impulse used to stop an existing rotation.
+static double burnFuel(State &s, Vec force, Vec deltaRate) {
+    if (s.job == Job::Practice) return 1;
+    const auto &type = s.ship.type;
+    auto total = [](Vec v) { return std::abs(v.x) + std::abs(v.y) + std::abs(v.z); };
+    const double impulse = total(force) * dt + total(deltaRate) * type.jetN / type.angularAccel;
+    if (impulse == 0) return 1;
+    const double requested = impulse / exhaustSpeed;
+    const double used = std::min(s.fuelKg, requested);
+    s.fuelKg -= used;
+    s.ship.massKg -= used;
+    return used / requested;
+}
+
 State update(State s, Controls c) {
     ++s.tick;
     if (c.restart) {
@@ -164,13 +180,22 @@ State update(State s, Controls c) {
     if (s.throttle < 1e-10) s.throttle = 0;
     const Rotation startAttitude = s.attitude;
     const Vec startRate = s.rate;
-    aim(s, c);
+    Vec delta = aim(s, c);
     const auto &type = s.ship.type;
     fireEngines(s, c);
-    const auto &out = s.output;
+    auto &out = s.output;
     const Vec force = out.jets * type.jetN + up * (out.lift * type.liftN) +
                       forward * (out.main * (out.main < 0 ? type.reverseN : type.mainN));
-    const Vec seatAccel = force * (1 / s.ship.massKg);
+    // Share a partial last burn across translation and steering.
+    const double mass = s.ship.massKg;
+    const double fraction = burnFuel(s, force, delta);
+    out.main *= fraction;
+    out.lift *= fraction;
+    out.jets = out.jets * fraction;
+    delta = delta * fraction;
+    s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
+    s.rate = s.rate + delta;
+    const Vec seatAccel = force * (fraction / mass);
     const Vec engine = s.attitude.apply(seatAccel);
     const Vec a = engine + gravity(s.position, s.body);
     if (s.phase == Phase::Parked && dot(a, s.position) <= 0) {
@@ -187,7 +212,7 @@ State update(State s, Controls c) {
     bool obstacle = hitsBase(s.position, next, s.body);
     if (s.job != Job::Practice) {
         Rotation local = turn(right * (routeLength / radius));
-        obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body);
+        obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body, true);
     }
     if (!obstacle && altitude(next, s.body) > 0) {
         s.velocity = s.velocity + (a + engine + gravity(next, s.body)) * (.5 * dt);
