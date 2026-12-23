@@ -43,6 +43,9 @@ void physics() {
     CHECK(brake.phase == Phase::Flying);
     CHECK(burn(brake, {}, 30).phase == Phase::Parked);
 
+    // The drive has a finite thrust output: combining axes must not exceed
+    // the 2 g load of a single axis.
+    CHECK(burn(airborne(500), up + forward + right, 1).load <= 2.001);
     auto flying = airborne(500);
     flying.velocity = {23, 0, 0};
     CHECK(near(burn(flying, {}, 12).velocity.x, 23, 1e-5));
@@ -77,6 +80,12 @@ void approaches() {
     auto crash = update(s, {});
     CHECK(crash.phase == Phase::Crashed);
     CHECK(update(crash, {.reset = true}).phase == Phase::Parked);
+    // Touchdown limits should include rotation: a ship spinning at 360 deg/s
+    // is not parked, even with gentle sink, no drift and no tilt.
+    s = airborne(.005);
+    s.velocity = {0, -1, 0};
+    s.rate.y = 360 * rad;
+    CHECK(update(s, {}).phase == Phase::Crashed);
     auto mast = airborne(4);
     mast.position.x = beacon.x;
     mast.position.z = beacon.y;
