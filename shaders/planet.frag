@@ -6,7 +6,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 viewZ;      // w radius
     vec4 site;       // beacon x, z, height, pad radius
     vec4 route;      // destination normal, arc length (zero in practice)
-    vec4 unusedBay[3];
+    vec4 unusedBay[6];
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
 };

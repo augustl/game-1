@@ -3,6 +3,9 @@ layout(set=3,binding=0,std140) uniform Camera {
     vec4 eye,viewX,viewY,viewZ,site,route;
     vec4 truck,loadPose; // position, yaw
     vec4 equipment;      // fork height, deck height, hatch z, reach
+    vec4 mastEye;        // high lens position, cab view enabled
+    vec4 forkEye;        // low lens position, ship restraints engaged
+    vec4 monitor;        // top left and size in output pixels
 };
 layout(location=0) out vec4 color;
 
@@ -156,9 +159,10 @@ void ship() {
     // The cargo deck projects from the open rear hatch between two engine pods.
     float h=equipment.z;
     float y=equipment.y;
+    vec3 latchLight=forkEye.w>.5?green:vec3(1.35,.64,.06);
     box(vec3(0,3.36,h-6.),vec3(3.,2.53,2.9),white,3);
     box(vec3(0,2.83,h-3.05),vec3(2.03,1.84,.13),dark,3);
-    box(vec3(0,2.85,h-2.9),vec3(1.2,.09,.05),light,0);
+    box(vec3(0,2.85,h-2.9),vec3(1.2,.09,.05),latchLight,0);
     box(vec3(0,y-.25,h-2.8),vec3(2.5,.25,2.8),steel,3);
     box(vec3(0,y-.095,h+.01),vec3(2.52,.095,.04),gold,2);
     box(vec3(0,5.05,h-3.),vec3(2.79,.58,2.8),white,3);
@@ -170,7 +174,7 @@ void ship() {
         float k=i==0?-1.:1.;
         box(vec3(k*2.4,2.85,h-2.64),vec3(.46,1.8,2.39),white,3);
         box(vec3(k*2.36,2.78,h-.155),vec3(.23,1.92,.13),orange,0);
-        box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),green,0);
+        box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
         box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
         box(vec3(k*4.34,3.11,h-4.9),vec3(1.63,1.56,3.8),white,3);
         box(vec3(k*4.34,3.11,h-1.02),vec3(1.44,1.4,.19),dark*2.,4);
@@ -256,7 +260,11 @@ void vehicle(bool cab) {
         box(vec3(0,2.47,0),vec3(.85,.1,.99),gold,0);
         box(vec3(0,2.63,.65),vec3(.16,.095,.16),orange*1.65,0);
     }
+    // The inner mast carries the upper camera above the load.
+    box(vec3(0,lift+2.85,-.96),vec3(.74,.05,.045),steel,0);
+    box(vec3(0,lift+2.85,-.96),vec3(.095,.065,.08),dark,0);
     box(vec3(0,lift+.24,-1.1),vec3(.75,.065,.08),gold,0);
+    box(vec3(-.46,lift-.04,-equipment.w-1.01),vec3(.033,.028,.006),dark,0);
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
         if(!cab) {
@@ -265,6 +273,7 @@ void vehicle(bool cab) {
             box(vec3(k*.76,1.73,.86),vec3(.06,.71,.06),dark,0);
             box(vec3(k*.68,1.01,1.18),vec3(.12,.075,.026),red,0);
         }
+        box(vec3(k*.69,lift+1.54,-.96),vec3(.054,1.31,.054),steel,0);
         box(vec3(k*.69,1.44,-.96),vec3(.095,1.42,.11),dark,0);
         box(vec3(k*.54,1.39,-.96),vec3(.036,1.31,.046),steel*1.6,0);
         box(vec3(k*.72,2.13,-.835),vec3(.035,.55,.028),gold,2);
@@ -276,23 +285,52 @@ void vehicle(bool cab) {
 
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
+    vec3 origin=eye.xyz;
     vec3 d=normalize(viewZ.xyz+.62*(uv.x*viewX.xyz-uv.y*viewY.xyz));
-    frame(eye.xyz,d);
+    // Each pixel traces one ray, either from the seat, the chase view or one of the two lenses.
+    bool cab=mastEye.w>.5;
+    vec2 st=(gl_FragCoord.xy-monitor.xy)/monitor.zw;
+    bool feed=cab && all(greaterThanEqual(st,vec2(0))) && all(lessThan(st,vec2(1)));
+    if(feed) {
+        bool high=st.y<.5;
+        st.y=fract(st.y*2.);
+        vec2 pixels=vec2(192,108);
+        uv=(2.*(floor(st*pixels)+.5)-pixels)/pixels.y;
+        origin=high?mastEye.xyz:forkEye.xyz;
+        vec3 ahead=vec3(sin(truck.w),0,-cos(truck.w));
+        vec3 right=vec3(-ahead.z,0,ahead.x);
+        if(high) {
+            vec3 axis=normalize(ahead-vec3(0,.47,0));
+            d=normalize(axis+.61*(uv.x*right-uv.y*cross(right,axis)));
+        } else {
+            // Equidistant fisheye, 150 degrees across the left fork tip.
+            float radius=length(uv);
+            float angle=radians(75.)*radius*pixels.y/pixels.x;
+            vec3 radial=uv.x*right-vec3(0,uv.y,0);
+            d=cos(angle)*ahead+sin(angle)*radial/max(radius,1.e-6);
+        }
+    }
+    frame(origin,d);
     room(d);
     hangar();
     ship();
-    vec3 offset=eye.xyz-loadPose.xyz, ray=d;
+    vec3 offset=origin-loadPose.xyz, ray=d;
     offset.xz=yaw(loadPose.w)*offset.xz;
     ray.xz=yaw(loadPose.w)*ray.xz;
     frame(offset,ray);
     pallet();
-    offset=eye.xyz-truck.xyz;
+    offset=origin-truck.xyz;
     offset.xz=yaw(truck.w)*offset.xz;
     ray=d;
     ray.xz=yaw(truck.w)*ray.xz;
     frame(offset,ray);
-    vehicle(eye.y<3.);
+    vehicle(cab);
     vec3 c=mix(scene.c,vec3(.34,.42,.51),clamp(scene.t*.005,0.,.31));
-    c*=1.-.105*dot(uv,uv);
+    if(feed) {
+        // Washed-out colour and a low-resolution, slightly green panel.
+        c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.74);
+        c=vec3(.055,.09,.075)+floor(clamp(c,0.,1.)*31.+.5)/31.*vec3(.89,.96,.82);
+        c*=.98-.04*dot(st-.5,st-.5)-.05*mod(floor(st.y*108.),2.);
+    } else c*=1.-.105*dot(uv,uv);
     color=vec4(c,1.);
 }

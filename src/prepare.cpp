@@ -51,6 +51,11 @@ Scene prepare(const State &s, bool downView) {
         bay.loadStatus = loadStatus(s.bay);
         bay.orderClosed = bay.loadStatus == LoadStatus::Secured;
         Rotation yaw = turn(up * (-s.bay.heading));
+        if (!downView) {
+            Vec carriage = s.bay.truck + up * s.bay.lift;
+            bay.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
+                                          carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
+        }
         // Third-person chase view or a close view down the mast.
         Vec offset = yaw.apply({-4.65, 0, 4.95});
         // Swing up over the truck as the camera approaches stacked freight or the ship.

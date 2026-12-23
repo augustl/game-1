@@ -35,6 +35,11 @@ struct TouchArea {
 constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
 PhoneAction phoneHit(double x, double y);
 
+struct LiftCameras {
+    Vec mast, leftTip;
+    bool operator==(const LiftCameras &) const = default;
+};
+
 struct Scene {
     Instruments hud;
     Vec eye, viewRight, viewUp, viewForward;
@@ -53,6 +58,7 @@ struct Scene {
     double visionLoss{}, crashFade{};
     bool rescued{};
     Warehouse bay{};
+    std::optional<LiftCameras> liftCameras;
     LoadStatus loadStatus{};
     bool operator==(const Scene &) const = default;
 };

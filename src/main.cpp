@@ -205,13 +205,21 @@ static void smoke(Display &d) {
         for (int i = 0; i < ticks; ++i)
             s = update(s, input);
     };
-    driveFor(400, {.thrustAxes = forward});
+    driveFor(180, {.thrustAxes = forward});
+    render(d, prepare(s), {}, "forks.png");
+    driveFor(220, {.thrustAxes = forward});
     render(d, prepare(s), {}, "mast.png");
     driveFor(230, {.rotation = up * (-1)});
-    driveFor(1200, {.thrustAxes = forward});
+    render(d, prepare(s), {}, "carrying.png");
+    driveFor(690, {.thrustAxes = forward});
+    render(d, prepare(s), {}, "sill.png");
+    driveFor(510, {.thrustAxes = forward});
+    render(d, prepare(s), {}, "hatch.png");
     render(d, prepare(s, true), {.down = true}, "hold.png");
     driveFor(250, {.rotation = up});
+    render(d, prepare(s), {}, "secured.png");
     driveFor(220, {.thrustAxes = forward * (-1)});
+    render(d, prepare(s), {}, "unloaded.png");
     render(d, prepare(s, true), {.down = true}, "loaded.png");
     s = dispatch();
     s.phone.seen = true;

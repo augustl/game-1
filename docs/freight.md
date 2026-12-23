@@ -16,7 +16,11 @@ The current warehouse management system (WMS) has one job at a time. Later, try 
 
 ## Bay 04
 
-Load the marked pallet into Ship 17. Match the number on the crate to the number above the cargo door. The forklift display shows fork height, deck height and what supports the load. Run `./run --forklift` to try the shift directly.
+Load the marked pallet into Ship 17. Match the number on the crate to the number above the cargo door. Run `./run --forklift` to try the shift directly.
+
+The left monitor shows two live views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
+
+The speedometer reads km/h in either direction. The small display beside it shows fork height in centimetres. The sticker below it gives the deck height. Allow extra height for the pallet under the forks.
 
 | Input | Action |
 | --- | --- |
@@ -29,7 +33,7 @@ Load the marked pallet into Ship 17. Match the number on the crate to the number
 | H / P | Show controls / pause |
 | R / F5 | Reset the bay / restart the lunar flight |
 
-Slide the forks into the pallet pockets and lift. Raise the pallet clear of the sill before driving into the hatch. Lower the pallet fully onto the deck. The restraints engage automatically and the display reads **SECURED**. You can back out and leave the pallet aboard. This is the end of the current shift.
+Slide the forks into the pallet pockets and lift. Raise the pallet clear of the sill before driving into the hatch. Lower the pallet fully onto the deck. The restraints engage automatically. The lights inside the hold and along the hatch turn from amber to green. You can back out and leave the pallet aboard. This is the end of the current shift.
 
 The prototype tracks the load on the floor, on the forks or aboard the ship. The forklift uses a simple steering and contact model. The pallet cannot tip or slide off the forks yet.
 

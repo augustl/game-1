@@ -68,6 +68,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     if (!w || !h) return;
     const bool bay = s.job == Job::Warehouse;
     auto *pass = bay ? d.warehouse : d.world;
+    const float scale = panelScale(w, h);
+    auto lift = s.liftCameras.value_or(LiftCameras{});
     const Float4 camera[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(w)},
@@ -78,6 +80,10 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.bay.truck, s.bay.heading},
         {s.bay.pallet, s.bay.palletAngle},
         {{s.bay.lift, deck, hatch}, forkReach},
+        {lift.mast, double(s.liftCameras.has_value())},
+        {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
+        {{w * .5 + (forkScreen.x - 640) * scale, h * .5 + (forkScreen.y - 360) * scale,
+          forkScreen.w * scale}, forkScreen.h * scale},
         {buildings[0].centre, 0},
         {buildings[0].halfSize, 0},
         {buildings[1].centre, 0},
@@ -86,7 +92,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[2].halfSize, 0},
         {ridgeWall.centre, 0},
         {ridgeWall.halfSize, 0},
-        {{panelScale(w, h), double(ui.down), double(s.phase == Phase::Crashed)}, 0},
+        {{scale, double(ui.down), double(s.phase == Phase::Crashed)}, 0},
         {s.cabinToView.v, s.cabinToView.w}};
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));
     check(SDL_SetGPURenderState(r, pass));

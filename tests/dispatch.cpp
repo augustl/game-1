@@ -327,6 +327,28 @@ static void approaches() {
     }
 }
 
+static void liftCameras() {
+    auto s = dispatch();
+    REQUIRE(!prepare(s).liftCameras);
+    s.job = Job::Warehouse;
+    REQUIRE(!prepare(s, true).liftCameras);
+    auto start = prepare(s).liftCameras.value();
+    REQUIRE(start.mast.y > s.bay.pallet.y + 1.58);
+    REQUIRE(start.leftTip.x < s.bay.truck.x && start.leftTip.y < s.bay.lift);
+    REQUIRE(start.leftTip.z < s.bay.truck.z - forkReach - 1);
+
+    // Turn right a quarter turn and lift one metre. Both lenses stay on the truck.
+    s.bay.heading = 90 * rad;
+    s.bay.lift += 1;
+    auto now = prepare(s).liftCameras.value();
+    auto moved = [&](Vec p) {
+        Vec v = p - s.bay.truck;
+        return s.bay.truck + Vec{-v.z, v.y + 1, v.x};
+    };
+    REQUIRE(length(now.mast - moved(start.mast)) < 1e-9);
+    REQUIRE(length(now.leftTip - moved(start.leftTip)) < 1e-9);
+}
+
 static void warehouse() {
     auto s = fly(update(dispatch(), {.wheel = 20}), 60, {.thrustAxes = up});
     s = fly(s, 880);
@@ -354,6 +376,9 @@ static void warehouse() {
     auto before = s.bay.pallet;
     s = fly(s, 70, {.rotation = up * (-1)});
     REQUIRE(s.bay.support == Support::Forks && s.bay.pallet.z == before.z);
+    auto cameras = prepare(s).liftCameras.value();
+    REQUIRE(cameras.leftTip.z < s.bay.pallet.z - .73);
+    REQUIRE(cameras.mast.y > s.bay.pallet.y + 1.58);
     auto lowered = fly(s, 70, {.rotation = up});
     REQUIRE(lowered.bay.support == Support::Floor && lowered.bay.pallet == before);
     s = fly(s, 1400, {.thrustAxes = forward});
@@ -384,6 +409,7 @@ int main() {
     blackout();
     firstRun();
     approaches();
+    liftCameras();
     warehouse();
     std::puts("Dispatch and warehouse checks passed");
 }

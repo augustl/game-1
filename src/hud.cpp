@@ -514,42 +514,86 @@ void flightDeck(Canvas &p, const Scene &s, bool gear) {
     p.orientation = {};
 }
 
+void forkMonitor(Canvas &p) {
+    const auto [x, y, w, h] = forkScreen;
+    // Clamp and cable on the left post. The warehouse shader fills the open centre.
+    p.line(x + 201, y + h + 21, x + 193, y + h + 125, black, 36);
+    p.line(x + 201, y + h + 21, x + 193, y + h + 125, metal, 24);
+    p.line(x + 72, y + h + 25, x + 116, y + h + 130, black, 8);
+    auto rim = [&](int side, int top, int bottom, int cut, Color c) {
+        p.plate(x - side, y - top, w + 2 * side, top, cut, c);
+        p.plate(x - side, y + h, w + 2 * side, bottom, cut, c);
+        for (double left : {x - side, x + w})
+            p.box(left, y - cut, side, h + 2 * cut, c);
+    };
+    rim(21, 20, 42, 10, black);
+    rim(18, 17, 37, 8, edge);
+    rim(17, 14, 36, 7, metal);
+    rim(7, 7, 8, 3, rubber);
+    p.box(x, y + h / 2 - 2, w, 4, black);
+    for (int i : {0, 1}) {
+        double top = y + i * h / 2;
+        p.box(x, top, w, 3, {0, 0, 0, .45});
+        p.box(x + 6, top + 7, 58, 17, {0, 0, 0, .7});
+        p.text(x + 12, top + 11, i ? "L TIP" : "MAST", 10, paper);
+    }
+    p.box(x, y + h, w, 1, edge);
+    for (double u : {x - 12, x + w + 12})
+        for (double v : {y - 7, y + h + 22})
+            screw(p, u, v);
+    p.box(x + 5, y + h + 12, 95, 18, {.79, .77, .62, 1});
+    p.text(x + 53, y + h + 16, "DUAL CAM", 10, rubber, .5);
+    for (int i = 0; i < 5; ++i) {
+        double u = x + 136 + 25 * i;
+        p.plate(u, y + h + 14, 19, 13, 3, rubber);
+        p.box(u + 3, y + h + 15, 13, 2, edge);
+    }
+    p.circle(x + w - 16, y + h + 21, 5, rubber, 3);
+    p.circle(x + w - 16, y + h + 21, 2, mint, 3);
+}
+
 void liftCab(Canvas &p, const Scene &s) {
+    forkMonitor(p);
     // Steel mounting bracket on the right post.
     p.line(1073, 783, 1048, 554, black, 58);
     p.line(1070, 783, 1045, 554, metal, 42);
-    p.plate(907, 460, 264, 208, 18, black);
-    p.plate(910, 463, 258, 200, 16, orange);
-    bezel(p, 921, 474, 236, 156);
-    p.text(944, 496, "LIFT 07", 11, amber);
-    p.text(1133, 496, fmt("%.1f M/S", s.bay.speed), 12, paper, 1);
-    p.box(943, 518, 189, 1, hair);
-    p.text(944, 531, "FORK", 11, dim);
-    p.text(1133, 529, fmt("%.2f M", s.bay.lift), 14, mint, 1);
-    p.text(944, 559, "DECK", 11, dim);
-    p.text(1133, 557, fmt("%.2f M", deck), 14, paper, 1);
-    const char *status = "";
-    switch (s.loadStatus) {
-    case LoadStatus::Waiting:
-        status = "EMPTY";
-        break;
-    case LoadStatus::Aligned:
-        status = "FORKS IN";
-        break;
-    case LoadStatus::Carrying:
-        status = "ON FORKS";
-        break;
-    case LoadStatus::AtHatch:
-        status = "IN HOLD";
-        break;
-    case LoadStatus::Secured:
-        status = "SECURED";
-        break;
+    p.plate(907, 460, 284, 208, 18, black);
+    p.plate(910, 463, 278, 200, 16, orange);
+    p.plate(917, 470, 264, 185, 12, rubber);
+    for (int x : {926, 1172})
+        for (int y : {480, 645})
+            screw(p, x, y);
+
+    // Mechanical speedometer. The needle reads road speed in either direction.
+    constexpr Color paint{.86, .85, .75, 1}, needle{1, .31, .06, 1};
+    constexpr double cx = 1005, cy = 561;
+    p.circle(cx, cy, 73, metal, 9);
+    p.circle(cx, cy, 76, edge, 2);
+    auto angle = [](double kmh) { return (150 + kmh * 20) * rad; };
+    for (int i = 0; i <= 24; ++i) {
+        double a = angle(i * .5), dx = std::cos(a), dy = std::sin(a);
+        int inner = i % 4 == 0 ? 53 : 60;
+        p.line(cx + inner * dx, cy + inner * dy, cx + 65 * dx, cy + 65 * dy,
+               i > 20 ? needle : paint, i % 4 == 0 ? 3 : 1.5);
+        if (i % 4 == 0)
+            p.text(cx + 43 * dx, cy + 43 * dy - 5, fmt("%.0f", i * .5), 10, paint, .5);
     }
-    p.text(1038, 590, status, 14, mint, .5);
-    for (int i = 0; i < 5; i++)
-        p.plate(934 + 44 * i, 636, 33, 16, 3, rubber);
-    p.circle(1040, 644, 4, mint, 3);
+    p.text(cx, cy + 35, "KM/H", 10, paint, .5);
+    double a = angle(std::min(12., std::abs(s.bay.speed) * 3.6));
+    double dx = std::cos(a), dy = std::sin(a);
+    p.line(cx - 11 * dx, cy - 11 * dy, cx + 59 * dx, cy + 59 * dy, needle, 3);
+    p.circle(cx, cy, 4, metal, 8);
+    p.circle(cx, cy, 4, edge, 2);
+
+    // Lift encoder and a depot sticker with the standard deck height.
+    p.text(1129, 491, "LIFT 07", 10, paint, .5);
+    p.box(1092, 517, 74, 54, metal);
+    p.box(1095, 520, 68, 48, {.62, .68, .49, 1});
+    p.text(1129, 526, fmt("%03.0f", s.bay.lift * 100), 18, rubber, .5);
+    p.text(1129, 552, "FORK CM", 8, rubber, .5);
+    p.box(1094, 588, 70, 39, paint);
+    p.text(1129, 594, "DECK", 9, rubber, .5);
+    p.text(1129, 609, fmt("%.0f CM", deck * 100), 10, rubber, .5);
     // Steering wheel rim below the mast.
     p.circle(360, 877, 203, black, 36);
     p.circle(360, 876, 202, metal, 24);
@@ -695,7 +739,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
     p.v.reserve(46000);
     if (s.job == Job::Warehouse) {
-        if (!ui.down) liftCab(p, s);
+        if (s.liftCameras) liftCab(p, s);
     } else
         flightDeck(p, s, ui.down);
 
