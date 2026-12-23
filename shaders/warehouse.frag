@@ -330,6 +330,7 @@ Panel liftCab(vec3 origin,vec3 ray) {
 
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/min(viewY.w,viewX.w*720./1180.);
+    uv/=viewZ.w; // Pilot zoom. The two monitor feeds have fixed lenses.
     vec3 origin=eye.xyz;
     vec3 d=normalize(viewZ.xyz+.62*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // Each pixel traces one ray, either from the seat, the chase view or one of the two lenses.

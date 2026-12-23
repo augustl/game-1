@@ -64,6 +64,8 @@ struct Controls {
     double mouseX{}, mouseY{}, wheel{};
     bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{}, toggleReverser{};
     PhoneAction phone{};
+    double panX{}, panY{}, zoomWheel{};
+    bool recenterView{};
 };
 
 struct Pilot {
@@ -79,7 +81,7 @@ struct SeatedBody {
 };
 
 struct LookReturn {
-    double fromX{}, fromY{};
+    double fromX{}, fromY{}, fromZoom{1};
     int ticks{};
     bool operator==(const LookReturn &) const = default;
 };
@@ -118,7 +120,7 @@ struct State {
     EngineOutput output{};
     bool primaryThrustRequested{};
     Mouse mode{Mouse::Stick};
-    double stickX{}, stickY{}, lookX{}, lookY{};
+    double stickX{}, stickY{}, lookX{}, lookY{}, zoom{1};
     LookReturn lookReturn{};
     double impactSink{}, impactDrift{}, impactTilt{};
     bool operator==(const State &) const = default;

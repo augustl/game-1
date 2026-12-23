@@ -81,7 +81,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(w)},
         {s.viewUp, double(h)},
-        {s.viewForward, s.body.radius},
+        {s.viewForward, bay ? s.zoom : s.body.radius},
         {beacon, padRadius},
         {destination(), s.job == Job::Practice ? 0. : routeLength},
         {s.bay.truck, s.bay.heading},
@@ -99,7 +99,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[2].halfSize, 0},
         {ridgeWall.centre, 0},
         {ridgeWall.halfSize, 0},
-        {{scale, double(ui.down), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
+        {{scale * s.zoom, double(ui.down), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
         {s.cabinToView.v, s.cabinToView.w},
         {s.cabinEye, double(s.hud.fuelFraction.has_value())}};
     auto faces = instrumentFaces(s, ui.down);

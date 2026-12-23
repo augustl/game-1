@@ -11,6 +11,10 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     // A look delta must never become a steering command on button release.
     if (p.look != c.look || c.center) p.mouseX = p.mouseY = 0;
     p.look = c.look;
+    p.panX += c.panX;
+    p.panY += c.panY;
+    p.zoomWheel += c.zoomWheel;
+    p.recenterView |= c.recenterView;
     p.fine = c.fine;
     p.mouseX += c.mouseX;
     p.mouseY += c.mouseY;
@@ -48,6 +52,8 @@ void simulate(std::stop_token stop, Exchange &e) {
             c = e.pending;
             e.pending.phone = PhoneAction::None;
             e.pending.toggleReverser = false;
+            e.pending.panX = e.pending.panY = e.pending.zoomWheel = 0;
+            e.pending.recenterView = false;
             e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
             e.pending.swapMode = e.pending.center = e.pending.reset = e.pending.restart = false;
         }

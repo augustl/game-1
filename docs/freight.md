@@ -28,7 +28,9 @@ The speedometer reads km/h in either direction. The small display beside it show
 | A / D | Steer with the rear wheels |
 | Space | Brake |
 | E / Q | Raise / lower forks |
-| Hold right mouse button | Look around the cab |
+| Right-drag | Look around the cab and hold that view on release |
+| Hold right mouse button and scroll | Zoom in or out |
+| Tap right mouse button | Reset the viewing angle and zoom |
 | V | Switch between the cab and chase views |
 | T | Check the work order and waybill |
 | H / P | Show controls / pause |

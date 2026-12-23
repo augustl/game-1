@@ -21,6 +21,8 @@ struct Display {
 };
 struct Overlay {
     bool paused{}, help{}, down{};
+    Uint64 lookStart{};
+    float lookMotion{};
     Uint8 drag{}; // The mouse button that owns the current drag, or zero.
 };
 

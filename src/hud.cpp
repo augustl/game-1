@@ -172,11 +172,12 @@ void help(Canvas &p, double x, double y) {
                                        {"Q E", "YAW"},
                                        {"ARROWS", "PITCH AND ROLL"},
                                        {"M / C", "CHANGE MODE / CENTRE STICK"},
-                                       {"HOLD RIGHT MOUSE / V", "LOOK AROUND / GEAR CAMERA"},
+                                       {"RIGHT DRAG / WHEEL", "LOOK / ZOOM WHILE HELD"},
+                                       {"TAP RIGHT MOUSE / V", "RESET VIEW / GEAR CAMERA"},
                                        {"T / R / F5", "PHONE / RESET / NEW RUN"}};
     int j = 0;
     for (auto &row : rows) {
-        double v = y - 157 + 25 * j++;
+        double v = y - 157 + 23 * j++;
         p.text(x - 330, v, row[0], 11, mint);
         p.text(x - 69, v, row[1], 11, paper);
     }
@@ -678,7 +679,7 @@ void liftHelp(Canvas &p) {
     p.text(367, 186, "LIFT 07   /   CONTROLS", 16, amber);
     const char *rows[] = {
         "W S         FORWARD / REVERSE",   "A D         REAR STEERING",  "SPACE       BRAKE",
-        "E Q         RAISE / LOWER FORKS", "V           CAB / CHASE",    "HOLD RMB    LOOK AROUND",
+        "E Q         RAISE / LOWER FORKS", "V           CAB / CHASE",    "RMB    DRAG LOOK / WHEEL ZOOM / TAP RESET",
         "T           PHONE",               "R           RESET BAY",      "F5          RESTART FLIGHT",
         "P           PAUSE"};
     int i = 0;

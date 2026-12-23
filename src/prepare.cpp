@@ -50,6 +50,7 @@ Scene prepare(const State &s, bool downView) {
     if (s.job == Job::Warehouse) {
         Scene bay{};
         bay.job = s.job;
+        bay.zoom = downView ? 1 : s.zoom;
         bay.phone = s.phone;
         bay.rescued = s.impactTick != 0;
         bay.showTip = !s.phone.seen && !bay.rescued;
@@ -160,6 +161,7 @@ Scene prepare(const State &s, bool downView) {
             .showTip = !s.phone.seen && s.phase == Phase::Parked && s.job == Job::Dispatch,
             .showNavigation = !s.phone.held,
             .orderClosed = s.job == Job::Delivered,
+            .zoom = downView ? 1 : s.zoom,
             .cabinToView = toView,
             .cabinEye = turn(right * (12 * rad)).apply(offset),
             .visionLoss = visionLoss(s.pilot),

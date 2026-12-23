@@ -33,7 +33,7 @@ static void phone() {
     REQUIRE(!s.phone.waybill);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(prepare(s).showNavigation && !s.phone.held && !prepare(s).showTip);
-    auto look = update(s, {.mouseX = 60, .look = true});
+    auto look = update(s, {.panX = 60});
     REQUIRE(prepare(look).cabinToView != prepare(s).cabinToView);
     s = update(s, {.wheel = 20});
     s = fly(s, 30, {.thrustAxes = up});
@@ -331,18 +331,23 @@ static void freeLook() {
     for (Job job : {Job::Dispatch, Job::Warehouse}) {
         auto start = dispatch();
         start.job = job;
-        auto glance = update(start, {.mouseX = -320, .mouseY = 160, .look = true});
-        auto midway = fly(glance, 15);
+        auto glance = update(start, {.panX = -320, .panY = 160});
+        REQUIRE(fly(glance, 60).lookX == glance.lookX);
+        REQUIRE(fly(glance, 60).lookY == glance.lookY);
+        auto zoomed = fly(update(glance, {.zoomWheel = 5}), 60);
+        REQUIRE(prepare(zoomed).zoom > 1 && prepare(zoomed, true).zoom == 1);
+        auto midway = fly(update(zoomed, {.recenterView = true}), 14);
+        REQUIRE(midway.zoom > 1 && midway.zoom < zoomed.zoom);
         REQUIRE(glance.lookX < midway.lookX && midway.lookX < 0);
         REQUIRE(glance.lookY > midway.lookY && midway.lookY > 0);
         REQUIRE(prepare(midway).viewForward != prepare(start).viewForward);
         auto held = update(midway, {.look = true});
         REQUIRE(held.lookX == midway.lookX && held.lookY == midway.lookY);
-        auto resumed = update(held, {.mouseX = 20, .look = true});
-        REQUIRE(std::abs(resumed.lookX - midway.lookX - .06) < 1e-9);
-        auto back = fly(resumed, 60);
+        auto resumed = update(held, {.panX = 20});
+        REQUIRE(std::abs(resumed.lookX - midway.lookX - .06 / midway.zoom) < 1e-9);
+        auto back = fly(update(resumed, {.recenterView = true}), 60);
         REQUIRE(prepare(back).viewForward == prepare(start).viewForward);
-        REQUIRE(back.lookReturn == LookReturn{});
+        REQUIRE(back.lookReturn == LookReturn{} && back.zoom == 1);
         REQUIRE(prepare(update(midway, {.reset = true})).viewForward == prepare(start).viewForward);
     }
 }

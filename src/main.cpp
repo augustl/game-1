@@ -36,29 +36,47 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     phoneHit((event.button.x - w * .5) / k + 170, (event.button.y - h * .5) / k + 328);
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
-                if ((event.button.button == SDL_BUTTON_LEFT && shown.job != Job::Warehouse) ||
-                    (event.button.button == SDL_BUTTON_RIGHT && !ui.down))
-                    ui.drag = event.button.button;
+                if (event.button.button == SDL_BUTTON_LEFT && shown.job != Job::Warehouse) {
+                    ui.drag = SDL_BUTTON_LEFT;
+                } else if (event.button.button == SDL_BUTTON_RIGHT && !ui.down) {
+                    ui.drag = SDL_BUTTON_RIGHT;
+                    ui.lookStart = event.button.timestamp;
+                    ui.lookMotion = 0;
+                }
             }
             break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
             if (ui.drag && event.button.button == ui.drag) {
+                if (ui.drag == SDL_BUTTON_RIGHT && ui.lookMotion <= 4 &&
+                    event.button.timestamp - ui.lookStart <= SDL_MS_TO_NS(240))
+                    c.recenterView = true;
                 release();
                 changed = true;
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (ui.drag) {
+            if (ui.drag == SDL_BUTTON_RIGHT) {
+                ui.lookMotion += std::abs(event.motion.xrel) + std::abs(event.motion.yrel);
+                c.panX += event.motion.xrel;
+                c.panY += event.motion.yrel;
+                changed = true;
+            } else if (ui.drag) {
                 c.mouseX += event.motion.xrel;
                 c.mouseY += event.motion.yrel;
                 changed = true;
             }
             break;
-        case SDL_EVENT_MOUSE_WHEEL:
+        case SDL_EVENT_MOUSE_WHEEL: {
             // One detent can arrive as several lines. Preserve fractional trackpad motion.
-            c.wheel += std::clamp(event.wheel.y, -1.f, 1.f);
+            double steps = std::clamp(event.wheel.y, -1.f, 1.f);
+            if (ui.drag == SDL_BUTTON_RIGHT && steps) {
+                c.zoomWheel += steps;
+                ui.lookMotion = 5; // A wheel gesture cannot be a tap.
+            } else
+                c.wheel += steps;
             changed = true;
             break;
+        }
         case SDL_EVENT_KEY_UP:
             changed = true;
             break;
@@ -138,7 +156,12 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     return true;
 }
 
-// Replay button and motion events without capturing the user's pointer.
+static void capturePointer(Display &d, const Overlay &ui) {
+    if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
+        check(SDL_SetWindowRelativeMouseMode(d.window, ui.drag != 0));
+}
+
+// Exercise button routing, capture and release through SDL.
 static void checkMouse(Display &d) {
     Overlay ui;
     State s{};
@@ -149,11 +172,16 @@ static void checkMouse(Display &d) {
         event.type = type;
         if (type == SDL_EVENT_MOUSE_MOTION)
             event.motion.xrel = 45;
+        else if (type == SDL_EVENT_MOUSE_WHEEL)
+            event.wheel.y = 1;
         else
             event.button.button = button;
         check(SDL_PushEvent(&event));
         Exchange e;
         if (!poll(d, e, ui, s)) throw std::runtime_error("Mouse check interrupted");
+        capturePointer(d, ui);
+        if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
+            throw std::runtime_error("Mouse capture did not follow the drag");
         s = update(s, e.pending);
     };
     input(SDL_EVENT_MOUSE_MOTION);
@@ -168,13 +196,20 @@ static void checkMouse(Display &d) {
     input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
     input(SDL_EVENT_MOUSE_MOTION);
     if (!s.lookX || s.rate != rate) throw std::runtime_error("Right drag failed to look around");
+    input(SDL_EVENT_MOUSE_WHEEL);
+    if (s.zoom <= 1 || s.throttle != 0) throw std::runtime_error("Zoom changed throttle");
     double glance = s.lookX;
     input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+    if (ui.drag || s.zoom <= 1 || s.lookX != glance || s.rate != rate)
+        throw std::runtime_error("Right release failed to hold the view");
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
     if (ui.drag || s.lookX <= 0 || s.lookX >= glance || s.rate != rate)
-        throw std::runtime_error("Right release failed to start the return");
+        throw std::runtime_error("Right tap failed to start the return");
     for (int i = 0; i < 60; ++i)
         s = update(s, {});
-    if (s.lookX || s.rate != rate) throw std::runtime_error("Look return failed or changed roll");
+    if (s.lookX || s.zoom != 1 || s.rate != rate)
+        throw std::runtime_error("Look return failed or changed roll");
 }
 
 static void smoke(Display &d) {
@@ -223,7 +258,7 @@ static void smoke(Display &d) {
             throw std::runtime_error("Unexpected throttle wheel step");
     }
     render(d, prepare(update(s, {.thrustAxes = up})), {}, "throttle.png");
-    render(d, prepare(update(s, {.mouseX = 180, .mouseY = 45, .look = true})), {}, "side.png");
+    render(d, prepare(update(s, {.panX = 180, .panY = 45})), {}, "side.png");
     s = update(s, {.wheel = 20});
     for (int i = 0; i < 400; i++)
         s = update(s, {.thrustAxes = up});
@@ -251,8 +286,8 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "impact.png");
     s = update(s, {.reset = true});
     render(d, prepare(s), {}, "cab.png");
-    render(d, prepare(update(s, {.mouseX = -210, .mouseY = 85, .look = true})), {}, "monitor.png");
-    render(d, prepare(update(s, {.mouseX = 180, .mouseY = 115, .look = true})), {}, "speedometer.png");
+    render(d, prepare(update(s, {.panX = -210, .panY = 85})), {}, "monitor.png");
+    render(d, prepare(update(s, {.panX = 180, .panY = 115})), {}, "speedometer.png");
     render(d, prepare(s, true), {.down = true}, "bay.png");
     render(d, prepare(update(s, {.phone = PhoneAction::Toggle})), {}, "shift.png");
     auto driveFor = [&](int ticks, Controls input) {
@@ -375,8 +410,7 @@ static void run(std::string_view option) {
     auto lastInput = Clock::time_point{};
     auto shown = readSnapshot(e);
     while (poll(d, e, ui, shown->state)) {
-        if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
-            check(SDL_SetWindowRelativeMouseMode(d.window, ui.drag != 0));
+        capturePointer(d, ui);
         auto snapshot = readSnapshot(e);
         if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse)
             ui.down = false;

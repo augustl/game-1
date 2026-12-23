@@ -98,7 +98,9 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Q / E | Yaw |
 | Scroll wheel or minus / plus | Change main and lift throttle by up to 5 percentage points per wheel event or 5 per keypress |
 | Hold Shift | Use fine horizontal jets and 20% rotation input. Adjust throttle in 1 point steps |
-| Hold right mouse button | Look around the cockpit |
+| Right-drag | Look around and keep that view on release |
+| Hold right mouse button and scroll | Zoom between 1× and 3× without changing throttle |
+| Tap right mouse button | Return to the normal viewing angle and zoom |
 | V | Toggle the downward gear camera |
 | P / H | Pause / show controls |
 | R | Reset the current flight or advance past the crash report |

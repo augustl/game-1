@@ -54,6 +54,7 @@ struct Scene {
     Ship ship{};
     Phone phone{};
     bool showTip{}, showNavigation{}, orderClosed{};
+    double zoom{1};
     Rotation cabinToView{};
     Vec cabinEye{}; // Displacement from the resting cockpit view.
     double visionLoss{}, crashFade{};

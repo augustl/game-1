@@ -10,7 +10,9 @@ The work phone starts in the magnetic dock with the destination and range in vie
 
 **W** fires the main engine. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
 
-**Hold the left mouse button to pitch and roll. Hold the right button to look around either cab.** Release the right button to free the pointer immediately as the view eases back to centre. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
+**Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. Tap the right button to ease back to the normal view.
+
+Hold the left mouse button to pitch and roll. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
 Press **H** for the controls of the vehicle you are in. **V** changes the view. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
 
@@ -26,7 +28,7 @@ brew install cmake sdl3 glslang spirv-cross
 ./run
 ```
 
-Use `./test -V` to see the flight replay, display stall and freight test results. Headless tests need only a C++20 compiler, threads and CMake 3.21 or later. Use `./run --smoke` to exercise phone input, capture game views under `build/` and measure the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
+Use `./test -V` to see the flight replay, display stall and freight test results. Headless tests need only a C++20 compiler, threads and CMake 3.21 or later. Use `./run --smoke` to exercise mouse capture and phone input, capture game views under `build/` and measure the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
 
 The game uses SDL 3.4 or later. The macOS build uses Metal. Linux and Windows builds target Vulkan and require a Vulkan driver, SDL3 development files, CMake and glslang on the search path. Only macOS has been tested. For a native CMake build, run the following commands from the project root.
 

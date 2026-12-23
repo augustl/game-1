@@ -306,7 +306,7 @@ void instruments() {
     CHECK(near(held.rate.z, neutral.rate.z));
     auto impulse = update(airborne(100), {.mouseX = 50, .swapMode = true});
     CHECK(near(impulse.rate.z, update(impulse, {}).rate.z));
-    CHECK(near(update(impulse, {.mouseY = 100, .look = true}).rate.x, 0));
+    CHECK(near(update(impulse, {.panY = 100}).rate.x, 0));
 }
 
 void replay() {
