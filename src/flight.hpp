@@ -28,14 +28,14 @@ constexpr Vec beacon{13, 22, 4.5}; // x and z offsets, mast height in metres
 struct ShipClass {
     std::string_view model;
     double referenceKg;
-    double mainN, liftN, jetN;
+    double mainN, reverseN, liftN, jetN;
     double angularAccel;
     double gearHalfWidth, gearHalfLength; // metres from the ship centre
     bool operator==(const ShipClass &) const = default;
 };
 
 // The same multi-planet freighter operates on both worlds.
-constexpr ShipClass freighter{"MF-10", 10000, 539550, 122625, 9810, 7.2 * rad, 4.34, 1.7};
+constexpr ShipClass freighter{"MF-10", 10000, 539550, 122625, 122625, 9810, 7.2 * rad, 4.34, 1.7};
 struct Ship {
     ShipClass type{freighter};
     std::string_view owner{"CENTRAL FREIGHT"};
@@ -60,7 +60,7 @@ struct Controls {
     Vec thrustAxes{}; // right, up, aft
     Vec rotation{};   // pitch up, yaw left, roll left
     double mouseX{}, mouseY{}, wheel{};
-    bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{};
+    bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{}, toggleReverser{};
     PhoneAction phone{};
 };
 
@@ -68,6 +68,19 @@ struct Pilot {
     double strain{}; // 0 rested, 1 loss of consciousness
     int unconsciousTicks{};
     bool operator==(const Pilot &) const = default;
+};
+
+struct Reverser {
+    bool reverseSelected{};
+    int ticksLeft{};
+    bool operator==(const Reverser &) const = default;
+};
+
+// Fractions of rated output. Positive main thrust is forward, negative is reverse.
+struct EngineOutput {
+    double main{}, lift{};
+    Vec jets{}; // right, up, aft
+    bool operator==(const EngineOutput &) const = default;
 };
 
 struct State {
@@ -84,7 +97,10 @@ struct State {
     Vec rate{}; // radians per second about body axes, equal principal moments
     Phase phase{Phase::Parked};
     bool fine{};
-    double throttle{1}, load{body.surfaceG / g};
+    double throttle{}, load{body.surfaceG / g};
+    Reverser reverser{};
+    EngineOutput output{};
+    bool primaryThrustRequested{};
     Mouse mode{Mouse::Stick};
     double stickX{}, stickY{}, lookX{}, lookY{};
     double impactSink{}, impactDrift{}, impactTilt{};

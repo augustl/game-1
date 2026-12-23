@@ -6,7 +6,9 @@ The pilot has to allow time to brake, and a hard landing can destroy the ship. T
 
 ## The company freighter
 
-**Central Freight assigns the pilot an MF-10 multi-planet freighter.** The same ship flies Dispatch 17 on the moon and the practice flight at Earth gravity. It starts at 10 tonnes with the throttle set to 100%. The work order on the phone identifies the model and owner.
+**The MF-10 starts at 0% throttle on both worlds.** Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.
+
+Central Freight assigns the pilot the same 10 tonne multi-planet freighter for Dispatch 17 on the moon and the practice flight at Earth gravity. The work order on the phone identifies the model and owner.
 
 The pilot sets thrust manually. The engines deliver the same force on both worlds. A placard above the throttle gives the approximate lift settings for a level ship at its reference mass. The **HOVER** reading and white mark use the current mass and local gravity. Divide weight by maximum lift force to get the required fraction of full lift.
 
@@ -19,16 +21,30 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 
 ## Engine ratings
 
-**Use the main engine to build speed and to brake after turning around.** At full thrust one second on W adds about 54 m/s. Cancelling that change with S alone takes 55 seconds. These figures assume a fixed heading and ignore gravity along the flight path.
+**Use the main engine for acceleration and braking.** One second at full forward thrust adds about 54 m/s. Cancelling that change takes 4.4 seconds of full reverse thrust or 55 seconds on S alone. These figures exclude the time to deploy the reversers and ignore gravity along the flight path.
 
 | Input | Engine | Force at 100% | Acceleration on the 10 tonne ship |
 | --- | --- | ---: | ---: |
-| W | Main | 539.55 kN | 5.5g |
+| W with reversers stowed | Main forward | 539.55 kN | 5.5g |
+| W with reversers deployed | Main reverse | 122.625 kN | 1.25g |
 | Space | Lift | 122.625 kN | 1.25g |
 | S, A, D or Left Ctrl | Manoeuvring jet | 9.81 kN per axis | 0.1g |
 | Shift and W, A, S or D | Fine control | 1.962 kN per axis | 0.02g |
 
-The wheel scales each engine from zero to its rated force. Independent engines can fire together. The small jets model a control function only. The prototype does not consume fuel yet.
+**The wheel controls the main engine in either direction and the lift engines.** A, D, S and Left Ctrl fire their jets at full power even at zero throttle. Hold Shift to use W, A, S and D at 20% jet power. The downward jet stays at full power. Rotation also works at zero throttle.
+
+Independent engines can fire together. The prototype does not consume fuel yet.
+
+## Braking with the reversers
+
+**Keep the nose pointed along your flight path to brake in reverse.** Reverse thrust acts along the ship’s axis. It cannot cancel sideways drift, and it will accelerate you backwards if you keep burning after you stop.
+
+1. Release W. Press X once. The reversers ignore X while the main engine fires or the mechanism moves.
+2. Wait one second for **DEPLOYING** to change to **REV DEPLOYED**. The lift engines and manoeuvring jets remain available. If you hold W during the change, the main engine fires as soon as the mechanism locks.
+3. Hold W and watch the forward speed fall. Release W before you overshoot. Use the small jets for final adjustments.
+4. Press X again. After one second **RETRACTING** changes to **MAIN FWD**.
+
+At high speeds you can also turn the ship around and use full forward thrust to brake.
 
 For a level turn from rest, hold Q for five seconds and then E for five seconds. The first burn builds yaw rate and the second cancels it. At 7.2 degrees per second squared, that turns the ship 180 degrees. Keep enough lift during the turn to stay clear of the ground.
 
@@ -66,7 +82,8 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 
 | Input | Action |
 | --- | --- |
-| W / S | Thrust forward / backward |
+| W / S | Fire the main engine / use a small jet to thrust backward |
+| X | Deploy or stow the thrust reversers with the main engine idle |
 | A / D | Strafe left / right |
 | Space / Left Ctrl | Thrust up / down |
 | T | Undock or dock the work phone |
@@ -75,15 +92,15 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Arrow keys | Pitch / roll without the mouse |
 | M / C | Switch mouse mode / centre the virtual stick |
 | Q / E | Yaw |
-| Scroll wheel or minus / plus | Change thrust by 5 percentage points per step |
-| Hold Shift | Use fine horizontal jets and 20% rotation input. Change thrust in 1 point steps |
+| Scroll wheel or minus / plus | Change main and lift throttle by 5 percentage points per step |
+| Hold Shift | Use fine horizontal jets and 20% rotation input. Adjust throttle in 1 point steps |
 | Hold right mouse button | Look around the cockpit |
 | V | Toggle the downward gear camera |
 | P / H | Pause / show controls |
 | R | Reset the current flight or advance past the crash report |
 | F5 | Start a new lunar dispatch |
 
-**Release W before releasing Shift.** While you hold Shift, the gauge reads FINE JETS and W uses a small forward jet. Releasing Shift with W held fires the main engine. Lift stays available at the selected throttle in both modes.
+**Release W before releasing Shift.** While the panel reads **FINE**, W uses a small forward jet even with the reversers deployed. Releasing Shift with W held fires the main engine in its selected direction. Lift stays available at the selected throttle in both modes.
 
 Releasing a movement key cuts thrust on that axis. The mouse starts in virtual stick mode. Mouse displacement from the centre commands torque. Moving back to the centre cuts torque. The pilot must apply opposite torque to stop the rotation.
 
@@ -91,7 +108,11 @@ Press M for impulse mode. Each mouse movement applies a short angular impulse. M
 
 ## Cockpit guidance
 
-The cockpit shows altitude, vertical and horizontal speed relative to the surface, thrust setting, felt g and angular rates. The central instrument shows heading, pitch, tilt and the local horizon. The white square on the left shows virtual stick deflection. Hold the right mouse button and look around to see how the instruments sit in the cockpit.
+**Green arrows show motion. Amber marks on the ship show which engines are firing.** During reverse braking the arrow can still point forward. The top view shows the direction of travel over the surface relative to the nose. **GND** gives total ground speed. The figures beside the ship give forward or aft speed and left or right drift. The side view shows climb or descent and gear clearance. Speeds are in m/s.
+
+The left panel shows the throttle setting and the direction selected for the main engine. Each bar below the selector shows output as a percentage of that engine’s rated force. With several manoeuvring jets firing, **JETS** shows the highest output. The bottom row shows felt g and stick deflection.
+
+The central instrument shows heading, pitch, tilt and the local horizon. The instrument to its right shows angular rates. Hold the right mouse button and look around to see how the instruments sit in the cockpit.
 
 STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It assumes constant braking acceleration and an immediate burn. A red reading means there is too little room to brake. Red dashes mean the selected lift cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
 

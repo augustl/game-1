@@ -3,10 +3,20 @@
 #include <optional>
 
 enum class Warning { None, TooLow, NoBraking };
+struct EnginePanel {
+    std::string_view mode, jetLabel;
+    bool caution{}, zeroThrottle{};
+    EngineOutput output{};
+    double jetLevel{};
+    bool operator==(const EnginePanel &) const = default;
+};
+
 struct Instruments {
     double clearance{}, climb{}, speed{}, bankTilt{};
     double padDistance{}, padRight{}, padAhead{};
     double driftRight{}, driftAhead{};
+    Vec motion{}; // horizontal unit direction in x/z, climb or descent sign in y
+    EnginePanel engines{};
     double heading{}, pitch{}, bank{};
     // The placard assumes reference mass. The gauge uses the actual load and local gravity.
     double lunarLift{}, terrestrialLift{}, localLift{};

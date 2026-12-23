@@ -180,7 +180,8 @@ void help(Canvas &p, double x, double y) {
     p.text(x - 330, y - 205, "FLIGHT CONTROLS", 18, paper);
     constexpr const char *rows[][2] = {{"SPACE / CTRL", "LIFT 1.25G / DOWN 0.1G"},
                                        {"W / S A D", "MAIN 5.5G / JETS 0.1G"},
-                                       {"WHEEL / - +", "THRUST LEVEL"},
+                                       {"X", "REVERSERS 1.25G / MAIN IDLE"},
+                                       {"WHEEL / - +", "THROTTLE / MAIN AND LIFT ONLY"},
                                        {"SHIFT", "FINE JETS AND ROTATION"},
                                        {"CLICK / ESC", "CAPTURE / RELEASE MOUSE"},
                                        {"MOUSE / Q E", "PITCH AND ROLL / YAW"},
@@ -190,7 +191,7 @@ void help(Canvas &p, double x, double y) {
                                        {"T / R / F5", "PHONE / RESET / NEW RUN"}};
     int j = 0;
     for (auto &row : rows) {
-        double v = y - 157 + 27 * j++;
+        double v = y - 157 + 25 * j++;
         p.text(x - 330, v, row[0], 11, mint);
         p.text(x - 69, v, row[1], 11, paper);
     }
@@ -311,6 +312,121 @@ void liftPlacard(Canvas &p, const Scene &s) {
             screw(p, x, y);
 }
 
+void engineMonitor(Canvas &p, const Scene &s) {
+    const auto &h = s.hud;
+    const auto &e = h.engines;
+    bezel(p, 158, 503, 146, 194);
+    if (e.zeroThrottle) {
+        p.box(174, 519, 114, 18, amber);
+        p.text(231, 523, "THROTTLE 0", 10, black, .5);
+    } else {
+        p.text(175, 523, "THROTTLE", 8.5, dim);
+        p.text(287, 521, s.throttle > 0 && s.throttle < .005 ? "<1%" : fmt("%.0f%%", s.throttle * 100),
+               11, amber, 1);
+    }
+    for (int i = 0; i < 20; i++) {
+        double x = 175 + i * 5.7;
+        p.box(x, 541, 4, 6, metal);
+        p.box(x, 541, 4 * std::clamp(s.throttle * 20 - i, 0., 1.), 6, amber);
+    }
+    if (h.localLift <= 1) p.box(174 + 114 * h.localLift, 538, 2, 12, paper);
+    p.text(175, 554, "HOVER", 9, dim);
+    p.text(287, 554, fmt("%.1f%%", 100 * h.localLift), 9, h.localLift > 1 ? alarm : mint, 1);
+    p.box(174, 569, 114, 19, e.caution ? amber : metal);
+    p.text(231, 574, e.mode, 9, e.caution ? black : paper, .5);
+
+    auto bar = [&](int y, std::string_view label, double level) {
+        Color ink = level > 0 ? amber : dim;
+        p.text(175, y, label, 9, ink);
+        for (int i = 0; i < 7; ++i) {
+            p.box(221 + i * 4, y + 1, 3, 7, metal);
+            if (level * 7 > i) p.box(221 + i * 4, y + 1, 3, 7, amber);
+        }
+        p.text(287, y, level > 0 && level < .005 ? "<1%" : fmt("%.0f%%", 100 * level), 8.5, ink, 1);
+    };
+    bar(595, e.output.main < 0 ? "REV" : "MAIN", std::abs(e.output.main));
+    bar(612, "LIFT", e.output.lift);
+    bar(629, e.jetLabel, e.jetLevel);
+    p.line(175, 645, 287, 645, hair);
+    p.text(175, 657, fmt("%.2fG", s.load), 9, paper);
+    p.text(225, 658, s.fine ? "FINE" : s.mode == Mouse::Stick ? "STICK" : "PULSE", 8,
+           s.fine ? amber : dim);
+    p.circle(278, 662, 10, hair);
+    p.line(267, 662, 289, 662, hair);
+    p.line(278, 651, 278, 673, hair);
+    p.box(276 + s.stickX * 8, 660 + s.stickY * 8, 4, 4, mint);
+}
+
+void arrow(Canvas &p, double x, double y, double dx, double dy, double size) {
+    if (dx == 0 && dy == 0) return;
+    const double u = x + dx * size, v = y + dy * size;
+    p.line(x, y, u, v, mint, 2.4);
+    for (double k : {-4., 4.})
+        p.line(u, v, u - 6 * dx + k * dy, v - 6 * dy - k * dx, mint, 2.4);
+}
+
+void motionMonitor(Canvas &p, const Instruments &h) {
+    const auto &out = h.engines.output;
+    bezel(p, 315, 498, 191, 199);
+    auto number = [&](int x, int y, double value, Color ink) {
+        double n = std::abs(value);
+        auto text = fmt(n < 999.95 ? "%.1f" : "%.0f", n);
+        p.text(x, y, text, std::min(14., 56. / text.size()), ink, 1);
+    };
+    p.text(332, 521, "GND", 9, dim);
+    number(422, 518, h.speed, mint);
+    p.line(332, 538, 423, 538, hair);
+    p.line(429, 518, 429, 615, hair);
+    p.line(332, 622, 489, 622, hair);
+    p.text(436, 520, h.driftAhead < -.05 ? "AFT" : "FWD", 9, dim);
+    number(489, 536, h.driftAhead, mint);
+    p.text(436, 563, h.driftRight < -.05 ? "LEFT" : "RIGHT", 9, dim);
+    number(489, 579, h.driftRight, mint);
+    p.text(489, 603, "M/S", 9, dim, 1);
+
+    // Nose up. Amber marks the firing ports. The arrow follows surface motion.
+    const double x = 377, y = 579;
+    for (int i = 0; i < 36; ++i) {
+        double angle = i * 10 * rad;
+        double a = std::cos(angle), b = std::sin(angle);
+        double r = i % 9 ? 35 : 31;
+        p.line(x + r * a, y + r * b, x + 37 * a, y + 37 * b, hair, 1);
+    }
+    p.plate(x - 9, y - 19, 18, 34, 6, dim);
+    p.plate(x - 6, y - 13, 12, 23, 3, metal);
+    p.box(x - 5, y - 12, 10, 5, lcd);
+    for (int k : {-1, 1}) {
+        double pod = x + k * 16;
+        p.box(pod - 9, y - 3, 18, 10, dim);
+        p.plate(pod - 5, y - 10, 10, 25, 3, dim);
+        p.box(pod - 3, y - 5, 6, 15, metal);
+        p.box(pod - 4, y + 15, 8, 4, out.main > 0 ? amber : metal);
+        if (out.main < 0) p.box(pod - 4, y - 13, 8, 4, amber);
+        if (out.jets.x * k < 0) p.box(pod + k * 9 - 1.5, y - 3, 3, 9, amber);
+        if (out.jets.z != 0) p.box(x + k * 6 - 2, y + (out.jets.z > 0 ? -20 : 15), 4, 4, amber);
+    }
+    arrow(p, x, y, h.motion.x, h.motion.z, 33);
+    p.box(x - 2, y - 2, 4, 4, mint);
+
+    // Side view. Vertical speed and gear clearance use the local surface as reference.
+    p.text(332, 633, "ALT M", 9, dim);
+    number(385, 652, h.clearance, mint);
+    p.plate(393, 643, 34, 10, 3, dim);
+    p.plate(411, 639, 12, 7, 3, dim);
+    p.box(395, 645, 17, 6, metal);
+    p.box(415, 642, 7, 3, lcd);
+    for (double foot : {398., 417.}) {
+        p.box(foot, 653, 3, 4, dim);
+        p.box(foot - 2, 656, 7, 2, dim);
+        if (out.lift > 0) p.box(foot - 2, 659, 7, 3, amber);
+    }
+    if (out.jets.y < 0) p.box(397, 639, 8, 3, amber);
+    arrow(p, 409, 649 - 8 * h.motion.y, 0, -h.motion.y, 14);
+    p.text(436, 633, h.motion.y == 0 ? "LEVEL" : h.motion.y > 0 ? "UP" : "DOWN", 9, dim);
+    number(489, 649, h.climb, h.climb < -safeSink ? amber : mint);
+    p.text(489, 671, "M/S", 9, dim, 1);
+}
+
 void flightDeck(Canvas &p, const Scene &s, bool gear) {
     auto &a = s.hud;
     p.orientation = s.cabinToView;
@@ -339,28 +455,8 @@ void flightDeck(Canvas &p, const Scene &s, bool gear) {
         screw(p, x + 17, 671);
     }
     liftPlacard(p, s);
-    // Power and control column.
-    bezel(p, 158, 503, 146, 194);
-    p.text(231, 525, s.fine ? "FINE JETS" : "THRUST", 10, dim, .5);
-    p.text(231, 548, fmt("%.0f %%", 100 * s.throttle), 17, amber, .5);
-    for (int i = 0; i < 20; i++)
-        p.box(181 + i * 5, 577, 4, 7, i < 20 * s.throttle ? amber : metal);
-    if (a.localLift <= 1) p.box(181 + 100 * a.localLift, 574, 2, 14, paper);
-    p.text(231, 592, fmt("HOVER %.1f%%", 100 * a.localLift), 10, a.localLift > 1 ? alarm : mint, .5);
-    p.text(231, 610, fmt("%.2f G", s.load), 11, paper, .5);
-    p.text(182, 642, s.mode == Mouse::Stick ? "STICK" : "PULSE", 9, dim);
-    p.circle(256, 648, 21, hair);
-    p.line(237, 648, 275, 648, hair);
-    p.line(256, 629, 256, 667, hair);
-    p.box(253 + s.stickX * 17, 645 + s.stickY * 17, 6, 6, mint);
-    bezel(p, 315, 498, 191, 199);
-    auto row = [&](double y, const char *label, double value, Color ink) {
-        p.text(337, y, label, 10, dim);
-        p.text(482, y + 17, fmt(std::abs(value) < 1000 ? "%.1f" : "%.0f", value), 18, ink, 1);
-    };
-    row(520, "ALT M", a.clearance, mint);
-    row(574, "V/S M/S", a.climb, a.climb < -safeSink ? amber : paper);
-    row(628, "GROUND M/S", a.speed, paper);
+    engineMonitor(p, s);
+    motionMonitor(p, a);
     attitude(p, s);
     bezel(p, 774, 503, 155, 194);
     p.text(850, 524, "STOP M", 10, dim, .5);
@@ -393,7 +489,7 @@ void flightDeck(Canvas &p, const Scene &s, bool gear) {
         p.box(x + 6, 711, 19, 4, n % 4 == 0 ? amber : n % 3 == 0 ? mint : edge);
     }
     if (lost) {
-        p.box(329, 514, 163, 164, rubber);
+        p.box(329, 514, 163, 170, rubber);
         p.text(410, 529, "IMPACT LOG", 12, alarm, .5);
         p.text(343, 566, fmt("V/S   %.1f", s.sink), 11, paper);
         p.text(343, 597, fmt("DRIFT %.1f", s.drift), 11, paper);

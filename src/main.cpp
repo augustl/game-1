@@ -90,6 +90,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             case SDL_SCANCODE_M:
                 c.swapMode = true;
                 break;
+            case SDL_SCANCODE_X:
+                c.toggleReverser = true;
+                break;
             case SDL_SCANCODE_C:
                 c.center = true;
                 break;
@@ -154,10 +157,30 @@ static void smoke(Display &d) {
     phoneInput(toggle, PhoneAction::Toggle);
     if (!prepare(s).showNavigation) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
+    render(d, prepare(update(s, {.thrustAxes = up})), {}, "throttle.png");
     render(d, prepare(update(s, {.mouseX = 180, .mouseY = 45, .look = true})), {}, "side.png");
+    s = update(s, {.wheel = 20});
     for (int i = 0; i < 400; i++)
         s = update(s, {.thrustAxes = up});
     render(d, prepare(s, true), {.down = true}, "gear.png");
+
+    Exchange input;
+    Overlay ui;
+    event = toggle;
+    event.key.scancode = SDL_SCANCODE_X;
+    check(SDL_PushEvent(&event));
+    if (!poll(d, input, ui, s) || !input.pending.toggleReverser)
+        throw std::runtime_error("Reverser input missed");
+    auto approach = s;
+    approach.velocity = {3, -1, -42};
+    approach = update(approach, input.pending);
+    render(d, prepare(approach), {}, "deploy.png");
+    for (int i = 0; i < 119; ++i)
+        approach = update(approach, {});
+    approach = update(approach, {.thrustAxes = forward});
+    render(d, prepare(approach), {}, "reverse.png");
+    render(d, prepare(update(approach, {.thrustAxes = up - right, .wheel = -87, .fine = true})),
+           {}, "jets.png");
     while (s.phase == Phase::Flying)
         s = update(s, {});
     render(d, prepare(s), {}, "impact.png");
@@ -187,6 +210,7 @@ static void smoke(Display &d) {
     s = update(s, {});
     render(d, prepare(s), {}, "receipt.png");
     s = State{};
+    s.throttle = 1;
     s.position.y += 70000;
     s.phase = Phase::Flying;
     s.load = 0;
@@ -209,7 +233,7 @@ static void smoke(Display &d) {
     Exchange e;
     std::jthread physics(simulate, std::ref(e));
     auto begin = Clock::now();
-    send(e, {.thrustAxes = up}, true, false);
+    send(e, {.thrustAxes = up, .wheel = 20}, true, false);
     bool presented = false;
     int samples = 0;
     double totalMs = 0;

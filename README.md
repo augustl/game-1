@@ -6,7 +6,11 @@
 
 The work phone starts in the magnetic dock with the destination and range in view. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
-Central Freight’s MF-10 starts on Pad 01 facing North Ridge with the throttle at 100%. The plate above the throttle lists level lift settings for a 10 tonne ship. The HOVER gauge accounts for local gravity and ship mass. **Space** fires the lift engines. **W** fires the 5.5g main engine. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The ship keeps moving and rotating when you release the controls. The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
+**The MF-10 starts at 0% throttle.** Scroll up to 15% and hold **Space** to lift off from Pad 01. The white mark on the throttle gauge shows how much lift you need to hover. On the practice planet, start at 85% instead. The throttle controls the main and lift engines. Manoeuvring jets work even at zero throttle.
+
+**W** fires the main engine. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
+
+The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
 Press **H** for the controls of the vehicle you are in. **V** changes the view. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
 

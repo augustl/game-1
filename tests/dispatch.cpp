@@ -35,6 +35,7 @@ static void phone() {
     REQUIRE(prepare(s).showNavigation && !s.phone.held && !prepare(s).showTip);
     auto look = update(s, {.mouseX = 60, .look = true});
     REQUIRE(prepare(look).cabinToView != prepare(s).cabinToView);
+    s = update(s, {.wheel = 20});
     s = fly(s, 30, {.thrustAxes = up});
     auto coast = update(s, {});
     s = update(s, {.mouseX = 50, .mouseY = 30, .wheel = -6, .phone = PhoneAction::Toggle});
@@ -47,8 +48,8 @@ static void phone() {
 }
 
 static void verticalLift() {
-    auto lunar = update(dispatch(), {.thrustAxes = up});
-    auto planet = update({}, {.thrustAxes = up});
+    auto lunar = update(dispatch(), {.thrustAxes = up, .wheel = 20});
+    auto planet = update({}, {.thrustAxes = up, .wheel = 20});
     REQUIRE(std::abs(lunar.load - 1.25) < 1e-6 && planet.load == lunar.load);
     const double lunarG = lunar.velocity.y / (dt * g);
     const double planetG = planet.velocity.y / (dt * g);
@@ -67,9 +68,21 @@ static void liftSettings() {
     auto lunar = dispatch();
     REQUIRE(lunar.ship == planet.ship && lunar.ship.type == freighter);
     REQUIRE(lunar.ship.owner == "CENTRAL FREIGHT");
-    REQUIRE(lunar.throttle == 1 && planet.throttle == 1);
+    REQUIRE(lunar.throttle == 0 && planet.throttle == 0);
     for (auto s : {lunar, planet}) {
         const auto h = prepare(s).hud;
+        REQUIRE(!h.engines.zeroThrottle && !h.canLift);
+        auto raised = update(s, {.wheel = 3});
+        auto lowered = update(raised, {.thrustAxes = up, .wheel = -15, .fine = true});
+        REQUIRE(lowered.throttle == 0 && prepare(lowered).hud.engines.zeroThrottle);
+        for (auto axis : {up, forward}) {
+            auto idle = update(s, {axis});
+            REQUIRE(idle.phase == Phase::Parked && idle.output == EngineOutput{});
+            REQUIRE(prepare(idle).hud.engines.zeroThrottle);
+            REQUIRE(!prepare(update(idle, {})).hud.engines.zeroThrottle);
+            auto powered = update(idle, {.thrustAxes = axis, .wheel = 1});
+            REQUIRE(!prepare(powered).hud.engines.zeroThrottle && powered.output != EngineOutput{});
+        }
         REQUIRE(std::round(100 * h.lunarLift) == 13);
         REQUIRE(std::round(100 * h.terrestrialLift) == 80);
         const double level = s.body == moon ? .128 : .8;
@@ -89,7 +102,7 @@ static void liftSettings() {
     heavy.throttle = .8;
     REQUIRE(!prepare(heavy).hud.canLift);
     REQUIRE(update(heavy, {.thrustAxes = up}).phase == Phase::Parked);
-    heavy.throttle = 1;
+    heavy.throttle = planet.throttle = 1;
     REQUIRE(std::abs(update(heavy, {.thrustAxes = up}).load - 1.25 / 1.1) < 1e-6);
     heavy.phase = planet.phase = Phase::Flying;
     heavy.velocity = planet.velocity = up * -4;
@@ -98,7 +111,7 @@ static void liftSettings() {
 
 static void fullPowerApproach() {
     // A five-second main burn leaves less than five seconds to the pad.
-    auto s = fly(dispatch(), 120, {.thrustAxes = up});
+    auto s = fly(update(dispatch(), {.wheel = 20}), 120, {.thrustAxes = up});
     s = fly(s, 600, {.thrustAxes = forward});
     const auto h = prepare(s).hud;
     REQUIRE(s.phase == Phase::Flying && s.throttle == 1);
@@ -116,6 +129,7 @@ static void fullPowerApproach() {
 
 static void blackout() {
     auto start = dispatch();
+    start.throttle = 1;
     start.position.y += 10000;
     start.phase = Phase::Flying;
     start.load = 0;
@@ -176,8 +190,10 @@ static void firstRun() {
     REQUIRE(prepare(s).hud.padAhead > 1999 && prepare(s).hud.padRight == 0);
     REQUIRE(prepare(s).showNavigation && !prepare(s).orderClosed);
     // A short hop back to A is neither a delivery nor a crash.
+    s = update(s, {.wheel = 20});
     auto hop = fly(fly(s, 15, {.thrustAxes = up}), 300);
     REQUIRE(hop.job == Job::Dispatch && hop.phase == Phase::Parked);
+    REQUIRE(hop.throttle == 1);
     s = fly(s, 120, {.thrustAxes = up});
     s = fly(s, 818);
     REQUIRE(altitude(s.position, s.body) > 40);
@@ -239,7 +255,7 @@ static void approaches() {
 }
 
 static void warehouse() {
-    auto s = fly(dispatch(), 60, {.thrustAxes = up});
+    auto s = fly(update(dispatch(), {.wheel = 20}), 60, {.thrustAxes = up});
     s = fly(s, 880);
     REQUIRE(s.phase == Phase::Crashed && s.job == Job::Dispatch);
     s = fly(s, 360);

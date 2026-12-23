@@ -19,6 +19,27 @@ static double visionLoss(Pilot pilot) {
     return std::clamp((pilot.strain - .4) / .6, 0., 1.);
 }
 
+static EnginePanel enginePanel(const State &s) {
+    EnginePanel panel;
+    panel.zeroThrottle = s.primaryThrustRequested && s.throttle == 0;
+    const auto &r = s.reverser;
+    panel.caution = r.reverseSelected || r.ticksLeft;
+    if (r.ticksLeft)
+        panel.mode = r.reverseSelected ? "DEPLOYING" : "RETRACTING";
+    else
+        panel.mode = r.reverseSelected ? "REV DEPLOYED" : "MAIN FWD";
+    panel.output = s.output;
+    const Vec jet = s.output.jets;
+    panel.jetLevel = std::max({std::abs(jet.x), std::abs(jet.y), std::abs(jet.z)});
+    panel.jetLabel = "JETS";
+    if ((jet.x != 0) + (jet.y != 0) + (jet.z != 0) == 1) {
+        if (jet.x) panel.jetLabel = jet.x > 0 ? "RIGHT" : "LEFT";
+        if (jet.y) panel.jetLabel = "DOWN";
+        if (jet.z) panel.jetLabel = jet.z > 0 ? "AFT" : "FWD";
+    }
+    return panel;
+}
+
 Scene prepare(const State &s, bool downView) {
     if (s.job == Job::Warehouse) {
         Scene bay{};
@@ -66,6 +87,13 @@ Scene prepare(const State &s, bool downView) {
     h.padAhead = dot(ahead, home);
     h.driftRight = dot(across, s.velocity);
     h.driftAhead = dot(ahead, s.velocity);
+    // Suppress direction flicker below the display's 0.1 m/s precision.
+    if (h.speed >= .05) {
+        h.motion.x = h.driftRight / h.speed;
+        h.motion.z = -h.driftAhead / h.speed;
+    }
+    if (std::abs(h.climb) >= .05) h.motion.y = std::copysign(1., h.climb);
+    h.engines = enginePanel(s);
     h.onPad = h.padDistance <= padRadius;
     h.heading = std::atan2(ahead.x, -ahead.z) / rad;
     h.pitch = std::asin(std::clamp(dot(nose, vertical), -1., 1.)) / rad;

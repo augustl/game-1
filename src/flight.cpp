@@ -95,6 +95,26 @@ static Pilot feelLoad(Pilot pilot, Vec seatG) {
     return pilot;
 }
 
+static void fireEngines(State &s, Controls c) {
+    const Vec axes = c.thrustAxes;
+    const bool main = axes.z < 0 && !c.fine;
+    s.primaryThrustRequested = main || axes.y > 0;
+    const double mainLevel = main ? -axes.z * s.throttle : 0;
+    auto &r = s.reverser;
+    if (c.toggleReverser && mainLevel == 0 && !r.ticksLeft) {
+        r.reverseSelected = !r.reverseSelected;
+        r.ticksLeft = int(1 / dt);
+    }
+    EngineOutput out;
+    if (!r.ticksLeft) out.main = r.reverseSelected ? -mainLevel : mainLevel;
+    out.lift = s.throttle * std::max(0., axes.y);
+    if (r.ticksLeft) --r.ticksLeft;
+    // Jets bypass the throttle. Shift limits only the horizontal jets.
+    const double scale = c.fine ? .2 : 1.;
+    out.jets = {axes.x * scale, std::min(0., axes.y), main ? 0. : axes.z * scale};
+    s.output = out;
+}
+
 State update(State s, Controls c) {
     ++s.tick;
     if (c.restart) {
@@ -140,16 +160,17 @@ State update(State s, Controls c) {
     if (s.phase == Phase::Crashed) return s;
     s.fine = c.fine;
     s.throttle = std::clamp(s.throttle + c.wheel * (c.fine ? .01 : .05), 0., 1.);
+    // A return to zero via different wheel steps can leave a rounding residue.
+    if (s.throttle < 1e-10) s.throttle = 0;
     const Rotation startAttitude = s.attitude;
     const Vec startRate = s.rate;
     aim(s, c);
-    // Fine control uses matched horizontal jets so the pilot can undo a small tap.
-    const Vec axes = c.thrustAxes;
     const auto &type = s.ship.type;
-    const double horizontal = c.fine ? .2 * type.jetN : type.jetN;
-    const Vec force{axes.x * horizontal, axes.y * (axes.y > 0 ? type.liftN : type.jetN),
-                    axes.z * (axes.z < 0 && !c.fine ? type.mainN : horizontal)};
-    const Vec seatAccel = force * (s.throttle / s.ship.massKg);
+    fireEngines(s, c);
+    const auto &out = s.output;
+    const Vec force = out.jets * type.jetN + up * (out.lift * type.liftN) +
+                      forward * (out.main * (out.main < 0 ? type.reverseN : type.mainN));
+    const Vec seatAccel = force * (1 / s.ship.massKg);
     const Vec engine = s.attitude.apply(seatAccel);
     const Vec a = engine + gravity(s.position, s.body);
     if (s.phase == Phase::Parked && dot(a, s.position) <= 0) {
@@ -208,6 +229,8 @@ State update(State s, Controls c) {
         !obstacle && s.impactSink <= safeSink && s.impactDrift <= safeDrift && s.impactTilt <= safeTilt;
     s.phase = safe ? Phase::Parked : Phase::Crashed;
     if (!safe) {
+        s.output = {};
+        s.primaryThrustRequested = false;
         s.pilot = {};
         s.phone.held = false;
         s.lookX = s.lookY = 0;
