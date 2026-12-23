@@ -61,6 +61,8 @@ Keep a few real graphics tests for projection, clipping and legibility. A correc
 
 Each prepared scene describes the whole frame. The renderer must be able to jump straight from tick 100 to tick 150. It can draw a cockpit, an orbital map or a forklift view without replaying changes to a second copy of the game.
 
+The renderer draws the live instrument faces into one texture each frame. Both vehicles use the same shader code to place those faces on solid housings. A ray that hits the forklift monitor samples the mast or fork camera from the same snapshot. Moving the driver's head changes the angle of the monitor while the lenses stay on the truck.
+
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 
 Drawing a new image and uploading all its assets have different costs. Start by rebuilding the small scene description each frame. Measure preparation time, uploads and GPU time separately before adding caches or comparing consecutive scenes.

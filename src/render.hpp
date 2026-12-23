@@ -11,6 +11,7 @@ struct Display {
     SDL_Window *window{};
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
+    SDL_Texture *faces{};
     SDL_GPUShader *shader{}, *bayShader{};
     SDL_GPURenderState *world{}, *warehouse{};
     ~Display();
@@ -19,7 +20,8 @@ struct Display {
     Display &operator=(const Display &) = delete;
 };
 struct Overlay {
-    bool paused{}, help{}, captured{}, down{};
+    bool paused{}, help{}, down{};
+    Uint8 drag{}; // The mouse button that owns the current drag, or zero.
 };
 
 void open(Display &d);

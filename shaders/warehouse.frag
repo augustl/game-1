@@ -1,11 +1,14 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "instruments.glsl"
 layout(set=3,binding=0,std140) uniform Camera {
     vec4 eye,viewX,viewY,viewZ,site,route;
     vec4 truck,loadPose; // position, yaw
     vec4 equipment;      // fork height, deck height, hatch z, reach
     vec4 mastEye;        // high lens position, cab view enabled
     vec4 forkEye;        // low lens position, ship restraints engaged
-    vec4 monitor;        // top left and size in output pixels
+    vec4 monitor;        // active glass on the instrument sheet
+    vec4 driverLean;     // rotation about the hips
 };
 layout(location=0) out vec4 color;
 
@@ -229,8 +232,6 @@ void wheel(vec3 center) {
 
 void operatorSeat() {
     box(vec3(0,1.29,.31),vec3(.42,.32,.12),dark,0);
-    box(vec3(0,1.54,-.01),vec3(.29,.35,.19),orange,0);
-    box(vec3(0,1.65,-.01),vec3(.30,.043,.20),white,0);
     box(vec3(0,1.53,-.62),vec3(.41,.08,.12),dark,0);
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
@@ -238,8 +239,14 @@ void operatorSeat() {
         box(vec3(k*.32,1.54,-.58),vec3(.1,.1,.1),dark,0);
         box(vec3(k*.18,1.23,-.26),vec3(.14,.14,.25),steel,0);
     }
+    vec3 hip=vec3(0,1.23,-.01), q=-driverLean.xyz;
+    vec3 o=ro-hip;
+    frame(hip+o+2.*cross(q,cross(q,o)+driverLean.w*o),
+          dir+2.*cross(q,cross(q,dir)+driverLean.w*dir));
+    box(vec3(0,1.54,-.01),vec3(.29,.35,.19),orange,0);
+    box(vec3(0,1.65,-.01),vec3(.30,.043,.20),white,0);
     // White work helmet with a dark visor.
-    vec3 o=ro-vec3(0,2.,-.055);
+    o=ro-vec3(0,2.,-.055);
     float b=dot(o,dir), disc=b*b-dot(o,o)+.22*.22;
     if(disc<0.) return;
     float t=-b-sqrt(disc);
@@ -249,17 +256,43 @@ void operatorSeat() {
     scene=Hit(t,c*(.7+.36*n.y));
 }
 
+void steeringWheel() {
+    vec3 centre=vec3(-.208,1.37,-.16);
+    vec3 normal=vec3(0,.6,.8);
+    float t=dot(centre-ro,normal)/(dot(dir,normal)+1.e-8);
+    if(t<.005 || t>=scene.t) return;
+    vec3 p=ro+t*dir-centre;
+    vec2 q=vec2(p.x,dot(p,vec3(0,.8,-.6)));
+    float r=length(q);
+    if(abs(r-.175)<.019) {
+        float u=(r-.175)/.019;
+        scene=Hit(t,dark*(.52+sqrt(1.-u*u))+.06*stripe(u-.42,.09));
+    } else if(r<.16 && (r<.045 || abs(q.y)<.014 || (q.y<0. && abs(q.x)<.012))) {
+        scene=Hit(t,r<.036?dark:steel*.56);
+    }
+}
+
 void vehicle(bool cab) {
     float lift=equipment.x;
+    steeringWheel();
+    box(vec3(-.208,1.17,-.22),vec3(.04,.19,.065),dark,0);
+    box(vec3(0,.49,0),vec3(.82,.33,1.12),dark,0);
+    box(vec3(0,.91,.25),vec3(.86,.26,.91),gold,0);
+    box(vec3(0,2.60,0),vec3(.85,.1,.99),gold,0);
+    box(vec3(0,1.17,-.20),vec3(.72,.022,.445),dark,0);
     if(!cab) {
-        box(vec3(0,.49,0),vec3(.82,.33,1.12),dark,0);
-        box(vec3(0,.91,.25),vec3(.86,.26,.91),gold,0);
         box(vec3(0,.68,.98),vec3(.86,.31,.28),gold,5);
         box(vec3(0,.37,1.28),vec3(.83,.08,.055),gold,2);
+        vec3 origin=ro,ray=dir;
         operatorSeat();
-        box(vec3(0,2.47,0),vec3(.85,.1,.99),gold,0);
-        box(vec3(0,2.63,.65),vec3(.16,.095,.16),orange*1.65,0);
+        frame(origin,ray);
+        box(vec3(0,2.76,.65),vec3(.16,.095,.16),orange*1.65,0);
     }
+    // Fixed steel brackets behind the cab instruments.
+    box(vec3(-.59,1.58,-.51),vec3(.034,.42,.04),steel,0);
+    box(vec3(.58,1.42,-.48),vec3(.038,.30,.04),steel,0);
+    box(vec3(-.59,1.85,-.70),vec3(.036,.034,.19),dark,0);
+    box(vec3(.58,1.58,-.70),vec3(.038,.034,.19),dark,0);
     // The inner mast carries the upper camera above the load.
     box(vec3(0,lift+2.85,-.96),vec3(.74,.05,.045),steel,0);
     box(vec3(0,lift+2.85,-.96),vec3(.095,.065,.08),dark,0);
@@ -270,9 +303,10 @@ void vehicle(bool cab) {
         if(!cab) {
             wheel(vec3(k*.82,.38,.69));
             wheel(vec3(k*.82,.38,-.73));
-            box(vec3(k*.76,1.73,.86),vec3(.06,.71,.06),dark,0);
             box(vec3(k*.68,1.01,1.18),vec3(.12,.075,.026),red,0);
         }
+        box(vec3(k*.76,1.79,.86),vec3(.06,.76,.06),dark,0);
+        box(vec3(k*.58,1.20,-.51),vec3(.076,.02,.096),steel,0);
         box(vec3(k*.69,lift+1.54,-.96),vec3(.054,1.31,.054),steel,0);
         box(vec3(k*.69,1.44,-.96),vec3(.095,1.42,.11),dark,0);
         box(vec3(k*.54,1.39,-.96),vec3(.036,1.31,.046),steel*1.6,0);
@@ -283,13 +317,25 @@ void vehicle(bool cab) {
     }
 }
 
+Panel liftCab(vec3 origin,vec3 ray) {
+    origin.xz=yaw(truck.w)*origin.xz;
+    ray.xz=yaw(truck.w)*ray.xz;
+    Panel hit=noPanel();
+    housing(hit,origin,ray,vec3(-.524,1.773,-.369),vec3(.368,.481,.092),
+            vec2(.36,.22),vec4(75,270,330,386),steel);
+    housing(hit,origin,ray,vec3(.515,1.642,-.337),vec3(.316,.247,.113),
+            vec2(-.36,.34),vec4(907,460,284,208),gold);
+    return hit;
+}
+
 void main() {
-    vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
+    vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/min(viewY.w,viewX.w*720./1180.);
     vec3 origin=eye.xyz;
     vec3 d=normalize(viewZ.xyz+.62*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // Each pixel traces one ray, either from the seat, the chase view or one of the two lenses.
     bool cab=mastEye.w>.5;
-    vec2 st=(gl_FragCoord.xy-monitor.xy)/monitor.zw;
+    Panel panel=liftCab(origin-truck.xyz,d);
+    vec2 st=(panel.pixel-monitor.xy)/monitor.zw;
     bool feed=cab && all(greaterThanEqual(st,vec2(0))) && all(lessThan(st,vec2(1)));
     if(feed) {
         bool high=st.y<.5;
@@ -326,11 +372,14 @@ void main() {
     frame(offset,ray);
     vehicle(cab);
     vec3 c=mix(scene.c,vec3(.34,.42,.51),clamp(scene.t*.005,0.,.31));
+    if(!feed && panel.t<scene.t) c=panelColor(panel);
     if(feed) {
         // Washed-out colour and a low-resolution, slightly green panel.
         c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.74);
         c=vec3(.055,.09,.075)+floor(clamp(c,0.,1.)*31.+.5)/31.*vec3(.89,.96,.82);
         c*=.98-.04*dot(st-.5,st-.5)-.05*mod(floor(st.y*108.),2.);
+        vec4 labels=textureLod(faces,panel.pixel/sheetSize,0.);
+        c=c*(1.-labels.a)+labels.rgb;
     } else c*=1.-.105*dot(uv,uv);
     color=vec4(c,1.);
 }

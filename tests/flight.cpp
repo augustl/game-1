@@ -67,6 +67,29 @@ void physics() {
     CHECK(length(end.position - orbit.position) < 10);
 }
 
+void seatedPilot() {
+    auto idle = airborne(500);
+    idle.velocity = forward * 250;
+    auto freeFall = burn(idle, {}, 60);
+    CHECK(freeFall.rider == SeatedBody{});
+    auto pushed = burn(idle, forward, 60);
+    auto seated = prepare(pushed);
+    CHECK(pushed.rider.lean.x > 0 && length(pushed.rider.lean) <= 2.5 * rad + 1e-9);
+    CHECK(seated.eye.z > pushed.position.z && seated.eye.y < pushed.position.y);
+    CHECK(seated.viewForward.y > prepare(idle).viewForward.y);
+    CHECK(length(seated.eye - pushed.position) < .03);
+    auto gear = prepare(pushed, true);
+    CHECK(gear.eye == pushed.position && near(gear.viewForward.y, -1));
+    CHECK(gear.hud == seated.hud);
+    CHECK(length(burn(pushed, {}, 180).rider.lean) < 1e-6);
+    auto braking = idle;
+    braking.reverser.reverseSelected = true;
+    CHECK(burn(braking, forward, 60).rider.lean.x < 0);
+    auto lift = burn(idle, up, 60);
+    CHECK(lift.rider.compression > 0 && prepare(lift).eye.y < lift.position.y);
+    CHECK(update(pushed, {.reset = true}).rider == SeatedBody{});
+}
+
 void thrusters() {
     auto s = airborne(500);
     CHECK(near(update(s, {forward}).load, 5.5));
@@ -332,6 +355,7 @@ void stallDisplay() {
 
 int main() {
     physics();
+    seatedPilot();
     thrusters();
     reversers();
     approaches();

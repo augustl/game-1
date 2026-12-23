@@ -327,6 +327,26 @@ static void approaches() {
     }
 }
 
+static void freeLook() {
+    for (Job job : {Job::Dispatch, Job::Warehouse}) {
+        auto start = dispatch();
+        start.job = job;
+        auto glance = update(start, {.mouseX = -320, .mouseY = 160, .look = true});
+        auto midway = fly(glance, 15);
+        REQUIRE(glance.lookX < midway.lookX && midway.lookX < 0);
+        REQUIRE(glance.lookY > midway.lookY && midway.lookY > 0);
+        REQUIRE(prepare(midway).viewForward != prepare(start).viewForward);
+        auto held = update(midway, {.look = true});
+        REQUIRE(held.lookX == midway.lookX && held.lookY == midway.lookY);
+        auto resumed = update(held, {.mouseX = 20, .look = true});
+        REQUIRE(std::abs(resumed.lookX - midway.lookX - .06) < 1e-9);
+        auto back = fly(resumed, 60);
+        REQUIRE(prepare(back).viewForward == prepare(start).viewForward);
+        REQUIRE(back.lookReturn == LookReturn{});
+        REQUIRE(prepare(update(midway, {.reset = true})).viewForward == prepare(start).viewForward);
+    }
+}
+
 static void liftCameras() {
     auto s = dispatch();
     REQUIRE(!prepare(s).liftCameras);
@@ -347,6 +367,32 @@ static void liftCameras() {
     };
     REQUIRE(length(now.mast - moved(start.mast)) < 1e-9);
     REQUIRE(length(now.leftTip - moved(start.leftTip)) < 1e-9);
+}
+
+static void seatedDriver() {
+    State s{.job = Job::Warehouse};
+    auto start = fly(s, 60, {.thrustAxes = forward});
+    REQUIRE(start.rider.lean.x > 0);
+    auto braking = fly(start, 14, {.thrustAxes = up});
+    REQUIRE(braking.rider.lean.x < 0);
+    auto turning = fly(start, 30, {.thrustAxes = forward + right});
+    REQUIRE(turning.rider.lean.z > 0);
+
+    // Run into the pallet, then allow the driver's body to settle.
+    auto moving = fly(s, 240, {.thrustAxes = forward});
+    REQUIRE(moving.bay.speed > 2);
+    while (moving.bay.speed > 0 && moving.tick < 400)
+        moving = update(moving, {.thrustAxes = forward});
+    REQUIRE(moving.bay.speed == 0);
+    auto bump = fly(moving, 8);
+    auto still = fly(moving, 180);
+    REQUIRE(bump == fly(moving, 8));
+    REQUIRE(bump.rider.lean.x < -rad && length(still.rider.lean) < 1e-6);
+    REQUIRE(prepare(bump).eye.z < prepare(still).eye.z);
+    REQUIRE(prepare(bump).eye.y < prepare(still).eye.y);
+    REQUIRE(prepare(bump).liftCameras == prepare(still).liftCameras);
+    REQUIRE(prepare(bump, true).eye == prepare(still, true).eye);
+    REQUIRE(update(bump, {.reset = true}).rider == SeatedBody{});
 }
 
 static void warehouse() {
@@ -409,7 +455,9 @@ int main() {
     blackout();
     firstRun();
     approaches();
+    freeLook();
     liftCameras();
+    seatedDriver();
     warehouse();
     std::puts("Dispatch and warehouse checks passed");
 }

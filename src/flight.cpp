@@ -1,15 +1,30 @@
 #include "flight.hpp"
 #include <algorithm>
 
+static void lookAround(State &s, Controls c) {
+    if (c.reset) {
+        s.lookX = s.lookY = 0;
+        s.lookReturn = {};
+    } else if (c.look) {
+        s.lookReturn = {};
+        s.lookX = std::clamp(s.lookX + c.mouseX * .003, -3.14, 3.14);
+        s.lookY = std::clamp(s.lookY + c.mouseY * .003, -1.57, 1.57);
+    } else if (s.lookX || s.lookY) {
+        // Ease both axes together. A glance returns faster than a look over the shoulder.
+        auto &r = s.lookReturn;
+        if (!r.ticks) r = {s.lookX, s.lookY};
+        double duration = .18 + .08 * std::hypot(r.fromX, r.fromY);
+        double t = std::min(1., ++r.ticks * dt / duration);
+        double remaining = 1 - t * t * (3 - 2 * t);
+        s.lookX = r.fromX * remaining;
+        s.lookY = r.fromY * remaining;
+        if (t == 1) r = {};
+    }
+}
+
 static Vec aim(State &s, Controls c) {
     if (c.swapMode) s.mode = s.mode == Mouse::Stick ? Mouse::Impulse : Mouse::Stick;
     if (c.center || c.swapMode || c.look) s.stickX = s.stickY = 0;
-    if (c.look) {
-        s.lookX = std::clamp(s.lookX + c.mouseX * .003, -3.14, 3.14);
-        s.lookY = std::clamp(s.lookY + c.mouseY * .003, -1.57, 1.57);
-    } else {
-        s.lookX = s.lookY = 0;
-    }
     if (s.phase != Phase::Flying) return {};
 
     // The mouse and keys change angular velocity. Neutral input keeps it.
@@ -131,6 +146,36 @@ static double burnFuel(State &s, Vec force, Vec deltaRate) {
     return used / requested;
 }
 
+// A restrained torso pivots about the hips. The seat cushions vertical impulses.
+// Use the change in velocity felt over this tick so even a one-tick stop has weight.
+static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}) {
+    // Small differences in bracing on each bump, repeatable on replay. No idle shake.
+    if (length(deltaV) > .06) {
+        uint32_t seed = uint32_t(tick) * 2654435761u;
+        double brace = double(seed >> 16) / 65535. - .5;
+        deltaV = turn(up * (.08 * brace)).apply(deltaV) * (1 + .1 * brace);
+    }
+    double impulse = length(deltaV);
+    if (impulse > 3) deltaV = deltaV * (3 / impulse);
+    // A spring and damper return the torso to the seat back. The harness limits lean.
+    body.rate = body.rate - (body.lean * 225 + body.rate * 24) * dt + cross(deltaV, up) * .52;
+    body.lean = body.lean + body.rate * dt;
+    constexpr double limit = 2.5 * rad;
+    double angle = length(body.lean);
+    if (angle > limit) {
+        Vec axis = body.lean * (1 / angle);
+        body.lean = axis * limit;
+        body.rate = body.rate - axis * dot(body.rate, axis);
+    }
+    body.compressionRate += .3 * deltaV.y - (400 * body.compression + 30 * body.compressionRate) * dt;
+    body.compression += body.compressionRate * dt;
+    if (std::abs(body.compression) > .016) {
+        body.compression = std::copysign(.016, body.compression);
+        body.compressionRate = 0;
+    }
+    return body;
+}
+
 State update(State s, Controls c) {
     ++s.tick;
     if (c.restart) {
@@ -148,19 +193,29 @@ State update(State s, Controls c) {
         c.mouseX = c.mouseY = c.wheel = 0;
         c.look = c.swapMode = false;
     }
+    if (s.phase != Phase::Crashed) lookAround(s, c);
     if (s.job == Job::Warehouse) {
         if (c.reset) {
             s.bay = {};
+            s.rider = {};
             s.phone.held = false;
-        } else
+        } else {
+            double speed = s.bay.speed, heading = s.bay.heading;
             s.bay =
                 drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y, c.thrustAxes.y > 0, dt);
+            double angle = s.bay.heading - heading;
+            Vec deltaV = right * (speed * std::sin(angle)) +
+                         forward * (s.bay.speed - speed * std::cos(angle));
+            s.rider = sway(s.rider, s.tick, deltaV);
+        }
         return s;
     }
+    if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
     if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
         if (c.reset || s.tick - s.impactTick >= 360) {
             s.job = Job::Warehouse;
             s.pilot = {};
+            s.rider = {};
             s.phone = {.seen = s.phone.seen};
             s.phase = Phase::Parked;
         }
@@ -199,6 +254,7 @@ State update(State s, Controls c) {
     const Vec engine = s.attitude.apply(seatAccel);
     const Vec a = engine + gravity(s.position, s.body);
     if (s.phase == Phase::Parked && dot(a, s.position) <= 0) {
+        s.rider = sway(s.rider, s.tick);
         s.pilot = feelLoad(s.pilot, up * s.load);
         return s;
     }
@@ -215,6 +271,8 @@ State update(State s, Controls c) {
         obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body, true);
     }
     if (!obstacle && altitude(next, s.body) > 0) {
+        // Gravity accelerates the ship and pilot together.
+        s.rider = sway(s.rider, s.tick, seatAccel * dt);
         s.velocity = s.velocity + (a + engine + gravity(next, s.body)) * (.5 * dt);
         s.position = next;
         return s;
@@ -250,6 +308,8 @@ State update(State s, Controls c) {
         }
     }
     s.impactTilt = tilt(s);
+    Rotation toSeat{s.attitude.w, s.attitude.v * (-1)};
+    s.rider = sway(s.rider, s.tick, seatAccel * hi - toSeat.apply(impact));
     bool safe =
         !obstacle && s.impactSink <= safeSink && s.impactDrift <= safeDrift && s.impactTilt <= safeTilt;
     s.phase = safe ? Phase::Parked : Phase::Crashed;
@@ -259,6 +319,7 @@ State update(State s, Controls c) {
         s.pilot = {};
         s.phone.held = false;
         s.lookX = s.lookY = 0;
+        s.lookReturn = {};
     }
     s.velocity = s.rate = {};
     s.stickX = s.stickY = 0;

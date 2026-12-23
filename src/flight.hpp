@@ -72,6 +72,18 @@ struct Pilot {
     bool operator==(const Pilot &) const = default;
 };
 
+struct SeatedBody {
+    Vec lean{}, rate{}; // Pitch and roll about the hips, in radians and radians/s.
+    double compression{}, compressionRate{}; // Vertical give in the seat, in metres.
+    bool operator==(const SeatedBody &) const = default;
+};
+
+struct LookReturn {
+    double fromX{}, fromY{};
+    int ticks{};
+    bool operator==(const LookReturn &) const = default;
+};
+
 struct Reverser {
     bool reverseSelected{};
     int ticksLeft{};
@@ -92,6 +104,7 @@ struct State {
     Ship ship{};
     double fuelKg{}; // Included in ship.massKg. Practice has an unlimited supply.
     Pilot pilot{};
+    SeatedBody rider{};
     uint64_t impactTick{};
     Warehouse bay{};
     Phone phone{};
@@ -106,6 +119,7 @@ struct State {
     bool primaryThrustRequested{};
     Mouse mode{Mouse::Stick};
     double stickX{}, stickY{}, lookX{}, lookY{};
+    LookReturn lookReturn{};
     double impactSink{}, impactDrift{}, impactTilt{};
     bool operator==(const State &) const = default;
 };

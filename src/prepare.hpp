@@ -55,10 +55,12 @@ struct Scene {
     Phone phone{};
     bool showTip{}, showNavigation{}, orderClosed{};
     Rotation cabinToView{};
+    Vec cabinEye{}; // Displacement from the resting cockpit view.
     double visionLoss{}, crashFade{};
     bool rescued{};
     Warehouse bay{};
     std::optional<LiftCameras> liftCameras;
+    Rotation driverLean{};
     LoadStatus loadStatus{};
     bool operator==(const Scene &) const = default;
 };

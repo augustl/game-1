@@ -73,26 +73,11 @@ struct Canvas {
     std::vector<SDL_Vertex> v;
     float scale;
     double ox{}, oy{};
-    Rotation orientation{};
-    struct Projected {
-        SDL_Vertex vertex;
-        bool inFront;
-    };
-    Projected point(double x, double y, Color c) const {
-        double depth = 1;
-        if (orientation.w != 1) {
-            const double focal = 360 / .68;
-            auto ray = orientation.apply({x - 640, 360 - y, -focal});
-            depth = -ray.z;
-            double k = focal / std::max(depth, 1.);
-            x = 640 + ray.x * k;
-            y = 360 - ray.y * k;
-        }
-        return {{{float((x + ox) * scale), float((y + oy) * scale)}, c, {}}, depth > 0};
+    SDL_Vertex point(double x, double y, Color c) const {
+        return {{float((x + ox) * scale), float((y + oy) * scale)}, c, {}};
     }
-    void quad(Projected a, Projected b, Projected c, Projected d) {
-        if (!a.inFront && !b.inFront && !c.inFront && !d.inFront) return;
-        v.insert(v.end(), {a.vertex, b.vertex, c.vertex, a.vertex, c.vertex, d.vertex});
+    void quad(SDL_Vertex a, SDL_Vertex b, SDL_Vertex c, SDL_Vertex d) {
+        v.insert(v.end(), {a, b, c, a, c, d});
     }
     void box(double x, double y, double w, double h, Color c) {
         quad(point(x, y, c), point(x + w, y, c), point(x + w, y + h, c), point(x, y + h, c));
@@ -183,11 +168,11 @@ void help(Canvas &p, double x, double y) {
                                        {"X", "REVERSERS 1.25G / MAIN IDLE"},
                                        {"WHEEL / - +", "THROTTLE / MAIN AND LIFT ONLY"},
                                        {"SHIFT", "FINE JETS AND ROTATION"},
-                                       {"CLICK / ESC", "CAPTURE / RELEASE MOUSE"},
-                                       {"MOUSE / Q E", "PITCH AND ROLL / YAW"},
+                                       {"HOLD LEFT MOUSE", "PITCH AND ROLL"},
+                                       {"Q E", "YAW"},
                                        {"ARROWS", "PITCH AND ROLL"},
                                        {"M / C", "CHANGE MODE / CENTRE STICK"},
-                                       {"RIGHT MOUSE / V", "LOOK AROUND / GEAR CAMERA"},
+                                       {"HOLD RIGHT MOUSE / V", "LOOK AROUND / GEAR CAMERA"},
                                        {"T / R / F5", "PHONE / RESET / NEW RUN"}};
     int j = 0;
     for (auto &row : rows) {
@@ -251,12 +236,6 @@ void navUnit(Canvas &p, const Scene &s) {
         p.text(1032, 620, metres(a.padDistance), 13, amber, .5);
         p.text(1032, 649, a.onPad ? "ON SITE" : fmt("%+.0f DEG", bearing), 11, mint, .5);
         p.box(1015, 685, 34, 5, metal);
-    }
-    for (double x : {939, 1107}) {
-        p.plate(x, 543, 19, 78, 4, black);
-        p.box(x + 2, 549, 15, 66, metal);
-        for (int i = 0; i < 5; i++)
-            p.box(x + 2, 566 + i * 8, 15, 3, rubber);
     }
 }
 
@@ -444,30 +423,22 @@ void fuelGauge(Canvas &p, double fraction) {
 
 void flightDeck(Canvas &p, const Scene &s, bool gear) {
     auto &a = s.hud;
-    p.orientation = s.cabinToView;
-    if (gear) {
-        // The gear video fills a monitor above the instrument bank.
-        p.box(-1800, -1400, 4800, 1424, rubber);
-        p.box(-1800, 24, 1900, 470, rubber);
-        p.box(1180, 24, 1900, 470, rubber);
-        for (double x : {94, 1180})
-            p.box(x, 25, 6, 448, edge);
-        p.text(640, 7, "CAM 02   /   LANDING GEAR", 10, mint, .5);
-        for (double k : {-1., 1.}) {
-            p.line(640 + k * 10, 245, 640 + k * 28, 245, mint);
-            p.line(640, 245 + k * 10, 640, 245 + k * 28, mint);
-        }
+    if (gear) p.text(640, 7, "CAM 02   /   LANDING GEAR", 10, mint, .5);
+
+    // The backplate occupies a separate strip above the individual faces.
+    p.plate(90, 32, 1100, 321, 18, rubber);
+    p.plate(94, 36, 1092, 313, 14, metal);
+    for (double x : {132., 1148.}) {
+        p.plate(x - 24, 85, 48, 139, 5, rubber);
+        for (int n = 0; n < 10; n++)
+            p.box(x - 19, 93 + 13 * n, 38, 5, metal);
+        for (double y : {65., 247., 329.}) screw(p, x, y);
     }
-    p.box(-1600, 490, 4600, 1300, rubber);
-    p.plate(89, 465, 1102, 525, 55, edge);
-    p.plate(89, 469, 1102, 525, 55, metal);
-    p.plate(88, 477, 1104, 525, 52, rubber);
-    p.plate(100, 483, 1080, 326, 46, metal);
-    for (int i : {0, 1}) {
-        double x = i ? 1136 : 111;
-        for (int n = 0; n < 9; n++)
-            p.box(x, 541 + 12 * n, 34, 6, rubber);
-        screw(p, x + 17, 671);
+    for (int n = 0; n < 18; n++) {
+        double x = 196 + 49 * n;
+        p.plate(x, 266, 35, 43, 4, rubber);
+        p.box(x + 5, 274, 25, 7, n % 4 == 0 ? amber : n % 3 == 0 ? mint : edge);
+        p.box(x + 5, 294, 25, 6, metal);
     }
     liftPlacard(p, s);
     engineMonitor(p, s);
@@ -499,11 +470,6 @@ void flightDeck(Canvas &p, const Scene &s, bool gear) {
                                         : mint,
            .5);
     navUnit(p, s);
-    for (int n = 0; n < 18; n++) {
-        double x = 163 + 43 * n;
-        p.plate(x, 706, 31, 25, 4, rubber);
-        p.box(x + 6, 711, 19, 4, n % 4 == 0 ? amber : n % 3 == 0 ? mint : edge);
-    }
     if (lost) {
         p.box(329, 514, 163, 170, rubber);
         p.text(410, 529, "IMPACT LOG", 12, alarm, .5);
@@ -511,15 +477,10 @@ void flightDeck(Canvas &p, const Scene &s, bool gear) {
         p.text(343, 597, fmt("DRIFT %.1f", s.drift), 11, paper);
         p.text(343, 628, fmt("TILT  %.1f", s.tiltAtImpact), 11, paper);
     }
-    p.orientation = {};
 }
 
 void forkMonitor(Canvas &p) {
     const auto [x, y, w, h] = forkScreen;
-    // Clamp and cable on the left post. The warehouse shader fills the open centre.
-    p.line(x + 201, y + h + 21, x + 193, y + h + 125, black, 36);
-    p.line(x + 201, y + h + 21, x + 193, y + h + 125, metal, 24);
-    p.line(x + 72, y + h + 25, x + 116, y + h + 130, black, 8);
     auto rim = [&](int side, int top, int bottom, int cut, Color c) {
         p.plate(x - side, y - top, w + 2 * side, top, cut, c);
         p.plate(x - side, y + h, w + 2 * side, bottom, cut, c);
@@ -554,9 +515,6 @@ void forkMonitor(Canvas &p) {
 
 void liftCab(Canvas &p, const Scene &s) {
     forkMonitor(p);
-    // Steel mounting bracket on the right post.
-    p.line(1073, 783, 1048, 554, black, 58);
-    p.line(1070, 783, 1045, 554, metal, 42);
     p.plate(907, 460, 284, 208, 18, black);
     p.plate(910, 463, 278, 200, 16, orange);
     p.plate(917, 470, 264, 185, 12, rubber);
@@ -594,10 +552,6 @@ void liftCab(Canvas &p, const Scene &s) {
     p.box(1094, 588, 70, 39, paint);
     p.text(1129, 594, "DECK", 9, rubber, .5);
     p.text(1129, 609, fmt("%.0f CM", deck * 100), 10, rubber, .5);
-    // Steering wheel rim below the mast.
-    p.circle(360, 877, 203, black, 36);
-    p.circle(360, 876, 202, metal, 24);
-    p.circle(360, 876, 204, rubber, 18);
 }
 
 void handset(Canvas &p, const Scene &s) {
@@ -724,8 +678,9 @@ void liftHelp(Canvas &p) {
     p.text(367, 186, "LIFT 07   /   CONTROLS", 16, amber);
     const char *rows[] = {
         "W S         FORWARD / REVERSE",   "A D         REAR STEERING",  "SPACE       BRAKE",
-        "E Q         RAISE / LOWER FORKS", "V           CAB / CHASE",    "T           PHONE",
-        "R           RESET BAY",           "F5          RESTART FLIGHT", "P           PAUSE"};
+        "E Q         RAISE / LOWER FORKS", "V           CAB / CHASE",    "HOLD RMB    LOOK AROUND",
+        "T           PHONE",               "R           RESET BAY",      "F5          RESTART FLIGHT",
+        "P           PAUSE"};
     int i = 0;
     for (auto row : rows)
         p.text(367, 236 + 30 * i++, row, 12, paper);
@@ -733,16 +688,21 @@ void liftHelp(Canvas &p) {
 }
 } // namespace
 
+// Draw the printed faces and live readings into one texture in instrument coordinates.
+std::vector<SDL_Vertex> instrumentFaces(const Scene &s, bool gear) {
+    Canvas p{{}, faceScale};
+    p.v.reserve(46000);
+    if (s.job == Job::Warehouse)
+        liftCab(p, s);
+    else
+        flightDeck(p, s, gear);
+    return std::move(p.v);
+}
+
 std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int height) {
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
-    p.v.reserve(46000);
-    if (s.job == Job::Warehouse) {
-        if (s.liftCameras) liftCab(p, s);
-    } else
-        flightDeck(p, s, ui.down);
-
     if (s.phone.held) {
         p.box(-p.ox, -p.oy, w, h, {0, 0, 0, .34});
         p.ox += 470;

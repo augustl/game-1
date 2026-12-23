@@ -10,7 +10,7 @@ The work phone starts in the magnetic dock with the destination and range in vie
 
 **W** fires the main engine. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
 
-The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
+**Hold the left mouse button to pitch and roll. Hold the right button to look around either cab.** Release the right button to free the pointer immediately as the view eases back to centre. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
 Press **H** for the controls of the vehicle you are in. **V** changes the view. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
 

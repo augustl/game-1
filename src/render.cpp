@@ -12,6 +12,7 @@ Display::~Display() {
     if (bayShader) SDL_ReleaseGPUShader(gpu, bayShader);
     if (world) SDL_DestroyGPURenderState(world);
     if (shader) SDL_ReleaseGPUShader(gpu, shader);
+    if (faces) SDL_DestroyTexture(faces);
     if (renderer) SDL_DestroyRenderer(renderer);
     if (gpu) SDL_DestroyGPUDevice(gpu);
     if (window) SDL_DestroyWindow(window);
@@ -35,6 +36,11 @@ void open(Display &d) {
     check(d.renderer);
     SDL_SetRenderVSync(d.renderer, 1);
     check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
+    d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
+                                1280 * faceScale, 720 * faceScale);
+    check(d.faces);
+    check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
+    check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
     auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state) {
         SDL_GPUShaderCreateInfo shader{};
         std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
@@ -45,6 +51,7 @@ void open(Display &d) {
         shader.format = format;
         shader.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
         shader.num_uniform_buffers = 1;
+        shader.num_samplers = 1;
         handle = SDL_CreateGPUShader(d.gpu, &shader);
         check(handle);
         SDL_GPURenderStateCreateInfo info{};
@@ -82,8 +89,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{s.bay.lift, deck, hatch}, forkReach},
         {lift.mast, double(s.liftCameras.has_value())},
         {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
-        {{w * .5 + (forkScreen.x - 640) * scale, h * .5 + (forkScreen.y - 360) * scale,
-          forkScreen.w * scale}, forkScreen.h * scale},
+        {{forkScreen.x, forkScreen.y, forkScreen.w}, forkScreen.h},
+        {s.driverLean.v, s.driverLean.w},
         {buildings[0].centre, 0},
         {buildings[0].halfSize, 0},
         {buildings[1].centre, 0},
@@ -92,12 +99,19 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[2].halfSize, 0},
         {ridgeWall.centre, 0},
         {ridgeWall.halfSize, 0},
-        {{scale, double(ui.down), double(s.phase == Phase::Crashed)}, 0},
-        {s.cabinToView.v, s.cabinToView.w}};
+        {{scale, double(ui.down), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
+        {s.cabinToView.v, s.cabinToView.w},
+        {s.cabinEye, double(s.hud.fuelFraction.has_value())}};
+    auto faces = instrumentFaces(s, ui.down);
+    check(SDL_SetRenderTarget(r, d.faces));
+    check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
+    check(SDL_RenderClear(r));
+    check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
+    check(SDL_SetRenderTarget(r, nullptr));
+
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));
     check(SDL_SetGPURenderState(r, pass));
-    check(SDL_SetRenderDrawColor(r, 255, 255, 255, 255));
-    check(SDL_RenderFillRect(r, nullptr));
+    check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
     check(SDL_SetGPURenderState(r, nullptr));
     auto vertices = prepareHud(s, ui, w, h);
     check(SDL_RenderGeometry(r, nullptr, vertices.data(), int(vertices.size()), nullptr, 0));

@@ -33,7 +33,7 @@ if(BUILD_PLAYGROUND)
     set(spv "${CMAKE_CURRENT_BINARY_DIR}/${name}.spv")
     add_custom_command(OUTPUT "${spv}"
       COMMAND "${GLSLANG}" -V "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${name}.frag" -o "${spv}"
-      DEPENDS shaders/${name}.frag VERBATIM)
+      DEPENDS shaders/${name}.frag shaders/instruments.glsl VERBATIM)
     set(shader "${spv}")
     if(APPLE)
       set(shader "${CMAKE_CURRENT_BINARY_DIR}/${name}.metal")

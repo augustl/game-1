@@ -8,14 +8,14 @@
 #include <functional>
 #include <string_view>
 
-static void captureMouse(Display &d, Overlay &ui, bool capture) {
-    check(SDL_SetWindowRelativeMouseMode(d.window, capture));
-    ui.captured = capture;
-}
-
 static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     Controls c;
     bool changed = false;
+    auto release = [&] {
+        ui.drag = 0;
+        c.center = true;
+        c.mouseX = c.mouseY = 0;
+    };
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         switch (event.type) {
@@ -23,8 +23,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             return false;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             ui.paused = true;
-            captureMouse(d, ui, false);
-            c.center = true;
+            release();
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (ui.paused || ui.help) break;
@@ -36,11 +35,20 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 c.phone =
                     phoneHit((event.button.x - w * .5) / k + 170, (event.button.y - h * .5) / k + 328);
                 changed = true;
-            } else if (shown.job != Job::Warehouse)
-                captureMouse(d, ui, true);
+            } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
+                if ((event.button.button == SDL_BUTTON_LEFT && shown.job != Job::Warehouse) ||
+                    (event.button.button == SDL_BUTTON_RIGHT && !ui.down))
+                    ui.drag = event.button.button;
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (ui.drag && event.button.button == ui.drag) {
+                release();
+                changed = true;
+            }
             break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (ui.captured) {
+            if (ui.drag) {
                 c.mouseX += event.motion.xrel;
                 c.mouseY += event.motion.yrel;
                 changed = true;
@@ -59,15 +67,15 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             changed = true;
             switch (event.key.scancode) {
             case SDL_SCANCODE_T:
+                release();
                 c.phone = PhoneAction::Toggle;
                 break;
             case SDL_SCANCODE_ESCAPE:
                 if (ui.help)
                     ui.help = false;
-                else if (ui.captured) {
-                    captureMouse(d, ui, false);
-                    c.center = true;
-                } else
+                else if (ui.drag)
+                    release();
+                else
                     ui.paused = !ui.paused;
                 break;
             case SDL_SCANCODE_P:
@@ -78,16 +86,18 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 ui.help = !ui.help;
                 break;
             case SDL_SCANCODE_V:
+                if (ui.drag == SDL_BUTTON_RIGHT) release();
                 if (!shown.pilot.unconsciousTicks) ui.down = !ui.down;
                 break;
             case SDL_SCANCODE_F5:
                 c.restart = true;
+                release();
                 ui = {};
-                captureMouse(d, ui, false);
                 break;
             case SDL_SCANCODE_R:
                 c.reset = true;
-                ui = {.captured = ui.captured};
+                release();
+                ui = {};
                 break;
             case SDL_SCANCODE_M:
                 c.swapMode = true;
@@ -119,13 +129,54 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                   double(key[SDL_SCANCODE_Q] - key[SDL_SCANCODE_E]),
                   double(key[SDL_SCANCODE_LEFT] - key[SDL_SCANCODE_RIGHT])};
     c.fine = key[SDL_SCANCODE_LSHIFT] || key[SDL_SCANCODE_RSHIFT];
-    c.look = (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
+    if (ui.paused || ui.help || shown.phone.held || shown.pilot.unconsciousTicks ||
+        shown.phase == Phase::Crashed || c.phone == PhoneAction::Toggle)
+        release();
+    c.look = ui.drag == SDL_BUTTON_RIGHT;
     if (ui.paused || ui.help) c = {.center = true};
     send(e, c, changed, ui.paused || ui.help);
     return true;
 }
 
-// Reproducible GPU checks without taking control of the mouse.
+// Replay button and motion events without capturing the user's pointer.
+static void checkMouse(Display &d) {
+    Overlay ui;
+    State s{};
+    s.phase = Phase::Flying;
+    s.position.y += 500;
+    auto input = [&](Uint32 type, Uint8 button = 0) {
+        SDL_Event event{};
+        event.type = type;
+        if (type == SDL_EVENT_MOUSE_MOTION)
+            event.motion.xrel = 45;
+        else
+            event.button.button = button;
+        check(SDL_PushEvent(&event));
+        Exchange e;
+        if (!poll(d, e, ui, s)) throw std::runtime_error("Mouse check interrupted");
+        s = update(s, e.pending);
+    };
+    input(SDL_EVENT_MOUSE_MOTION);
+    if (s.stickX || s.lookX) throw std::runtime_error("Free pointer moved the ship");
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
+    input(SDL_EVENT_MOUSE_MOTION);
+    if (!s.stickX || !s.rate.z) throw std::runtime_error("Left drag missed the stick");
+    Vec rate = s.rate;
+    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
+    input(SDL_EVENT_MOUSE_MOTION);
+    if (ui.drag || s.stickX || s.rate != rate) throw std::runtime_error("Left release changed roll");
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+    input(SDL_EVENT_MOUSE_MOTION);
+    if (!s.lookX || s.rate != rate) throw std::runtime_error("Right drag failed to look around");
+    double glance = s.lookX;
+    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+    if (ui.drag || s.lookX <= 0 || s.lookX >= glance || s.rate != rate)
+        throw std::runtime_error("Right release failed to start the return");
+    for (int i = 0; i < 60; ++i)
+        s = update(s, {});
+    if (s.lookX || s.rate != rate) throw std::runtime_error("Look return failed or changed roll");
+}
+
 static void smoke(Display &d) {
     State s = dispatch();
     render(d, prepare(s), {}, "pad.png");
@@ -159,6 +210,7 @@ static void smoke(Display &d) {
     phoneInput(toggle, PhoneAction::Toggle);
     if (!prepare(s).showNavigation) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
+    checkMouse(d);
     constexpr float scrollSteps[][2] = {{3, 1}, {-3, -1}, {.25f, .25f}};
     for (auto [amount, expected] : scrollSteps) {
         Exchange wheel;
@@ -199,6 +251,8 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "impact.png");
     s = update(s, {.reset = true});
     render(d, prepare(s), {}, "cab.png");
+    render(d, prepare(update(s, {.mouseX = -210, .mouseY = 85, .look = true})), {}, "monitor.png");
+    render(d, prepare(update(s, {.mouseX = 180, .mouseY = 115, .look = true})), {}, "speedometer.png");
     render(d, prepare(s, true), {.down = true}, "bay.png");
     render(d, prepare(update(s, {.phone = PhoneAction::Toggle})), {}, "shift.png");
     auto driveFor = [&](int ticks, Controls input) {
@@ -320,20 +374,12 @@ static void run(std::string_view option) {
     std::jthread physics(simulate, std::ref(e));
     auto lastInput = Clock::time_point{};
     auto shown = readSnapshot(e);
-    bool restoreCapture = false;
     while (poll(d, e, ui, shown->state)) {
+        if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
+            check(SDL_SetWindowRelativeMouseMode(d.window, ui.drag != 0));
         auto snapshot = readSnapshot(e);
-        if (!shown->state.phone.held && snapshot->state.phone.held) {
-            restoreCapture = ui.captured;
-            captureMouse(d, ui, false);
-        }
-        if (shown->state.phone.held && !snapshot->state.phone.held && restoreCapture && !ui.paused &&
-            snapshot->state.phase != Phase::Crashed && snapshot->state.job == shown->state.job)
-            captureMouse(d, ui, true);
-        if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse) {
+        if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse)
             ui.down = false;
-            captureMouse(d, ui, false);
-        }
         shown = snapshot;
         render(d, prepare(snapshot->state, ui.down), ui);
         if (snapshot->lastInput > lastInput) {

@@ -54,6 +54,8 @@ For a level turn from rest, hold Q for five seconds and then E for five seconds.
 
 Near the surface, full vertical lift gives the pilot 1.25g. Subtract local gravity to find the upward acceleration relative to the ground. That leaves 0.25g on the practice planet and 1.09g on the moon. When parked, the landing gear supports the ship and the meter reads local gravity. All g readings use 9.81 m/s² as the reference.
 
+The pilot leans back under thrust and forward under braking. The upper body pivots at the hips, the neck keeps the gaze nearly level and the seat gives slightly on touchdown. The same model responds to turns and bumps in the forklift. A spring and damper settle the view after each manoeuvre. The vehicle cameras stay fixed to their mounts.
+
 ## Pilot blackout
 
 **Ease off if your peripheral vision starts to darken.** Sustained thrust builds strain. Lower thrust lets the pilot recover. The seat supports the pilot better under forward acceleration than under the same load along the head-to-foot axis. The model uses acceleration in the ship frame. Speed and gravitational acceleration in free fall do not cause blackout.
@@ -89,8 +91,8 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | A / D | Strafe left / right |
 | Space / Left Ctrl | Thrust up / down |
 | T | Undock or dock the work phone |
-| Click / Esc | Capture / release the mouse in flight |
-| Mouse vertical / horizontal | Pitch / roll |
+| Hold left mouse button and move vertically / horizontally | Pitch / roll |
+| Release the button or press Esc during a drag | Free the pointer and centre the stick |
 | Arrow keys | Pitch / roll without the mouse |
 | M / C | Switch mouse mode / centre the virtual stick |
 | Q / E | Yaw |
@@ -104,9 +106,9 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 
 **Release W before releasing Shift.** While the panel reads **FINE**, W uses a small forward jet even with the reversers deployed. Releasing Shift with W held fires the main engine in its selected direction. Lift stays available at the selected throttle in both modes.
 
-Releasing a movement key cuts thrust on that axis. The mouse starts in virtual stick mode. Mouse displacement from the centre commands torque. Moving back to the centre cuts torque. The pilot must apply opposite torque to stop the rotation.
+The pointer starts free. In virtual stick mode, hold the left button and move the mouse away from the starting point to apply torque. Release the button to cut torque. The pilot must apply opposite torque to stop the rotation.
 
-Press M for impulse mode. Each mouse movement applies a short angular impulse. Move the mouse back to cancel the rotation. C centres the virtual stick without stopping rotation. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
+Press M for impulse mode. Each mouse movement with the left button held applies a short angular impulse. Move the mouse back to cancel the rotation. C centres the virtual stick without stopping rotation. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
 
 ## Cockpit guidance
 

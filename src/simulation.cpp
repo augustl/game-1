@@ -8,6 +8,8 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     auto &p = e.pending;
     p.thrustAxes = c.thrustAxes;
     p.rotation = c.rotation;
+    // A look delta must never become a steering command on button release.
+    if (p.look != c.look || c.center) p.mouseX = p.mouseY = 0;
     p.look = c.look;
     p.fine = c.fine;
     p.mouseX += c.mouseX;

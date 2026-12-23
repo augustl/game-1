@@ -41,6 +41,12 @@ static EnginePanel enginePanel(const State &s) {
 }
 
 Scene prepare(const State &s, bool downView) {
+    // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
+    Rotation torso = turn(s.rider.lean);
+    Rotation head = turn(s.rider.lean * .24);
+    Rotation look = turn(up * (-s.lookX)) * turn(right * (-s.lookY));
+    Vec offset = (torso.apply(up) - up) * .58 + (head.apply(up) - up) * .18 -
+                 up * s.rider.compression;
     if (s.job == Job::Warehouse) {
         Scene bay{};
         bay.job = s.job;
@@ -48,6 +54,7 @@ Scene prepare(const State &s, bool downView) {
         bay.rescued = s.impactTick != 0;
         bay.showTip = !s.phone.seen && !bay.rescued;
         bay.bay = s.bay;
+        bay.driverLean = torso;
         bay.loadStatus = loadStatus(s.bay);
         bay.orderClosed = bay.loadStatus == LoadStatus::Secured;
         Rotation yaw = turn(up * (-s.bay.heading));
@@ -57,15 +64,16 @@ Scene prepare(const State &s, bool downView) {
                                           carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
         }
         // Third-person chase view or a close view down the mast.
-        Vec offset = yaw.apply({-4.65, 0, 4.95});
+        Vec chase = yaw.apply({-4.65, 0, 4.95});
         // Swing up over the truck as the camera approaches stacked freight or the ship.
         double reach = 1;
-        if (offset.x != 0)
-            reach = std::min(reach, (std::copysign(9., offset.x) - s.bay.truck.x) / offset.x);
-        if (offset.z < 0) reach = std::min(reach, (hatch + .4 - s.bay.truck.z) / offset.z);
-        bay.eye = s.bay.truck + (downView ? up * 5.35 + offset * reach : yaw.apply({0, 2.15, .35}));
+        if (chase.x != 0)
+            reach = std::min(reach, (std::copysign(9., chase.x) - s.bay.truck.x) / chase.x);
+        if (chase.z < 0) reach = std::min(reach, (hatch + .4 - s.bay.truck.z) / chase.z);
+        bay.eye = s.bay.truck + (downView ? up * 5.35 + chase * reach
+                                          : yaw.apply(Vec{0, 2.15, .35} + offset));
         double pitch = downView ? -25 - 40 * (1 - reach) : -18;
-        auto view = yaw * turn(up * ((downView ? -29 : 0) * rad)) * turn(right * (pitch * rad));
+        auto view = yaw * (downView ? turn(up * (-29 * rad)) : head * look) * turn(right * (pitch * rad));
         bay.viewRight = view.apply(right);
         bay.viewUp = view.apply(up);
         bay.viewForward = view.apply(forward);
@@ -123,15 +131,14 @@ Scene prepare(const State &s, bool downView) {
         h.warning = Warning::TooLow;
 
     // Look down slightly through the windscreen. Aim straight down for the gear camera.
-    const Rotation gaze = downView ? turn(right * (-90 * rad))
-                                   : turn(up * (-s.lookX)) * turn(right * (-12 * rad - s.lookY));
-    const Rotation view = s.attitude * gaze;
-    // The dashboard lies in the plane of the resting view. Project it from the pilot's gaze.
-    const Rotation toView =
-        downView ? Rotation{} : Rotation{gaze.w, gaze.v * (-1)} * turn(right * (-12 * rad));
+    const Rotation rest = turn(right * (-12 * rad));
+    const Rotation gaze = downView ? head * rest : head * look * rest;
+    const Rotation view = s.attitude * (downView ? turn(right * (-90 * rad)) : gaze);
+    // The panel bank stays in the resting cockpit frame as the pilot looks around.
+    const Rotation toView = Rotation{gaze.w, gaze.v * (-1)} * rest;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
     return {.hud = h,
-            .eye = s.position,
+            .eye = downView ? s.position : s.position + s.attitude.apply(offset),
             .viewRight = view.apply(right),
             .viewUp = view.apply(up),
             .viewForward = view.apply(forward),
@@ -154,6 +161,7 @@ Scene prepare(const State &s, bool downView) {
             .showNavigation = !s.phone.held,
             .orderClosed = s.job == Job::Delivered,
             .cabinToView = toView,
+            .cabinEye = turn(right * (12 * rad)).apply(offset),
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
 }

@@ -1,4 +1,6 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "instruments.glsl"
 layout(set=3, binding=0, std140) uniform Camera {
     vec4 eye;        // xyz relative to planet centre, w height above sphere
     vec4 viewX;      // w output width
@@ -6,9 +8,10 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 viewZ;      // w radius
     vec4 site;       // beacon x, z, height, pad radius
     vec4 route;      // destination normal, arc length (zero in practice)
-    vec4 unusedBay[6];
+    vec4 unusedBay[7];
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
+    vec4 cabinEye;   // xyz from the resting eye, w fuel gauge fitted
 };
 layout(location=0) out vec4 color;
 
@@ -241,11 +244,48 @@ vec3 markers(vec3 ro,vec3 d,float maxT,vec3 c,bool second) {
     return c;
 }
 
+// The panel bank is fixed to the hull. Coordinates are metres from the
+// pilot's eye in the resting view, before the pilot turns their head.
+vec3 flightDeck(vec3 background,vec3 v) {
+    if(v.z>=0. || v.y>0.) return background;
+    Panel hit=noPanel();
+    vec3 eyeLocal=cabinEye.xyz;
+    vec3 shell=vec3(.19,.23,.25), rubber=vec3(.057,.071,.078);
+    housing(hit,eyeLocal,v,vec3(0,-.486,-.938),vec3(1.99,.60,.32),vec2(0),
+            vec4(90,32,1100,321),shell);
+    housing(hit,eyeLocal,v,vec3(0,-.186,-.91),vec3(2.02,.038,.37),vec2(0),vec4(0),rubber);
+    // Left to right: engines, motion, attitude and braking.
+    housing(hit,eyeLocal,v,vec3(-.60,-.352,-.789),vec3(.195,.284,.19),vec2(.21,.14),
+            vec4(155,501,152,201),shell);
+    housing(hit,eyeLocal,v,vec3(-.365,-.376,-.833),vec3(.28,.295,.16),vec2(.12,.14),
+            vec4(312,496,197,206),shell);
+    housing(hit,eyeLocal,v,vec3(0,-.385,-.865),vec3(.403,.322,.115),vec2(0,.14),
+            vec4(515,490,250,211),shell);
+    housing(hit,eyeLocal,v,vec3(.333,-.376,-.836),vec3(.233,.292,.165),vec2(-.12,.14),
+            vec4(771,501,161,201),shell);
+    // Hood placard, fuel gauge and phone cradle.
+    housing(hit,eyeLocal,v,vec3(-.612,-.104,-.803),vec3(.326,.179,.143),vec2(.21,.05),
+            vec4(111,376,239,124),shell);
+    if(cabinEye.w>.5)
+        housing(hit,eyeLocal,v,vec3(.34,-.148,-.86),vec3(.241,.113,.12),vec2(-.12,.04),
+                vec4(771,425,161,75),rubber);
+    housing(hit,eyeLocal,v,vec3(.554,-.323,-.756),vec3(.207,.303,.22),vec2(-.30,.18),
+            console.w>.5?vec4(0):vec4(950,474,164,246),rubber);
+    if(console.w>.5)
+        housing(hit,eyeLocal,v,vec3(.518,-.254,-.695),vec3(.187,.348,.055),vec2(-.30,.18),
+                vec4(955,417,154,291),rubber);
+    for(int side=-1;side<=1;side+=2) {
+        float k=float(side);
+        housing(hit,eyeLocal,v,vec3(.512+.102*k,-.261,-.675+.031*k),
+                vec3(.022,.094,.092),vec2(-.30,.18),vec4(0),shell);
+    }
+    return hit.t<1.e6?panelColor(hit):background;
+}
+
 // Work in the pilot's resting view. The frames and instruments stay with the hull.
-vec3 cockpit(vec3 c, vec3 ray) {
-    vec3 q=-cabin.xyz;
-    vec3 v=ray+2.*cross(q,cross(q,ray)+cabin.w*ray);
-    vec2 p=vec2(v.x,-v.y)*(360./.68)/max(.001,-v.z);
+vec3 cockpit(vec3 c, vec3 v) {
+    vec3 glass=cabinEye.xyz+v*((1.6+cabinEye.z)/max(.001,-v.z));
+    vec2 p=vec2(glass.x,-glass.y)*(360./(.68*1.6));
     vec2 a=abs(p);
     vec3 rubber=vec3(.035,.048,.056), steel=vec3(.18,.215,.236);
     float grain=hash(floor(p))-.5;
@@ -280,13 +320,23 @@ vec3 cockpit(vec3 c, vec3 ray) {
         c+=vec3(.65)*exp(-.009*length(g))*step(crack,1.1);
         c*=vec3(.72,.55,.5);
     }
-    return c;
+    return flightDeck(c,v);
 }
 
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
     uv*=viewY.w/(720.*console.x);
-    if(console.y>.5) uv=(uv+vec2(0.,.32))*1.75;
+    vec3 ray=normalize(vec3(.68*uv.x,-.68*uv.y,-1.));
+    vec3 q=-cabin.xyz;
+    vec3 v=ray+2.*cross(q,cross(q,ray)+cabin.w*ray);
+    // The landing camera is fixed to the ship. The pilot sees its video on
+    // a screen 1.45 m away, behind the instrument bank.
+    vec2 pixel=vec2(0.);
+    if(console.y>.5) {
+        vec3 point=cabinEye.xyz+v*((1.45+cabinEye.z)/-v.z);
+        pixel=vec2(640.,360.)+point.xy*vec2(1,-1)*(360./(.68*1.45));
+        uv=((pixel-vec2(640.,245.))/360.)*1.75;
+    }
     vec3 d=normalize(viewZ.xyz+.68*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // Factoring |eye|^2-R^2 preserves centimetres at pad level.
     float b=dot(eye.xyz,d), k=eye.w*(2.*viewZ.w+eye.w);
@@ -300,7 +350,17 @@ void main() {
         c=nearB?markers(atB(eye.xyz),atB(d),t,c,true):markers(eye.xyz,d,t,c,false);
     }
     c*=max(.4,1.-.08*dot(uv,uv));
-    if(console.y<.5) c=cockpit(c,normalize(vec3(.68*uv.x,-.68*uv.y,-1.)));
-    else c=mix(c,vec3(dot(c,vec3(.25,.55,.20)))*vec3(.64,1.,.89),.43);
+    if(console.y<.5) c=cockpit(c,v);
+    else {
+        vec2 offset=abs(pixel-vec2(640.,245.));
+        c=mix(c,vec3(dot(c,vec3(.25,.55,.20)))*vec3(.64,1.,.89),.43);
+        if(min(offset.x,offset.y)<1. && max(offset.x,offset.y)>10. && max(offset.x,offset.y)<28.)
+            c=vec3(.42,1.,.84);
+        if(offset.x>540. || pixel.y<24. || pixel.y>475.) c=vec3(.044,.055,.062);
+        if(offset.x>540. && offset.x<546. && pixel.y>=24. && pixel.y<475.) c=vec3(.36,.4,.41);
+        if(pixel.y>0. && pixel.y<24. && offset.x<160.)
+            c+=textureLod(faces,pixel/sheetSize,0.).rgb;
+        c=flightDeck(c,v);
+    }
     color=vec4(c,1.);
 }
