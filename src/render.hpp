@@ -12,15 +12,16 @@ struct Display {
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
     SDL_Texture *faces{};
-    SDL_GPUShader *shader{}, *bayShader{};
-    SDL_GPURenderState *world{}, *warehouse{};
+    SDL_GPUShader *shader{}, *chaseShader{}, *bayShader{};
+    SDL_GPURenderState *world{}, *chase{}, *warehouse{};
     ~Display();
     Display() = default;
     Display(const Display &) = delete;
     Display &operator=(const Display &) = delete;
 };
 struct Overlay {
-    bool paused{}, help{}, down{};
+    bool paused{}, help{};
+    View camera{};
     Switch knob{Switch::None};
     float detentMotion{};
     bool stepped{};

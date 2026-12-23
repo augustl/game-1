@@ -197,7 +197,7 @@ static void blackout() {
     REQUIRE(prepare(brief).visionLoss == 0 && brief.pilot.unconsciousTicks == 0);
     auto tunnel = fly(brief, 7 * 120, burn);
     REQUIRE(prepare(tunnel).visionLoss > 0 && prepare(tunnel).visionLoss < 1);
-    REQUIRE(prepare(tunnel, true).visionLoss == prepare(tunnel).visionLoss);
+    REQUIRE(prepare(tunnel, View::Chase).visionLoss == prepare(tunnel).visionLoss);
     REQUIRE(fly(tunnel, 9 * 120).pilot.strain == 0);
 
     // Seat load, not speed or planetary gravity, drives the effect.
@@ -360,7 +360,7 @@ static void freeLook() {
         REQUIRE(fly(glance, 60).lookX == glance.lookX);
         REQUIRE(fly(glance, 60).lookY == glance.lookY);
         auto zoomed = fly(update(glance, {.zoomWheel = 5}), 60);
-        REQUIRE(prepare(zoomed).zoom > 1 && prepare(zoomed, true).zoom == 1);
+        REQUIRE(prepare(zoomed).zoom > 1 && prepare(zoomed, View::Chase).zoom == 1);
         auto midway = fly(update(zoomed, {.recenterView = true}), 14);
         REQUIRE(midway.zoom > 1 && midway.zoom < zoomed.zoom);
         REQUIRE(glance.lookX < midway.lookX && midway.lookX < 0);
@@ -381,7 +381,7 @@ static void liftCameras() {
     auto s = dispatch();
     REQUIRE(!prepare(s).liftCameras);
     s.job = Job::Warehouse;
-    REQUIRE(!prepare(s, true).liftCameras);
+    REQUIRE(!prepare(s, View::Chase).liftCameras);
     auto start = prepare(s).liftCameras.value();
     REQUIRE(start.mast.y > s.bay.pallet.y + 1.58);
     REQUIRE(start.leftTip.x < s.bay.truck.x && start.leftTip.y < s.bay.lift);
@@ -421,8 +421,35 @@ static void seatedDriver() {
     REQUIRE(prepare(bump).eye.z < prepare(still).eye.z);
     REQUIRE(prepare(bump).eye.y < prepare(still).eye.y);
     REQUIRE(prepare(bump).liftCameras == prepare(still).liftCameras);
-    REQUIRE(prepare(bump, true).eye == prepare(still, true).eye);
+    REQUIRE(prepare(bump, View::Chase).eye == prepare(still, View::Chase).eye);
     REQUIRE(update(bump, {.reset = true}).rider == SeatedBody{});
+}
+
+static void hydraulics() {
+    State start{.job = Job::Warehouse};
+    Controls raise{.rotation = up * -1}, lower{.rotation = up};
+    auto tap = update(start, raise);
+    REQUIRE(tap.bay.liftSpeed > 0 && tap.bay.liftSpeed < .1);
+    auto free = fly(start, 60, raise);
+    REQUIRE(free.bay.liftSpeed > .68);
+    auto stop = fly(free, 90);
+    REQUIRE(stop.bay.lift > free.bay.lift && stop.bay.lift < free.bay.lift + .05);
+    REQUIRE(stop.bay.liftSpeed == 0 && fly(stop, 60).bay == stop.bay);
+    REQUIRE(update(free, lower).bay.liftSpeed > 0);
+    REQUIRE(fly(free, 24, lower).bay.liftSpeed < 0);
+
+    auto loaded = start;
+    loaded.bay.truck.z = loaded.bay.pallet.z + forkReach;
+    loaded = fly(loaded, 60, raise);
+    REQUIRE(loaded.bay.support == Support::Forks && loaded.bay.liftSpeed < free.bay.liftSpeed);
+    REQUIRE(loaded.bay.lift < free.bay.lift);
+    REQUIRE(fly(loaded, 60).bay.pallet.y == fly(loaded, 60).bay.lift - slot);
+    auto top = fly(loaded, 600, raise);
+    REQUIRE(top.bay.lift == 2.25 && top.bay.liftSpeed == 0);
+    auto bottom = fly(top, 600, lower);
+    REQUIRE(bottom.bay.lift == .09 && bottom.bay.liftSpeed == 0);
+    REQUIRE(bottom.bay.support == Support::Floor && bottom.bay.pallet.y == 0);
+    REQUIRE(update(free, {.reset = true}).bay == Warehouse{});
 }
 
 static void warehouse() {
@@ -488,6 +515,7 @@ int main() {
     freeLook();
     liftCameras();
     seatedDriver();
+    hydraulics();
     warehouse();
     std::puts("Dispatch and warehouse checks passed");
 }

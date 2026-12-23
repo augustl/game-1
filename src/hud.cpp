@@ -173,7 +173,7 @@ void help(Canvas &p, double x, double y) {
                                        {"ARROWS", "PITCH AND ROLL"},
                                        {"M / C", "CHANGE MODE / CENTRE STICK"},
                                        {"RIGHT DRAG / WHEEL", "LOOK / ZOOM WHILE HELD"},
-                                       {"TAP RIGHT MOUSE / V", "RESET VIEW / GEAR CAMERA"},
+                                       {"TAP RIGHT MOUSE / V", "RESET / CAB OR CHASE"},
                                        {"T / R / F5", "PHONE / RESET / NEW RUN"}};
     int j = 0;
     for (auto &row : rows) {
@@ -560,10 +560,9 @@ void cabinFittings(Canvas &p, const Scene &s) {
     }
 }
 
-void flightDeck(Canvas &p, const Scene &s, bool gear) {
+void flightDeck(Canvas &p, const Scene &s) {
     cabinFittings(p, s);
     auto &a = s.hud;
-    if (gear) p.text(640, 7, "CAM 02   /   LANDING GEAR", 10, mint, .5);
 
     // The backplate occupies a separate strip above the individual faces.
     p.plate(90, 32, 1100, 255, 18, rubber);
@@ -835,13 +834,13 @@ void liftHelp(Canvas &p) {
 } // namespace
 
 // Draw the printed faces and live readings into one texture in instrument coordinates.
-std::vector<SDL_Vertex> instrumentFaces(const Scene &s, bool gear) {
+std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     Canvas p{{}, faceScale};
     p.v.reserve(46000);
     if (s.job == Job::Warehouse)
         liftCab(p, s);
-    else
-        flightDeck(p, s, gear);
+    else if (s.camera == View::Cab)
+        flightDeck(p, s);
     return std::move(p.v);
 }
 

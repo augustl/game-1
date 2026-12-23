@@ -18,9 +18,11 @@ The current warehouse management system (WMS) has one job at a time. Later, try 
 
 Load the marked pallet into Ship 17. Match the number on the crate to the number above the cargo door. Run `./run --forklift` to try the shift directly.
 
-The left monitor shows two live views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
+The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
 The speedometer reads km/h in either direction. The small display beside it shows fork height in centimetres. The sticker below it gives the deck height. Allow extra height for the pallet under the forks.
+
+Release the lift lever a few centimetres before the target height. The hydraulic carriage takes time to start and stop. The forks rise more slowly with a pallet. Tap E or Q for a small correction.
 
 | Input | Action |
 | --- | --- |

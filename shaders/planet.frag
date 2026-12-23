@@ -19,6 +19,10 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 worldToShip, sunlight, stick;
     vec4 signals;  // position lights, hazards, red beacon, white strobe
     vec4 gear;     // half width, half length, height, stroke
+    vec4 localUp; // ship frame, w sunlight clears the planet
+    vec4 padLamps[4];
+    vec4 chase; // camera offset in ship space
+    vec4 drive; // delivered main and lift thrust, deck height
 };
 layout(location=0) out vec4 color;
 
@@ -253,11 +257,51 @@ vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
     return c;
 }
 
+vec3 shipDirection(vec3 d) {
+    vec3 q=worldToShip.xyz;
+    return d+2.*cross(q,cross(q,d)+worldToShip.w*d);
+}
+
+// Illuminate the nearest visible surface in metres relative to the ship.
+// In vacuum there is no visible cone between a lamp and the surface.
+vec3 exteriorLights(vec3 p) {
+    float dist2=dot(p,p);
+    vec3 light=vec3(0.);
+    if(systems.x>.5 && p.z<-1.6) {
+        vec3 beam=p-vec3(sign(p.x)*2.1,-1.,-1.6);
+        float axis=dot(normalize(beam),normalize(vec3(.08*sign(p.x),-.135,-1)));
+        float spot=smoothstep(.93,.996,axis)+.36*smoothstep(.85,.976,axis);
+        light+=vec3(.69,.77,.81)*spot/(1.+dist2/1740.);
+    }
+    if(systems.y>.5 && p.y<-.8) {
+        // Four broad pools overlap under the load deck.
+        vec3 q=vec3(abs(p.x)-3.,p.y+.8,abs(p.z)-2.);
+        float pool=smoothstep(.06,.72,-normalize(q).y);
+        light+=vec3(.85,.82,.69)*pool/(1.+dot(q,q)/175.);
+    }
+    vec3 side=p.x<0.?vec3(.82,.025,.01):vec3(.015,.71,.32);
+    float edge=smoothstep(1.,4.,abs(p.x));
+    vec3 nav=p.z>abs(p.x)?vec3(.84):side*edge;
+    vec3 flash=signals.x*nav*.62+signals.y*vec3(1.,.42,.035)*edge;
+    flash+=signals.z*vec3(.68,.025,.018)+signals.w*vec3(.65,.75,.9)*edge;
+    return light+flash/(1.+dist2/58.);
+}
+
+bool blocksLight(vec3 p,vec3 d,vec3 centre,vec3 halfSize) {
+    vec3 inv=1./(d+1.e-8);
+    vec3 mid=(centre-p)*inv,span=halfSize*abs(inv);
+    vec3 a=mid-span,b=mid+span;
+    float start=max(a.x,max(a.y,a.z));
+    return start>.002 && start<min(b.x,min(b.y,b.z));
+}
+
+#ifndef VIEW_CHASE
+#include "cockpit.glsl"
+
 // The panel bank is fixed to the hull. Coordinates are metres from the
 // pilot's eye in the resting view, before the pilot turns their head.
-bool flightDeck(vec3 v,out vec3 face) {
+bool flightDeck(vec3 v,inout Panel hit) {
     if(v.z>=0. || v.y>.04 || v.y<1.02*v.z) return false;
-    Panel hit=noPanel();
     vec3 eyeLocal=cabinEye.xyz;
     vec3 shell=vec3(.19,.23,.25), rubber=vec3(.057,.071,.078);
     housing(hit,eyeLocal,v,vec3(0,-.427,-.938),vec3(1.99,.48,.32),vec2(0),
@@ -313,7 +357,7 @@ bool flightDeck(vec3 v,out vec3 face) {
     housing(hit,eyeLocal,v,stripCentre.xyz,vec3(stripArt.zw*stripCentre.w,.115),
             vec2(0),stripArt,rubber);
     if(hit.t>=1.e6) return false;
-    face=panelColor(hit);
+    vec3 face=panelColor(hit);
     // The atlas coordinates follow each face as the pilot looks around.
     // Warm dust gathers on paint and leaves the bright legends readable.
     if(hit.pixel.x>=0.) {
@@ -326,80 +370,79 @@ bool flightDeck(vec3 v,out vec3 face) {
         float surface=1.-smoothstep(.26,.65,max(face.r,max(face.g,face.b)));
         face=mix(face,vec3(.48,.374,.255),dirt*surface);
     }
-    if(cabinLight<.5) {
-        // Backlit displays and switch legends remain readable.
-        float lit=smoothstep(.26,.65,max(face.r,max(face.g,face.b)));
-        if(hit.pixel.x<0. || (hit.pixel.x<351. && hit.pixel.y<501. && hit.pixel.x>100.)) lit=0.;
-        face*=.45+.55*lit;
+    // The cases stand proud of the backplate. Shade the narrow gaps
+    // behind their edges, even under diffuse cabin light.
+    if(hit.pixel.y>=32. && hit.pixel.y<287. && hit.pixel.x>=90.) {
+        vec2 p=(eyeLocal+v*hit.t).xy;
+        float gap=plate(p-vec2(-.60,-.352),vec2(.096,.14),.015);
+        gap=min(gap,plate(p-vec2(-.365,-.376),vec2(.139,.146),.015));
+        gap=min(gap,plate(p-vec2(0,-.385),vec2(.2,.16),.015));
+        gap=min(gap,plate(p-vec2(.333,-.376),vec2(.116,.145),.015));
+        gap=min(gap,plate(p-vec2(.554,-.256),vec2(.101,.15),.015));
+        face*=.48+.52*smoothstep(-.008,.042,gap);
     }
+    hit.paint=face;
+    hit.normal=toShip(hit.normal);
     return true;
 }
 
-vec3 shipDirection(vec3 d) {
-    vec3 q=worldToShip.xyz;
-    return d+2.*cross(q,cross(q,d)+worldToShip.w*d);
-}
+#else
+#include "freighter.glsl"
 
-#include "cockpit.glsl"
-
-// Illuminate the nearest visible surface in metres relative to the ship.
-// In vacuum there is no visible cone between a lamp and the surface.
-vec3 exteriorLights(vec3 p) {
-    float dist2=dot(p,p);
-    vec3 light=vec3(0.);
-    if(systems.x>.5 && p.z<-1.6) {
-        vec3 beam=p-vec3(sign(p.x)*2.1,-1.,-1.6);
-        float axis=dot(normalize(beam),normalize(vec3(.08*sign(p.x),-.135,-1)));
-        float spot=smoothstep(.93,.996,axis)+.36*smoothstep(.85,.976,axis);
-        light+=vec3(.69,.77,.81)*spot/(1.+dist2/1740.);
+vec3 chaseView(vec3 background,vec3 ray,float distance) {
+    // Align the four landing feet with the contact points in the simulation.
+    vec3 camera=chase.xyz+vec3(0,gear.z,-4.9);
+    frame(camera,ray);
+    scene=Hit(distance,background,vec3(0));
+    ship(0.,drive.z,false,true,gear.w*(1.-systems.w),drive.x,signals);
+    vec3 l=shipDirection(normalize(sun));
+    vec3 p=camera+ray*scene.t;
+    if(scene.t>=distance) {
+        if(distance<160. && localUp.w>0.) {
+            bool shade=blocksLight(p,l,vec3(0,3.,-4.4),vec3(2.9,2.58,4.4));
+            for(int i=-1;i<=1;i+=2)
+                shade=shade || blocksLight(p,l,vec3(i*4.46,3.18,-4.9),vec3(1.56,1.49,3.7));
+            if(shade) background*=.36;
+        }
+        return background;
     }
-    if(systems.y>.5 && p.y<-.8) {
-        // Four broad pools overlap under the load deck.
-        vec3 q=vec3(abs(p.x)-3.,p.y+.8,abs(p.z)-2.);
-        float pool=smoothstep(.06,.72,-normalize(q).y);
-        light+=vec3(.85,.82,.69)*pool/(1.+dot(q,q)/175.);
+    vec3 c=scene.c,n=scene.n;
+    if(max(c.r,max(c.g,c.b))>1.) return c;
+    float key=max(0.,dot(n,l))*localUp.w;
+    float reflected=pow(max(0.,dot(reflect(ray,n),l)),26.)*localUp.w;
+    vec3 ambient=vec3(.15,.20,.27)+vec3(.20,.21,.22)*localUp.w;
+    vec3 result=c*(ambient+vec3(1.,.89,.72)*key)+reflected*vec3(.33,.29,.24);
+    for(int i=0;i<4;i++) {
+        vec3 delta=padLamps[i].xyz-(p-vec3(0,gear.z,-4.9));
+        if(dot(padLamps[i].xyz,padLamps[i].xyz)>0.)
+            result+=c*lamp*max(0.,dot(n,normalize(delta)))*32./(18.+dot(delta,delta));
     }
-    vec3 side=p.x<0.?vec3(.82,.025,.01):vec3(.015,.71,.32);
-    float edge=smoothstep(1.,4.,abs(p.x));
-    vec3 nav=p.z>abs(p.x)?vec3(.84):side*edge;
-    vec3 flash=signals.x*nav*.62+signals.y*vec3(1.,.42,.035)*edge;
-    flash+=signals.z*vec3(.68,.025,.018)+signals.w*vec3(.65,.75,.9)*edge;
-    return light+flash/(1.+dist2/58.);
+    vec2 nozzle=vec2(abs(p.x)-4.46,p.y-3.18);
+    if(p.z<-.80 && p.z>-2.6)
+        result+=vec3(.27,.56,.84)*max(0.,drive.x)*exp(-dot(nozzle,nozzle)*1.55);
+    float lift=drive.y*exp(-.72*abs(p.y-1.34)-.65*abs(abs(p.x)-3.2));
+    result+=vec3(.12,.33,.58)*lift;
+    return result;
 }
 
-// The downward camera sees the pads fold out of frame as the legs retract.
-vec3 landingFeet(vec3 background,vec3 ray) {
-    if(ray.y>=0. || systems.w<=0.) return background;
-    float height=gear.z-gear.w*(1.-systems.w);
-    vec2 p=abs(ray.xz)*(-height/ray.y)-gear.xy;
-    if(plate(p,vec2(.48,.35),.13)>0.) return background;
-    vec3 c=plate(p,vec2(.42,.29),.09)>0.?gasket:alloy;
-    if(abs(p.y)<.21 && p.x>-.18) c=gasket*1.5;
-    if(abs(p.y)<.13 && p.x>-.13) c=alloy*(1.7-abs(p.y)*6.);
-    if(length(p)<.155) c=gasket;
-    if(length(p)<.114) c=safety;
-    return c;
-}
+#endif
 
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
     uv*=viewY.w/(720.*console.x);
+#ifdef VIEW_CHASE
+    vec3 offset=chase.xyz;
+#else
+    vec3 offset=toShip(cabinEye.xyz);
     vec3 ray=normalize(vec3(uv.x,-uv.y,-fittings.w/360.));
     vec3 v=toCabin(ray);
     // Skip the glass, cabin and exterior for rays stopped by an instrument.
-    vec3 face;
-    if(sideStick(v,face) || flightDeck(v,face)) {
-        color=vec4(face,1.);
+    Panel hit=noPanel();
+    if(sideStick(v,hit) || flightDeck(v,hit)) {
+        color=vec4(shadeCabin(hit,toShip(v)),1.);
         return;
     }
-    // The landing camera is fixed to the ship. The pilot sees its video on
-    // a screen 1.45 m away, behind the instrument bank.
-    vec2 pixel=vec2(0.);
-    if(console.y>.5) {
-        vec3 point=cabinEye.xyz+v*((1.45+cabinEye.z)/-v.z);
-        pixel=vec2(640.,360.)+point.xy*vec2(1,-1)*(360./(.68*1.45));
-        uv=((pixel-vec2(640.,245.))/360.)*1.75;
-    }
+#endif
     vec3 d=normalize(viewZ.xyz+.68*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // Factoring |eye|^2-R^2 preserves centimetres at pad level.
     float b=dot(eye.xyz,d), k=eye.w*(2.*viewZ.w+eye.w);
@@ -414,22 +457,14 @@ void main() {
     }
     vec3 localRay=shipDirection(d);
     if(t<500. && (systems.x+systems.y+dot(signals,vec4(1.)))>0.) {
-        vec3 p=localRay*t;
-        if(console.y<.5) p+=toShip(cabinEye.xyz);
+        vec3 p=localRay*t+offset;
         c+=exteriorLights(p)*(.3+min(c,vec3(.7)))*(1.-smoothstep(360.,500.,t));
     }
-    if(console.y>.5) c=landingFeet(c,localRay);
     c*=max(.4,1.-.08*dot(uv,uv));
-    if(console.y<.5) c=cockpit(c,v);
-    else {
-        vec2 offset=abs(pixel-vec2(640.,245.));
-        c=mix(c,vec3(dot(c,vec3(.25,.55,.20)))*vec3(.64,1.,.89),.43);
-        if(min(offset.x,offset.y)<1. && max(offset.x,offset.y)>10. && max(offset.x,offset.y)<28.)
-            c=vec3(.42,1.,.84);
-        if(offset.x>540. || pixel.y<24. || pixel.y>475.) c=vec3(.044,.055,.062);
-        if(offset.x>540. && offset.x<546. && pixel.y>=24. && pixel.y<475.) c=vec3(.36,.4,.41);
-        if(pixel.y>0. && pixel.y<24. && offset.x<160.)
-            c+=textureLod(faces,pixel/sheetSize,0.).rgb;
-    }
+#ifdef VIEW_CHASE
+    c=chaseView(c,localRay,t);
+#else
+    c=cockpit(c,v);
+#endif
     color=vec4(c,1.);
 }

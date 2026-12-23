@@ -1,4 +1,4 @@
-# Space trucking
+# Dock & Stock
 
 **Run `./run` to take Dispatch 17 from Central to North Ridge.** Pad 02 is 2 km away, slightly to your right. You have 18% fuel and a blast wall behind the landing pad. Land safely to keep your pilot clearance. A crash before delivery puts you on the ground crew in Bay 04.
 
@@ -14,7 +14,7 @@ The work phone starts in the magnetic dock with the destination and range in vie
 
 Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
-Press **H** for the controls of the vehicle you are in. **V** changes the view. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
+Press **H** for the controls of the vehicle you are in. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
 
 To start in the warehouse, run `./run --forklift`. For the original single-pad flight test at Earth gravity, run `./run --practice`.
 
@@ -38,7 +38,7 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Run the `playground` executable in the build directory or its `Release` subdirectory. Keep the build directory in place. The executable reads both compiled shaders from there.
+Run the `playground` executable in the build directory or its `Release` subdirectory. Keep the build directory in place. The executable reads the compiled shaders from there.
 
 ## Where this is going
 

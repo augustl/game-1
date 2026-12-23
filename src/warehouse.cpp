@@ -85,7 +85,15 @@ Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brak
     else
         w.speed = 0;
 
-    double height = std::clamp(w.lift + lever * seconds * .7, .09, 2.25);
+    // The pump raises a loaded carriage more slowly. On the way down the
+    // valve meters the return flow. Closing it arrests travel in a few cm.
+    double rate = lever > 0 ? (loaded ? .55 : .70) : (loaded ? .64 : .59);
+    double response = lever == 0 ? .062 : (loaded && lever > 0 ? .16 : .105);
+    double previous = w.liftSpeed;
+    w.liftSpeed += (lever * rate - previous) * (1 - std::exp(-seconds / response));
+    if (lever == 0 && std::abs(w.liftSpeed) < .001) w.liftSpeed = 0;
+    double travelTo = w.lift + .5 * (previous + w.liftSpeed) * seconds;
+    double height = std::clamp(travelTo, .09, 2.25);
     if (overDeck(w)) height = std::max(height, deck + .08);
     if (!loaded && overPallet(w) && w.lift >= w.pallet.y + 1.66)
         height = std::max(height, w.pallet.y + 1.66);
@@ -103,6 +111,8 @@ Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brak
         w.pallet.y = std::max(surface, height - slot);
         if (height <= surface + slot) w.support = inHold(w) ? Support::Ship : Support::Floor;
     }
+    // A stop or an obstruction takes the load. Do not store motion against it.
+    if (height != travelTo) w.liftSpeed = 0;
     w.lift = height;
     return w;
 }

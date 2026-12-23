@@ -43,7 +43,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     int w, h;
                     check(SDL_GetWindowSize(d.window, &w, &h));
                     const double k = panelScale(w, h);
-                    auto hit = cockpitHit(prepare(shown, ui.down), (event.button.x - w * .5) / k,
+                    auto hit = cockpitHit(prepare(shown, ui.camera), (event.button.x - w * .5) / k,
                                           (event.button.y - h * .5) / k);
                     if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode) {
                         ui.drag = SDL_BUTTON_LEFT;
@@ -52,7 +52,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         c.clicks.set(size_t(hit));
                         changed = true;
                     }
-                } else if (event.button.button == SDL_BUTTON_RIGHT && !ui.down) {
+                } else if (event.button.button == SDL_BUTTON_RIGHT && ui.camera == View::Cab) {
                     ui.drag = SDL_BUTTON_RIGHT;
                     ui.lookStart = event.button.timestamp;
                     ui.lookMotion = 0;
@@ -129,8 +129,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 ui.help = !ui.help;
                 break;
             case SDL_SCANCODE_V:
-                if (ui.drag == SDL_BUTTON_RIGHT) release();
-                if (!shown.pilot.unconsciousTicks) ui.down = !ui.down;
+                if (ui.drag == SDL_BUTTON_RIGHT || ui.knob != Switch::None) release();
+                if (!shown.pilot.unconsciousTicks)
+                    ui.camera = ui.camera == View::Cab ? View::Chase : View::Cab;
                 break;
             case SDL_SCANCODE_F5:
                 c.restart = true;
@@ -264,7 +265,7 @@ static void checkSwitches(Display &d, State s) {
     render(d, prepare(s), {}, "switches.png");
     auto closeup = update(s, {.tintDelta = .37, .panX = -259, .panY = 78});
     render(d, prepare(update(closeup, {.zoomWheel = 10})), {}, "dials.png");
-    render(d, prepare(s, true), {.down = true}, "floods.png");
+    render(d, prepare(s, View::Chase), {}, "floods.png");
     click(1187, 510, Switch::Glovebox);
     click(117, 621, Switch::WipeMode);
     SDL_Event turn{};
@@ -330,6 +331,34 @@ static void smoke(Display &d) {
     phoneInput(toggle, PhoneAction::Toggle);
     if (!prepare(s).showNavigation) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
+    // Keep the camera fixed as the ship turns and the sun crosses the side glass.
+    auto light = s;
+    light.cockpit.cabinLight = false;
+    light.lookX = 2.96;
+    render(d, prepare(light), {}, "sun-door.png");
+    light.cockpit.tint = 1;
+    render(d, prepare(light), {}, "tint-door.png");
+    light.cockpit.tint = 0;
+    light.attitude = turn(up * (-105 * rad));
+    render(d, prepare(light), {}, "shade-door.png");
+    light.lookX = 0;
+    light.attitude = turn(up * (-154 * rad));
+    render(d, prepare(light), {}, "side-sun.png");
+    light.position = unit(sunDirection) * -(moon.radius + eyeHeight);
+    light.attitude = turn(unit(cross(up, light.position)) * std::acos(dot(up, unit(light.position))));
+    render(d, prepare(light), {}, "night.png");
+    light.cockpit.floods = light.cockpit.headlights = true;
+    render(d, prepare(light), {}, "night-lights.png");
+    Overlay camera;
+    Exchange views;
+    SDL_Event cycle = toggle;
+    cycle.key.scancode = SDL_SCANCODE_V;
+    for (auto expected : {View::Chase, View::Cab}) {
+        check(SDL_PushEvent(&cycle));
+        if (!poll(d, views, camera, s) || camera.camera != expected)
+            throw std::runtime_error("Flight camera cycle failed");
+    }
+    render(d, prepare(s, View::Chase), {}, "chase.png");
     checkMouse(d);
     checkSwitches(d, s);
     auto bank = update(s, {.mouseX = -150, .mouseY = 150});
@@ -357,7 +386,9 @@ static void smoke(Display &d) {
             render(d, prepare(glance), {}, "spool.png");
         }
     }
-    render(d, prepare(s, true), {.down = true}, "gear.png");
+    auto flyby = s;
+    for (int i = 0; i < 100; ++i) flyby = update(flyby, {forward});
+    render(d, prepare(flyby, View::Chase), {}, "flyby.png");
     render(d, prepare(update(s, {.panY = 345})), {}, "footwell.png");
     render(d, prepare(update(s, {.panX = 1046})), {}, "bulkhead.png");
     render(d, prepare(update(s, {.panX = 520})), {}, "starboard.png");
@@ -387,9 +418,10 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "impact.png");
     s = update(s, {.reset = true});
     render(d, prepare(s), {}, "cab.png");
+    render(d, prepare(update(s, {.panX = -180, .panY = -270})), {}, "fixtures.png");
     render(d, prepare(update(s, {.panX = -210, .panY = 85})), {}, "monitor.png");
     render(d, prepare(update(s, {.panX = 180, .panY = 115})), {}, "speedometer.png");
-    render(d, prepare(s, true), {.down = true}, "bay.png");
+    render(d, prepare(s, View::Chase), {}, "bay.png");
     render(d, prepare(update(s, {.phone = PhoneAction::Toggle})), {}, "shift.png");
     auto driveFor = [&](int ticks, Controls input) {
         for (int i = 0; i < ticks; ++i)
@@ -399,18 +431,19 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "forks.png");
     driveFor(220, {.thrustAxes = forward});
     render(d, prepare(s), {}, "mast.png");
-    driveFor(230, {.rotation = up * (-1)});
+    driveFor(300, {.rotation = up * (-1)});
     render(d, prepare(s), {}, "carrying.png");
     driveFor(690, {.thrustAxes = forward});
     render(d, prepare(s), {}, "sill.png");
     driveFor(510, {.thrustAxes = forward});
     render(d, prepare(s), {}, "hatch.png");
-    render(d, prepare(s, true), {.down = true}, "hold.png");
+    render(d, prepare(s, View::Chase), {}, "hold.png");
     driveFor(250, {.rotation = up});
+    if (s.bay.support != Support::Ship) throw std::runtime_error("Pallet missed the cargo deck");
     render(d, prepare(s), {}, "secured.png");
     driveFor(220, {.thrustAxes = forward * (-1)});
     render(d, prepare(s), {}, "unloaded.png");
-    render(d, prepare(s, true), {.down = true}, "loaded.png");
+    render(d, prepare(s, View::Chase), {}, "loaded.png");
     s = dispatch();
     s.phone.seen = true;
     const auto ridge = turn(right * (-routeLength / moon.radius));
@@ -427,7 +460,7 @@ static void smoke(Display &d) {
     render(d, prepare(update(dry, {.thrustAxes = up, .wheel = 20})), {}, "empty.png");
     s.position = destination() * (moon.radius + eyeHeight + 60);
     s.velocity = {};
-    render(d, prepare(s, true), {.down = true}, "ridge.png");
+    render(d, prepare(s, View::Chase), {}, "ridge.png");
     s.position = destination() * (moon.radius + eyeHeight + .001);
     s.velocity = destination() * -1;
     s = update(s, {});
@@ -447,6 +480,18 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "blackout.png");
     if (!s.pilot.unconsciousTicks) throw std::runtime_error("Sustained burn did not cause blackout");
     render(d, prepare({}), {.help = true}, "help.png");
+
+    for (auto mode : {0, 1, 2}) {
+        State vehicle = dispatch();
+        if (mode) vehicle.job = Job::Warehouse;
+        auto frame = prepare(vehicle, mode == 2 ? View::Cab : View::Chase);
+        for (int i = 0; i < 6; ++i) render(d, frame, {});
+        auto start = Clock::now();
+        for (int i = 0; i < 30; ++i) render(d, frame, {});
+        const char *label = mode == 0 ? "Ship chase" : mode == 1 ? "Forklift chase" : "Forklift cab";
+        std::printf("%s: %.1f ms/frame\n", label,
+                    std::chrono::duration<double, std::milli>(Clock::now() - start).count() / 30);
+    }
 
     // Warm up after the synchronous screenshot readbacks.
     for (int i = 0; i < 12; ++i)
@@ -516,9 +561,9 @@ static void run(std::string_view option) {
         capturePointer(d, ui);
         auto snapshot = readSnapshot(e);
         if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse)
-            ui.down = false;
+            ui.camera = View::Cab;
         shown = snapshot;
-        render(d, prepare(snapshot->state, ui.down), ui);
+        render(d, prepare(snapshot->state, ui.camera), ui);
         if (snapshot->lastInput > lastInput) {
             lastInput = snapshot->lastInput;
             double ms = std::chrono::duration<double, std::milli>(Clock::now() - lastInput).count();

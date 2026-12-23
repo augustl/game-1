@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "instruments.glsl"
 layout(set=3,binding=0,std140) uniform Camera {
-    vec4 eye,viewX,viewY,viewZ,site,route;
+    vec4 eye,viewX,viewY,viewZ,site,route; // eye.w is simulation time in seconds
     vec4 truck,loadPose; // position, yaw
     vec4 equipment;      // fork height, deck height, hatch z, reach
     vec4 mastEye;        // high lens position, cab view enabled
@@ -12,76 +12,12 @@ layout(set=3,binding=0,std140) uniform Camera {
 };
 layout(location=0) out vec4 color;
 
-const vec3 dark=vec3(.067,.087,.105), steel=vec3(.28,.34,.38), white=vec3(.84,.84,.79);
-const vec3 gold=vec3(1.,.59,.055), orange=vec3(.94,.26,.053), teal=vec3(.07,.46,.48);
-const vec3 light=vec3(1.45,1.56,1.6), green=vec3(.29,1.55,.93), red=vec3(1.45,.15,.04);
 float hash(vec2 p) {
     vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
     q+=dot(q,q.yzx+33.33);
     return fract((q.x+q.y)*q.z);
 }
-float stripe(float x,float w) {return 1.-smoothstep(w,w+.012,abs(x));}
-vec3 caution(float x) {return mix(dark,gold,step(.5,fract(x)));}
-mat2 yaw(float a) {return mat2(cos(a),-sin(a),sin(a),cos(a));}
-
-struct Hit {float t; vec3 c;};
-Hit scene;
-vec3 ro,dir,inv;
-
-void frame(vec3 origin,vec3 ray) {
-    ro=origin;
-    dir=ray;
-    inv=1./(ray+vec3(1.e-8));
-}
-
-// Analytic boxes in the current object's local frame, with bevels and painted panels.
-void box(vec3 pos,vec3 halfSize,vec3 paint,int material) {
-    vec3 mid=(pos-ro)*inv, span=abs(inv)*halfSize;
-    vec3 a=mid-span,b=mid+span;
-    float t=max(a.x,max(a.y,a.z));
-    if(t<.005 || t>scene.t || t>min(b.x,min(b.y,b.z))) return;
-    vec3 p=ro+dir*t-pos;
-    vec3 n=step(vec3(t),a);
-    vec2 uv=n.y>.5?p.xz:(n.x>.5?p.zy:p.xy);
-    vec2 sz=n.y>.5?halfSize.xz:(n.x>.5?halfSize.zy:halfSize.xy);
-    float trim=min(sz.x-abs(uv.x),sz.y-abs(uv.y));
-    vec3 c=paint;
-    if(material==1) { // corrugated steel containers with reinforced corners
-        c*=.76+.24*smoothstep(.1,.24,abs(fract(uv.x*3.)-.5));
-        if(trim<.075 || abs(abs(uv.x)-sz.x*.72)<.04) c=paint*1.18;
-        if(uv.y>sz.y-.5 && uv.y<sz.y-.2 && uv.x<-.4 && uv.x>-.95) c=white;
-    }
-    if(material==2) c=caution((uv.x+uv.y)*2.7);
-    if(material==3) { // hull plates, seams and inspection hatches
-        c*=.95+.09*hash(floor(uv*vec2(1,2)));
-        if(min(fract(uv.x),fract(uv.y*2.))<.023) c*=.55;
-        if(trim<.075) c*=.76;
-    }
-    if(material==4) { // nested engine bells
-        float r=length(uv);
-        if(r<1.09) c=dark*.7;
-        if(r<.99) c=steel*(.64+.28*sin(atan(uv.y,uv.x)*36.));
-        if(r<.84) c=dark*.38+steel*.7*stripe(r-.75,.028)+steel*.4*stripe(r-.49,.018);
-    }
-    if(material==5) {
-        if(abs(uv.x)<.79 && abs(uv.y)<.24) c=dark;
-        if(abs(uv.x)<.68 && abs(uv.y)<.06) c=mix(dark,white,step(.38,fract(uv.x*11.)));
-    }
-    if(material==7 && n.z>.5) {
-        // The waybill and the ship both carry dispatch number 17.
-        vec2 g=uv/sz;
-        float one=max(stripe(g.x+.45,.09)*stripe(g.y,.72),stripe(g.x+.59,.17)*stripe(g.y-.6,.12));
-        float seven=max(stripe(g.y-.58,.12)*stripe(g.x-.33,.35),
-                        stripe(g.x-.33-.33*g.y,.083)*stripe(g.y,.71));
-        c=mix(paint,dark,max(one,seven));
-    }
-    if(max(paint.x,max(paint.y,paint.z))<=1.) {
-        float shade=.66+.35*n.y+.16*n.z+.07*dot(n,-sign(dir));
-        c*=shade*(.83+.17*smoothstep(0.,.12,trim));
-        c+=vec3(.115)*stripe(trim,.012);
-    }
-    scene=Hit(t,c);
-}
+#include "freighter.glsl"
 
 void room(vec3 d) {
     // Intersect the enclosing walls, roof and floor once.
@@ -109,19 +45,16 @@ void room(vec3 d) {
         }
         if(x>8.8 && x<9.4) c=caution(p.z*1.2+x);
         if(abs(p.z-14.8)<.12) c=gold;
-        float lit=exp(-.11*pow(abs(mod(q.y+4.,8.)-4.),2.));
-        c*=.75+.3*lit;
-        c+=vec3(.05,.09,.11)*exp(-.48*abs(x-4.));
-        c*=.47+.53*smoothstep(-10.,-6.,p.z);
-        c*=.52+.48*(1.-smoothstep(6.,8.8,x));
+        c*=.72+.28*smoothstep(-10.,-6.,p.z);
+        c*=.68+.32*(1.-smoothstep(7.,9.6,x));
         vec2 v=yaw(truck.w)*(q-truck.xz);
         c*=.27+.73*smoothstep(.8,1.7,length(v*vec2(1.,.68)));
         c*=.44+.56*smoothstep(.67,1.52,length((q-loadPose.xz)*vec2(.82,1.)));
-        c+=vec3(.24,.22,.15)*exp(-.32*abs(v.y+2.))*exp(-v.x*v.x*.7);
+
     } else if(t==farSide.y) {
         c=dark;
         if(abs(fract(p.z/4.)-.5)<.05) c=steel;
-        if(abs(fract(p.x/5.)-.5)<.055 && fract(p.z/4.)<.85) c=light;
+        if(abs(fract(p.x/5.)-.5)<.015) c=steel*.75;
     } else {
         float u=t==farSide.x?p.z:p.x;
         c=steel*(.56+.12*step(.25,fract(u*3.)));
@@ -134,20 +67,36 @@ void room(vec3 d) {
         if(abs(p.y-9.7)<.13) c=light;
         if(abs(fract(u*.2)-.5)<.046) c=dark;
     }
-    scene=Hit(t,c);
+    scene=Hit(t,c,-sign(d)*step(farSide,vec3(t)));
 }
 
+// A pair of suspended high bays every eight metres along the aisle.
+const float lampX=3.6,lampY=10.6;
 void hangar() {
+    for(int k=-1;k<=1;k+=2) {
+        float x=float(k)*lampX;
+        if(!inRay(vec3(x,11.,0),vec3(.7,.7,21.))) continue;
+        box(vec3(x,11.48,0),vec3(.086,.12,20.9),steel,0);
+        for(int j=-2;j<=2;++j) {
+            float z=8.*float(j);
+            box(vec3(x,11.12,z),vec3(.046,.4,.046),dark,0);
+            box(vec3(x,lampY+.14,z),vec3(.63,.15,1.49),steel,0);
+            box(vec3(x,lampY,z),vec3(.52,.035,1.37),light,0);
+        }
+    }
     // Repeated bays along the loading lane. The nearest stack occludes the next.
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
+        if(!inRay(vec3(k*10.6,6.,0.),vec3(3.8,6.,21.))) continue;
         for(int j=0;j<6;j++) {
             float z=float(j)*5.-10.;
+            if(!inRay(vec3(k*10.6,6.,z),vec3(3.6,6.,2.5))) continue;
             box(vec3(k*11.62,1.35,z),vec3(2.02,1.32,2.42),j%3==0?orange:steel,1);
             box(vec3(k*11.62,4.04,z),vec3(2.02,1.32,2.42),j%2==i?teal:dark*2.,1);
             box(vec3(k*13.9,6.,z),vec3(.31,6.,.33),steel,0);
             box(vec3(k*10.6,7.,z),vec3(3.35,.28,.24),gold,0);
-            box(vec3(k*8.,6.85,z),vec3(.78,.15,.13),light,0);
+            box(vec3(k*8.,6.72,z),vec3(.79,.11,.18),dark,0);
+            box(vec3(k*8.,6.59,z),vec3(.70,.04,.14),vec3(1.6,.68,.18),0);
         }
         box(vec3(k*8.3,7.38,0.),vec3(.08,.19,20.),dark,0);
         box(vec3(k*9.5,.27,2.5),vec3(.085,.27,14.6),gold,0);
@@ -156,38 +105,6 @@ void hangar() {
     }
     box(vec3(0,7.55,-10.),vec3(15.,.38,.45),gold,0);
     box(vec3(0,7.14,-9.8),vec3(4.,.08,.08),light,0);
-}
-
-void ship() {
-    // The cargo deck projects from the open rear hatch between two engine pods.
-    float h=equipment.z;
-    float y=equipment.y;
-    vec3 latchLight=forkEye.w>.5?green:vec3(1.35,.64,.06);
-    box(vec3(0,3.36,h-6.),vec3(3.,2.53,2.9),white,3);
-    box(vec3(0,2.83,h-3.05),vec3(2.03,1.84,.13),dark,3);
-    box(vec3(0,2.85,h-2.9),vec3(1.2,.09,.05),latchLight,0);
-    box(vec3(0,y-.25,h-2.8),vec3(2.5,.25,2.8),steel,3);
-    box(vec3(0,y-.095,h+.01),vec3(2.52,.095,.04),gold,2);
-    box(vec3(0,5.05,h-3.),vec3(2.79,.58,2.8),white,3);
-    box(vec3(0,5.79,h-3.),vec3(1.55,.17,2.6),orange,0);
-    box(vec3(0,4.87,h-.17),vec3(1.72,.25,.08),dark,0);
-    box(vec3(0,4.87,h-.08),vec3(1.29,.065,.04),light,0);
-    box(vec3(0,5.38,h-.13),vec3(.46,.24,.11),white,7);
-    for(int i=0;i<2;i++) {
-        float k=i==0?-1.:1.;
-        box(vec3(k*2.4,2.85,h-2.64),vec3(.46,1.8,2.39),white,3);
-        box(vec3(k*2.36,2.78,h-.155),vec3(.23,1.92,.13),orange,0);
-        box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
-        box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
-        box(vec3(k*4.34,3.11,h-4.9),vec3(1.63,1.56,3.8),white,3);
-        box(vec3(k*4.34,3.11,h-1.02),vec3(1.44,1.4,.19),dark*2.,4);
-        box(vec3(k*4.34,4.75,h-5.25),vec3(1.12,.16,3.2),orange,0);
-        box(vec3(k*6.35,3.21,h-5.75),vec3(.54,.82,2.8),orange,3);
-        box(vec3(k*6.86,3.3,h-2.89),vec3(.07,.22,.085),i==0?red:green,0);
-        box(vec3(k*4.34,.91,h-3.2),vec3(.26,.88,.4),steel,0);
-        box(vec3(k*4.34,.16,h-3.2),vec3(.86,.16,1.13),dark,0);
-        box(vec3(k*3.,.81,h-2.9),vec3(.63,.095,.09),light,0);
-    }
 }
 
 void pallet() {
@@ -220,14 +137,18 @@ void wheel(vec3 center) {
     vec3 c=dark*.55;
     if(t==nearX) {
         float r=length(p.yz);
-        if(r<.23) c=steel;
+        if(r<.30) c=dark;
+        if(r<.265) c=steel;
+        if(r<.225) c=gold;
+        float angle=atan(p.y,p.z)*1.27324;
+        if(length(vec2(r-.192,(fract(angle+.5)-.5)*.14))<.022) c=dark;
         if(r<.17) c=dark;
         if(r<.085) c=gold;
     } else {
-        c*=.68+.82*max(0.,p.y/.38);
+        c*=.62+.48*step(.24,fract(atan(p.y,p.z)*5.73+abs(p.x)*2.));
         if(abs(p.x)<.01 || abs(abs(p.x)-.09)<.01) c*=.4;
     }
-    scene=Hit(t,c);
+    scene=Hit(t,c,t==nearX?vec3(sign(p.x),0,0):normalize(vec3(0,p.yz)));
 }
 
 void operatorSeat() {
@@ -253,7 +174,7 @@ void operatorSeat() {
     if(t<0. || t>scene.t) return;
     vec3 n=(o+dir*t)/.22;
     vec3 c=n.z<-.35 && abs(n.y)<.45 ? dark : white;
-    scene=Hit(t,c*(.7+.36*n.y));
+    scene=Hit(t,c,n);
 }
 
 void steeringWheel() {
@@ -266,9 +187,9 @@ void steeringWheel() {
     float r=length(q);
     if(abs(r-.175)<.019) {
         float u=(r-.175)/.019;
-        scene=Hit(t,dark*(.52+sqrt(1.-u*u))+.06*stripe(u-.42,.09));
+        scene=Hit(t,dark*(.52+sqrt(1.-u*u))+.06*stripe(u-.42,.09),normal);
     } else if(r<.16 && (r<.045 || abs(q.y)<.014 || (q.y<0. && abs(q.x)<.012))) {
-        scene=Hit(t,r<.036?dark:steel*.56);
+        scene=Hit(t,r<.036?dark:steel*.56,normal);
     }
 }
 
@@ -277,16 +198,34 @@ void vehicle(bool cab) {
     steeringWheel();
     box(vec3(-.208,1.17,-.22),vec3(.04,.19,.065),dark,0);
     box(vec3(0,.49,0),vec3(.82,.33,1.12),dark,0);
-    box(vec3(0,.91,.25),vec3(.86,.26,.91),gold,0);
-    box(vec3(0,2.60,0),vec3(.85,.1,.99),gold,0);
+    box(vec3(0,.92,.19),vec3(.86,.25,.9),gold,6);
+    // Open overhead guard. Leave a clear sight line through the slats.
+    for(int i=-1;i<=1;i+=2) {
+        float k=float(i);
+        box(vec3(.78*k,2.60,0),vec3(.071,.081,.99),gold,0);
+        box(vec3(0,2.60,.91*k),vec3(.76,.081,.079),gold,0);
+        box(vec3(.77*k,2.,-.82),vec3(.046,.61,.052),dark,0);
+        box(vec3(.62*k,2.68,-.89),vec3(.137,.095,.099),dark,0);
+        box(vec3(.62*k,2.68,-.995),vec3(.105,.055,.013),light,0);
+    }
+    for(int i=-3;i<=3;++i)
+        box(vec3(float(i)*.197,2.62,0),vec3(.026,.04,.86),steel,0);
+    box(vec3(0,2.60,.65),vec3(.71,.056,.12),gold,0);
     box(vec3(0,1.17,-.20),vec3(.72,.022,.445),dark,0);
     if(!cab) {
-        box(vec3(0,.68,.98),vec3(.86,.31,.28),gold,5);
-        box(vec3(0,.37,1.28),vec3(.83,.08,.055),gold,2);
+        // Cast counterweight, recessed cooling grille and a steel towing eye.
+        box(vec3(0,.75,.93),vec3(.898,.42,.48),gold,6);
+        box(vec3(0,1.18,.93),vec3(.885,.065,.465),steel,6);
+        box(vec3(0,.84,1.41),vec3(.48,.21,.033),dark,9);
+        box(vec3(0,.38,.97),vec3(.91,.103,.48),dark,6);
+        box(vec3(0,.405,1.461),vec3(.63,.049,.012),gold,2);
+        box(vec3(0,.50,1.489),vec3(.135,.099,.078),steel,0);
+        box(vec3(0,.50,1.57),vec3(.084,.045,.008),dark,0);
         vec3 origin=ro,ray=dir;
         operatorSeat();
         frame(origin,ray);
-        box(vec3(0,2.76,.65),vec3(.16,.095,.16),orange*1.65,0);
+        box(vec3(0,2.70,.65),vec3(.125,.046,.109),dark,6);
+        box(vec3(0,2.81,.65),vec3(.092,.091,.084),vec3(1.65,.53,.035),6);
     }
     // Fixed steel brackets behind the cab instruments.
     box(vec3(-.59,1.58,-.51),vec3(.034,.42,.04),steel,0);
@@ -303,13 +242,23 @@ void vehicle(bool cab) {
         if(!cab) {
             wheel(vec3(k*.82,.38,.69));
             wheel(vec3(k*.82,.38,-.73));
-            box(vec3(k*.68,1.01,1.18),vec3(.12,.075,.026),red,0);
+            box(vec3(k*.595,.94,1.40),vec3(.092,.16,.035),dark,0);
+            box(vec3(k*.595,1.,1.447),vec3(.065,.059,.021),red,0);
+            box(vec3(k*.595,.87,1.447),vec3(.065,.041,.021),white,0);
+            box(vec3(k*.872,.85,-.72),vec3(.126,.07,.46),steel,0);
+            box(vec3(k*.868,.38,-.02),vec3(.14,.052,.293),steel,0);
+            box(vec3(k*.872,1.03,.06),vec3(.048,.14,.36),gold,0);
         }
         box(vec3(k*.76,1.79,.86),vec3(.06,.76,.06),dark,0);
         box(vec3(k*.58,1.20,-.51),vec3(.076,.02,.096),steel,0);
         box(vec3(k*.69,lift+1.54,-.96),vec3(.054,1.31,.054),steel,0);
         box(vec3(k*.69,1.44,-.96),vec3(.095,1.42,.11),dark,0);
-        box(vec3(k*.54,1.39,-.96),vec3(.036,1.31,.046),steel*1.6,0);
+        // Sliding chrome piston, ram, return hose and orange retaining bands.
+        box(vec3(k*.54,2.26+lift*.5,-.96),vec3(.032,.59+lift*.5,.036),white*.79,0);
+        box(vec3(k*.54,.94,-.96),vec3(.056,.78,.061),steel*.67,0);
+        box(vec3(k*.54,1.71,-.96),vec3(.062,.057,.068),gold,0);
+        box(vec3(k*.615,1.41,-.906),vec3(.016,1.26,.016),dark,0);
+        box(vec3(k*.613,1.74,-.902),vec3(.019,.037,.02),orange,0);
         box(vec3(k*.72,2.13,-.835),vec3(.035,.55,.028),gold,2);
         box(vec3(k*.46,lift+.28,-1.16),vec3(.085,.34,.068),steel,0);
         box(vec3(k*.46,lift-.04,-equipment.w),vec3(.091,.04,1.0),steel,0);
@@ -326,6 +275,127 @@ Panel liftCab(vec3 origin,vec3 ray) {
     housing(hit,origin,ray,vec3(.515,1.642,-.337),vec3(.316,.247,.113),
             vec2(-.36,.34),vec4(907,460,284,208),gold);
     return hit;
+}
+
+float softNoise(vec2 p) {
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+               mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+
+// Shadow ray to a broad fixture. Soften the outline as the gap between
+// the casting object and the receiving surface grows.
+float visibility(vec3 o,vec3 ray,vec3 halfSize) {
+    vec3 invRay=1./(ray+1.e-7);
+    vec3 mid=-o*invRay,span=halfSize*abs(invRay);
+    vec3 a=mid-span,b=mid+span;
+    float nearT=max(a.x,max(a.y,a.z)),farT=min(b.x,min(b.y,b.z));
+    if(nearT<0. || nearT>=1.) return 1.;
+    float width=.003+.11*nearT;
+    return smoothstep(-width,width,nearT-farT);
+}
+
+vec3 local(vec3 v,float angle) {
+    v.xz=yaw(angle)*v.xz;
+    return v;
+}
+
+float shadow(vec3 p,vec3 ray) {
+    vec3 vehiclePos=local(p-truck.xyz,truck.w),v=local(ray,truck.w);
+    float amount=visibility(vehiclePos-vec3(0,.66,0),v,vec3(.84,.5,1.1));
+    amount*=visibility(vehiclePos-vec3(0,2.6,0),v,vec3(.85,.1,.99));
+    amount*=visibility(local(p-loadPose.xyz,loadPose.w)-vec3(0,.85,0),
+                       local(ray,loadPose.w),vec3(1.,.72,.71));
+    float h=equipment.z;
+    if(p.z<h+3.) {
+        amount*=visibility(p-vec3(0,5.05,h-3.),ray,vec3(2.79,.58,2.8));
+        amount*=visibility(p-vec3(0,3.36,h-6.),ray,vec3(3.,2.53,2.9));
+        for(int k=-1;k<=1;k+=2)
+            amount*=visibility(p-vec3(4.46*k,3.18,h-4.9),ray,vec3(1.63,1.56,3.8));
+    }
+    return amount;
+}
+
+// Scuffed concrete spreads a lamp's reflection along the viewing direction.
+vec3 pool(vec3 delta,vec3 n,vec3 view,vec3 paint,float polish) {
+    vec3 l=normalize(delta);
+    float diffuse=max(0.,dot(n,l));
+    vec3 h=normalize(l+view);
+    float spec=pow(max(0.,dot(n,h)),mix(32.,150.,polish));
+    float rim=pow(1.-max(0.,dot(n,view)),3.);
+    return paint*diffuse+(.09+.42*rim)*spec*(.6+polish);
+}
+
+vec3 illuminate(vec3 origin,vec3 d) {
+    vec3 p=origin+d*scene.t,n=scene.n,paint=scene.c;
+    bool floorHit=p.y<.001;
+    bool emissive=max(paint.r,max(paint.g,paint.b))>1.;
+    float polish=.35;
+    if(floorHit) {
+        polish=.28+.48*softNoise(p.xz*vec2(1.4,3.))+.24*hash(floor(p.xz*150.));
+        paint*=.45+.18*polish;
+        n=normalize(vec3(.035*(softNoise(p.xz*12.)-.5),1.,.025*(polish-.6)));
+    }
+    vec3 c=paint*vec3(.22,.29,.38)*(.87+.28*n.y);
+    vec3 cool=vec3(.73,.89,1.),warm=vec3(1.,.44,.14);
+    // Only the closest rows contribute. The beam fades before the next
+    // row enters range, so there is no change of brightness at a boundary.
+    float row=round(p.z/8.);
+    for(int k=-1;k<=1;k+=2) {
+        float side=float(k);
+        for(int j=-1;j<=1;++j) {
+            float z=8.*(row+float(j));
+            if(abs(z)>16.) continue;
+            vec3 delta=vec3(side*lampX,lampY,z)-p;
+            if(delta.y<=0.) continue;
+            float cone=smoothstep(.73,.995,normalize(delta).y);
+            if(cone<=0.) continue;
+            float intensity=cone*.82/(.32+dot(delta,delta)*.008);
+            float lit=shadow(p+n*.018,delta);
+            c+=cool*pool(delta,n,-d,paint,polish)*intensity*lit;
+        }
+        // Warm service lights along the container racks.
+        vec3 sideLamp=vec3(8.*side,6.59,clamp(round(p.z/5.),-2.,3.)*5.)-p;
+        float falloff=1./(1.+dot(sideLamp,sideLamp)*.087);
+        c+=warm*pool(sideLamp,n,-d,paint,polish)*falloff*1.8;
+        // The red and green position lamps reflect on the deck.
+        vec3 tip=vec3(6.25*side,2.91,equipment.z-2.57)-p;
+        c+=(side<0.?red:green)*pool(tip,n,-d,paint,polish)*1.3/(1.+dot(tip,tip)*.4);
+    }
+    vec3 work=vec3(0,4.87,equipment.z+.13)-p;
+    c+=cool*pool(work,n,-d,paint,polish)*2.1/(1.+dot(work,work)*.23);
+    vec3 latch=vec3(0,2.85,equipment.z-2.75)-p;
+    c+=(forkEye.w>.5?green:warm)*pool(latch,n,-d,paint,polish)*1.2/(1.+dot(latch,latch)*.45);
+    // The work lamps catch the polished patches of floor below the hatch.
+    if(floorHit) {
+        vec3 mirror=reflect(d,n);
+        float gloss=pow(max(0.,dot(mirror,normalize(work))),70.);
+        c+=cool*gloss*polish*.47;
+        for(int i=-1;i<=1;i+=2) {
+            vec3 brake=vec3(float(i)*4.87,1.48,equipment.z-.78)-p;
+            float reflection=pow(max(0.,dot(mirror,normalize(brake))),170.);
+            c+=red*reflection*polish*.31;
+        }
+    }
+    // Compress bright paint before adding light emitted by the fixtures.
+    c=c/(.94+.53*c);
+    if(emissive) c=paint;
+    // Integrate thin suspended dust only as far as the first surface.
+    // The air drifts in bay coordinates, independent of the driver's gaze.
+    float stepM=scene.t/14.;
+    vec3 fog=vec3(0);
+    for(int i=0;i<14;++i) {
+        vec3 b=origin+d*((float(i)+.5)*stepM);
+        vec2 q=vec2(abs(b.x)-lampX,b.z-clamp(round(b.z/8.),-2.,2.)*8.);
+        float drop=lampY-b.y;
+        float width=.72+.205*max(0.,drop);
+        float beam=exp(-dot(q,q)/(width*width))*step(0.,drop)/(1.+.07*drop*drop);
+        float dust=softNoise(b.xz*.59+vec2(b.y*.37-eye.w*.12,b.y*.65));
+        float veil=exp(-.32*abs(abs(b.x)-8.)-.68*abs(b.y-6.42));
+        fog+=(cool*(.0025+.115*beam)+warm*.025*veil)*(.38+.92*dust)*stepM;
+    }
+    return c*exp(-.009*scene.t)+fog;
 }
 
 void main() {
@@ -360,27 +430,37 @@ void main() {
     frame(origin,d);
     room(d);
     hangar();
-    ship();
+    ship(equipment.z,equipment.y,true,forkEye.w>.5,0.,0.,vec4(1));
     vec3 offset=origin-loadPose.xyz, ray=d;
     offset.xz=yaw(loadPose.w)*offset.xz;
     ray.xz=yaw(loadPose.w)*ray.xz;
     frame(offset,ray);
-    pallet();
+    float previous=scene.t;
+    if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet();
+    if(scene.t<previous) scene.n.xz=yaw(-loadPose.w)*scene.n.xz;
     offset=origin-truck.xyz;
     offset.xz=yaw(truck.w)*offset.xz;
     ray=d;
     ray.xz=yaw(truck.w)*ray.xz;
     frame(offset,ray);
-    vehicle(cab);
-    vec3 c=mix(scene.c,vec3(.34,.42,.51),clamp(scene.t*.005,0.,.31));
-    if(!feed && panel.t<scene.t) c=panelColor(panel);
+    previous=scene.t;
+    if(inRay(vec3(0,2.6,-.81),vec3(1.,2.61,2.43))) vehicle(cab);
+    if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
+    vec3 c;
     if(feed) {
-        // Washed-out colour and a low-resolution, slightly green panel.
-        c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.74);
+        // Monochrome work cameras use a fixed exposure and one broad key.
+        // Skip per-lamp shadows, reflections and dust on the little LCD.
+        float level=dot(scene.c,vec3(.28,.58,.14));
+        float facing=max(0.,dot(scene.n,normalize(vec3(.34,.7,.65))));
+        c=vec3(level*(.60+.58*facing));
         c=vec3(.055,.09,.075)+floor(clamp(c,0.,1.)*31.+.5)/31.*vec3(.89,.96,.82);
         c*=.98-.04*dot(st-.5,st-.5)-.05*mod(floor(st.y*108.),2.);
         vec4 labels=textureLod(faces,panel.pixel/sheetSize,0.);
         c=c*(1.-labels.a)+labels.rgb;
-    } else c*=1.-.105*dot(uv,uv);
+    } else {
+        if(panel.t<scene.t) c=panelColor(panel);
+        else c=illuminate(origin,d);
+        c*=1.-.105*dot(uv,uv);
+    }
     color=vec4(c,1.);
 }

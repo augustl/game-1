@@ -112,6 +112,12 @@ struct EngineOutput {
 
 constexpr Vec sunDirection{.531, .175, -.829};
 
+inline bool seesSun(Vec position, Body body) {
+    const Vec direction = unit(sunDirection);
+    const double along = dot(position, direction);
+    return along >= 0 || length(position - direction * along) >= body.radius;
+}
+
 enum class Wiper { Off, Interval, Medium, Fast };
 struct Cockpit {
     bool headlights{}, floods{}, gloveboxOpen{};

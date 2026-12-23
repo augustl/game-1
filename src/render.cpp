@@ -10,6 +10,8 @@ void check(bool ok) {
 Display::~Display() {
     if (warehouse) SDL_DestroyGPURenderState(warehouse);
     if (bayShader) SDL_ReleaseGPUShader(gpu, bayShader);
+    if (chase) SDL_DestroyGPURenderState(chase);
+    if (chaseShader) SDL_ReleaseGPUShader(gpu, chaseShader);
     if (world) SDL_DestroyGPURenderState(world);
     if (shader) SDL_ReleaseGPUShader(gpu, shader);
     if (faces) SDL_DestroyTexture(faces);
@@ -60,6 +62,7 @@ void open(Display &d) {
         check(state);
     };
     load(PLANET_SHADER, d.shader, d.world);
+    load(CHASE_SHADER, d.chaseShader, d.chase);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse);
 }
 
@@ -74,11 +77,11 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     check(SDL_GetRenderOutputSize(r, &w, &h));
     if (!w || !h) return;
     const bool bay = s.job == Job::Warehouse;
-    auto *pass = bay ? d.warehouse : d.world;
+    auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
     const float scale = panelScale(w, h);
     auto lift = s.liftCameras.value_or(LiftCameras{});
     const Float4 camera[] = {
-        {s.eye, length(s.eye) - s.body.radius},
+        {s.eye, bay ? s.baySeconds : length(s.eye) - s.body.radius},
         {s.viewRight, double(w)},
         {s.viewUp, double(h)},
         {s.viewForward, bay ? s.zoom : s.body.radius},
@@ -99,7 +102,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[2].halfSize, 0},
         {ridgeWall.centre, 0},
         {ridgeWall.halfSize, 0},
-        {{scale * cockpitScale * s.zoom, double(ui.down), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
+        {{scale * cockpitScale * s.zoom, double(s.camera == View::Chase), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
         {s.cabinToView.v, s.cabinToView.w},
         {s.cabinEye, double(s.hud.fuelFraction.has_value())},
         {cockpitRest.apply(up), buttonStep},
@@ -113,12 +116,16 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {sunDirection, double(s.cabinLight)},
         {{s.stickX, s.stickY, 0}, 0},
         {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
-        {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke}};
-    auto faces = instrumentFaces(s, ui.down);
+        {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke},
+        {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
+        {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
+        {s.chaseOffset, double(s.cabinLight)},
+        {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, 0}};
+    auto faces = instrumentFaces(s);
     check(SDL_SetRenderTarget(r, d.faces));
     check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
     check(SDL_RenderClear(r));
-    check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
+    if (!faces.empty()) check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
     check(SDL_SetRenderTarget(r, nullptr));
 
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));

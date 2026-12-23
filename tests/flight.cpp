@@ -80,9 +80,17 @@ void seatedPilot() {
     CHECK(seated.eye.z > pushed.position.z && seated.eye.y < pushed.position.y);
     CHECK(seated.viewForward.y > prepare(idle).viewForward.y);
     CHECK(length(seated.eye - pushed.position) < .03);
-    auto gear = prepare(pushed, true);
-    CHECK(gear.eye == pushed.position && near(gear.viewForward.y, -1));
-    CHECK(gear.hud == seated.hud);
+    auto chase = prepare(pushed, View::Chase);
+    CHECK(chase.eye.z > pushed.position.z && chase.eye.y > pushed.position.y);
+    CHECK(chase.viewForward.z < 0 && chase.viewForward.y < 0);
+    CHECK(chase.hud == seated.hud && !chase.showNavigation);
+    CHECK(cockpitHit(chase, -523 * cockpitScale, 296 * cockpitScale) == Switch::None);
+    auto turned = pushed;
+    turned.attitude = turn(up * (90 * rad));
+    turned.lookX = 1.;
+    auto rotated = prepare(turned, View::Chase);
+    CHECK(near(length(rotated.chaseOffset - chase.chaseOffset), 0));
+    CHECK(near(rotated.viewForward.x, chase.viewForward.z));
     CHECK(length(burn(pushed, {}, 180).rider.lean) < 1e-6);
     auto braking = idle;
     braking.reverser.reverseSelected = true;
@@ -361,7 +369,7 @@ void instruments() {
     s.attitude = turn(forward * (90 * rad));
     CHECK(near(prepare(s).hud.bank, 0));
     CHECK(near(prepare(s).hud.clearance, 50));
-    CHECK(near(prepare(s, true).viewForward.x, -1));
+    CHECK(altitude(prepare(s, View::Chase).eye, practice) > 0);
     auto pitch = update(airborne(100), {.mouseX = 11, .mouseY = -100});
     CHECK(pitch.rate.x > 0 && pitch.rate.z == 0 && prepare(pitch).stickX == 0);
     auto roll = update(airborne(100), {.mouseX = -100, .mouseY = 12});
@@ -404,7 +412,7 @@ void cockpit() {
     Vec p = view.cabinToView.apply(gloveButton - view.cabinEye);
     s = update(s, {.zoomWheel = 12});
     auto zoomed = prepare(s);
-    CHECK(zoomed.zoom == 3 && prepare(s, true).zoom == 1);
+    CHECK(zoomed.zoom == 3 && prepare(s, View::Chase).zoom == 1);
     Vec q = zoomed.cabinToView.apply(gloveButton - zoomed.cabinEye);
     CHECK(cockpitHit(zoomed, -q.x * focal * 3 / q.z, q.y * focal * 3 / q.z) ==
           Switch::Glovebox);
@@ -448,8 +456,26 @@ void cockpit() {
     CHECK(warm.cockpit.setC == 22 && warm.cockpit.insideC > 21);
     CHECK(prepare(warm).busAmps > prepare({}).busAmps);
     CHECK(burn(warm, {}, 6000).cockpit.insideC > 21.99);
+    auto pad = dispatch();
+    pad.attitude = {};
+    auto lights = prepare(pad);
+    CHECK(lights.sunVisible);
+    Vec lamp{-beacon.x, beacon.z - .22 - eyeHeight, -beacon.y};
+    CHECK(length(lights.padLamps[0] - lamp) < 1e-8);
+    pad.lookX = 1.7;
+    CHECK(prepare(pad).padLamps[0] == lights.padLamps[0]);
+    pad.attitude = turn(up * (90 * rad));
+    CHECK(length(pad.attitude.apply(prepare(pad).padLamps[0]) - lamp) < 1e-8);
+    pad.position = destination() * (moon.radius + eyeHeight);
+    pad.attitude = turn(right * (-routeLength / moon.radius));
+    CHECK(length(prepare(pad).padLamps[0] - lamp) < 1e-8);
     auto shaded = airborne(500);
     shaded.position = unit(sunDirection) * -length(shaded.position);
+    CHECK(!prepare(shaded).sunVisible && prepare(shaded).padLamps[0] == Vec{});
+    // Clear the planet's limb at altitude even on the far side of the terminator.
+    auto high = shaded;
+    high.position = unit(cross(up, sunDirection)) * (radius + 500) - unit(sunDirection) * 1000;
+    CHECK(prepare(high).sunVisible);
     CHECK(update(shaded, {}).cockpit.outsideC < update(airborne(500), {}).cockpit.outsideC);
 
     auto gear = click(Switch::Gear);

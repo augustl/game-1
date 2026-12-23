@@ -66,7 +66,8 @@ static EnginePanel enginePanel(const State &s) {
 }
 
 Switch cockpitHit(const Scene &s, double x, double y) {
-    if (s.job == Job::Warehouse || s.phone.held || s.phase == Phase::Crashed) return Switch::None;
+    if (s.camera == View::Chase || s.job == Job::Warehouse || s.phone.held || s.phase == Phase::Crashed)
+        return Switch::None;
     const auto q = s.cabinToView;
     const Vec ray = Rotation{q.w, q.v * (-1)}.apply({x, -y, -focalLength * cockpitScale * s.zoom});
     if (ray.z >= 0) return Switch::None;
@@ -106,7 +107,8 @@ static double busAmps(const Cockpit &c, Gear gear, bool amber, bool red, bool wh
     return watts / 28;
 }
 
-Scene prepare(const State &s, bool downView) {
+Scene prepare(const State &s, View camera) {
+    const bool fixed = camera != View::Cab;
     // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
     Rotation torso = turn(s.rider.lean);
     Rotation head = turn(s.rider.lean * .24);
@@ -115,17 +117,19 @@ Scene prepare(const State &s, bool downView) {
                  up * s.rider.compression;
     if (s.job == Job::Warehouse) {
         Scene bay{};
+        bay.camera = camera;
         bay.job = s.job;
-        bay.zoom = downView ? 1 : s.zoom;
+        bay.zoom = fixed ? 1 : s.zoom;
         bay.phone = s.phone;
         bay.rescued = s.impactTick != 0;
         bay.showTip = !s.phone.seen && !bay.rescued;
         bay.bay = s.bay;
+        bay.baySeconds = s.tick * dt;
         bay.driverLean = torso;
         bay.loadStatus = loadStatus(s.bay);
         bay.orderClosed = bay.loadStatus == LoadStatus::Secured;
         Rotation yaw = turn(up * (-s.bay.heading));
-        if (!downView) {
+        if (!fixed) {
             Vec carriage = s.bay.truck + up * s.bay.lift;
             bay.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
                                           carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
@@ -137,10 +141,10 @@ Scene prepare(const State &s, bool downView) {
         if (chase.x != 0)
             reach = std::min(reach, (std::copysign(9., chase.x) - s.bay.truck.x) / chase.x);
         if (chase.z < 0) reach = std::min(reach, (hatch + .4 - s.bay.truck.z) / chase.z);
-        bay.eye = s.bay.truck + (downView ? up * 5.35 + chase * reach
+        bay.eye = s.bay.truck + (fixed ? up * 5.35 + chase * reach
                                           : yaw.apply(Vec{0, 2.15, .35} + offset));
-        double pitch = downView ? -25 - 40 * (1 - reach) : -18;
-        auto view = yaw * (downView ? turn(up * (-29 * rad)) : head * look) * turn(right * (pitch * rad));
+        double pitch = fixed ? -25 - 40 * (1 - reach) : -18;
+        auto view = yaw * (fixed ? turn(up * (-29 * rad)) : head * look) * turn(right * (pitch * rad));
         bay.viewRight = view.apply(right);
         bay.viewUp = view.apply(up);
         bay.viewForward = view.apply(forward);
@@ -192,10 +196,10 @@ Scene prepare(const State &s, bool downView) {
     else if (*h.stop > h.clearance)
         h.warning = Warning::TooLow;
 
-    // Look down slightly through the windscreen. Aim straight down for the gear camera.
+    // Look down slightly through the windscreen.
     const Rotation rest = cockpitRest;
-    const Rotation gaze = downView ? head * rest : head * look * rest;
-    const Rotation view = s.attitude * (downView ? turn(right * (-90 * rad)) : gaze);
+    const Rotation gaze = head * look * rest;
+    const Rotation view = s.attitude * gaze;
     // The panel bank stays in the resting cockpit frame as the pilot looks around.
     const Rotation toView = Rotation{gaze.w, gaze.v * (-1)} * rest;
     const Stick stick = stickPosition(s);
@@ -208,8 +212,9 @@ Scene prepare(const State &s, bool downView) {
     bool red = cab.beacon && s.tick % 144 < 24;
     bool white = cab.strobe && s.tick % 120 < 10;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
-    return {.hud = h,
-            .eye = downView ? s.position : s.position + s.attitude.apply(offset),
+    Scene scene{.camera = camera,
+            .hud = h,
+            .eye = s.position + s.attitude.apply(offset),
             .viewRight = view.apply(right),
             .viewUp = view.apply(up),
             .viewForward = view.apply(forward),
@@ -232,7 +237,7 @@ Scene prepare(const State &s, bool downView) {
             .showTip = !s.phone.seen && s.phase == Phase::Parked && s.job == Job::Dispatch,
             .showNavigation = !s.phone.held,
             .orderClosed = s.job == Job::Delivered,
-            .zoom = downView ? 1 : s.zoom,
+            .zoom = fixed ? 1 : s.zoom,
             .cabinToView = toView,
             .cabinEye = Rotation{rest.w, rest.v * (-1)}.apply(offset),
             .cover = travel(cab.coverTicks, coverTravel),
@@ -259,6 +264,33 @@ Scene prepare(const State &s, bool downView) {
             .gear = gear,
             .gearExtension = 1 - double(cab.retractionTicks) / gearTravel,
             .worldToShip = {s.attitude.w, s.attitude.v * (-1)},
+            .sunVisible = seesSun(s.position, s.body),
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
+    if (camera == View::Chase) {
+        // Lift the camera above the surface when the nose pitches up near the pad.
+        Vec arm = s.attitude.apply({-7.3, 6.1, 18.6});
+        double height = length(s.position) - radius + dot(arm, vertical);
+        arm = arm + vertical * std::max(0., 1.5 - height);
+        scene.eye = s.position + arm;
+        scene.chaseOffset = scene.worldToShip.apply(arm);
+        scene.viewForward = unit(s.attitude.apply({0, 1.4, 1}) - arm);
+        scene.viewRight = unit(cross(scene.viewForward, s.attitude.apply(up)));
+        scene.viewUp = cross(scene.viewRight, scene.viewForward);
+        scene.showNavigation = false;
+        scene.showTip = false;
+    }
+    const bool second = s.job != Job::Practice && s.position.z < -.5 * routeLength;
+    const Rotation pad = second ? turn(right * (-routeLength / radius)) : Rotation{};
+    const Vec centre = pad.apply(up) * radius;
+    if (length(s.position - centre) < 100) {
+        int i = 0;
+        for (double x : {-beacon.x, beacon.x}) {
+            for (double z : {-beacon.y, beacon.y}) {
+                const Vec lamp = centre + pad.apply({x, beacon.z - .22, z});
+                scene.padLamps[i++] = scene.worldToShip.apply(lamp - s.position);
+            }
+        }
+    }
+    return scene;
 }

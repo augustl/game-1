@@ -7,6 +7,7 @@ enum class Support { Floor, Forks, Ship };
 struct Warehouse {
     Vec truck{0, 0, 9};
     double heading{}, speed{}, lift{.09};
+    double liftSpeed{}; // Carriage speed in metres per second, positive upwards.
     Vec pallet{0, 0, 3.5};
     double palletAngle{};
     Support support{Support::Floor};

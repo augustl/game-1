@@ -57,29 +57,39 @@ vec3 glazing(vec3 world,vec2 uv,vec3 n,vec3 ray,vec3 light,float edge,float clea
 }
 
 // Steel frame, retaining strip and rubber seal. 'along' follows the rail.
-vec3 rail(float edge,float along,float sunlit) {
+vec3 rail(float edge,float along) {
     vec3 c=alloy*(.54+.3*smoothstep(.011,.036,edge));
     if(edge>.037) c=gasket*1.5;
     c+=vec3(.28,.29,.26)*stripe(edge-.036,.002,.002);
     c+=vec3(.19,.17,.12)*stripe(edge-.051,.0015,.0015);
     c=screwHead(c,vec2(edge-.018,mod(along+.092,.184)-.092));
-    return c*(.31+.46*cabinLight+.65*sunlit);
+    return c;
+}
+
+// Housings mounted on the deck or facing aft use a different local frame.
+// Return their surface normals in the same frame as the other fittings.
+const mat3 upright=mat3(1,0,0, 0,0,1, 0,1,0);
+const mat3 rear=mat3(1,0,0, 0,1,0, 0,0,-1);
+void mounted(inout Panel hit,mat3 basis,vec3 o,vec3 r,vec3 front,vec3 size,vec2 tilt,vec3 paint) {
+    float previous=hit.t;
+    housing(hit,o*basis,r*basis,front,size,tilt,vec4(0),paint);
+    if(hit.t<previous) hit.normal=basis*hit.normal;
 }
 
 // Side stick on the right armrest. Rotate the ray into the grip's frame
 // around the gimbal so the shaft, thumb rest and hat move together.
-bool sideStick(vec3 v,out vec3 face) {
+bool sideStick(vec3 v,inout Panel grip) {
     if(v.x<.22 || v.y>-.16 || v.z>-.08) return false;
     vec3 o=toShip(cabinEye.xyz),r=toShip(v);
     vec3 pivot=vec3(.423,-.547,-.381);
-    Panel grip=noPanel();
     vec3 plastic=vec3(.12,.147,.16);
-    housing(grip,o.xzy,r.xzy,vec3(.407,-.304,-.552),vec3(.168,.302,.171),
-            vec2(0),vec4(0),alloy*.66);
-    housing(grip,o.xzy,r.xzy,pivot.xzy,vec3(.121,.115,.018),vec2(0),vec4(0),gasket);
+    mounted(grip,upright,o,r,vec3(.407,-.304,-.552),vec3(.168,.302,.171),
+            vec2(0),alloy*.66);
+    mounted(grip,upright,o,r,pivot.xzy,vec3(.121,.115,.018),vec2(0),gasket);
     vec3 y=normalize(vec3(.31*stick.x,1.,-.27*stick.y));
     vec3 x=normalize(cross(y,vec3(-.56,0,.83)));
     mat3 basis=mat3(x,y,cross(x,y));
+    float armrest=grip.t;
     o=(o-pivot)*basis;
     r=r*basis;
     // Ribbed rubber gaiter and handle.
@@ -87,8 +97,8 @@ bool sideStick(vec3 v,out vec3 face) {
     housing(grip,o,r,vec3(0,.108,.025),vec3(.056,.116,.058),vec2(0,.13),vec4(0),plastic);
     for(int i=0;i<4;++i) {
         float size=.108-.014*float(i);
-        housing(grip,o.xzy,r.xzy,vec3(0,0,.009+.011*float(i)),vec3(size,size,.01),
-                vec2(0),vec4(0),plastic);
+        mounted(grip,upright,o,r,vec3(0,0,.009+.011*float(i)),vec3(size,size,.01),
+                vec2(0),plastic);
     }
     // Bevelled switch head, amber collar and a guarded red pushbutton.
     housing(grip,o,r,vec3(-.009,.166,.032),vec3(.103,.079,.073),vec2(0,.37),vec4(0),plastic);
@@ -101,8 +111,8 @@ bool sideStick(vec3 v,out vec3 face) {
     housing(grip,o,r,vec3(-.029,.169,.050),vec3(.025,.007,.006),vec2(0,.37),vec4(0),alloy);
     housing(grip,o,r,vec3(-.029,.169,.050),vec3(.007,.025,.006),vec2(0,.37),vec4(0),alloy);
     housing(grip,o,r,vec3(.015,.150,.040),vec3(.024,.004,.008),vec2(0,.37),vec4(0),safety);
-    if(grip.t>1.) return false;
-    face=panelColor(grip)*(.48+.52*cabinLight);
+    if(grip.t>1.) { grip=noPanel(); return false; }
+    if(grip.t<armrest) grip.normal=basis*grip.normal;
     return true;
 }
 
@@ -208,51 +218,63 @@ vec3 lining(vec3 p,int part) {
     return grille(c,q+vec2(0,.19),vec2(.48,.09));
 }
 
-// The two lower lights run from under the panel bank down to the floor.
-vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light) {
+// Both sight lines and incoming light use the same pane openings and seals.
+float paneEdge(vec3 p,int part,out vec2 uv,out float along) {
     float x=abs(p.x);
     float top=.61-p.y;
     float bow=1.60+p.z-.46*p.y;
     float cheek=2.24-x+.76*p.z-.55*p.y;
     float wall=1.46-x-.22*p.y;
     float lower=2.82+p.z+1.75*p.y;
-    float e,along;
-    vec2 uv;
-    if(h.part==front) {
+    float e;
+    if(part==front) {
         uv=p.xy;
         e=min(min(cheek,top),lower*.5);
         along=e==cheek?p.y:p.x;
-    } else if(h.part==quarter) {
+    } else if(part==quarter) {
         uv=vec2(1.25*p.z,p.y);
         e=min(min(bow,wall),min(min(top,lower*.5),1.61-x-.9*p.y));
         along=(e==bow || e==wall)?p.y:p.z;
-    } else if(h.part==side) {
+    } else if(part==side) {
         uv=p.zy;
         float sill=min(p.y+.64,.73-p.z);
-        if(sill<0.) return lining(p,h.part);
         e=min(min(cheek,(1.61-x-.9*p.y)*1.45),sill);
         along=(e==cheek || e==.73-p.z)?p.y:p.z;
     } else {
         uv=p.xz;
         e=min(min(x,1.21-x),min(bow,1.75*(1.49+p.y)));
         along=(e==x || e==1.21-x)?p.z:p.x;
-        if(e<0.) return alloy*.58;
     }
-    if(e<.059) return rail(e,along,max(0.,dot(h.normal,light)));
+    return e;
+}
+
+float bladeDistance(vec2 p,out vec2 arm) {
+    arm=vec2(abs(p.x)-.07,(p.y+.49)*length(vec2(1.,.46)));
+    float turn=1.50*fittings.y;
+    vec2 blade=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*arm;
+    float link=max(abs(blade.x-.21)-.25,abs(blade.y+.018)-.012);
+    float rubber=max(abs(blade.x-.54)-.375,abs(blade.y)-.016);
+    return min(length(arm)-.042,min(link,rubber));
+}
+
+vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
+    glass=false;
+    vec2 uv;
+    float along;
+    float e=paneEdge(p,h.part,uv,along);
+    if(e<0.) return h.part==side?lining(p,h.part):alloy*.58;
+    if(e<.059) return rail(e,along);
     float clean=0.;
     if(h.part==front) {
-        // Mirrored pivots. Measure distance along the raked glass.
-        vec2 arm=vec2(x-.07,(p.y+.49)*length(vec2(1.,.46)));
+        vec2 arm;
+        float blade=bladeDistance(p.xy,arm);
         float radius=length(arm);
-        float turn=1.50*fittings.y;
-        vec2 blade=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*arm;
         if(radius<.042) return radius<.021?alloy:gasket;
-        if(abs(blade.x-.21)<.25 && abs(blade.y+.018)<.012) return alloy*.54;
-        if(abs(blade.x-.54)<.375 && abs(blade.y)<.016)
-            return abs(blade.y)<.008?gasket:alloy*.55;
+        if(blade<0.) return blade<-.008?gasket:alloy*.55;
         float angle=atan(arm.y,arm.x);
         if(radius>.165 && radius<.915 && angle>0. && angle<1.50*fittings.z) clean=1.;
     }
+    glass=true;
     vec3 c=glazing(world,uv,h.normal,ray,light,e-.059,clean);
     if(console.z>.5) {
         if(h.part==front) {
@@ -280,12 +302,14 @@ vec3 floorSlips(vec3 c,vec2 p) {
 }
 
 // Pair of recessed cup wells in the left armrest.
-vec3 cupTray(vec3 c,vec3 o,vec3 r) {
-    if(r.y>=0. || r.x>=0.) return c;
-    vec3 p=o+r*((-.52-o.y)/r.y);
+void cupTray(inout Panel hit,vec3 o,vec3 r) {
+    if(r.y>=0. || r.x>=0.) return;
+    float t=(-.52-o.y)/r.y;
+    if(t>hit.t+.001) return;
+    vec3 p=o+r*t;
     vec2 q=p.xz-vec2(-.445,-.035);
-    if(plate(q,vec2(.099,.265),.026)>0.) return c;
-    c=seam(alloy*.83,plate(q,vec2(.086,.248),.022));
+    if(plate(q,vec2(.099,.265),.026)>0.) return;
+    vec3 c=seam(alloy*.83,plate(q,vec2(.086,.248),.022));
     vec2 cup=vec2(q.x,abs(q.y+.057)-.078);
     float d=length(cup);
     c=mix(c,vec3(.29,.19,.108),.43*stripe(d-.073,.002,.003)*noise(q*138.));
@@ -293,7 +317,7 @@ vec3 cupTray(vec3 c,vec3 o,vec3 r) {
     if(d<.061) c=alloy+.15-3.*cup.x;
     if(d<.054) c=gasket*(1.8-14.*cup.x);
     if(d<.048 && length(cup-r.xz*.032)<.043) c=gasket*.42;
-    return c*(.34+.66*cabinLight);
+    hit=Panel(t,vec2(-1),c,vec3(0,1,0));
 }
 
 // Seat pan and backrest face the pilot. Both have a stitched centre pad,
@@ -318,66 +342,172 @@ vec3 upholstery(vec2 p,vec2 size,bool back) {
     return c;
 }
 
-vec3 seat(vec3 c,vec3 o,vec3 r) {
-    if(r.y>-.35 || r.z<.63*r.y) return c;
-    Panel seatHit=noPanel();
+void seat(inout Panel seatHit,vec3 o,vec3 r) {
+    if(r.y>-.35 || r.z<.63*r.y) return;
+    float previous=seatHit.t;
     // Rotate the cushion's front face upwards and the backrest towards -Z.
-    housing(seatHit,o.xzy,r.xzy,vec3(0,.054,-.72),vec3(.59,.432,.15),vec2(0),vec4(0),gasket);
-    vec3 forward=vec3(1,1,-1);
-    housing(seatHit,o*forward,r*forward,vec3(0,-.51,-.242),vec3(.60,.58,.115),
-            vec2(0,.16),vec4(0),gasket);
+    mounted(seatHit,upright,o,r,vec3(0,.054,-.72),vec3(.59,.432,.15),vec2(0),gasket);
+    mounted(seatHit,rear,o,r,vec3(0,-.51,-.242),vec3(.60,.58,.115),
+            vec2(0,.16),gasket);
     for(int k=-1;k<=1;k+=2) {
-        housing(seatHit,o.xzy,r.xzy,vec3(.282*k,.055,-.662),vec3(.09,.436,.16),
-                vec2(0),vec4(0),alloy*.64);
-        housing(seatHit,o*forward,r*forward,vec3(.264*k,-.49,-.164),vec3(.113,.47,.153),
-                vec2(-.29*k,.16),vec4(0),alloy*.7);
+        mounted(seatHit,upright,o,r,vec3(.282*k,.055,-.662),vec3(.09,.436,.16),
+                vec2(0),alloy*.64);
+        mounted(seatHit,rear,o,r,vec3(.264*k,-.49,-.164),vec3(.113,.47,.153),
+                vec2(-.29*k,.16),alloy*.7);
     }
-    housing(seatHit,o.xzy,r.xzy,vec3(.365,.01,-.52),vec3(.106,.412,.23),
-            vec2(0),vec4(0),alloy*.47);
-    if(seatHit.t>1.) return c;
+    mounted(seatHit,upright,o,r,vec3(.365,.01,-.52),vec3(.106,.412,.23),
+            vec2(0),alloy*.47);
+    if(seatHit.t==previous) return;
     vec3 hit=o+r*seatHit.t;
-    c=panelColor(seatHit);
+    vec3 c=seatHit.paint;
     if(abs(hit.y+.72)<.0001) c=upholstery(hit.xz-vec2(0,.054),vec2(.295,.216),false);
     if(abs(hit.z-.242-.16*(hit.y+.51))<.0001)
         c=upholstery(hit.xy+vec2(0,.51),vec2(.30,.29),true);
-    return c*(.43+.57*cabinLight);
+    seatHit.paint=c;
+}
+
+// Trace a light ray from a fitting to the pressure hull. A narrow penumbra
+// keeps the shadows of the window frames and moving wipers stable in flight.
+float throughWindow(vec3 p,vec3 d) {
+    Skin h=hull(p,d);
+    if(h.part>chin || h.t<.001) return 0.;
+    vec3 q=p+h.t*d;
+    vec2 uv;
+    float along;
+    float gap=paneEdge(q,h.part,uv,along)-.059;
+    if(h.part==front) {
+        vec2 arm;
+        gap=min(gap,bladeDistance(q.xy,arm));
+    }
+    float width=.003+.0046*h.t;
+    return smoothstep(-width,width,gap);
+}
+
+// The dashboard and seat cast broad shadows. Use their main volumes
+// rather than intersecting every switch and seam a second time.
+float sunThroughCabin(vec3 p,vec3 d) {
+    if(localUp.w==0.) return 0.;
+    mat2 level=mat2(restUp.y,-restUp.z,restUp.z,restUp.y);
+    if(blocksLight(vec3(p.x,level*p.yz),vec3(d.x,level*d.yz),
+                   vec3(0,-.427,-1.098),vec3(.995,.24,.16))) return 0.;
+    if(blocksLight(p,d,vec3(0,-.5,.29),vec3(.31,.29,.06))) return 0.;
+    // Test the same sheds and blast wall as the exterior. Subtract the
+    // radius first to preserve small differences at the window.
+    if(route.w>0. && eye.w<130. && eye.y>0. && abs(eye.x)<850.) {
+        bool second=eye.z<-.5*route.w;
+        vec3 base=second?atB(eye.xyz):eye.xyz;
+        if(abs(base.z)<900.) {
+            vec3 q=-worldToShip.xyz;
+            vec3 offset=p-toShip(cabinEye.xyz);
+            offset+=2.*cross(q,cross(q,offset)+worldToShip.w*offset);
+            base.y-=viewZ.w;
+            base+=second?atB(offset):offset;
+            for(int i=0;i<(second?4:3);++i)
+                if(blocksLight(base,second?atB(sun):sun,buildings[2*i].xyz,buildings[2*i+1].xyz))
+                    return 0.;
+        }
+    }
+    return throughWindow(p,d);
+}
+
+// Sample a patch of ground seen through a lower or side window. The lamps
+// face outwards, so only reflected light returns to the cabin in vacuum.
+vec3 groundReturn(vec3 d,vec3 n) {
+    float slope=-dot(d,localUp.xyz);
+    if(slope<=.01) return vec3(0);
+    float distance=eye.w/slope;
+    vec3 reflected=exteriorLights(d*distance);
+    return reflected*(.10+.38*max(0.,dot(n,d)))*(1.-smoothstep(10.,65.,distance));
+}
+
+vec3 shadeCabin(Panel hit,vec3 ray) {
+    vec3 n=hit.normal;
+    if(dot(n,n)<.5) return hit.paint; // Clear pane, already shaded.
+    vec3 p=toShip(cabinEye.xyz)+ray*hit.t;
+    vec3 d=shipDirection(normalize(sun));
+    float incidence=max(0.,dot(n,d));
+    float direct=incidence>0.?sunThroughCabin(p,d):0.;
+    // Some sunlight scatters from the lit side of the cabin onto shaded faces.
+    float sky=localUp.w*max(0.,max(-d.z,abs(d.x)*.72)-.42*abs(d.y));
+    vec3 outside=vec3(1.,.87,.66)*(direct*incidence*1.72+sky*(.14+.075*dot(n,d)));
+    if(dot(padLamps[0].xyz,padLamps[0].xyz)>0.) {
+        for(int i=0;i<4;++i) {
+            vec3 delta=padLamps[i].xyz-p;
+            float dist2=dot(delta,delta);
+            vec3 l=delta*inversesqrt(max(.001,dist2));
+            float facing=dot(n,l);
+            if(facing>0. && dist2<3600.)
+                outside+=lamp*throughWindow(p,l)*facing*(1.-smoothstep(1600.,3600.,dist2))
+                         *28./(16.+dist2);
+        }
+    }
+    if(eye.w<65. && systems.x+systems.y+dot(signals,vec4(1))>0.) {
+        outside+=groundReturn(normalize(vec3(0,-.25,-1)),n);
+        for(int k=-1;k<=1;k+=2)
+            outside+=groundReturn(normalize(vec3(k,-.65,-.52)),n);
+    }
+    vec3 transmission=mix(vec3(1.),vec3(.084,.15,.18),systems.z);
+    vec3 ambient=vec3(.17,.21,.26)+cabinLight*vec3(.49,.54,.56);
+    vec3 lit=hit.paint*(ambient+transmission*outside);
+    // The glass over a display catches a tighter highlight than painted steel.
+    // Backlit legends must stay readable when the cases fall into shadow.
+    vec2 uv=hit.pixel;
+    bool placard=uv.x>100. && uv.x<351. && uv.y>375. && uv.y<501.;
+    bool screen=uv.y>500. && uv.x<1110.;
+    vec3 reflected=reflect(ray,n);
+    float alignment=max(0.,dot(reflected,d));
+    float gloss=screen?.32*pow(alignment,120.):.26*pow(alignment,22.);
+    lit+=transmission*vec3(1.,.85,.65)*gloss*direct;
+    // Broad reflection of the two strips above the side windows.
+    float strip=smoothstep(.82,.998,abs(reflected.x)*.86+reflected.y*.51);
+    float grazing=pow(1.-clamp(-dot(ray,n),0.,1.),4.);
+    lit+=vec3(.77,.86,1.)*(.04+.19*grazing)*strip*cabinLight;
+    if(screen) {
+        float window=smoothstep(.27,.73,abs(reflected.x))*(1.-smoothstep(.1,.58,abs(reflected.y)));
+        lit+=vec3(.54,.73,.85)*transmission*sky*window*(.045+.12*grazing);
+    }
+    if(uv.x>=0. && !placard) {
+        float backlight=smoothstep(.26,.64,max(hit.paint.r,max(hit.paint.g,hit.paint.b)));
+        lit=mix(lit,hit.paint,backlight);
+    }
+    return lit;
 }
 
 vec3 cockpit(vec3 world,vec3 v) {
     vec3 o=toShip(cabinEye.xyz),r=toShip(v);
-    vec3 light=shipDirection(normalize(sun));
+    vec3 light=shipDirection(normalize(sun))*localUp.w;
     Skin h=hull(o,r);
     vec3 p=o+h.t*r;
     vec3 c;
-    if(h.part<=chin) c=canopy(world,p,h,r,light);
+    bool glass=false;
+    if(h.part<=chin) c=canopy(world,p,h,r,light,glass);
     else {
         c=lining(p,h.part);
         if(h.part==floorPan) c=floorSlips(c,p.xz);
-        c*=vec3(.61,.72,.83)*(.18+.82*cabinLight)+vec3(.63,.49,.32)*max(0.,-dot(light,h.normal));
         c*=.65+.35*smoothstep(0.,.33,min(1.57-p.z,1.49+p.y)+
                 (h.part==aft || h.part==floorPan?.33:0.));
         c*=.68+.32*smoothstep(-1.5,.3,p.y);
-        vec2 uv=p.xy+vec2(p.z,p.z*.71);
+        vec2 uv=h.part==corner?p.zy:p.xy+vec2(p.z,p.z*.71);
         float grime=noise(uv*11.)+.37*noise(uv*41.);
         c=mix(c,vec3(.22,.158,.09),.22*smoothstep(.55,1.16,grime));
         c+=.034*(hash(floor(uv*480.))-.5);
     }
+    Panel hit=Panel(h.t,vec2(-1),c,glass?vec3(0):-h.normal);
     if(r.z>0.) {
-        Panel latch=noPanel();
+        float previous=hit.t;
         vec3 flip=vec3(-1,1,-1);
-        housing(latch,o*flip,r*flip,vec3(0,-.48,-1.51),vec3(.108,.108,.06),vec2(0),vec4(0),alloy);
-        housing(latch,o*flip,r*flip,vec3(0,-.48,-1.46),vec3(.066,.315,.051),vec2(0),vec4(0),safety);
-        if(latch.t<h.t) c=panelColor(latch);
+        housing(hit,o*flip,r*flip,vec3(0,-.48,-1.51),vec3(.108,.108,.06),vec2(0),vec4(0),alloy);
+        housing(hit,o*flip,r*flip,vec3(0,-.48,-1.46),vec3(.066,.315,.051),vec2(0),vec4(0),safety);
+        if(hit.t<previous) hit.normal*=flip;
     }
     if(r.y<-.30) {
         // The armrest and dashboard supports are level with the deck.
-        Panel base=noPanel();
-        housing(base,o,r,vec3(-.445,-.65,.23),vec3(.198,.26,.53),vec2(0),vec4(0),alloy*.64);
-        housing(base,o,r,vec3(-.445,-1.11,.11),vec3(.12,.82,.24),vec2(0),vec4(0),gasket*2.);
+        housing(hit,o,r,vec3(-.445,-.65,.23),vec3(.198,.26,.53),vec2(0),vec4(0),alloy*.64);
+        housing(hit,o,r,vec3(-.445,-1.11,.11),vec3(.12,.82,.24),vec2(0),vec4(0),gasket*2.);
         for(int k=-1;k<=1;k+=2)
-            housing(base,o,r,vec3(1.22*k,-1.04,-.74),vec3(.48,.16,.34),vec2(0),vec4(0),alloy*.78);
-        if(base.t<h.t) c=panelColor(base)*(.42+.58*cabinLight);
-        c=seat(cupTray(c,o,r),o,r);
+            housing(hit,o,r,vec3(1.22*k,-1.04,-.74),vec3(.48,.16,.34),vec2(0),vec4(0),alloy*.78);
+        cupTray(hit,o,r);
+        seat(hit,o,r);
     }
-    return c;
+    return shadeCabin(hit,r);
 }

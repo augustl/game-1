@@ -5,9 +5,9 @@ const vec2 sheetSize=vec2(1280.,720.);
 struct Panel {
     float t;
     vec2 pixel;
-    vec3 paint;
+    vec3 paint,normal;
 };
-Panel noPanel() { return Panel(1.e6,vec2(-1.),vec3(0)); }
+Panel noPanel() { return Panel(1.e6,vec2(-1.),vec3(0),vec3(0)); }
 
 // Intersect a housing in vehicle space. The origin of the part is the centre of
 // its front face. Its width, height and depth are in metres. Only the front
@@ -48,7 +48,19 @@ void housing(inout Panel hit,vec3 origin,vec3 ray,vec3 front,vec3 size,
         if(abs(p.z+.009)<.0015) c*=.36;
         if(p.z>-.003) c+=.10;
     }
-    hit=Panel(t,pixel,c);
+    vec3 n;
+    if(t==entry.x) n=normalize(vec3(sign(p.x+p.y),sign(p.x+p.y),0));
+    else if(t==entry.y) n=normalize(vec3(sign(p.x-p.y),-sign(p.x-p.y),0));
+    else if(t==nearSide.x) n=vec3(-sign(d.x),0,0);
+    else if(t==nearSide.y) n=vec3(0,-sign(d.y),0);
+    else n=vec3(0,0,-sign(d.z));
+    // Round the lighting normal over the last few millimetres of each lip.
+    float radius=min(.005,min(size.z*.4,min(size.x,size.y)*.1));
+    vec3 centre=vec3(0,0,-size.z*.5);
+    vec3 edgePoint=clamp(p-centre,-size*.5+radius,size*.5-radius);
+    vec3 rounded=normalize(p-centre-edgePoint);
+    if(abs(n.x*n.y)<.01) n=rounded;
+    hit=Panel(t,pixel,c,axes*n);
 }
 
 vec3 panelColor(Panel hit) {

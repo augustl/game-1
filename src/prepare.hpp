@@ -59,7 +59,11 @@ constexpr TouchArea cooler{228, 11, 32, 44}, warmer{375, 11, 32, 44};
 
 enum class Gear { Down, Raising, Up, Lowering };
 
+enum class View { Cab, Chase };
+
 struct Scene {
+    View camera{};
+    Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
     Instruments hud;
     Vec eye, viewRight, viewUp, viewForward;
     Vec rates; // degrees/s
@@ -87,9 +91,12 @@ struct Scene {
     Gear gear{};
     double gearExtension{};
     Rotation worldToShip{};
+    bool sunVisible{};
+    Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
     bool rescued{};
     Warehouse bay{};
+    double baySeconds{};
     std::optional<LiftCameras> liftCameras;
     Rotation driverLean{};
     LoadStatus loadStatus{};
@@ -99,4 +106,4 @@ struct Scene {
 std::optional<double> stoppingDistance(double sink, double braking);
 // Pointer offset from the centre in design pixels.
 Switch cockpitHit(const Scene &scene, double x, double y);
-Scene prepare(const State &s, bool downView = false);
+Scene prepare(const State &s, View camera = View::Cab);

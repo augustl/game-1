@@ -232,9 +232,7 @@ static Cockpit operate(const State &s, const Controls &input) {
     // Outside is the roof skin in vacuum. Approximate radiative equilibrium
     // with a 200 K shaded floor and a 390 K sun-facing surface.
     const Vec sun = unit(sunDirection);
-    double along = dot(s.position, sun);
-    bool shadow = along < 0 && length(s.position - sun * along) < s.body.radius;
-    double exposure = shadow ? 0 : std::max(0., dot(s.attitude.apply(up), sun));
+    double exposure = seesSun(s.position, s.body) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
     constexpr double shaded = 200., sunlit = 390.;
     double radiation = std::lerp(std::pow(shaded, 4), std::pow(sunlit, 4), exposure);
     double skin = std::sqrt(std::sqrt(radiation)) - 273.15;
@@ -290,11 +288,14 @@ State update(State s, Controls c) {
             s.phone.held = false;
         } else {
             double speed = s.bay.speed, heading = s.bay.heading;
+            const double liftSpeed = s.bay.liftSpeed;
+            const double movingMass = s.bay.support == Support::Forks ? .25 : .08;
             s.bay =
                 drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y, c.thrustAxes.y > 0, dt);
             double angle = s.bay.heading - heading;
             Vec deltaV = right * (speed * std::sin(angle)) +
-                         forward * (s.bay.speed - speed * std::cos(angle));
+                         forward * (s.bay.speed - speed * std::cos(angle)) -
+                         up * (movingMass * (s.bay.liftSpeed - liftSpeed));
             s.rider = sway(s.rider, s.tick, deltaV);
         }
         return s;

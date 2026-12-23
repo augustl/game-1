@@ -66,7 +66,7 @@ For a level turn from rest, hold Q for five seconds and then E for five seconds.
 
 Near the surface, full vertical lift gives the pilot 1.25g. Subtract local gravity to find the upward acceleration relative to the ground. That leaves 0.25g on the practice planet and 1.09g on the moon. When parked, the landing gear supports the ship and the meter reads local gravity. All g readings use 9.81 m/s² as the reference.
 
-The pilot leans back under thrust and forward under braking. The upper body pivots at the hips, the neck keeps the gaze nearly level and the seat gives slightly on touchdown. The same model responds to turns and bumps in the forklift. A spring and damper settle the view after each manoeuvre. The vehicle cameras stay fixed to their mounts.
+The pilot leans back under thrust and forward under braking. The upper body pivots at the hips, the neck keeps the gaze nearly level and the seat gives slightly on touchdown. The same model responds to turns and bumps in the forklift. A spring and damper settle the view after each manoeuvre. Seat motion does not affect the chase view.
 
 ## Pilot blackout
 
@@ -78,7 +78,7 @@ During the six seconds of unconsciousness, the pilot releases the flight control
 
 ## The first landing
 
-**Land inside the 24 m radius of Pad 02 at North Ridge.** The phone starts in the magnetic dock and shows the surface distance and bearing relative to the nose. Its scope shows the pad in amber and horizontal drift in green. The top of the scope is ahead of the ship. Press V to look down. A safe landing away from the pad leaves the job open.
+**Land inside the 24 m radius of Pad 02 at North Ridge.** The phone starts in the magnetic dock and shows the surface distance and bearing relative to the nose. Its scope shows the pad in amber and horizontal drift in green. The top of the scope is ahead of the ship. Look through the lower windows to check your position over the pad. A safe landing away from the pad leaves the job open.
 
 Hold Shift and scroll to set 13% for a slight upward acceleration with Space held on the moon. The same throttle setting also scales the main engine.
 
@@ -117,7 +117,7 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Right-drag | Look around and keep that view on release |
 | Hold right mouse button and scroll | Zoom between 1× and 3× without changing throttle |
 | Tap right mouse button | Return to the normal viewing angle and zoom |
-| V | Toggle the downward gear camera |
+| V | Switch between the cockpit and chase views |
 | P / H | Pause / show controls |
 | R | Reset the current flight or advance past the crash report |
 | F5 | Start a new lunar dispatch |
@@ -132,7 +132,7 @@ Press M for impulse mode. Each mouse movement with the left button held applies 
 
 ## Cockpit switches
 
-**Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. The controls below have no keyboard shortcuts. The pilot can look through the lower windows to judge motion over the pad. V still gives a fixed view straight down.
+**Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. The controls below have no keyboard shortcuts. Press V to look over the ship from behind. The flight controls still work. Return to the cockpit to read the instruments or operate switches.
 
 | Marking | What it does |
 | --- | --- |
@@ -147,6 +147,8 @@ Press M for impulse mode. Each mouse movement with the left button held applies 
 | BCN / STRB | Switch the red beacon / white strobes on or off |
 | − / + on the thermostat | Set cabin temperature between 16 and 28 °C. IN shows cabin temperature. OUT estimates the temperature of the roof skin in sunlight or shade. |
 | OPEN / CLOSE beside the phone | Raise or lower the glovebox shutter |
+
+Sunlight enters through the windows. The window frames and wipers cast shadows. Increase the tint to cut glare and reduce the light entering the cabin. The screens stay lit when the cabin lights are off. Near the surface, the ground reflects some of the light from the exterior lamps into the cabin.
 
 The [28 V meter](ship-systems.md#accessory-power) shows how much current the equipment draws. Try switching on the headlights while parked.
 
