@@ -132,33 +132,54 @@ static Pilot feelLoad(Pilot pilot, Vec seatG) {
     return pilot;
 }
 
+// First-order response. Settle within 0.1 percentage points so shutdown
+// reaches zero and the reverser can move.
+static double follow(double value, double target, double seconds) {
+    double next = target + (value - target) * std::exp(-dt / seconds);
+    return std::abs(next - target) < .001 ? target : next;
+}
+
+double nextThrottle(double position, double setting) {
+    return follow(position, setting, .18);
+}
+
+double nextLift(double output, double throttle, bool firing) {
+    return firing ? follow(output, throttle, .10) : follow(output, 0, .035);
+}
+
 static void fireEngines(State &s, Controls c) {
     const Vec axes = c.thrustAxes;
     const bool main = axes.z < 0 && !c.fine;
     s.primaryThrustRequested = main || axes.y > 0;
-    const double mainLevel = main ? -axes.z * s.throttle : 0;
+    s.actualThrottle = nextThrottle(s.actualThrottle, s.throttle);
+    auto &out = s.output;
     auto &r = s.reverser;
-    if (c.toggleReverser && mainLevel == 0 && !r.ticksLeft) {
+    if (c.toggleReverser && !r.ticksLeft && !(main && s.actualThrottle > 0)) {
         r.reverseSelected = !r.reverseSelected;
         r.ticksLeft = int(1 / dt);
     }
-    EngineOutput out;
-    if (!r.ticksLeft) out.main = r.reverseSelected ? -mainLevel : mainLevel;
-    out.lift = s.throttle * std::max(0., axes.y);
-    if (r.ticksLeft) --r.ticksLeft;
-    // Jets bypass the throttle. Shift limits only the horizontal jets.
-    const double scale = c.fine ? .2 : 1.;
-    out.jets = {axes.x * scale, std::min(0., axes.y), main ? 0. : axes.z * scale};
-    s.output = out;
+    // Accept X on release. Let the old burn die away before moving the vanes.
+    if (main && !r.ticksLeft)
+        out.main = follow(out.main, r.reverseSelected ? -s.actualThrottle : s.actualThrottle, .24);
+    else
+        out.main = follow(out.main, 0, .05);
+    if (r.ticksLeft && out.main == 0) --r.ticksLeft;
+    out.lift = nextLift(out.lift, s.actualThrottle, axes.y > 0);
+
+    // Jets are on or off. Integrate each full-power fine pulse within this tick.
+    const double duty = c.fine ? .2 : 1.;
+    auto jet = [duty](double axis) { return axis == 0 ? 0. : std::copysign(duty, axis); };
+    out.jets = {jet(axes.x), axes.y < 0 ? -1. : 0., main ? 0. : jet(axes.z)};
 }
 
-// One full steering axis costs as much as one manoeuvring jet. Count each
-// axis separately, including the impulse used to stop an existing rotation.
-static double burnFuel(State &s, Vec force, Vec deltaRate) {
+// Count the main and lift engines separately from any jets opposing them.
+// One full steering axis costs as much as one manoeuvring jet.
+static double burnFuel(State &s, double mainN, double liftN, Vec deltaRate) {
     if (s.job == Job::Practice) return 1;
     const auto &type = s.ship.type;
     auto total = [](Vec v) { return std::abs(v.x) + std::abs(v.y) + std::abs(v.z); };
-    const double impulse = total(force) * dt + total(deltaRate) * type.jetN / type.angularAccel;
+    const double force = std::abs(mainN) + liftN + type.jetN * total(s.output.jets);
+    const double impulse = force * dt + total(deltaRate) * type.jetN / type.angularAccel;
     if (impulse == 0) return 1;
     const double requested = impulse / exhaustSpeed;
     const double used = std::min(s.fuelKg, requested);
@@ -310,11 +331,12 @@ State update(State s, Controls c) {
     const auto &type = s.ship.type;
     fireEngines(s, c);
     auto &out = s.output;
-    const Vec force = out.jets * type.jetN + up * (out.lift * type.liftN) +
-                      forward * (out.main * (out.main < 0 ? type.reverseN : type.mainN));
+    const double mainN = out.main * (out.main < 0 ? type.reverseN : type.mainN);
+    const double liftN = out.lift * type.liftN;
+    const Vec force = out.jets * type.jetN + up * liftN + forward * mainN;
     // Share a partial last burn across translation and steering.
     const double mass = s.ship.massKg;
-    const double fraction = burnFuel(s, force, delta);
+    const double fraction = burnFuel(s, mainN, liftN, delta);
     out.main *= fraction;
     out.lift *= fraction;
     out.jets = out.jets * fraction;

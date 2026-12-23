@@ -21,7 +21,7 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 
 ## Engine ratings
 
-**Use the main engine for acceleration and braking.** One second at full forward thrust adds about 54 m/s. Cancelling that change takes 4.4 seconds of full reverse thrust or 55 seconds on S alone. These figures exclude the time to deploy the reversers and ignore gravity along the flight path.
+**Use the main engine for acceleration and braking.** One second at full forward thrust adds about 54 m/s. Cancelling that change takes 4.4 seconds of full reverse thrust or 55 seconds on S alone. These figures assume steady thrust and exclude reverser travel and gravity along the flight path.
 
 | Input | Engine | Force at 100% | Acceleration on the 10 tonne ship |
 | --- | --- | ---: | ---: |
@@ -29,9 +29,21 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 | W with reversers deployed | Main reverse | 122.625 kN | 1.25g |
 | Space | Lift | 122.625 kN | 1.25g |
 | S, A, D or Left Ctrl | Manoeuvring jet | 9.81 kN per axis | 0.1g |
-| Shift and W, A, S or D | Fine control | 1.962 kN per axis | 0.02g |
+| Shift and W, A, S or D | Pulsed jet | 1.962 kN average per axis | 0.02g average |
 
-**The wheel controls the main engine in either direction and the lift engines.** A, D, S and Left Ctrl fire their jets at full power even at zero throttle. Hold Shift to use W, A, S and D at 20% jet power. The downward jet stays at full power. Rotation also works at zero throttle.
+**The wheel sets the throttle for both main and lift engines.** The amber **SET** row follows the wheel immediately. The green **ACT** row shows the throttle mechanism catching up, even with both engines idle. Moving the throttle alone uses no fuel.
+
+**Allow time for thrust to build and fade.** With the throttle settled, hold W or Space and watch **MAIN**, **REV** or **LIFT**. The engine keeps pushing briefly after release. Scrolling down with the key held takes longer because the throttle also has to move.
+
+| Action | Time to complete 90% of the change |
+| --- | ---: |
+| Turn the throttle up or down | 0.42 s |
+| Press W in forward or reverse | 0.56 s |
+| Press Space | 0.23 s |
+| Release W | 0.12 s |
+| Release Space | 0.08 s |
+
+The manoeuvring jets switch on or off within one simulation tick (8.3 ms), even at zero throttle. Hold Shift to pulse the horizontal jets at full power for one fifth of each tick. The gauge shows their average output. The downward jet stays at full power. Rotation also works at zero throttle.
 
 Independent engines can fire together. Each firing engine draws from the same fuel cell.
 
@@ -39,10 +51,10 @@ Independent engines can fire together. Each firing engine draws from the same fu
 
 **Keep the nose pointed along your flight path to brake in reverse.** Reverse thrust acts along the ship’s axis. It cannot cancel sideways drift, and it will accelerate you backwards if you keep burning after you stop.
 
-1. Release W. Press X once. The reversers ignore X while the main engine fires or the mechanism moves.
+1. Release W. Press X once. If thrust is still fading, **SPOOL DOWN** shows until the main engine stops. The reversers ignore X during a commanded burn or a change of direction.
 2. Wait one second for **DEPLOYING** to change to **REV DEPLOYED**. The lift engines and manoeuvring jets remain available. If you hold W during the change, the main engine fires as soon as the mechanism locks.
 3. Hold W and watch the forward speed fall. Release W before you overshoot. Use the small jets for final adjustments.
-4. Press X again. After one second **RETRACTING** changes to **MAIN FWD**.
+4. Release W and press X again. Once the engine stops, **RETRACTING** changes to **MAIN FWD** after one second.
 
 At high speeds you can also turn the ship around and use full forward thrust to brake.
 
@@ -62,7 +74,7 @@ The pilot leans back under thrust and forward under braking. The upper body pivo
 
 In the current tuning, a rested pilot at 5.5g forward starts to lose peripheral vision after 6.4 seconds and passes out after 16 seconds. A second burn before full recovery can cause an earlier blackout. These timings are gameplay estimates. The model does not predict individual medical limits or injuries.
 
-During the six seconds of unconsciousness, the pilot releases the flight controls. The ship coasts and keeps rotating under the usual flight rules. The selected throttle stays where the pilot left it. Sight returns over the last two seconds. Held keys take effect again when the pilot wakes. The ground can arrive first.
+During the six seconds of unconsciousness, the pilot releases the flight controls. Thrust fades and the ship coasts. Any rotation continues. The selected throttle stays where the pilot left it. Sight returns over the last two seconds. Held keys take effect again when the pilot wakes. The ground can arrive first.
 
 ## The first landing
 
@@ -72,7 +84,7 @@ Hold Shift and scroll to set 13% for a slight upward acceleration with Space hel
 
 **Pad 02 starts 7.2 degrees to the right of the nose.** Use E to start turning right and Q to stop the turn. A 120 m blast wall stands 90 m beyond the pad centre. Its painted 02 marks the approach. The wall spans 600 m, so flying straight ahead can still put you into it.
 
-At 100%, a one-second lift followed by five seconds on W brings the ship to about 973 km/h. That uses over half the starting fuel. If you coast, you hit the wall about 11 seconds after liftoff.
+Set 100% at launch, hold Space immediately for one second and then hold W for five seconds. The ship reaches about 927 km/h and uses about half the starting fuel. If you coast, you hit the wall about 12 seconds after the lift command.
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
@@ -148,7 +160,7 @@ The central instrument shows heading, pitch, tilt and the local horizon. The ins
 
 **FUEL** shows the percentage of a full cell remaining. Dispatch 17 starts at 18%. A controlled flight can leave about 9% at touchdown. The gauge turns red at 5%. When the cell runs dry, all thrusters cut out. The ship keeps moving and rotating.
 
-STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It assumes constant braking acceleration and an immediate lift-only burn. A red reading means there is too little room to brake. Red dashes mean the selected lift or remaining fuel cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
+STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It includes throttle travel and lift buildup. It assumes you hold Space from now on, with no other engines firing, and treats mass, attitude and local gravity as constant. A red reading means there is too little room to brake. Red dashes mean the selected lift or remaining fuel cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
 
 ## The moon and practice planet
 

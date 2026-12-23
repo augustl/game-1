@@ -48,15 +48,19 @@ static void phone() {
 }
 
 static void verticalLift() {
-    auto lunar = update(dispatch(), {.thrustAxes = up, .wheel = 20});
-    auto planet = update({}, {.thrustAxes = up, .wheel = 20});
+    // Compare steady lift on the two worlds at the same initial mass.
+    auto lunar = dispatch();
+    State planet;
+    for (auto *s : {&lunar, &planet}) {
+        s->throttle = s->actualThrottle = s->output.lift = 1;
+        *s = update(*s, {up});
+    }
     REQUIRE(std::abs(lunar.load - 1.25) < 1e-6 && planet.load == lunar.load);
     const double lunarG = lunar.velocity.y / (dt * g);
     const double planetG = planet.velocity.y / (dt * g);
     REQUIRE(std::abs(lunarG - 1.09) < .001 && std::abs(planetG - .25) < .001);
-    // A single tick of lift on the practice planet puts the gear back down next tick.
     for (auto ship : {lunar, planet}) {
-        auto coast = update(fly(ship, 119, {.thrustAxes = up}), {});
+        auto coast = fly(fly(ship, 119, {up}), 30);
         REQUIRE(coast.phase == Phase::Flying && coast.load == 0);
     }
     std::printf("Full lift %.2fg felt, %.2fg up on moon, %.2fg up on practice planet\n", lunar.load,
@@ -88,9 +92,9 @@ static void liftSettings() {
         const double level = s.body == moon ? .128 : .8;
         REQUIRE(std::abs(h.localLift - level) < .0001);
         s.throttle = level - .01;
-        REQUIRE(update(s, {.thrustAxes = up}).phase == Phase::Parked);
+        REQUIRE(fly(s, 240, {up}).phase == Phase::Parked);
         s.throttle = level + .01;
-        REQUIRE(update(s, {.thrustAxes = up}).phase == Phase::Flying);
+        REQUIRE(fly(s, 240, {up}).phase == Phase::Flying);
     }
 
     // Additional cargo changes the gauge and braking, but the printed plate stays put.
@@ -101,9 +105,9 @@ static void liftSettings() {
     REQUIRE(h.terrestrialLift == prepare(planet).hud.terrestrialLift);
     heavy.throttle = .8;
     REQUIRE(!prepare(heavy).hud.canLift);
-    REQUIRE(update(heavy, {.thrustAxes = up}).phase == Phase::Parked);
+    REQUIRE(fly(heavy, 240, {up}).phase == Phase::Parked);
     heavy.throttle = planet.throttle = 1;
-    REQUIRE(std::abs(update(heavy, {.thrustAxes = up}).load - 1.25 / 1.1) < 1e-6);
+    REQUIRE(std::abs(fly(heavy, 240, {up}).load - 1.25 / 1.1) < 1e-6);
     heavy.phase = planet.phase = Phase::Flying;
     heavy.velocity = planet.velocity = up * -4;
     REQUIRE(prepare(heavy).hud.stop.value() > prepare(planet).hud.stop.value());
@@ -115,19 +119,19 @@ static void fullPowerApproach() {
     s = fly(s, 600, {.thrustAxes = forward});
     const auto h = prepare(s).hud;
     REQUIRE(s.phase == Phase::Flying && s.throttle == 1);
-    REQUIRE(std::abs(h.speed - 270.15) < .1);
-    REQUIRE(h.padDistance / h.speed < 5);
-    s = fly(s, 600);
+    REQUIRE(std::abs(h.speed - 257.38) < .1);
+    REQUIRE(h.padDistance / h.speed < 5.5);
+    s = fly(s, 660);
     REQUIRE(prepare(s).hud.padAhead < 0 && s.job == Job::Dispatch);
     while (s.phase == Phase::Flying && s.tick < 3600)
         s = update(s, {});
     REQUIRE(s.phase == Phase::Crashed && s.impactDrift > safeDrift);
-    REQUIRE(altitude(s.position, moon) > 40 && s.fuelKg > 0);
+    REQUIRE(altitude(s.position, moon) > 10 && s.fuelKg > 0);
     auto atWall = turn(right * (routeLength / moon.radius)).apply(s.position);
     REQUIRE(std::abs(atWall.z - ridgeWall.centre.z) < ridgeWall.halfSize.z + 4);
     REQUIRE(fly(s, 360).job == Job::Warehouse);
-    std::printf("Full power: %.1f km/h after 5 s, impact at %.2f s after liftoff\n", h.speed * 3.6,
-                s.tick * dt);
+    std::printf("Full power: %.1f km/h after 5 s, impact at %.2f s after lift command\n", h.speed * 3.6,
+                (s.tick - 1) * dt);
 }
 
 static void fuel() {
@@ -145,9 +149,25 @@ static void fuel() {
     REQUIRE(waste.fuelKg == 0 && waste.phase == Phase::Flying && waste.pilot.unconsciousTicks == 0);
     REQUIRE(std::abs(waste.ship.massKg - (s.ship.massKg - dispatchFuelKg)) < 1e-6);
 
+    // A puff of aft thrust opposes the fading main burn. Both draw fuel.
+    auto firing = fly(s, 120, {forward});
+    auto opposing = update(firing, {forward * -1});
+    REQUIRE(opposing.output.main > 0 && opposing.output.jets.z == 1);
+    double spent = (opposing.output.main * freighter.mainN + freighter.jetN) * dt / exhaustSpeed;
+    REQUIRE(std::abs(firing.fuelKg - opposing.fuelKg - spent) < 1e-10);
+
+    // The same fuel can arrest this descent only if lift is already at full thrust.
+    auto low = s;
+    low.velocity = up * -10;
+    low.fuelKg = 1.16;
+    REQUIRE(!prepare(low).hud.stop);
+    low.actualThrottle = low.output.lift = 1;
+    REQUIRE(prepare(low).hud.stop);
+
     // Half a tick of fuel must give every firing engine half its usual impulse.
     auto type = s.ship.type;
     const double impulse = (type.liftN + type.mainN + 2 * type.jetN) * dt;
+    s.actualThrottle = s.output.lift = s.output.main = 1;
     s.fuelKg = .5 * impulse / exhaustSpeed;
     s.velocity = up * -10;
     REQUIRE(!prepare(s).hud.stop);
@@ -188,9 +208,9 @@ static void blackout() {
     upright.ship.type.liftN = upright.ship.type.mainN;
     REQUIRE(fly(upright, 5 * 120, {.thrustAxes = up}).pilot.strain > brief.pilot.strain);
     auto out = tunnel;
-    while (out.tick < 16 * 120 && !out.pilot.unconsciousTicks)
+    while (out.tick < 17 * 120 && !out.pilot.unconsciousTicks)
         out = update(out, burn);
-    REQUIRE(out.tick > 15 * 120);
+    REQUIRE(out.tick > 16 * 120);
     REQUIRE(out.pilot.unconsciousTicks == 720 && prepare(out).visionLoss == 1);
     REQUIRE(update(out, {.reset = true}).pilot == Pilot{});
 
@@ -208,7 +228,7 @@ static void blackout() {
     REQUIRE(prepare(drifting).visionLoss == .5);
     auto awake = fly(drifting, 120);
     REQUIRE(awake.pilot.unconsciousTicks == 0 && prepare(awake).visionLoss == 0);
-    REQUIRE(update(awake, burn).load > 5);
+    REQUIRE(fly(awake, 120, burn).load > 5);
     // A lighter ship and residual strain bring the second blackout forward.
     REQUIRE(fly(awake, 12 * 120, burn).pilot.unconsciousTicks > 0);
 
@@ -237,29 +257,33 @@ static void firstRun() {
     auto hop = fly(fly(s, 15, {.thrustAxes = up}), 300);
     REQUIRE(hop.job == Job::Dispatch && hop.phase == Phase::Parked);
     REQUIRE(hop.throttle == 1);
-    s = fly(s, 120, {.thrustAxes = up});
+    s = fly(s, 150, {.thrustAxes = up});
     // Turn right and cancel the yaw during the climb.
     s = fly(s, 120, {.rotation = up * -1});
     s = fly(s, 120, {.rotation = up});
-    s = fly(s, 578);
+    // Set hover early so the throttle settles before the cruise burn.
+    s = update(s, {.wheel = -17});
+    s = update(s, {.wheel = -2, .fine = true});
+    s = fly(s, 580);
     REQUIRE(std::abs(prepare(s).hud.padRight) < .01 && length(s.rate) < 1e-6);
     REQUIRE(altitude(s.position, s.body) > 40);
-    s = update(s, {.thrustAxes = up, .wheel = -17});
-    s = update(s, {.thrustAxes = up, .wheel = -2, .fine = true});
     REQUIRE(std::abs(s.throttle - .13) < .001);
     const auto aligned = s;
     for (bool reverse : {true, false}) {
         if (reverse) {
-            s = fly(aligned, 1214, {.thrustAxes = up + forward});
+            s = fly(aligned, 1229, {.thrustAxes = up + forward});
             s = update(s, {.thrustAxes = up, .toggleReverser = true});
-            s = fly(s, 119, {.thrustAxes = up});
-            s = fly(s, 5264, {.thrustAxes = up + forward});
+            while (s.reverser.ticksLeft && s.tick < 2500)
+                s = update(s, {up});
+            REQUIRE(prepare(s).hud.engines.mode == "REV DEPLOYED");
+            s = fly(s, 5265, {.thrustAxes = up + forward});
         } else {
-            s = fly(aligned, 1512, {.thrustAxes = up + forward});
+            s = fly(aligned, 1532, {.thrustAxes = up + forward});
             s = fly(s, 600, {.thrustAxes = up, .rotation = up});
             s = fly(s, 600, {.thrustAxes = up, .rotation = up * (-1)});
-            s = fly(s, 1512, {.thrustAxes = up + forward});
+            s = fly(s, 1532, {.thrustAxes = up + forward});
         }
+        s = fly(s, 36, {up}); // Let the main engine wind down.
         REQUIRE(prepare(s).hud.onPad && s.job == Job::Dispatch);
         s = update(s, {.wheel = 18});
         while (s.phase == Phase::Flying && s.tick < 10000) {
@@ -267,6 +291,7 @@ static void firstRun() {
             s = update(s, {h.climb < -1 && h.stop.value() + .5 > h.clearance ? up : Vec{}});
         }
         REQUIRE(s.job == Job::Delivered && s.phase == Phase::Parked);
+        REQUIRE(fly(s, 60).phase == Phase::Parked);
         REQUIRE(prepare(s).hud.onPad && prepare(s).orderClosed);
         const double used = 1 - s.fuelKg / dispatchFuelKg;
         REQUIRE(used > .45 && used < .55);
@@ -401,8 +426,8 @@ static void seatedDriver() {
 }
 
 static void warehouse() {
-    auto s = fly(update(dispatch(), {.wheel = 20}), 60, {.thrustAxes = up});
-    s = fly(s, 880);
+    auto s = fly(update(dispatch(), {.wheel = 20}), 80, {.thrustAxes = up});
+    s = fly(s, 800);
     REQUIRE(s.phase == Phase::Crashed && s.job == Job::Dispatch);
     s = fly(s, 360);
     REQUIRE(s.job == Job::Warehouse && prepare(s).loadStatus == LoadStatus::Waiting);

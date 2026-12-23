@@ -65,7 +65,7 @@ struct Scene {
     Vec rates; // degrees/s
     Phase phase;
     Mouse mode;
-    double throttle, load, stickX, stickY;
+    double throttle, actualThrottle, load, stickX, stickY;
     double sink, drift, tiltAtImpact;
     bool fine;
     Job job{};

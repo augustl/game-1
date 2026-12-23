@@ -103,7 +103,7 @@ struct Reverser {
     bool operator==(const Reverser &) const = default;
 };
 
-// Fractions of rated output. Positive main thrust is forward, negative is reverse.
+// Mean fractions of rated output over one tick. Positive main thrust is forward.
 struct EngineOutput {
     double main{}, lift{};
     Vec jets{}; // right, up, aft
@@ -149,7 +149,8 @@ struct State {
     Vec rate{}; // radians per second about body axes, equal principal moments
     Phase phase{Phase::Parked};
     bool fine{};
-    double throttle{}, load{body.surfaceG / g};
+    double throttle{}, actualThrottle{}; // Wheel setting and actuator position.
+    double load{body.surfaceG / g};
     Reverser reverser{};
     EngineOutput output{};
     bool primaryThrustRequested{};
@@ -179,4 +180,6 @@ struct Stick {
     double x, y;
 };
 Stick stickPosition(const State &s);
+double nextThrottle(double position, double setting);
+double nextLift(double output, double throttle, bool firing);
 State update(State s, Controls c);

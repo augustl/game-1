@@ -296,23 +296,24 @@ void engineMonitor(Canvas &p, const Scene &s) {
     const auto &h = s.hud;
     const auto &e = h.engines;
     bezel(p, 158, 503, 146, 194);
-    if (h.fuelFraction == 0) {
-        p.box(174, 519, 114, 18, alarm);
-        p.text(231, 523, "FUEL EMPTY", 10, black, .5);
-    } else if (e.zeroThrottle) {
-        p.box(174, 519, 114, 18, amber);
-        p.text(231, 523, "THROTTLE 0", 10, black, .5);
+    auto throttleRow = [&](int y, std::string_view label, double level, Color ink) {
+        p.text(175, y, label, 9, ink);
+        for (int i = 0; i < 10; ++i) {
+            double x = 204 + 4.6 * i;
+            p.box(x, y + 1, 3.5, 7, metal);
+            p.box(x, y + 1, 3.5 * std::clamp(level * 10 - i, 0., 1.), 7, ink);
+        }
+        if (h.localLift <= 1) p.box(203 + 46 * h.localLift, y - 1, 2, 11, paper);
+        p.text(287, y, level > 0 && level < .005 ? "<1%" : fmt("%.0f%%", 100 * level), 9, ink, 1);
+    };
+    if (h.fuelFraction == 0 || e.zeroThrottle) {
+        bool empty = h.fuelFraction == 0;
+        p.box(174, 518, 114, 15, empty ? alarm : amber);
+        p.text(231, 521, empty ? "FUEL EMPTY" : "THROTTLE 0", 9, black, .5);
     } else {
-        p.text(175, 523, "THROTTLE", 8.5, dim);
-        p.text(287, 521, s.throttle > 0 && s.throttle < .005 ? "<1%" : fmt("%.0f%%", s.throttle * 100),
-               11, amber, 1);
+        throttleRow(521, "SET", s.throttle, amber);
     }
-    for (int i = 0; i < 20; i++) {
-        double x = 175 + i * 5.7;
-        p.box(x, 541, 4, 6, metal);
-        p.box(x, 541, 4 * std::clamp(s.throttle * 20 - i, 0., 1.), 6, amber);
-    }
-    if (h.localLift <= 1) p.box(174 + 114 * h.localLift, 538, 2, 12, paper);
+    throttleRow(537, "ACT", s.actualThrottle, mint);
     p.text(175, 554, "HOVER", 9, dim);
     p.text(287, 554, fmt("%.1f%%", 100 * h.localLift), 9, h.localLift > 1 ? alarm : mint, 1);
     p.box(174, 569, 114, 19, e.caution ? amber : metal);

@@ -7,6 +7,29 @@ std::optional<double> stoppingDistance(double sink, double braking) {
     return .5 * sink * sink / braking;
 }
 
+// Project a lift-only burn at fixed attitude, mass and local gravity. Step
+// through the short engine response, then solve the rest at steady thrust.
+static std::optional<double> liftStop(const State &s, double sink, double verticalAccel, double gravity) {
+    if (sink <= 0) return 0;
+    double throttle = s.actualThrottle, lift = s.output.lift;
+    double distance = 0, impulse = 0;
+    while (throttle != s.throttle || lift != s.throttle) {
+        throttle = nextThrottle(throttle, s.throttle);
+        lift = nextLift(lift, throttle, true);
+        const double braking = verticalAccel * lift - gravity;
+        if (braking * dt >= sink) break;
+        distance += (sink - .5 * braking * dt) * dt;
+        sink -= braking * dt;
+        impulse += lift * s.ship.type.liftN * dt;
+    }
+    const double braking = verticalAccel * lift - gravity;
+    auto rest = stoppingDistance(sink, braking);
+    if (!rest) return std::nullopt;
+    impulse += lift * s.ship.type.liftN * sink / braking;
+    if (s.job != Job::Practice && impulse > s.fuelKg * exhaustSpeed) return std::nullopt;
+    return distance + *rest;
+}
+
 PhoneAction phoneHit(double x, double y) {
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
@@ -24,7 +47,9 @@ static EnginePanel enginePanel(const State &s) {
     panel.zeroThrottle = s.primaryThrustRequested && s.throttle == 0;
     const auto &r = s.reverser;
     panel.caution = r.reverseSelected || r.ticksLeft;
-    if (r.ticksLeft)
+    if (r.ticksLeft && s.output.main != 0)
+        panel.mode = "SPOOL DOWN";
+    else if (r.ticksLeft)
         panel.mode = r.reverseSelected ? "DEPLOYING" : "RETRACTING";
     else
         panel.mode = r.reverseSelected ? "REV DEPLOYED" : "MAIN FWD";
@@ -159,14 +184,9 @@ Scene prepare(const State &s, bool downView) {
     h.terrestrialLift = levelLift(type.referenceKg, practice.surfaceG, type.liftN);
     h.localLift = levelLift(s.ship.massKg, localGravity, type.liftN);
     if (s.job != Job::Practice) h.fuelFraction = s.fuelKg / cellCapacityKg;
-    const double lift = h.fuelFraction == 0 ? 0 : type.liftN * s.throttle / s.ship.massKg;
-    const double braking = lift * dot(s.attitude.apply(up), vertical) - localGravity;
-    h.canLift = braking > 0;
-    h.stop = stoppingDistance(-h.climb, braking);
-    // A lift-only stop must fit in the remaining fuel at the selected throttle.
-    if (h.fuelFraction && h.climb < 0 && braking > 0 &&
-        type.liftN * s.throttle * (-h.climb / braking) > s.fuelKg * exhaustSpeed)
-        h.stop.reset();
+    const double verticalAccel = type.liftN * dot(s.attitude.apply(up), vertical) / s.ship.massKg;
+    h.canLift = h.fuelFraction != 0 && verticalAccel * s.throttle > localGravity;
+    h.stop = liftStop(s, -h.climb, verticalAccel, localGravity);
     if (!h.stop)
         h.warning = Warning::NoBraking;
     else if (*h.stop > h.clearance)
@@ -197,6 +217,7 @@ Scene prepare(const State &s, bool downView) {
             .phase = s.phase,
             .mode = s.mode,
             .throttle = s.throttle,
+            .actualThrottle = s.actualThrottle,
             .load = s.load,
             .stickX = stick.x,
             .stickY = stick.y,

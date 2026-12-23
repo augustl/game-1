@@ -4,15 +4,15 @@
 
 ## Dispatch 17
 
-**The [MF-10](flight.md#the-company-freighter) starts with 54 kg in a 300 kg cell.** The cockpit reads 18%. Both tested approaches use about half that allowance. A full main burn alone can empty the cell in ten seconds, before a rested pilot blacks out. The practice flight keeps unlimited fuel.
+**The [MF-10](flight.md#the-company-freighter) starts with 54 kg in a 300 kg cell.** The cockpit reads 18%. Both tested approaches use about half that allowance. A full main burn alone can empty the cell in about ten seconds, before a rested pilot blacks out. The practice flight keeps unlimited fuel.
 
-The starting mass of 10 tonnes includes the remaining fuel. Each burn reduces the ship’s mass. The prototype divides the sum of the engine impulses by an effective exhaust speed of 100 km/s to get the fuel used. A full steering command on one axis costs as much fuel as one manoeuvring jet. Holding a turn rate with the controls centred costs nothing. Cancelling that rotation costs fuel.
+The starting mass of 10 tonnes includes the remaining fuel. Each burn reduces the ship’s mass. The prototype counts the thrust each engine delivers during startup, steady operation and shutdown. A jet firing against a fading main burn still uses fuel. The simulation divides the sum of the engine impulses by an effective exhaust speed of 100 km/s to get the fuel used. A full steering command on one axis costs as much fuel as one manoeuvring jet. Holding a turn rate with the controls centred costs nothing. Cancelling that rotation costs fuel.
 
 The last fuel goes to all active thrusters in proportion to their demand. When the cell is empty, gravity and inertia still govern the flight. Resetting the flight restores the starting allowance. Cartridge changes are planned.
 
 ## Planned range and refuelling
 
-Track the mass remaining in each cell separately. Include the casing, fuel, cargo and equipment in the ship's mass. Opposing jets should still burn fuel when their forces cancel.
+Track the mass remaining in each cell separately. Include the casing, fuel, cargo and equipment in the ship's mass.
 
 Keep thrust ratings fixed. A lighter ship accelerates faster as it burns fuel. A heavier load needs more fuel for the same change in velocity. Extra cells take up space and count against payload limits.
 

@@ -6,9 +6,9 @@
 
 The work phone starts in the magnetic dock with the destination and range in view. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
-**The MF-10 starts at 0% throttle.** Scroll up to 15% and hold **Space** to lift off from Pad 01. The white mark on the throttle gauge shows how much lift you need to hover. On the practice planet, start at 85% instead. The throttle controls the main and lift engines. Manoeuvring jets work even at zero throttle.
+**The MF-10 starts at 0% throttle.** Scroll up to 15% and hold **Space** to lift off from Pad 01. Watch **ACT** catch up to **SET**. The white mark shows how much lift you need to hover. On the practice planet, start at 85% instead. The throttle controls the main and lift engines. Manoeuvring jets work even at zero throttle.
 
-**W** fires the main engine. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
+**W** fires the main engine. Thrust builds over a fraction of a second and fades briefly after release. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
 
 **Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. Tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
 

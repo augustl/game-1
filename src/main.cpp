@@ -350,8 +350,13 @@ static void smoke(Display &d) {
     render(d, prepare(update(s, {.thrustAxes = up})), {}, "throttle.png");
     render(d, prepare(update(s, {.panX = 180, .panY = 45})), {}, "side.png");
     s = update(s, {.wheel = 20});
-    for (int i = 0; i < 400; i++)
+    for (int i = 0; i < 400; i++) {
         s = update(s, {.thrustAxes = up});
+        if (i == 14) {
+            auto glance = update(s, {.thrustAxes = up, .panX = -480, .panY = 310, .zoomWheel = 7});
+            render(d, prepare(glance), {}, "spool.png");
+        }
+    }
     render(d, prepare(s, true), {.down = true}, "gear.png");
     render(d, prepare(update(s, {.panY = 345})), {}, "footwell.png");
     render(d, prepare(update(s, {.panX = 1046})), {}, "bulkhead.png");
@@ -372,7 +377,8 @@ static void smoke(Display &d) {
     render(d, prepare(approach), {}, "deploy.png");
     for (int i = 0; i < 119; ++i)
         approach = update(approach, {});
-    approach = update(approach, {.thrustAxes = forward});
+    for (int i = 0; i < 90; ++i)
+        approach = update(approach, {.thrustAxes = forward});
     render(d, prepare(approach), {}, "reverse.png");
     render(d, prepare(update(approach, {.thrustAxes = up - right, .wheel = -87, .fine = true})),
            {}, "jets.png");
@@ -434,7 +440,7 @@ static void smoke(Display &d) {
     s.velocity.x = std::sqrt(g * practice.radius * practice.radius / s.position.y);
     s.attitude = turn(right * (-20 * rad));
     render(d, prepare(s), {}, "orbit.png");
-    for (int i = 0; i < 16 * 120; ++i) {
+    for (int i = 0; i < 17 * 120 && !s.pilot.unconsciousTicks; ++i) {
         s = update(s, {.thrustAxes = forward});
         if (i == 13 * 120 - 1) render(d, prepare(s), {}, "tunnel.png");
     }
@@ -461,7 +467,7 @@ static void smoke(Display &d) {
         SDL_PumpEvents();
         if (Clock::now() >= change) {
             // Alternate left and right thrust at 20 Hz while continuing to lift.
-            send(e, {.thrustAxes = up + right * ((samples % 2 == 0) ? .2 : -.2)}, true, false);
+            send(e, {.thrustAxes = up + right * ((samples % 2 == 0) ? 1 : -1)}, true, false);
             change = Clock::now() + std::chrono::milliseconds(50);
         }
         auto snap = readSnapshot(e);
@@ -472,7 +478,7 @@ static void smoke(Display &d) {
             totalMs += std::chrono::duration<double, std::milli>(Clock::now() - observed).count();
             ++samples;
         }
-        if (!presented && snap->state.phase == Phase::Flying) {
+        if (!presented && snap->state.output.lift > 0) {
             std::printf(
                 "Lift input to first present call completed: %.1f ms\n",
                 std::chrono::duration<double, std::milli>(Clock::now() - snap->lastInput).count());
@@ -484,10 +490,12 @@ static void smoke(Display &d) {
                 (unsigned long long)latest->state.tick, (unsigned long long)latest->lateTicks);
     if (samples > 0)
         std::printf("Mean input to present: %.1f ms over %d changes\n", totalMs / samples, samples);
-    const auto &ship = latest->state.ship;
-    const double expectedRise =
-        .5 * (ship.type.liftN / ship.massKg - g) * std::pow(latest->state.tick * dt, 2);
-    if (!presented || std::abs(altitude(latest->state.position, practice) - expectedRise) > .01)
+    // Replay the lift input for the same number of ticks, including engine startup.
+    State expected;
+    for (uint64_t i = 0; i < latest->state.tick; ++i)
+        expected = update(expected, {.thrustAxes = up, .wheel = i == 0 ? 20. : 0.});
+    if (!presented || latest->state.phase != Phase::Flying ||
+        std::abs(latest->state.position.y - expected.position.y) > .01)
         throw std::runtime_error("No liftoff during GPU check");
 }
 

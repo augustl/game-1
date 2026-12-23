@@ -16,7 +16,7 @@ bool near(double a, double b, double eps = 1e-6) {
     return std::abs(a - b) < eps;
 }
 State airborne(double height) {
-    State s{.throttle = 1};
+    State s{.throttle = 1, .actualThrottle = 1};
     s.position.y += height;
     s.phase = Phase::Flying;
     return s;
@@ -31,18 +31,19 @@ void physics() {
     CHECK(near(length(gravity(up * radius, practice)), g));
     CHECK(near(gravity(right * (2 * radius), practice).x, -g / 4));
     CHECK(near(altitude(right * (radius + eyeHeight + 30), practice), 30));
-    State s{.throttle = 1};
+    State s{.throttle = 1, .actualThrottle = 1};
     CHECK(update(s, {}).phase == Phase::Parked);
+    s.output.lift = 1; // Start at steady lift to isolate the gravity calculation.
     auto hop = burn(s, up, 120);
     CHECK(s.tick == 0 && near(altitude(hop.position, practice), 1.22625, .001));
     CHECK(near(hop.velocity.y, 2.4525, .001) && near(hop.load, 1.25));
-    auto coast = burn(hop, {}, 30);
-    CHECK(near(coast.velocity.y, 0, .002) && coast.load == 0);
+    auto coast = burn(hop, {}, 35);
+    CHECK(near(coast.velocity.y, -.029, .002) && coast.load == 0);
     CHECK(burn(coast, {}, 180).phase == Phase::Crashed);
-    auto descent = burn(coast, {}, 30);
+    auto descent = burn(coast, {}, 25);
     auto brake = burn(descent, up, 119);
     CHECK(brake.phase == Phase::Flying);
-    CHECK(burn(brake, {}, 30).phase == Phase::Parked);
+    CHECK(burn(brake, {}, 240).phase == Phase::Parked);
 
     auto flying = airborne(500);
     flying.velocity = {23, 0, 0};
@@ -50,6 +51,7 @@ void physics() {
     CHECK(near(burn(flying, {}, 12).load, 0));
     auto fast = airborne(500);
     fast.velocity.z = -10000;
+    fast.output.main = 1;
     CHECK(burn(fast, forward, 120).velocity.z < -10053);
     auto spin = airborne(500);
     spin.rate.y = 90 * rad;
@@ -90,16 +92,54 @@ void seatedPilot() {
     CHECK(update(pushed, {.reset = true}).rider == SeatedBody{});
 }
 
+void engineResponse() {
+    auto s = airborne(500);
+    s.throttle = s.actualThrottle = 0;
+    auto set = update(s, {.wheel = 20});
+    auto panel = prepare(set);
+    CHECK(panel.throttle == 1 && panel.actualThrottle > 0 && panel.actualThrottle < .05);
+    CHECK(set.output == EngineOutput{} && set.load == 0);
+    auto ready = burn(set, {}, 180);
+    CHECK(ready.actualThrottle == 1 && ready.output == EngineOutput{});
+
+    auto start = update(ready, {forward + up + right});
+    CHECK(start.output.jets == right && start.output.main > 0);
+    CHECK(start.output.main < start.output.lift && start.output.lift < .1);
+    auto rising = burn(start, forward + up, 29);
+    CHECK(rising.output.jets == Vec{} && near(rising.output.main, .65, .01));
+    CHECK(near(rising.output.lift, .92, .01));
+    CHECK(near(rising.load, std::hypot(5.5 * rising.output.main, 1.25 * rising.output.lift)));
+    auto full = burn(rising, forward + up, 180);
+    CHECK(full.output.main == 1 && full.output.lift == 1);
+    auto reduced = update(full, {.thrustAxes = forward + up, .wheel = -16});
+    CHECK(near(reduced.throttle, .2) && reduced.actualThrottle > .9 && reduced.actualThrottle < 1);
+    CHECK(reduced.output.main < 1 && reduced.output.main > reduced.actualThrottle);
+    auto steady = burn(reduced, forward + up, 240);
+    CHECK(near(steady.output.main, .2) && near(steady.output.lift, .2));
+    auto closing = update(steady, {.thrustAxes = forward + up, .wheel = -20});
+    CHECK(closing.throttle == 0 && closing.actualThrottle > 0);
+    CHECK(closing.output.main > 0 && closing.output.lift > 0);
+    auto closed = burn(closing, forward + up, 240);
+    CHECK(closed.actualThrottle == 0 && closed.output == EngineOutput{});
+    auto released = update(steady, {});
+    CHECK(released.output.main < .2 && released.output.main > released.output.lift);
+    CHECK(released.output.lift > 0 && released.velocity.z < steady.velocity.z);
+    CHECK(burn(released, {}, 48).output == EngineOutput{});
+    auto reset = update(rising, {.reset = true});
+    CHECK(reset.actualThrottle == 0 && reset.throttle == 0 && reset.output == EngineOutput{});
+}
+
 void thrusters() {
     auto s = airborne(500);
-    CHECK(near(update(s, {forward}).load, 5.5));
-    // Each engine delivers its full rated force during a combined burn.
-    auto combined = update(s, {up + forward + right});
+    // Each engine delivers its full rated force during a steady combined burn.
+    auto running = s;
+    running.output = {.main = 1, .lift = 1};
+    auto combined = update(running, {up + forward + right});
     Vec thrustG = (combined.velocity - update(s, {}).velocity) * (1 / (g * dt));
     CHECK(near(thrustG.x, .1) && near(thrustG.y, 1.25) && near(thrustG.z, -5.5));
     CHECK(near(combined.load, std::hypot(5.5, 1.25, .1)));
     for (double setting : {0., .13, 1.}) {
-        s.throttle = setting;
+        s.throttle = s.actualThrottle = setting;
         for (Vec axis : {right, right * -1, forward * -1, up * -1}) {
             State fired = update(s, {axis});
             CHECK(near(fired.load, .1));
@@ -117,23 +157,26 @@ void thrusters() {
         auto yaw = update(s, {.rotation = up});
         CHECK(near(yaw.rate.y, s.ship.type.angularAccel * dt));
         CHECK(!prepare(yaw).hud.engines.zeroThrottle);
-        auto mixed = update(s, {up + forward + right});
+        auto mixed = burn(s, up + forward + right, 210);
         CHECK(mixed.output.lift == setting && mixed.output.main == setting);
         CHECK(mixed.output.jets == right);
         CHECK(prepare(mixed).hud.engines.zeroThrottle == (setting == 0));
     }
-    s.throttle = 1;
+    s.output.lift = 1;
     auto fineLift = update(s, {.thrustAxes = up, .fine = true});
     CHECK(near(fineLift.load, 1.25) && prepare(fineLift).fine);
+    s.output = {};
     s.throttle = .8;
-    CHECK(near(update(s, {up}).load, 1));
-    CHECK(near(update(s, {forward}).load, 4.4));
+    CHECK(near(burn(s, up, 240).load, 1));
+    CHECK(near(burn(s, forward, 240).load, 4.4));
     s.throttle = .75;
     CHECK(!prepare(s).hud.canLift);
     s.throttle = 1;
+    s.output.main = 1;
     s.attitude = turn(up * (90 * rad));
     CHECK(near(update(s, {forward}).velocity.x, -5.5 * g * dt));
     s.velocity.y = -10;
+    s.output = {.lift = 1};
     CHECK(near(*prepare(s).hud.stop, 50 / (1.25 * g - length(gravity(s.position, practice)))));
 
     // Stop commanding torque, coast, then counter the original burn.
@@ -155,22 +198,31 @@ void reversers() {
     auto s = airborne(500);
     s.velocity = forward * 42;
     auto firing = update(s, {.thrustAxes = forward, .toggleReverser = true});
-    CHECK(firing.reverser == Reverser{} && near(firing.load, 5.5));
+    CHECK(firing.reverser == Reverser{} && firing.load > 0);
+    firing = burn(firing, forward, 60);
     s = update(firing, {.toggleReverser = true});
-    CHECK(prepare(s).hud.engines.mode == "DEPLOYING");
+    CHECK(prepare(s).hud.engines.mode == "SPOOL DOWN");
+    CHECK(s.output.main > 0 && s.output.main < firing.output.main);
     auto jets = update(s, {.thrustAxes = forward * -1 + right + up, .toggleReverser = true});
-    CHECK(jets.reverser.reverseSelected && jets.output.lift == 1);
+    CHECK(jets.reverser.reverseSelected && jets.output.lift > 0);
     CHECK(jets.output.jets == right + forward * -1);
+    for (int i = 0; i < 48 && s.output.main > 0; ++i) {
+        CHECK(s.reverser.ticksLeft == 120);
+        s = update(s, {forward});
+    }
+    CHECK(prepare(s).hud.engines.mode == "DEPLOYING" && s.reverser.ticksLeft == 119);
     CHECK(near(update(s, {.thrustAxes = forward, .fine = true}).load, .02));
     s = burn(s, forward, 119);
     CHECK(s.output.main == 0 && s.load == 0 && s.reverser.ticksLeft == 0);
     CHECK(prepare(s).hud.engines.mode == "REV DEPLOYED");
     auto braking = update(s, {forward});
+    CHECK(braking.load > 0 && braking.load < 1.25);
+    CHECK(near(braking.velocity.z - update(s, {}).velocity.z, braking.load * g * dt));
+    braking = burn(braking, forward, 210);
     CHECK(near(braking.load, 1.25));
-    CHECK(near(braking.velocity.z - update(s, {}).velocity.z, 1.25 * g * dt));
     auto h = prepare(braking).hud;
     CHECK(h.engines.output.main == -1 && h.motion.z < 0 && h.motion.y < 0);
-    auto idle = update(s, {.thrustAxes = forward, .wheel = -20});
+    auto idle = update(burn(update(s, {.wheel = -20}), {}, 180), {forward});
     CHECK(prepare(idle).hud.engines.zeroThrottle && idle.load == 0);
     auto trim = update(idle, {.thrustAxes = forward, .fine = true});
     CHECK(!prepare(trim).hud.engines.zeroThrottle && near(trim.output.jets.z, -.2));
@@ -185,13 +237,14 @@ void reversers() {
         CHECK(fine.output.main == 0);
     }
     auto partial = update(s, {.thrustAxes = forward, .wheel = -10});
+    partial = burn(partial, forward, 240);
     CHECK(near(partial.load, .625) && near(partial.output.main, -.5));
-    CHECK(update(partial, {}).output == EngineOutput{});
-    s = update(partial, {.toggleReverser = true});
+    CHECK(update(partial, {}).output.main < 0);
+    s = update(burn(partial, {}, 48), {.toggleReverser = true});
     CHECK(prepare(s).hud.engines.mode == "RETRACTING");
     s = burn(s, forward, 119);
     CHECK(s.load == 0 && s.reverser == Reverser{});
-    CHECK(near(update(s, {forward}).load, 2.75));
+    CHECK(near(burn(s, forward, 210).load, 2.75));
     auto reset = update(braking, {.reset = true});
     CHECK(reset.throttle == 0 && reset.reverser == Reverser{});
 }
@@ -251,17 +304,16 @@ void approaches() {
     CHECK(update(mast, {}).phase == Phase::Flying);
 
     // Climb, hold 80% lift and use the main engine for both acceleration and braking.
-    s = burn({.throttle = 1}, up, 480);
-    s = burn(s, {}, 120);
-    s = update(s, {.thrustAxes = up, .wheel = -4});
-    s = burn(s, up + forward, 420);
-    s = turnAround(s);
-    s = burn(s, up + forward, 420);
-    CHECK(prepare(s).hud.padDistance > 2000);
-    CHECK(prepare(s).hud.speed < 2);
-    s = burn(s, up + forward, 420);
-    s = turnAround(s);
-    s = burn(s, up + forward, 420);
+    s = burn({.throttle = 1, .actualThrottle = 1}, up, 480);
+    s = burn(update(s, {.wheel = -4}), {}, 105);
+    for (int leg = 0; leg < 2; ++leg) {
+        s = burn(s, up + forward, 440);
+        s = turnAround(s);
+        s = burn(s, up + forward, 440);
+        s = burn(s, up, 48);
+        if (leg == 0) CHECK(prepare(s).hud.padDistance > 2000);
+        CHECK(prepare(s).hud.speed < 2);
+    }
     std::printf("final z %.3f speed %.3f alt %.3f\n", s.position.z, s.velocity.z,
                 altitude(s.position, practice));
     CHECK(prepare(s).hud.onPad);
@@ -286,6 +338,17 @@ void instruments() {
     CHECK(prepare(sideways).hud.motion == Vec{});
     CHECK(stoppingDistance(10, 2) == 25);
     CHECK(!stoppingDistance(10, 0));
+    // Compare the cold lift prediction with the height lost in a real burn.
+    auto falling = airborne(100);
+    falling.actualThrottle = 0;
+    falling.velocity = up * -10;
+    const double predicted = prepare(falling).hud.stop.value();
+    CHECK(predicted > 50 / (.25 * g));
+    auto stopped = falling;
+    while (stopped.velocity.y < 0 && stopped.tick < 1200) stopped = update(stopped, {up});
+    CHECK(stopped.phase == Phase::Flying && stopped.velocity.y >= 0);
+    CHECK(near(falling.position.y - stopped.position.y, predicted, .1));
+
     State s = airborne(4);
     s.velocity = {0, -10, 0};
     CHECK(prepare(s).hud.warning == Warning::TooLow);
@@ -420,7 +483,7 @@ void replay() {
         int display = 0;
         for (int i = 0; i < 720; ++i) {
             Controls c;
-            if (i < 240 || (i >= 360 && i < 599)) c.thrustAxes = up;
+            if (i < 240 || (i >= 320 && i < 500)) c.thrustAxes = up;
             s = update(s, c);
             display += hz;
             while (display >= 120) {
@@ -459,6 +522,7 @@ void stallDisplay() {
 int main() {
     physics();
     seatedPilot();
+    engineResponse();
     thrusters();
     reversers();
     approaches();
