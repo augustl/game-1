@@ -48,6 +48,12 @@ std::optional<Weather> weatherHit(double x, double y) {
     return std::nullopt;
 }
 
+std::optional<Wind> windHit(double x, double y) {
+    for (int i = 0; i <= int(Wind::Gale); ++i)
+        if (windPreset(i).contains(x, y)) return Wind(i);
+    return std::nullopt;
+}
+
 PhoneAction phoneHit(double x, double y) {
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
@@ -334,6 +340,8 @@ Scene prepare(const State &s, View camera) {
             .worldToShip = {s.attitude.w, s.attitude.v * (-1)},
             .solar = s.solar,
             .weather = s.job == Job::Practice ? s.weather : Weather::Clear,
+            .wind = s.wind,
+            .windVelocity = localWind(s),
             .weatherSeconds = s.tick * dt,
             .rain = rainfall(s),
             .glass = cab.glass,

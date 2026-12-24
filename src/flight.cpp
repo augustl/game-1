@@ -299,6 +299,7 @@ State update(State s, Controls c) {
         return fresh;
     }
     if (c.setWeather && s.job == Job::Practice) s.weather = *c.setWeather;
+    if (c.setWind && s.job == Job::Practice) s.wind = *c.setWind;
     if (c.setSun)
         s.solar = *c.setSun;
     else if (s.solar.cycling)
@@ -353,6 +354,7 @@ State update(State s, Controls c) {
         initial.mode = s.mode;
         initial.solar = s.solar;
         initial.weather = s.weather;
+        initial.wind = s.wind;
         initial.phone.seen = s.phone.seen;
         return initial;
     }
@@ -383,19 +385,31 @@ State update(State s, Controls c) {
     out.steering = delta * (1 / (type.angularAccel * dt));
     s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
     s.rate = s.rate + delta;
-    const Vec seatAccel = force * (fraction / mass);
-    const Vec engine = s.attitude.apply(seatAccel);
-    const Vec a = engine + gravity(s.position, s.body);
-    if (s.phase == Phase::Parked && dot(a, s.position) <= 0) {
+    Vec seatAccel = force * (fraction / mass);
+    Vec applied = s.attitude.apply(seatAccel);
+    const Vec down = gravity(s.position, s.body);
+    if (s.phase == Phase::Parked && dot(applied + down, s.position) <= 0) {
         s.rider = sway(s.rider, s.tick);
         s.pilot = feelLoad(s.pilot, up * s.load);
         return s;
     }
     s.phase = Phase::Flying;
+    // Push towards the wind speed along the gust. Bound the response so
+    // even a fast pass through the atmosphere leaves steering authority.
+    Vec wind = localWind(s);
+    double speed = length(wind);
+    if (speed > .001) {
+        Vec along = wind * (1 / speed);
+        double slip = std::clamp(speed - dot(s.velocity, along), -speed, speed);
+        Vec push = along * (slip * .055);
+        applied = applied + push;
+        seatAccel = seatAccel + Rotation{s.attitude.w, s.attitude.v * -1}.apply(push);
+    }
+    const Vec a = applied + down;
     s.load = length(seatAccel) / g;
     s.pilot = feelLoad(s.pilot, seatAccel * (1 / g));
 
-    // Velocity Verlet for inverse-square gravity, constant thrust over one tick.
+    // Velocity Verlet for inverse-square gravity, constant applied force over one tick.
     const Vec next = s.position + s.velocity * dt + a * (.5 * dt * dt);
     const double radius = s.body.radius;
     bool obstacle = hitsBase(s.position, next, s.body);
@@ -406,7 +420,7 @@ State update(State s, Controls c) {
     if (!obstacle && altitude(next, s.body) + retraction > 0) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
-        s.velocity = s.velocity + (a + engine + gravity(next, s.body)) * (.5 * dt);
+        s.velocity = s.velocity + (a + applied + gravity(next, s.body)) * (.5 * dt);
         s.position = next;
         return s;
     }

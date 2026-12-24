@@ -597,7 +597,7 @@ vec3 chaseView(vec3 background,vec3 ray,float distance) {
 // Project thin streaks along local gravity, with a small crosswind.
 vec3 fallingRain(vec3 c,vec3 d) {
     vec3 vertical=normalize(eye.xyz);
-    vec3 fall=normalize(vertical-vec3(.12,0.,.04));
+    vec3 fall=normalize(vertical-towers[0].xyz*.024);
     vec2 slope=vec2(dot(fall,viewX.xyz),dot(fall,viewY.xyz));
     slope-=dot(fall,d)*vec2(dot(d,viewX.xyz),dot(d,viewY.xyz));
     vec2 p=gl_FragCoord.xy/viewY.w;

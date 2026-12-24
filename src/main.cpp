@@ -52,6 +52,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         } else if (auto weather = weatherHit(p.x, p.y)) {
                             c.setWeather = weather;
                             changed = true;
+                        } else if (auto wind = windHit(p.x, p.y)) {
+                            c.setWind = wind;
+                            changed = true;
                         }
                     }
                     break;
@@ -414,6 +417,10 @@ static void checkSunMenu(Display &d, State s) {
     if (s.weather != Weather::Rain || s.stickX || s.stickY)
         throw std::runtime_error("Rain preset missed or moved the stick");
     for (int i = 0; i < 180; ++i) s = update(s, {});
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 290, 309);
+    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    if (s.wind != Wind::Gale || s.stickX || s.stickY)
+        throw std::runtime_error("Wind preset missed or moved the stick");
     render(d, prepare(s), ui, "practice-rain.png");
     input(SDL_EVENT_KEY_DOWN);
     Controls wipe;

@@ -46,3 +46,25 @@ double rainfall(const State &s) {
     float seconds = float(s.tick * dt);
     return fade * shower(windPosition(surface, seconds), seconds);
 }
+
+// Tangent velocity in m/s. Follow the two rotations of the low banks,
+// with stronger gusts near convection and no wind above the atmosphere.
+Vec localWind(const State &s) {
+    if (s.job != Job::Practice || s.wind == Wind::Calm) return {};
+    double height = altitude(s.position, s.body);
+    if (height >= 18000) return {};
+    double time = s.tick * dt;
+    Vec normal = unit(s.position);
+    Vec spin{spinX * std::cos(time * spinZ), spinX * std::sin(time * spinZ), spinZ};
+    Vec flow = cross(spin, normal) * s.body.radius;
+    Vec region = windPosition(normal * (s.body.radius * .001), float(time));
+    double storm = s.weather == Weather::Rain ? 1. : 0.;
+    if (s.weather == Weather::Clouds) storm = smoothstep(.61, .81, convection(region, float(time)));
+    double phase = dot(normal, Vec{63, 39, -82});
+    double gust = std::sin(1.7 * time + phase) * .6 + std::sin(.83 * time - phase) * .4;
+    double across = std::sin(2.3 * time - phase) * std::cos(.53 * time);
+    double strength = .32 + .36 * storm;
+    constexpr double scale[] = {0, .24, .72, 1.55};
+    double speed = scale[int(s.wind)] * (1. + .35 * storm) * (1. - smoothstep(3500, 18000, height));
+    return (flow * (1. + strength * gust) + cross(normal, flow) * (strength * across)) * speed;
+}

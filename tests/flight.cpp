@@ -654,6 +654,29 @@ void practiceWeather() {
     CHECK(climb.position == rainy.position && climb.velocity == rainy.velocity);
 }
 
+void practiceWind() {
+    CHECK(windHit(290, 310) == Wind::Gale && !windHit(290, 247));
+    CHECK(update(dispatch(), {.setWind = Wind::Gale}) == update(dispatch(), {}));
+    State pad = update({}, {.setWind = Wind::Gale});
+    CHECK(pad.phase == Phase::Parked && pad.velocity == Vec{});
+    CHECK(update(pad, {.reset = true}).wind == Wind::Gale);
+    auto s = airborne(500);
+    CHECK(localWind(s) == Vec{});
+    auto gale = update(s, {.setWind = Wind::Gale});
+    auto breeze = update(s, {.setWind = Wind::Breeze});
+    CHECK(length(gale.velocity - update(s, {}).velocity) > length(breeze.velocity - update(s, {}).velocity));
+    CHECK(dot(localWind(gale), gale.velocity) > 0);
+    CHECK(prepare(gale).windVelocity == prepare(gale, View::Chase).windVelocity);
+    auto wet = gale;
+    wet.weather = Weather::Rain;
+    CHECK(length(localWind(wet)) > length(localWind(gale)));
+    wet.tick += 120;
+    CHECK(length(localWind(wet) - localWind(gale)) > 1);
+    CHECK(length(burn(gale, up, 360).velocity - burn(s, up, 361).velocity) > 2);
+    gale.position = up * (radius + 20000);
+    CHECK(localWind(gale) == Vec{});
+}
+
 void replay() {
     // Sample the same short flight at three display cadences.
     State result{};
@@ -711,6 +734,7 @@ int main() {
     solarTime();
     towerCrew();
     practiceWeather();
+    practiceWind();
     replay();
     stallDisplay();
     std::puts("Flight checks passed");

@@ -1,8 +1,10 @@
 // Shared by the atmosphere and the simulation's windscreen sample. Rotate
 // the surface point in kilometres. No longitude seam or special polar case.
+const float spinZ = .000012;
+const float spinX = .000030;
 vec3 windPosition(vec3 p, float seconds) {
-    float a = seconds * .000012;
-    float b = seconds * .000030;
+    float a = seconds * spinZ;
+    float b = seconds * spinX;
     float y = p.y * cos(a) - p.x * sin(a);
     return vec3(p.x * cos(a) + p.y * sin(a),
                 y * cos(b) + p.z * sin(b), p.z * cos(b) - y * sin(b));

@@ -75,6 +75,7 @@ struct SolarClock {
     bool operator==(const SolarClock &) const = default;
 };
 
+enum class Wind { Calm, Breeze, Windy, Gale };
 enum class Weather { Clear, Clouds, Rain, Fog };
 constexpr double cloudBase = 1050, cloudTop = 3450; // metres above the practice sphere
 struct Windscreen {
@@ -96,6 +97,7 @@ struct Controls {
     bool recenterView{}, orbit{};
     std::optional<SolarClock> setSun{};
     std::optional<Weather> setWeather{};
+    std::optional<Wind> setWind{};
 };
 
 struct Pilot {
@@ -187,6 +189,7 @@ struct State {
     Cockpit cockpit{};
     SolarClock solar{};
     Weather weather{Weather::Clouds};
+    Wind wind{Wind::Calm};
     Vec position{0, body.radius + eyeHeight, 0}, velocity{};
     Rotation attitude{};
     Vec rate{}; // radians per second about body axes, equal principal moments
@@ -223,6 +226,7 @@ struct Stick {
 };
 Stick stickPosition(const State &s);
 double rainfall(const State &s);
+Vec localWind(const State &s);
 double bladeTravel(int ticks);
 double nextThrottle(double position, double setting);
 double nextLift(double output, double throttle, bool firing);

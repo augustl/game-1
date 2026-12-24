@@ -175,6 +175,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{s.weatherSeconds, double(s.weather), s.rain}, s.glass.wet},
         {{cloudBase, cloudTop, skyWidth}, skyHeight}, {}, {}, {}, {}, {}, {}, {}, {}};
     if (s.job == Job::Practice) {
+        camera[6] = {s.windVelocity, 0};
         for (int i = 0; i < 8; ++i) {
             const double *arc = &s.glass.arc[4 * i];
             camera[std::size(camera) - 8 + i] = {{arc[0], arc[1], arc[2]}, arc[3]};

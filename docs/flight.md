@@ -155,7 +155,9 @@ At night, follow the blue approach lights to the pad. Warm lights mark hangar do
 - Press **F3** to switch from **Dynamic** to **Clear**, **Rain** or **Fog**. Clear keeps the atmosphere. Rain forces a shower. Fog puts a low bank on the pad. **R** keeps the selected weather and solar time. Changing the sunlight leaves weather on simulation time.
 - To test the blades, choose Rain on the pad and click **WIPE 1X**. Try the interval, medium and fast settings on the wiper knob. Rain fades out as you climb through the cloud base. The glass dries a few seconds after you leave a shower.
 
-Weather affects visibility and lighting. The flight model still omits drag, wind forces, icing and atmospheric heating.
+**Choose a wind strength in F3 to practise crosswind approaches.** Calm is the default. Breeze, Windy and Gale push the ship after lift-off. The menu shows the current wind speed in metres per second. Watch the drift indicator and counter the push with manoeuvring jets. Gusts strengthen near storms and fade out by 18 km. The setting controls the wind on the ship. The cloud layers keep moving in Calm.
+
+Wind applies a sideways force. The flight model still omits general aerodynamic drag, icing and atmospheric heating.
 
 ## Cockpit switches
 
