@@ -366,7 +366,7 @@ State update(State s, Controls c) {
     if (s.phase != Phase::Crashed) {
         lookAround(s.cabLook, c, false, s.job, s.phase, s.ground.place == Place::Foot);
         lookAround(s.orbit, c, true, driving(s) ? Job::Warehouse : s.job, s.phase);
-        if (c.reset && s.ground.shift && s.job != Job::Delivered && !s.ground.engines) {
+        if (c.reset && s.ground.shift && s.job != Job::Arrived && !s.ground.engines) {
             State fresh = opening(s.job, s.content);
             if (s.job == Job::Warehouse) {
                 fresh.impactTick = s.impactTick;
@@ -384,31 +384,31 @@ State update(State s, Controls c) {
     if (inBay(s)) {
         // The parked ship keeps accessory power when the pilot stands up.
         s.cockpit = operate(s, {});
-        if (c.reset) {
+        if (c.reset && !s.ground.shift && s.job == Job::Warehouse) {
             s.bay = {};
-            s.ground.place = Place::Forklift;
             s.rider = {};
             s.phone.held = false;
         } else if (driving(s)) {
-            double speed = s.bay.truck.speed, heading = s.bay.truck.heading;
-            const double liftSpeed = s.bay.liftSpeed;
-            const double movingMass = s.bay.support == Support::Forks ? .25 : .08;
-            auto moved = drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y,
-                               c.thrustAxes.y > 0, moon.surfaceG, dt);
-            bool blockedHatch = s.ground.shutter.travel < doorTime && !hatchClear(moved);
-            if (s.ground.shift && (blockedHatch ||
-                (s.ground.airstair.travel && moved.truck.position.z < hatch + swingReach + 3.2 &&
-                 std::abs(moved.truck.position.x - stairX) < 1.8))) {
+            const Depot site = nearestDepot(s.position);
+            const auto &lift = s.bay.lifts[site];
+            double speed = lift.truck.speed, heading = lift.truck.heading;
+            const double liftSpeed = lift.liftSpeed;
+            const double movingMass = carrying(s.bay, site) ? .25 : .08;
+            auto moved = drive(s.bay, site, s.ground.secured, -c.thrustAxes.z, c.thrustAxes.x,
+                               -c.rotation.y, c.thrustAxes.y > 0, moon.surfaceG, dt);
+            auto &truck = moved.lifts[site].truck;
+            bool blockedHatch = s.ground.shutter.travel < doorTime && !hatchClear(moved, site);
+            if (blockedHatch || (s.ground.airstair.travel && truck.position.z < hatch + swingReach + 3.2 &&
+                                 std::abs(truck.position.x - stairX) < 1.8)) {
                 moved = s.bay;
-                moved.truck.speed = moved.truck.torque = 0;
+                truck.speed = truck.torque = 0;
             }
-            if (s.ground.shift && moved.support == Support::Ship && s.bay.support != Support::Ship)
-                s.ship.massKg += palletKg;
+            s.ship.massKg += (int(onDeck(moved)) - int(onDeck(s.bay))) * palletKg;
             s.bay = moved;
-            double angle = s.bay.truck.heading - heading;
+            double angle = lift.truck.heading - heading;
             Vec deltaV = right * (speed * std::sin(angle)) +
-                         forward * (s.bay.truck.speed - speed * std::cos(angle)) -
-                         up * (movingMass * (s.bay.liftSpeed - liftSpeed));
+                         forward * (lift.truck.speed - speed * std::cos(angle)) -
+                         up * (movingMass * (lift.liftSpeed - liftSpeed));
             s.rider = sway(s.rider, s.tick, deltaV);
         }
         return s;

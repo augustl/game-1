@@ -904,7 +904,7 @@ void navigation() {
     s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + .001);
     s.velocity = padNormal(NorthRidge) * -1;
     s = update(s, {});
-    CHECK(s.job == Job::Delivered && !prepare(s).hud.director);
+    CHECK(s.job == Job::Arrived && !prepare(s).hud.director);
 
     s = dispatch();
     tap(NavKey::Remove);

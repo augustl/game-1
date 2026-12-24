@@ -172,8 +172,11 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const float scale = panelScale(width, height);
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
-                   double(s.job == Job::Dispatch)}, double(s.ground.secured)};
-    constexpr int warehouseSlots = 19;
+                   double(s.job != Job::Warehouse)}, double(s.ground.secured)};
+    constexpr int warehouseSlots = 20;
+    auto pose = [&](const Pallet &p) {
+        return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
+    };
     Float4 camera[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
@@ -235,7 +238,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {}, // detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass
         {s.bay.truck.position, s.bay.truck.heading},
-        {s.bay.pallet, s.bay.palletAngle},
+        pose(s.pallets[0]),
         {{s.bay.lift, deck, hatch}, forkReach},
         {lift.mast, double(s.liftCameras.has_value())},
         {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
@@ -248,7 +251,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{stairX, stepRun, buttonOffset}, capRadius},
         {s.berthEye, double(s.lookingIntoBay)},
         {stairPanel, 0},
-        {{s.zoom, double(s.bay.truck.braking), 0}, 0}};
+        {{s.zoom, double(s.bay.truck.braking), double(s.depot)}, 0},
+        pose(s.pallets[1])};
     constexpr auto flightSlots = std::size(camera) - warehouseSlots;
     if (!bay) {
         for (int i = 0; i < 2; ++i) {

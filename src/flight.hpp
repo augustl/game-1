@@ -10,7 +10,7 @@
 #include <vector>
 
 constexpr double dt = 1.0 / 120, eyeHeight = 3;
-enum class Job { Practice, Dispatch, Delivered, Warehouse };
+enum class Job { Practice, Dispatch, Arrived, Warehouse };
 
 struct Ship {
     ShipClass type{freighter};

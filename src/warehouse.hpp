@@ -16,18 +16,34 @@ constexpr VehicleSpec forklift{
     .spring = 360000, .damping = 28500, .travel = .018};
 constexpr double palletKg = 720;
 
-struct Warehouse {
+struct Lift {
     Vehicle truck{.position = forkliftParking};
-    double lift{.09};
-    double liftSpeed{}; // Carriage speed in metres per second, positive upwards.
-    Vec pallet{palletStand};
-    double palletAngle{};
+    double lift{.09}, liftSpeed{}; // metres and metres per second
+    bool operator==(const Lift &) const = default;
+};
+
+struct Pallet {
+    Vec position;
+    double angle{};
     Support support{Support::Floor};
+    Depot site{Central}; // Only meaningful off the ship.
+    bool operator==(const Pallet &) const = default;
+};
+constexpr Vec inbound = palletStand, outbound{5.4, 0, 2.2};
+struct Warehouse {
+    std::array<Lift, depots.size()> lifts{};
+    std::array<Pallet, 2> pallets{{{palletStand}, {.position = outbound, .site = NorthRidge}}};
     bool operator==(const Warehouse &) const = default;
 };
 
+inline bool present(const Pallet &p, Depot site) {
+    return p.support == Support::Ship || p.site == site;
+}
+bool onDeck(const Warehouse &w);
+bool carrying(const Warehouse &w, Depot site);
 enum class LoadStatus { Waiting, Aligned, Carrying, AtHatch, OnDeck, Secured };
-LoadStatus loadStatus(const Warehouse &w);
-bool bridgeClear(const Warehouse &w);
-bool palletOutside(const Warehouse &w);
-Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brake, double gravity, double seconds);
+LoadStatus loadStatus(const Warehouse &w, Depot site);
+bool bridgeClear(const Warehouse &w, Depot site);
+bool palletOutside(const Pallet &p);
+Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double steer, double lever,
+                bool brake, double gravity, double seconds);

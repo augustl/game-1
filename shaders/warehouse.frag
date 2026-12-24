@@ -48,7 +48,8 @@ void room(vec3 d) {
         c*=.68+.32*(1.-smoothstep(7.,9.6,x));
         vec2 v=yaw(truck.w)*(q-truck.xz);
         c*=.27+.73*smoothstep(.8,1.7,length(v*vec2(1.,.68)));
-        c*=.44+.56*smoothstep(.67,1.52,length((q-loadPose.xz)*vec2(.82,1.)));
+        if(loadPose.y>=0.) c*=.44+.56*smoothstep(.67,1.52,length((q-loadPose.xz)*vec2(.82,1.)));
+        if(returnPose.y>=0.) c*=.44+.56*smoothstep(.67,1.52,length((q-returnPose.xz)*vec2(.82,1.)));
 
     } else if(t==farSide.y) {
         c=dark;
@@ -375,7 +376,9 @@ float shadow(vec3 p,vec3 ray) {
     vec3 vehiclePos=local(p-truck.xyz,truck.w),v=local(ray,truck.w);
     float amount=visibility(vehiclePos-vec3(0,.66,0),v,vec3(.84,.5,1.1));
     amount*=visibility(vehiclePos-vec3(0,2.6,0),v,vec3(.85,.1,.99));
-    amount*=visibility(local(p-loadPose.xyz,loadPose.w)-vec3(0,.85,0),
+    if(returnPose.y>=0.) amount*=visibility(local(p-returnPose.xyz,returnPose.w)-vec3(0,.85,0),
+                       local(ray,returnPose.w),vec3(1.,.72,.71));
+    if(loadPose.y>=0.) amount*=visibility(local(p-loadPose.xyz,loadPose.w)-vec3(0,.85,0),
                        local(ray,loadPose.w),vec3(1.,.72,.71));
     float h=equipment.z;
     if(p.z<h+3.) {
@@ -559,19 +562,20 @@ void main() {
         // exterior cab braces and engine mounts would cut through the aisle.
         loadingFace(equipment.z,equipment.y);
     }
-    vec3 offset=origin-loadPose.xyz, ray=d;
-    offset.xz=yaw(loadPose.w)*offset.xz;
-    ray.xz=yaw(loadPose.w)*ray.xz;
-    frame(offset,ray);
-    float previous=scene.t;
-    if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet();
-    if(scene.t<previous) scene.n.xz=yaw(-loadPose.w)*scene.n.xz;
-    offset=origin-truck.xyz;
+    for(int i=0;i<2;++i) {
+        vec4 pose=i==0?loadPose:returnPose;
+        if(pose.y<0.) continue;
+        frame(local(origin-pose.xyz,pose.w),local(d,pose.w));
+        float before=scene.t;
+        if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet();
+        if(scene.t<before) scene.n.xz=yaw(-pose.w)*scene.n.xz;
+    }
+    vec3 offset=origin-truck.xyz,ray=d;
     offset.xz=yaw(truck.w)*offset.xz;
     ray=d;
     ray.xz=yaw(truck.w)*ray.xz;
     frame(offset,ray);
-    previous=scene.t;
+    float previous=scene.t;
     if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab);
     if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
     if(feed) {

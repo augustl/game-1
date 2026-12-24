@@ -46,7 +46,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 hubs[4];        // local centre and steering angle
     vec4 spins;
     vec4 service,boarding,berthEye,stairPanel;
-    vec4 baySettings; // zoom, forklift brake lights
+    vec4 baySettings; // zoom, forklift brake lights, depot
+    vec4 returnPose;
 #endif
 };
 // Practice uses the other tower slots for the terrain map.

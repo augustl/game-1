@@ -591,9 +591,9 @@ static void departureViews(Display &d) {
     s.ground.place = Place::Foot;
     s.ground.feet = {-2.18,0,-4.6};
     s.cabLook.y = .07;
-    s.bay.truck.position.z = 1;
-    s.bay.support = Support::Ship;
-    s.bay.pallet = {0,deck,hatch-1};
+    s.bay.lifts[Central].truck.position.z = 1;
+    s.bay.pallets[0].support = Support::Ship;
+    s.bay.pallets[0].position = {0,deck,hatch-1};
     s.ground.secured = true;
     render(d,prepare(s),{},"bay-controls.png");
     s.ground.feet = {0,0,bridgeThreshold+1.35};
@@ -927,7 +927,7 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "hatch.png");
     render(d, prepare(s, View::Chase), {}, "hold.png");
     driveFor(250, {.rotation = up});
-    if (s.bay.support != Support::Ship) throw std::runtime_error("Pallet missed the cargo deck");
+    if (s.bay.pallets[0].support != Support::Ship) throw std::runtime_error("Pallet missed the cargo deck");
     render(d, prepare(s), {}, "secured.png");
     driveFor(220, {.thrustAxes = forward * (-1)});
     render(d, prepare(s), {}, "unloaded.png");
@@ -1045,6 +1045,7 @@ static void run(std::string_view option) {
     if (option == "--smoke") return smoke(d);
     Exchange e;
     State start = option == "--practice" ? State{} : option == "--pad" ? dispatch() :
+                  option == "--receiving" ? receiving() :
                   opening(option == "--forklift" ? Job::Warehouse : Job::Dispatch);
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
     Overlay ui;

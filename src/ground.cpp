@@ -1,13 +1,15 @@
 #include "ground.hpp"
 #include <algorithm>
 
-bool forksClear(const Warehouse &w) {
+bool forksClear(const Lift &w) {
     Vec tip = w.truck.position + turn(up * -w.truck.heading).apply(forward * (forkReach + 1.1));
     return tip.z > hatch + .45;
 }
 
-bool hatchClear(const Warehouse &w) {
-    return forksClear(w) && (w.support == Support::Ship || palletOutside(w));
+bool hatchClear(const Warehouse &w, Depot site) {
+    for (const auto &p : w.pallets)
+        if (p.site == site && p.support != Support::Ship && !palletOutside(p)) return false;
+    return forksClear(w.lifts[site]);
 }
 
 bool onFlightPad(const State &s) {
@@ -53,18 +55,22 @@ bool blockedByTerminal(const State &s, Vec position) {
     return p.z + tailArm * z + freightPort.width / 2 * x > dockStop + 1.e-6;
 }
 
-static Vec beside(const Warehouse &w, double side) {
+static Vec beside(const Lift &w, double side) {
     return w.truck.position + turn(up * -w.truck.heading).apply({side * 1.38,0,.34});
 }
 
 static bool canStand(const State &s, Vec p) {
     const auto &g = s.ground;
-    const auto &w = s.bay;
+    const Depot site = nearestDepot(s.position);
+    const auto &w = s.bay.lifts[site];
     if (std::abs(p.x) > 9.1 || p.z > 18 || p.z < -19.9) return false;
     Vec truck = turn(up * w.truck.heading).apply(p - w.truck.position);
     if (std::abs(truck.x) < 1.14 && truck.z > -3.33 && truck.z < 1.65) return false;
-    Vec box = turn(up * w.palletAngle).apply(p - w.pallet);
-    if (std::abs(box.x) < 1.26 && std::abs(box.z) < .98) return false;
+    for (const auto &load : s.bay.pallets) {
+        if (!present(load, site)) continue;
+        Vec box = turn(up * load.angle).apply(p - load.position);
+        if (std::abs(box.x) < 1.26 && std::abs(box.z) < .98) return false;
+    }
     bool stair = std::abs(p.x - stairX) <= .38;
     if (p.z < bridgeThreshold + .27 && std::abs(p.x) > freightPort.width / 2 - .27) return false;
     if (p.z > hatch + .3) {
@@ -93,7 +99,7 @@ static void changeSeat(State &s, Place place, Vec feet, double heading) {
 void walk(State &s, const Controls &c) {
     if (s.phone.held) return;
     auto &g = s.ground;
-    auto &w = s.bay;
+    const auto &w = s.bay.lifts[nearestDepot(s.position)];
     if (driving(s)) {
         if (!c.seat || std::abs(w.truck.speed) > .02 || std::abs(w.liftSpeed) > .02) return;
         for (double side : {-1., 1.}) {
@@ -104,7 +110,7 @@ void walk(State &s, const Controls &c) {
             }
         }
     } else if (g.place == Place::Pilot) {
-        if (c.seat && s.phase == Phase::Parked && g.shift && nearestDepot(s.position) == Central && atBerth(s) && g.parking && !g.engines && !g.gear.speed)
+        if (c.seat && s.phase == Phase::Parked && atBerth(s) && g.parking && !g.engines && !g.gear.speed)
             changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, 2.34);
     } else {
         if (c.seat) {
@@ -113,7 +119,7 @@ void walk(State &s, const Controls &c) {
                     changeSeat(s, Place::Forklift, {}, 0);
                     return;
                 }
-            if (s.job == Job::Dispatch && length(g.feet - pilotSeat) < 1.36) {
+            if (s.job != Job::Warehouse && length(g.feet - pilotSeat) < 1.36) {
                 changeSeat(s, Place::Pilot, {}, 0);
                 return;
             }
@@ -138,7 +144,6 @@ void groundControls(State &s, const Controls &c) {
     auto hit = [&](Switch sw) { return !s.phone.held && c.clicks[size_t(sw)]; };
     const bool stopped = s.phase == Phase::Parked && !g.gear.speed;
     if (stopped && !g.engines && g.parking) {
-        // The forklift and any pallet left on it stay at Central.
         const bool connected = atBerth(s);
         // A weatherproof button requests one direction. Only the overhead toggles.
         auto command = [&](bool &state, Switch rocker, Switch start, Switch stop) {
@@ -148,14 +153,14 @@ void groundControls(State &s, const Controls &c) {
                 if (hit(stop)) state = false;
             }
         };
-        if ((!g.shift || s.bay.support == Support::Ship) && (site == NorthRidge || !connected || forksClear(s.bay)))
+        if (onDeck(s.bay) && (!connected || forksClear(s.bay.lifts[site])))
             command(g.secured, Switch::Restraints, Switch::Lock, Switch::Unlock);
         // SHUT only operates the shutter. The cargo locks have their own switch.
-        if (connected && (site == NorthRidge || hatchClear(s.bay)))
+        if (connected && hatchClear(s.bay, site))
             command(g.shutter.open, Switch::Shutter, Switch::OpenHatch, Switch::CloseHatch);
         bool clear = g.place != Place::Foot || std::abs(g.feet.x - stairX) > .87 ||
                      g.feet.z > hatch + swingReach + .25 || g.feet.z < hatch - .45;
-        if (g.place == Place::Foot && s.job == Job::Dispatch && clear) {
+        if (g.place == Place::Foot && s.job != Job::Warehouse && clear) {
             if (hit(Switch::OpenStair)) g.airstair.open = true;
             if (hit(Switch::CloseStair)) g.airstair.open = false;
         }
@@ -169,7 +174,7 @@ void groundControls(State &s, const Controls &c) {
         if (hit(Switch::Dock) && g.parking && stopped && !g.engines && approach(s).contact &&
             !g.shutter.travel && !g.airstair.travel) {
             if (!bridge.stroke) bridge.connecting = true;
-            else if (bridge.stroke == bridgeOpen && (site == NorthRidge || bridgeClear(s.bay)))
+            else if (bridge.stroke == bridgeOpen && bridgeClear(s.bay, site))
                 bridge.connecting = false;
         }
     }

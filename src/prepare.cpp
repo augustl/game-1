@@ -98,7 +98,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (.62 / (360 * s.zoom)));
         Vec eye = s.berthEye;
         if (ray.z > 0 && eye.z < stairPanel.z && eye.x < -1.5 && eye.x > -2.7 &&
-            s.ground.feet.y == deck && s.job == Job::Dispatch) {
+            s.ground.feet.y == deck && s.job != Job::Warehouse) {
             double t = (stairPanel.z - eye.z) / ray.z;
             Vec point = eye + ray * t;
             if (t <= 2.65) {
@@ -174,7 +174,7 @@ static double busAmps(const Cockpit &c, Gear gear, bool amber, bool red, bool wh
 static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
     const bool bay = driving(s);
     const double distance = bay ? 7.8 : 21.;
-    const Vec pivot = bay ? s.bay.truck.position + up * 1.45 : s.position;
+    const Vec pivot = bay ? scene.bay.truck.position + up * 1.45 : s.position;
     const double azimuth = (bay ? 43 : 21.5) * rad + s.orbit.x;
     const double elevation = chaseElevation(bay ? Job::Warehouse : s.job) + s.orbit.y;
     const Rotation heading = vehicle * turn(up * -azimuth);
@@ -337,7 +337,7 @@ static DockView dockView(const State &s, Depot site) {
     const int stroke = b.stroke;
     const auto a = approach(s);
     std::string_view status = a.contact ? "STOWED" : "NO LINK";
-    if (stroke == bridgeOpen) status = site == Central && !bridgeClear(s.bay) ? "BLOCKED" : "OPEN";
+    if (stroke == bridgeOpen) status = !bridgeClear(s.bay, site) ? "BLOCKED" : "OPEN";
     else if (stroke > sealEqualized) status = b.connecting ? "OPENING" : "CLOSING";
     else if (stroke > extended) status = b.connecting ? "CLAMP" : "RELEASE";
     else if (stroke) status = b.connecting ? "EXTEND" : "RETRACT";
@@ -358,37 +358,41 @@ Scene prepare(const State &s, View camera) {
     Rotation look = turn(up * (-s.cabLook.x)) * turn(right * (-s.cabLook.y));
     Vec offset = (torso.apply(up) - up) * .58 + (head.apply(up) - up) * .18 -
                  up * s.rider.compression;
+    const Depot site = nearestDepot(s.position);
+    const auto &lift = s.bay.lifts[site];
     if (driving(s)) {
         Scene bay{};
+        bay.depot = site;
         bay.warehouseView = true;
         bay.ground = s.ground;
-        bay.dock = dockView(s, Central);
-        bay.clearForks = forksClear(s.bay);
+        bay.dock = dockView(s, site);
+        bay.clearForks = forksClear(lift);
         bay.camera = camera;
         bay.job = s.job;
         bay.zoom = s.cabLook.zoom;
         bay.phone = s.phone;
         bay.rescued = s.impactTick != 0;
-        bay.bay = s.bay;
+        bay.bay = lift;
+        bay.pallets = s.bay.pallets;
         bay.baySeconds = s.tick * dt;
         bay.driverLean = torso;
-        bay.chassis = ride(s.bay.truck, forklift);
-        bay.loadStatus = loadStatus(s.bay);
+        bay.chassis = ride(lift.truck, forklift);
+        bay.loadStatus = loadStatus(s.bay, site);
         if (bay.loadStatus == LoadStatus::OnDeck && s.ground.secured)
             bay.loadStatus = LoadStatus::Secured;
         bay.orderClosed = s.job == Job::Warehouse && bay.loadStatus == LoadStatus::Secured &&
                           !s.ground.shutter.travel;
-        Rotation yaw = turn(up * (-s.bay.truck.heading));
+        Rotation yaw = turn(up * (-lift.truck.heading));
         if (camera == View::Chase) {
             chaseView(bay, s, yaw);
             bay.berthEye = bay.eye;
             return bay;
         }
-        Vec carriage = s.bay.truck.position + up * s.bay.lift;
+        Vec carriage = lift.truck.position + up * lift.lift;
         bay.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
                                       carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
         Rotation cab = yaw * bay.chassis.tilt;
-        bay.eye = s.bay.truck.position + up * bay.chassis.heave + cab.apply(Vec{0, 2.15, .35} + offset);
+        bay.eye = lift.truck.position + up * bay.chassis.heave + cab.apply(Vec{0, 2.15, .35} + offset);
         bay.berthEye = bay.eye;
         auto view = cab * head * look * turn(right * (-18 * rad));
         bay.viewRight = view.apply(right);
@@ -442,8 +446,8 @@ Scene prepare(const State &s, View camera) {
     h.terrestrialLift = levelLift(type.referenceKg, practice.surfaceG, type.liftN);
     h.localLift = levelLift(s.ship.massKg, localGravity, type.liftN);
     if (s.job != Job::Practice) h.fuelFraction = s.fuelKg / cellCapacityKg;
-    const Vec lift = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
-    const double verticalAccel = type.liftN * dot(s.attitude.apply(lift), vertical) / s.ship.massKg;
+    const Vec liftAxis = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
+    const double verticalAccel = type.liftN * dot(s.attitude.apply(liftAxis), vertical) / s.ship.massKg;
     h.canLift = s.ground.engines && h.fuelFraction != 0 && verticalAccel * s.throttle > localGravity;
     h.stop = liftStop(s, -h.climb, verticalAccel, localGravity);
     if (!h.stop)
@@ -497,7 +501,7 @@ Scene prepare(const State &s, View camera) {
             .computer = s.computer,
             .glasses = s.pilot.glasses,
             .phoneDocked = !s.phone.held,
-            .orderClosed = s.job == Job::Delivered,
+            .orderClosed = false,
             .zoom = s.cabLook.zoom,
             .cabinToView = toView,
             .cabinEye = Rotation{rest.w, rest.v * (-1)}.apply(offset),
@@ -538,11 +542,12 @@ Scene prepare(const State &s, View camera) {
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
     scene.ground = s.ground;
-    scene.bay = s.bay;
-    scene.clearForks = forksClear(s.bay);
+    scene.bay = lift;
+    scene.pallets = s.bay.pallets;
+    scene.clearForks = forksClear(lift);
     scene.atPad = onFlightPad(s);
     scene.atDock = atBerth(s);
-    scene.depot = nearestDepot(s.position);
+    scene.depot = site;
     auto frame = terminalFrame(scene.depot);
     scene.terminalX = frame.apply(right);
     scene.terminalZ = frame.apply(forward * -1);
@@ -592,15 +597,15 @@ Scene prepare(const State &s, View camera) {
         scene.viewUp = look.apply(up);
         scene.viewForward = look.apply(forward);
         scene.rescued = s.impactTick != 0;
-        scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay);
+        scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay, site);
         scene.orderClosed = s.job == Job::Warehouse && s.ground.secured && !s.ground.shutter.travel;
     }
-    // Only aft views at Central need the live cargo aisle behind the seat.
-    scene.lookingIntoBay = !walking && scene.atDock && scene.depot == Central && camera == View::Cab &&
+    // Only aft views at a berth need the live cargo aisle behind the seat.
+    scene.lookingIntoBay = !walking && scene.atDock && camera == View::Cab &&
                            scene.worldToShip.apply(scene.viewForward).z > .25;
     if (walking || scene.lookingIntoBay) {
         scene.berthEye = pilotEye + offset;
-        scene.chassis = ride(s.bay.truck, forklift);
+        scene.chassis = ride(lift.truck, forklift);
         scene.baySeconds = s.tick * dt;
     }
     return scene;

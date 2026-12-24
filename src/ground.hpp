@@ -38,11 +38,12 @@ constexpr VehicleSpec undercarriage{
     .motorResponse = .22, .grip = .68, .spring = 300000, .damping = 45000, .travel = .26};
 
 State opening(Job job = Job::Dispatch, const Shift &content = openingShift());
+State receiving(const Shift &content = openingShift());
 void recordLanding(State &s, Vec normal);
 bool atBerth(const State &s);
 bool onFlightPad(const State &s);
-bool forksClear(const Warehouse &w);
-bool hatchClear(const Warehouse &w);
+bool forksClear(const Lift &lift);
+bool hatchClear(const Warehouse &w, Depot site);
 bool hitsDepot(Vec start, Vec end, Body body);
 bool blockedByTerminal(const State &s, Vec position);
 void groundControls(State &s, const Controls &c);

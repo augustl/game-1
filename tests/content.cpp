@@ -64,15 +64,15 @@ static void alternateShift() {
     CHECK(wrong.phase == Phase::Parked && wrong.job == Job::Dispatch);
     CHECK(prepare(wrong).depot == NorthRidge && !prepare(wrong).hud.onPad);
     CHECK(onFlightPad(wrong));
-    CHECK(land(s, Central).job == Job::Delivered);
+    CHECK(land(s, Central).job == Job::Arrived);
     auto empty = opening(Job::Dispatch, s.content);
     CHECK(atBerth(empty) && empty.ground.bridges[Central].connecting);
     empty.ground.place = Place::Pilot;
     empty.ground.engines = true;
     auto arrived = land(empty, Central);
     CHECK(arrived.phase == Phase::Parked && arrived.job == Job::Dispatch);
-    empty.bay.support = Support::Ship;
-    CHECK(land(empty, Central).job == Job::Delivered);
+    empty.bay.pallets[0].support = Support::Ship;
+    CHECK(land(empty, Central).job == Job::Arrived);
 
     s.ship.owner = "ANOTHER OWNER";
     s.fuelKg = 0;

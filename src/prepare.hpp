@@ -178,7 +178,8 @@ struct Scene {
     Vec terminalX{}, terminalZ{};
     DockView dock{};
     double padRange{};
-    Warehouse bay{};
+    Lift bay{};
+    std::array<Pallet, 2> pallets{};
     double baySeconds{};
     std::optional<LiftCameras> liftCameras;
     Rotation driverLean{};

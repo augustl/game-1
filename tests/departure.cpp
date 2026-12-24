@@ -40,9 +40,9 @@ static void click(State &s, Switch sw) {
 
 static void bridgeWalls() {
     auto s = opening();
-    s.bay.truck.position = {5,0,0};
+    s.bay.lifts[Central].truck.position = {5,0,0};
     run(s, 450, forward);
-    CHECK(s.bay.truck.position.z - forkReach - 1 > bridgeThreshold);
+    CHECK(s.bay.lifts[Central].truck.position.z - forkReach - 1 > bridgeThreshold);
     s.ground.place = Place::Foot;
     s.ground.feet = {-4,0,0};
     run(s, 400, forward);
@@ -51,7 +51,7 @@ static void bridgeWalls() {
     run(s, 400, right);
     CHECK(s.ground.feet.x < freightPort.width/2);
     s = opening();
-    s.bay.truck.position.z = hatch + 1.2;
+    s.bay.lifts[Central].truck.position.z = hatch + 1.2;
     s.orbit.x = 47*rad;
     Vec eye = prepare(s, View::Chase).eye;
     CHECK(std::abs(eye.x) < freightPort.width/2 && eye.y < freightPort.height);
@@ -94,11 +94,11 @@ static void emptyHatch() {
         run(s, doorTime);
         CHECK(s.ground.shutter.travel == doorTime);
         auto obstructed = s;
-        obstructed.bay.truck.position.z = hatch + forkReach + 1;
+        obstructed.bay.lifts[Central].truck.position.z = hatch + forkReach + 1;
         click(obstructed, Switch::CloseHatch);
         CHECK(obstructed.ground.shutter.open);
         obstructed = s;
-        obstructed.bay.pallet.z = hatch + .5;
+        obstructed.bay.pallets[0].position.z = hatch + .5;
         click(obstructed, Switch::CloseHatch);
         CHECK(obstructed.ground.shutter.open);
     }
@@ -117,12 +117,12 @@ static void emptyHatch() {
     click(s, Switch::Shutter);
     run(s, doorTime);
     auto blocked = s;
-    blocked.bay.truck.position.z = bridgeThreshold + forkReach;
-    CHECK(hatchClear(blocked.bay) && prepare(blocked).dock.status == "BLOCKED");
+    blocked.bay.lifts[Central].truck.position.z = bridgeThreshold + forkReach;
+    CHECK(hatchClear(blocked.bay, Central) && prepare(blocked).dock.status == "BLOCKED");
     click(blocked, Switch::Dock);
     CHECK(atBerth(blocked));
     blocked = s;
-    blocked.bay.pallet.z = bridgeThreshold - 1;
+    blocked.bay.pallets[0].position.z = bridgeThreshold - 1;
     click(blocked, Switch::Dock);
     CHECK(atBerth(blocked));
     click(s, Switch::Dock);
@@ -185,7 +185,7 @@ static State board() {
     run(s,200,{},-1);
     run(s,350,forward);
     run(s,300,{},1);
-    CHECK(s.bay.support == Support::Ship && s.ship.massKg == freighter.referenceKg);
+    CHECK(s.bay.pallets[0].support == Support::Ship && s.ship.massKg == freighter.referenceKg);
     CHECK(!s.ground.secured && !prepare(s).orderClosed);
     press(s,Switch::Restraints);
     CHECK(!s.ground.secured);
@@ -194,8 +194,8 @@ static State board() {
     run(s,360,up);
     run(s,300,{},1);
     run(s,130);
-    CHECK(forksClear(s.bay));
-    auto truck = s.bay.truck;
+    CHECK(forksClear(s.bay.lifts[Central]));
+    auto truck = s.bay.lifts[Central].truck;
     s = update(s,{.seat=true});
     CHECK(s.ground.place == Place::Foot && s.phone.waybill);
     CHECK(driving(update(s,{.seat=true})));
@@ -254,7 +254,7 @@ static State board() {
     run(s,62,right);
     run(s,43,forward);
     s = update(s,{.seat=true});
-    CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.waybill && s.bay.truck == truck);
+    CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.waybill && s.bay.lifts[Central].truck == truck);
     CHECK(s.fuelKg == openingShift().fuelKg && s.ground.parking);
     CHECK(s.computer.active == directRoute(NorthRidge) && prepare(s).hud.taxiDisplay);
     auto visit = s;
@@ -318,7 +318,7 @@ static void depart() {
     click(unsecured, Switch::Restraints);
     click(unsecured, Switch::Dock);
     CHECK(!unsecured.ground.secured && prepare(unsecured).dock.status == "CLOSING");
-    CHECK(bridgeClear(s.bay));
+    CHECK(bridgeClear(s.bay, Central));
     click(s,Switch::Dock);
     CHECK(!s.ground.bridges[0].connecting);
     run(s,bridgeOpen-sealEqualized-1);
@@ -359,7 +359,7 @@ static void receivingBay() {
     State s = dispatch();
     s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
     s.attitude = terminalFrame(NorthRidge);
-    s.job = Job::Delivered;
+    s.job = Job::Arrived;
     press(s, Switch::Engines);
     press(s, Switch::Parking);
     press(s, Switch::Taxi);
@@ -397,7 +397,7 @@ static void receivingBay() {
     run(s,(sealEqualized-clamped)/2);
     CHECK(prepare(s).dock.gapKPa == 101 && !prepare(s).dock.door);
     run(s,bridgeOpen-sealEqualized);
-    CHECK(atBerth(s) && !s.ground.bridges[0].stroke && s.job == Job::Delivered);
+    CHECK(atBerth(s) && !s.ground.bridges[0].stroke && s.job == Job::Arrived);
     CHECK(length(s.position-position)<1.e-6);
     press(s,Switch::Shutter);
     CHECK(s.ground.shutter.open);
@@ -432,8 +432,8 @@ static void touchdown() {
     auto arrived = update(empty, {});
     CHECK(arrived.phase == Phase::Parked && arrived.job == Job::Dispatch);
     CHECK(!prepare(arrived).orderClosed);
-    empty.bay.support = Support::Ship;
-    CHECK(update(empty, {}).job == Job::Delivered);
+    empty.bay.pallets[0].support = Support::Ship;
+    CHECK(update(empty, {}).job == Job::Arrived);
 }
 
 int main() {
