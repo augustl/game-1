@@ -31,6 +31,8 @@ Carry the same phone and work order throughout. Make the pilot approach each sea
 
 The test is a round trip. Move the pallet to a new spot, lower it to the floor and park the forklift. Walk back to the ship and sit down. The pallet and forklift stay where you left them. The ship retains its fuel and throttle setting.
 
+For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) between warehouses. Keep the first walk short enough to test on foot.
+
 ## 3. Complete a lunar freight job
 
 **Deliver one marked pallet from Central to North Ridge and get paid.** Use a routine work order so the opening challenge can still start in flight-ready condition. Keep both depots small and reuse the existing route.

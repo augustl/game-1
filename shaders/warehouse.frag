@@ -3,12 +3,16 @@
 #include "instruments.glsl"
 layout(set=3,binding=0,std140) uniform Camera {
     vec4 eye,viewX,viewY,viewZ,site,route; // eye.w is simulation time in seconds
-    vec4 truck,loadPose; // position, yaw
+    vec4 truck,loadPose; // site.w carries the brake light switch in the warehouse // position, yaw
     vec4 equipment;      // fork height, deck height, hatch z, reach
     vec4 mastEye;        // high lens position, cab view enabled
     vec4 forkEye;        // low lens position, ship restraints engaged
     vec4 monitor;        // active glass on the instrument sheet
     vec4 driverLean;     // rotation about the hips
+    vec4 chassisTilt;
+    vec4 running;        // sprung height, tyre radius, steering rack, speed
+    vec4 hubs[4];        // local centre and steering angle
+    vec4 spins;
 };
 layout(location=0) out vec4 color;
 
@@ -31,6 +35,12 @@ void room(vec3 d) {
         vec2 seam=abs(fract(q*.5)-.5);
         if(min(seam.x,seam.y)<.003) c*=.51;
         c+=.02*hash(floor(q*85.));
+        // Raised expansion strips cross the aisle at the wheel contact samples.
+        float joint=abs(mod(p.z-7.+2.,4.)-2.);
+        if(joint<.074) {
+            c=joint<.05?steel*.68:dark;
+            if(joint<.008) c=dark;
+        }
         float x=abs(p.x);
         if(x<2.35 && p.z<11.) {
             c*=.76;
@@ -122,33 +132,41 @@ void pallet() {
 }
 
 // Finite cylinder along the axle. Use the nearer of the two outside faces.
-void wheel(vec3 center) {
-    vec3 o=ro-center;
-    float a=dot(dir.yz,dir.yz), b=dot(o.yz,dir.yz);
-    float disc=b*b-a*(dot(o.yz,o.yz)-.38*.38);
+void wheel(vec4 hub,float spin) {
+    vec3 o=ro-hub.xyz,ray=dir;
+    mat2 steer=yaw(hub.w);
+    o.xz=steer*o.xz;
+    ray.xz=steer*ray.xz;
+    float a=dot(ray.yz,ray.yz), b=dot(o.yz,ray.yz);
+    float disc=b*b-a*(dot(o.yz,o.yz)-running.y*running.y);
     if(disc<0.) return;
-    float nearX=-o.x*inv.x-.15*abs(inv.x);
-    float farX=-o.x*inv.x+.15*abs(inv.x);
+    float invX=1./(ray.x+1.e-8);
+    float nearX=-o.x*invX-.15*abs(invX);
+    float farX=-o.x*invX+.15*abs(invX);
     float nearR=(-b-sqrt(disc))/max(.000001,a);
     float farR=(-b+sqrt(disc))/max(.000001,a);
     float t=max(nearX,nearR);
     if(t<.005 || t>scene.t || t>min(farX,farR)) return;
-    vec3 p=o+t*dir;
+    vec3 p=o+t*ray;
+    float rotation=atan(p.y,p.z)-spin;
     vec3 c=dark*.55;
     if(t==nearX) {
         float r=length(p.yz);
         if(r<.30) c=dark;
+        if(r>.30 && r<.355 && cos(rotation)>.985) c=white*.65;
         if(r<.265) c=steel;
         if(r<.225) c=gold;
-        float angle=atan(p.y,p.z)*1.27324;
+        float angle=rotation*1.27323954;
         if(length(vec2(r-.192,(fract(angle+.5)-.5)*.14))<.022) c=dark;
         if(r<.17) c=dark;
         if(r<.085) c=gold;
     } else {
-        c*=.62+.48*step(.24,fract(atan(p.y,p.z)*5.73+abs(p.x)*2.));
+        c*=.62+.48*step(.24,fract(rotation*5.729578+abs(p.x)*2.));
         if(abs(p.x)<.01 || abs(abs(p.x)-.09)<.01) c*=.4;
     }
-    scene=Hit(t,c,t==nearX?vec3(sign(p.x),0,0):normalize(vec3(0,p.yz)));
+    vec3 normal=t==nearX?vec3(sign(p.x),0,0):normalize(vec3(0,p.yz));
+    normal.xz=transpose(steer)*normal.xz;
+    scene=Hit(t,c,normal);
 }
 
 void operatorSeat() {
@@ -184,21 +202,33 @@ void steeringWheel() {
     if(t<.005 || t>=scene.t) return;
     vec3 p=ro+t*dir-centre;
     vec2 q=vec2(p.x,dot(p,vec3(0,.8,-.6)));
+    q=yaw(-running.z*6.)*q;
     float r=length(q);
     if(abs(r-.175)<.019) {
         float u=(r-.175)/.019;
-        scene=Hit(t,dark*(.52+sqrt(1.-u*u))+.06*stripe(u-.42,.09),normal);
+        scene=Hit(t,q.y>.17 && abs(q.x)<.018?gold:dark*(.52+sqrt(max(0.,1.-u*u)))+.06*stripe(u-.42,.09),normal);
     } else if(r<.16 && (r<.045 || abs(q.y)<.014 || (q.y<0. && abs(q.x)<.012))) {
         scene=Hit(t,r<.036?dark:steel*.56,normal);
     }
 }
 
-void vehicle(bool cab) {
-    float lift=equipment.x;
+vec3 tilt(vec3 v,float signW) {
+    vec3 q=chassisTilt.xyz;
+    return v+2.*cross(q,cross(q,v)+signW*chassisTilt.w*v);
+}
+
+vec3 sprungOrigin(vec3 p) {
+    return tilt(p-vec3(0,running.x,0),-1.);
+}
+
+void chassis(bool cab) {
     steeringWheel();
     box(vec3(-.208,1.17,-.22),vec3(.04,.19,.065),dark,0);
-    box(vec3(0,.49,0),vec3(.82,.33,1.12),dark,0);
-    box(vec3(0,.92,.19),vec3(.86,.25,.9),gold,6);
+    // The narrow frame clears the rear tyres at full steering lock.
+    box(vec3(0,.49,0),vec3(.395,.33,1.12),dark,0);
+    box(vec3(0,.53,-.47),vec3(.61,.29,.65),dark,0);
+    box(vec3(0,.99,.19),vec3(.86,.18,.9),gold,6);
+    box(vec3(0,.74,-.19),vec3(.83,.102,.415),gold,6);
     // Open overhead guard. Leave a clear sight line through the slats.
     for(int i=-1;i<=1;i+=2) {
         float k=float(i);
@@ -214,10 +244,11 @@ void vehicle(bool cab) {
     box(vec3(0,1.17,-.20),vec3(.72,.022,.445),dark,0);
     if(!cab) {
         // Cast counterweight, recessed cooling grille and a steel towing eye.
-        box(vec3(0,.75,.93),vec3(.898,.42,.48),gold,6);
+        box(vec3(0,1.,.93),vec3(.898,.17,.48),gold,6);
+        box(vec3(0,.565,1.27),vec3(.84,.285,.14),gold,6);
         box(vec3(0,1.18,.93),vec3(.885,.065,.465),steel,6);
         box(vec3(0,.84,1.41),vec3(.48,.21,.033),dark,9);
-        box(vec3(0,.38,.97),vec3(.91,.103,.48),dark,6);
+        box(vec3(0,.38,1.29),vec3(.86,.103,.16),dark,6);
         box(vec3(0,.405,1.461),vec3(.63,.049,.012),gold,2);
         box(vec3(0,.50,1.489),vec3(.135,.099,.078),steel,0);
         box(vec3(0,.50,1.57),vec3(.084,.045,.008),dark,0);
@@ -232,25 +263,43 @@ void vehicle(bool cab) {
     box(vec3(.58,1.42,-.48),vec3(.038,.30,.04),steel,0);
     box(vec3(-.59,1.85,-.70),vec3(.036,.034,.19),dark,0);
     box(vec3(.58,1.58,-.70),vec3(.038,.034,.19),dark,0);
-    // The inner mast carries the upper camera above the load.
+    for(int i=0;i<2;i++) {
+        float k=i==0?-1.:1.;
+        if(!cab) {
+            box(vec3(k*.595,.94,1.40),vec3(.092,.16,.035),dark,0);
+            box(vec3(k*.595,1.,1.447),vec3(.065,.059,.021),mix(red*.3,red,site.w),0);
+            box(vec3(k*.595,.87,1.447),vec3(.065,.041,.021),running.w<-.015?light:white,0);
+            box(vec3(k*.872,.883,-.72),vec3(.126,.06,.46),steel,0);
+            box(vec3(k*.868,.38,-.02),vec3(.14,.052,.293),steel,0);
+            box(vec3(k*.872,1.03,.06),vec3(.048,.14,.36),gold,0);
+        }
+        box(vec3(k*.76,1.79,.86),vec3(.06,.76,.06),dark,0);
+        box(vec3(k*.58,1.20,-.51),vec3(.076,.02,.096),steel,0);
+    }
+}
+
+void vehicle(bool cab) {
+    vec3 origin=ro, ray=dir;
+    float previous=scene.t;
+    frame(sprungOrigin(origin),tilt(ray,-1.));
+    chassis(cab);
+    if(scene.t<previous) scene.n=tilt(scene.n,1.);
+    frame(origin,ray);
+    if(!cab) {
+        for(int i=0;i<4;++i) wheel(hubs[i],spins[i]);
+        for(int i=0;i<2;++i) {
+            vec3 mid=.5*(hubs[2*i].xyz+hubs[2*i+1].xyz);
+            box(mid,vec3(.81,.08,.08),steel,0);
+        }
+    }
+    // The mast stays level with the deck and carries the upper camera.
+    float lift=equipment.x;
     box(vec3(0,lift+2.85,-.96),vec3(.74,.05,.045),steel,0);
     box(vec3(0,lift+2.85,-.96),vec3(.095,.065,.08),dark,0);
     box(vec3(0,lift+.24,-1.1),vec3(.75,.065,.08),gold,0);
     box(vec3(-.46,lift-.04,-equipment.w-1.01),vec3(.033,.028,.006),dark,0);
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
-        if(!cab) {
-            wheel(vec3(k*.82,.38,.69));
-            wheel(vec3(k*.82,.38,-.73));
-            box(vec3(k*.595,.94,1.40),vec3(.092,.16,.035),dark,0);
-            box(vec3(k*.595,1.,1.447),vec3(.065,.059,.021),red,0);
-            box(vec3(k*.595,.87,1.447),vec3(.065,.041,.021),white,0);
-            box(vec3(k*.872,.85,-.72),vec3(.126,.07,.46),steel,0);
-            box(vec3(k*.868,.38,-.02),vec3(.14,.052,.293),steel,0);
-            box(vec3(k*.872,1.03,.06),vec3(.048,.14,.36),gold,0);
-        }
-        box(vec3(k*.76,1.79,.86),vec3(.06,.76,.06),dark,0);
-        box(vec3(k*.58,1.20,-.51),vec3(.076,.02,.096),steel,0);
         box(vec3(k*.69,lift+1.54,-.96),vec3(.054,1.31,.054),steel,0);
         box(vec3(k*.69,1.44,-.96),vec3(.095,1.42,.11),dark,0);
         // Sliding chrome piston, ram, return hose and orange retaining bands.
@@ -269,6 +318,8 @@ void vehicle(bool cab) {
 Panel liftCab(vec3 origin,vec3 ray) {
     origin.xz=yaw(truck.w)*origin.xz;
     ray.xz=yaw(truck.w)*ray.xz;
+    origin=sprungOrigin(origin);
+    ray=tilt(ray,-1.);
     Panel hit=noPanel();
     housing(hit,origin,ray,vec3(-.524,1.773,-.369),vec3(.368,.481,.092),
             vec2(.36,.22),vec4(75,270,330,386),steel);
@@ -444,7 +495,7 @@ void main() {
     ray.xz=yaw(truck.w)*ray.xz;
     frame(offset,ray);
     previous=scene.t;
-    if(inRay(vec3(0,2.6,-.81),vec3(1.,2.61,2.43))) vehicle(cab);
+    if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab);
     if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
     vec3 c;
     if(feed) {

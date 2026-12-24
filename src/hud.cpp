@@ -685,7 +685,7 @@ void liftCab(Canvas &p, const Scene &s) {
             p.text(cx + 43 * dx, cy + 43 * dy - 5, fmt("%.0f", i * .5), 10, paint, .5);
     }
     p.text(cx, cy + 35, "KM/H", 10, paint, .5);
-    double a = angle(std::min(12., std::abs(s.bay.speed) * 3.6));
+    double a = angle(std::min(12., std::abs(s.bay.truck.speed) * 3.6));
     double dx = std::cos(a), dy = std::sin(a);
     p.line(cx - 11 * dx, cy - 11 * dy, cx + 59 * dx, cy + 59 * dy, needle, 3);
     p.circle(cx, cy, 4, metal, 8);

@@ -382,7 +382,7 @@ static void orbitCamera() {
         auto start = dispatch();
         start.job = job;
         start = update(start, {.panX = 200, .zoomWheel = 3});
-        Vec pivot = job == Job::Warehouse ? start.bay.truck + up * 1.45 : start.position;
+        Vec pivot = job == Job::Warehouse ? start.bay.truck.position + up * 1.45 : start.position;
         auto rest = prepare(start, View::Chase);
         double radius = length(rest.eye - pivot);
         auto moved = update(start, {.panX = 550, .panY = 100, .orbit = true});
@@ -403,10 +403,10 @@ static void orbitCamera() {
         auto low = update(start, {.panY = -2000, .orbit = true});
         REQUIRE(prepare(low, View::Chase).eye.y > (job == Job::Warehouse ? 0 : start.body.radius));
         if (job == Job::Warehouse) {
-            low.bay.truck.x = -8;
+            low.bay.truck.position.x = -8;
             auto wall = prepare(low, View::Chase);
             REQUIRE(wall.eye.x >= -9 && wall.eye.y > 5);
-            REQUIRE(length(wall.eye + wall.viewForward * radius - low.bay.truck - up * 1.45) < 1e-8);
+            REQUIRE(length(wall.eye + wall.viewForward * radius - low.bay.truck.position - up * 1.45) < 1e-8);
         }
     }
 }
@@ -418,19 +418,82 @@ static void liftCameras() {
     REQUIRE(!prepare(s, View::Chase).liftCameras);
     auto start = prepare(s).liftCameras.value();
     REQUIRE(start.mast.y > s.bay.pallet.y + 1.58);
-    REQUIRE(start.leftTip.x < s.bay.truck.x && start.leftTip.y < s.bay.lift);
-    REQUIRE(start.leftTip.z < s.bay.truck.z - forkReach - 1);
+    REQUIRE(start.leftTip.x < s.bay.truck.position.x && start.leftTip.y < s.bay.lift);
+    REQUIRE(start.leftTip.z < s.bay.truck.position.z - forkReach - 1);
 
     // Turn right a quarter turn and lift one metre. Both lenses stay on the truck.
-    s.bay.heading = 90 * rad;
+    s.bay.truck.heading = 90 * rad;
     s.bay.lift += 1;
     auto now = prepare(s).liftCameras.value();
     auto moved = [&](Vec p) {
-        Vec v = p - s.bay.truck;
-        return s.bay.truck + Vec{-v.z, v.y + 1, v.x};
+        Vec v = p - s.bay.truck.position;
+        return s.bay.truck.position + Vec{-v.z, v.y + 1, v.x};
     };
     REQUIRE(length(now.mast - moved(start.mast)) < 1e-9);
     REQUIRE(length(now.leftTip - moved(start.leftTip)) < 1e-9);
+}
+
+static void groundVehicles() {
+    State start{.job = Job::Warehouse};
+    Controls gas{.thrustAxes = forward}, reverse{.thrustAxes = forward * -1}, brake{.thrustAxes = up};
+    auto first = update(start, gas);
+    auto accelerating = fly(start, 120, gas);
+    auto &truck = accelerating.bay.truck;
+    REQUIRE(first.bay.truck.torque > 0 && first.bay.truck.torque < .1 * forklift.motorTorque);
+    REQUIRE(truck.torque > .99 * forklift.motorTorque);
+    REQUIRE(truck.speed > 1 && prepare(accelerating).chassis.tilt.v.x > 0);
+    double distance = start.bay.truck.position.z - truck.position.z;
+    for (auto wheel : truck.wheels)
+        REQUIRE(std::abs(wheel.spin * forklift.radius - distance) < 1e-8);
+    auto released = fly(accelerating, 30);
+    auto braked = fly(accelerating, 30, brake);
+    REQUIRE(released.bay.truck.torque < 0 && released.bay.truck.speed < truck.speed);
+    REQUIRE(braked.bay.truck.speed < released.bay.truck.speed);
+    REQUIRE(braked.bay.truck.braking && !truck.braking);
+    REQUIRE((truck.speed - braked.bay.truck.speed) / (30 * dt) <= moon.surfaceG * forklift.grip + 1e-8);
+    REQUIRE(prepare(braked).chassis.tilt.v.x < 0);
+    auto stopped = fly(braked, 240);
+    REQUIRE(stopped.bay.truck.speed == 0 && stopped.bay.truck.torque == 0);
+    REQUIRE(fly(stopped, 60).bay.truck.position == stopped.bay.truck.position);
+    REQUIRE(fly(accelerating, 240).bay.truck.speed == 0);
+    auto changing = accelerating;
+    while (changing.bay.truck.speed > 0 && changing.tick < 400) changing = update(changing, reverse);
+    REQUIRE(changing.bay.truck.speed == 0 && update(changing, reverse).bay.truck.speed < 0);
+
+    // Steer at rest, then drive through the turn. The inner rear wheel
+    // steers farther. The platform rolls outwards as the outer tyres load.
+    auto lock = fly(start, 60, {.thrustAxes = right});
+    REQUIRE(lock.bay.truck.steering == forklift.steeringLock);
+    REQUIRE(lock.bay.truck.heading == 0 && lock.bay.truck.position == start.bay.truck.position);
+    REQUIRE(lock.bay.truck.wheels[0].angle == 0 && lock.bay.truck.wheels[1].angle == 0);
+    REQUIRE(lock.bay.truck.wheels[3].angle < lock.bay.truck.wheels[2].angle);
+    auto turn = fly(lock, 105, {.thrustAxes = forward + right});
+    REQUIRE(turn.bay.truck.heading > 0 && prepare(turn).chassis.tilt.v.z > 0);
+    REQUIRE(turn.bay.truck.wheels[0].spin > turn.bay.truck.wheels[1].spin);
+    REQUIRE(fly(lock, 105, {.thrustAxes = right - forward}).bay.truck.heading < 0);
+    REQUIRE(fly(lock, 60).bay.truck.steering == 0);
+    auto frontSteer = forklift;
+    frontSteer.rearSteer = false;
+    auto buggy = roll({}, frontSteer, frontSteer.massKg, moon.surfaceG, 8, 1, 1, false, dt);
+    REQUIRE(buggy.wheels[0].angle > 0 && buggy.wheels[2].angle == 0);
+
+    // One wheel crosses a raised joint. The spring compresses, rebounds
+    // and settles without driving the other wheels off the flat floor.
+    Vehicle v;
+    auto raised = suspend(v, v, forklift, {}, moon.surfaceG, {.012, 0, 0, 0}, dt);
+    REQUIRE(raised.wheels[0].rise > 0 && raised.wheels[0].rise < .012);
+    REQUIRE(ride(raised, forklift).tilt.v.z < 0 && ride(raised, forklift).tilt.v.x > 0);
+    for (int i = 0; i < 360; ++i)
+        raised = suspend(raised, raised, forklift, {}, moon.surfaceG, {}, dt);
+    REQUIRE(std::abs(raised.wheels[0].rise) < 1e-7 && std::abs(raised.wheels[0].rate) < 1e-6);
+    auto crossing = fly(start, 180, gas);
+    REQUIRE(crossing.bay.truck.wheels[0].ground > 0 && crossing.bay.truck.wheels[2].ground == 0);
+    auto loaded = start;
+    loaded.bay.pallet.z = loaded.bay.truck.position.z - forkReach;
+    loaded = fly(loaded, 190, {.rotation = up * -1});
+    REQUIRE(loaded.bay.support == Support::Forks && prepare(loaded).chassis.tilt.v.x < 0);
+    REQUIRE(fly(loaded, 120, gas).bay.truck.speed < truck.speed);
+    REQUIRE(fly(loaded, 1, {.reset = true}).bay.truck == start.bay.truck);
 }
 
 static void seatedDriver() {
@@ -444,16 +507,18 @@ static void seatedDriver() {
 
     // Run into the pallet, then allow the driver's body to settle.
     auto moving = fly(s, 240, {.thrustAxes = forward});
-    REQUIRE(moving.bay.speed > 2);
-    while (moving.bay.speed > 0 && moving.tick < 400)
+    REQUIRE(moving.bay.truck.speed > 2);
+    while (moving.bay.truck.speed > 0 && moving.tick < 400)
         moving = update(moving, {.thrustAxes = forward});
-    REQUIRE(moving.bay.speed == 0);
+    REQUIRE(moving.bay.truck.speed == 0);
     auto bump = fly(moving, 8);
     auto still = fly(moving, 180);
     REQUIRE(bump == fly(moving, 8));
     REQUIRE(bump.rider.lean.x < -rad && length(still.rider.lean) < 1e-6);
     REQUIRE(prepare(bump).eye.z < prepare(still).eye.z);
-    REQUIRE(prepare(bump).eye.y < prepare(still).eye.y);
+    // Nose dives under impact. The seat is behind the centre of pitch.
+    REQUIRE(prepare(bump).chassis.tilt.v.x < 0);
+    REQUIRE(prepare(bump).eye.y > prepare(still).eye.y);
     REQUIRE(prepare(bump).liftCameras == prepare(still).liftCameras);
     REQUIRE(prepare(bump, View::Chase).eye == prepare(still, View::Chase).eye);
     REQUIRE(update(bump, {.reset = true}).rider == SeatedBody{});
@@ -473,7 +538,7 @@ static void hydraulics() {
     REQUIRE(fly(free, 24, lower).bay.liftSpeed < 0);
 
     auto loaded = start;
-    loaded.bay.truck.z = loaded.bay.pallet.z + forkReach;
+    loaded.bay.truck.position.z = loaded.bay.pallet.z + forkReach;
     loaded = fly(loaded, 60, raise);
     REQUIRE(loaded.bay.support == Support::Forks && loaded.bay.liftSpeed < free.bay.liftSpeed);
     REQUIRE(loaded.bay.lift < free.bay.lift);
@@ -499,7 +564,7 @@ static void warehouse() {
     REQUIRE(!s.phone.held && !prepare(s).showNavigation);
     auto home = s;
     auto away = fly(s, 230, {.thrustAxes = forward + right});
-    REQUIRE(away.bay.truck.x > 0 && away.bay.heading > 0);
+    REQUIRE(away.bay.truck.position.x > 0 && away.bay.truck.heading > 0);
     REQUIRE(fly(away, 1, {.reset = true}).bay == home.bay);
     // Empty lift outside the pockets must leave the pallet behind.
     auto raised = fly(s, 200, {.rotation = up * (-1)});
@@ -532,7 +597,7 @@ static void warehouse() {
     REQUIRE(s.bay.pallet.y == deck && prepare(s).orderClosed);
     auto loaded = s.bay.pallet;
     s = fly(s, 300, {.thrustAxes = forward * (-1)});
-    REQUIRE(s.bay.truck.z > hatch + 4 && s.bay.pallet == loaded);
+    REQUIRE(s.bay.truck.position.z > hatch + 4 && s.bay.pallet == loaded);
     auto restarted = update(s, {.restart = true});
     REQUIRE(restarted.job == Job::Dispatch && restarted.tick == s.tick + 1);
 }
@@ -549,6 +614,7 @@ int main() {
     freeLook();
     orbitCamera();
     liftCameras();
+    groundVehicles();
     seatedDriver();
     hydraulics();
     warehouse();

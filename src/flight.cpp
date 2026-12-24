@@ -303,14 +303,14 @@ State update(State s, Controls c) {
             s.rider = {};
             s.phone.held = false;
         } else {
-            double speed = s.bay.speed, heading = s.bay.heading;
+            double speed = s.bay.truck.speed, heading = s.bay.truck.heading;
             const double liftSpeed = s.bay.liftSpeed;
             const double movingMass = s.bay.support == Support::Forks ? .25 : .08;
             s.bay =
-                drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y, c.thrustAxes.y > 0, dt);
-            double angle = s.bay.heading - heading;
+                drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y, c.thrustAxes.y > 0, moon.surfaceG, dt);
+            double angle = s.bay.truck.heading - heading;
             Vec deltaV = right * (speed * std::sin(angle)) +
-                         forward * (s.bay.speed - speed * std::cos(angle)) -
+                         forward * (s.bay.truck.speed - speed * std::cos(angle)) -
                          up * (movingMass * (s.bay.liftSpeed - liftSpeed));
             s.rider = sway(s.rider, s.tick, deltaV);
         }

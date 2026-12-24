@@ -1,12 +1,21 @@
 #pragma once
-#include "math.hpp"
+#include "vehicle.hpp"
 
 constexpr double forkReach = 2.1, slot = .18, deck = 1.05, hatch = -8;
 enum class Support { Floor, Forks, Ship };
 
+constexpr VehicleSpec forklift{
+    .massKg = 3200, .centreHeight = .73,
+    .wheelbase = 1.42, .track = 1.64, .radius = .38,
+    .steeringLock = 35 * rad, .steeringRate = 96 * rad, .rearSteer = true,
+    .motorTorque = 1570, .regenTorque = 1040, .brakeTorque = 2400,
+    .motorResponse = .105, .grip = .93,
+    .spring = 94000, .damping = 9500, .travel = .043};
+constexpr double palletKg = 720;
+
 struct Warehouse {
-    Vec truck{0, 0, 9};
-    double heading{}, speed{}, lift{.09};
+    Vehicle truck{.position = {0, 0, 9}};
+    double lift{.09};
     double liftSpeed{}; // Carriage speed in metres per second, positive upwards.
     Vec pallet{0, 0, 3.5};
     double palletAngle{};
@@ -16,4 +25,4 @@ struct Warehouse {
 
 enum class LoadStatus { Waiting, Aligned, Carrying, AtHatch, Secured };
 LoadStatus loadStatus(const Warehouse &w);
-Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brake, double seconds);
+Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brake, double gravity, double seconds);

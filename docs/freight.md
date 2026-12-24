@@ -20,6 +20,10 @@ Load the marked pallet into Ship 17. Match the number on the crate to the number
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
+**Slow down before the turn.** The rear wheels take time to steer and the counterweight swings out. The tyres share their grip between steering and braking. A fast turn runs wide in lunar gravity.
+
+Tap W or S for a small movement. The electric motor builds torque over a fraction of a second. Release the key to brake through the motor or hold Space for a harder stop. Hold the opposite direction to stop and then reverse. The loaded truck accelerates more slowly.
+
 The speedometer reads km/h in either direction. The small display beside it shows fork height in centimetres. The sticker below it gives the deck height. Allow extra height for the pallet under the forks.
 
 Release the lift lever a few centimetres before the target height. The hydraulic carriage takes time to start and stop. The forks rise more slowly with a pallet. Tap E or Q for a small correction.
@@ -28,7 +32,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | --- | --- |
 | W / S | Drive forward / reverse |
 | A / D | Steer with the rear wheels |
-| Space | Brake |
+| Space | Apply the service brake |
 | E / Q | Raise / lower forks |
 | Right-drag | Look around the cab or orbit the forklift in chase view. Release to keep the angle |
 | Hold right mouse button and scroll | Zoom in or out |
@@ -40,7 +44,15 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 
 Slide the forks into the pallet pockets and lift. Raise the pallet clear of the sill before driving into the hatch. Lower the pallet fully onto the deck. The restraints engage automatically. The lights inside the hold and along the hatch turn from amber to green. You can back out and leave the pallet aboard. This is the end of the current shift.
 
-The prototype tracks the load on the floor, on the forks or aboard the ship. The forklift uses a simple steering and contact model. The pallet cannot tip or slide off the forks yet.
+The prototype tracks the load on the floor, on the forks or aboard the ship. The forks stay level with the loading deck as the cab pitches and rolls. The pallet cannot tip or slide off the forks yet.
+
+## Ground vehicles
+
+The forklift uses a four-wheel model with rear steering. The drive and suspension functions also accept a front-steering layout. Each tyre follows its own path. Four springs and dampers let the cab settle after braking or rolling over a joint. Raising the load increases the weight transfer in a turn.
+
+The current tuning assumes a 3,200 kg truck, a 720 kg pallet and a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. The model limits tyre forces using local gravity and assumes continuous ground contact. It does not simulate tipping, wheel lift or a battery charge cycle.
+
+**Later, try a moon buggy between warehouses too far apart to walk and too close for a flight.** Start with front steering, longer suspension travel and a lower grip setting for loose dust. Test the same trip with a load and check the stopping distance before setting a speed limit.
 
 ## One cargo standard across the fleet
 

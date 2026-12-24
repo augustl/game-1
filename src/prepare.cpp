@@ -124,7 +124,7 @@ static double busAmps(const Cockpit &c, Gear gear, bool amber, bool red, bool wh
 static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
     const bool bay = s.job == Job::Warehouse;
     const double distance = bay ? 7.8 : 21.;
-    const Vec pivot = bay ? s.bay.truck + up * 1.45 : s.position;
+    const Vec pivot = bay ? s.bay.truck.position + up * 1.45 : s.position;
     const double azimuth = (bay ? 43 : 21.5) * rad + s.orbit.x;
     const double elevation = chaseElevation(s.job) + s.orbit.y;
     const Rotation heading = vehicle * turn(up * -azimuth);
@@ -179,18 +179,19 @@ Scene prepare(const State &s, View camera) {
         bay.bay = s.bay;
         bay.baySeconds = s.tick * dt;
         bay.driverLean = torso;
+        bay.chassis = ride(s.bay.truck, forklift);
         bay.loadStatus = loadStatus(s.bay);
         bay.orderClosed = bay.loadStatus == LoadStatus::Secured;
-        Rotation yaw = turn(up * (-s.bay.heading));
+        Rotation yaw = turn(up * (-s.bay.truck.heading));
         if (camera == View::Chase) {
             chaseView(bay, s, yaw);
             return bay;
         }
-        Vec carriage = s.bay.truck + up * s.bay.lift;
+        Vec carriage = s.bay.truck.position + up * s.bay.lift;
         bay.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
                                       carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
-        Rotation cab = yaw;
-        bay.eye = s.bay.truck + cab.apply(Vec{0, 2.15, .35} + offset);
+        Rotation cab = yaw * bay.chassis.tilt;
+        bay.eye = s.bay.truck.position + up * bay.chassis.heave + cab.apply(Vec{0, 2.15, .35} + offset);
         auto view = cab * head * look * turn(right * (-18 * rad));
         bay.viewRight = view.apply(right);
         bay.viewUp = view.apply(up);

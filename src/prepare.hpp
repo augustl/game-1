@@ -110,6 +110,7 @@ struct Scene {
     double baySeconds{};
     std::optional<LiftCameras> liftCameras;
     Rotation driverLean{};
+    Ride chassis{};
     LoadStatus loadStatus{};
     bool operator==(const Scene &) const = default;
 };

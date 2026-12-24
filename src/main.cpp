@@ -534,6 +534,12 @@ static void smoke(Display &d) {
         for (int i = 0; i < ticks; ++i)
             s = update(s, input);
     };
+    auto corner = s;
+    for (int i = 0; i < 160; ++i)
+        corner = update(corner, {.thrustAxes = forward + (i > 105 ? right : Vec{})});
+    corner.orbit = {-112 * rad, -22 * rad, 1.85};
+    render(d, prepare(corner, View::Chase), {}, "rear-steer.png");
+    render(d, prepare(corner), {}, "turning.png");
     driveFor(180, {.thrustAxes = forward});
     render(d, prepare(s), {}, "forks.png");
     driveFor(220, {.thrustAxes = forward});

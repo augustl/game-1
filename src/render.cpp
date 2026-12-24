@@ -80,14 +80,14 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
     const float scale = panelScale(w, h);
     auto lift = s.liftCameras.value_or(LiftCameras{});
-    const Float4 camera[] = {
+    Float4 camera[] = {
         {s.eye, bay ? s.baySeconds : length(s.eye) - s.body.radius},
         {s.viewRight, double(w)},
         {s.viewUp, double(h)},
         {s.viewForward, bay ? s.zoom : s.body.radius},
         {beacon, padRadius},
         {destination(), s.job == Job::Practice ? 0. : routeLength},
-        {s.bay.truck, s.bay.heading},
+        {s.bay.truck.position, s.bay.truck.heading},
         {s.bay.pallet, s.bay.palletAngle},
         {{s.bay.lift, deck, hatch}, forkReach},
         {lift.mast, double(s.liftCameras.has_value())},
@@ -121,6 +121,19 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
         {s.chaseOffset, double(s.cabinLight)},
         {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)}};
+    if (bay) {
+        // The warehouse uses the slots after driverLean for running gear.
+        const auto &truck = s.bay.truck;
+        camera[4].w = float(truck.braking);
+        camera[13] = {s.chassis.tilt.v, s.chassis.tilt.w};
+        camera[14] = {{s.chassis.heave, forklift.radius, truck.steering}, truck.speed};
+        for (int i = 0; i < 4; ++i) {
+            const auto &wheel = truck.wheels[i];
+            camera[15 + i] = {wheelCentre(forklift, i) + up * wheel.ground, wheel.angle};
+        }
+        const auto &[fl, fr, rl, rr] = truck.wheels;
+        camera[19] = {{fl.spin, fr.spin, rl.spin}, rr.spin};
+    }
     // The freighter exterior never samples the instrument sheet. The
     // forklift still shows its gauges through the open sides of the cab.
     if (bay || s.camera == View::Cab) {
