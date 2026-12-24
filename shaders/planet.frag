@@ -1,33 +1,16 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#ifndef VIEW_CHASE
 #include "instruments.glsl"
-layout(set=3, binding=0, std140) uniform Camera {
-    vec4 eye;        // xyz relative to planet centre, w height above sphere
-    vec4 viewX;      // w output width
-    vec4 viewY;      // w output height
-    vec4 viewZ;      // w radius
-    vec4 site;       // beacon x, z, height, pad radius
-    vec4 route;      // destination normal, arc length (zero in practice)
-    vec4 unusedBay[7];
-    vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
-    vec4 console, cabin;
-    vec4 cabinEye;   // xyz from the resting eye, w fuel gauge fitted
-    vec4 restUp, gloveButton, firstButton; // w switch spacing, width and height
-    vec4 stripCentre, stripArt;
-    vec4 fittings; // cover, wiper, swept arc, focal length
-    vec4 systems;  // headlights, floods, tint, gear extension
-    vec4 worldToShip, sunlight, stick;
-    vec4 signals;  // position lights, hazards, red beacon, white strobe
-    vec4 gear;     // half width, half length, height, stroke
-    vec4 localUp; // ship frame, w sunlight clears the planet
-    vec4 padLamps[4];
-    vec4 chase; // camera offset in ship space
-    vec4 drive; // delivered main and lift thrust, deck height
-    vec4 vents[4];
-};
+#endif
+#include "camera.glsl"
+#ifdef VIEW_CHASE
+layout(set=2,binding=0) uniform sampler2D atmosphere;
+#else
+layout(set=2,binding=1) uniform sampler2D atmosphere;
+#endif
 layout(location=0) out vec4 color;
 
-#define sun sunlight.xyz
 #define cabinLight sunlight.w
 const vec3 paint = vec3(.89,.88,.79);
 const vec3 amber = vec3(.99,.43,.09);
@@ -77,7 +60,7 @@ vec3 sky(vec3 d) {
         }
         c+=vec3(.14,.36,.59)*exp(-abs(disc-1.)*47.);
     }
-    if(localUp.w==0.) return c;
+    if(localUp.w==0. || practiceWorld) return c;
     vec3 skyBase=c;
     float r=length(d-normalize(sun));
     vec3 axis = normalize(sun);
@@ -138,6 +121,34 @@ vec3 deck(vec2 p,vec2 aa,float grain,bool second) {
 
 vec3 atB(vec3 p) { return vec3(p.x,dot(p,route.xyz),dot(p.yz,vec2(-route.z,route.y))); }
 
+// A painted surface at the collision radius. The same coastline and
+// field boundaries are visible from the pad and from above the clouds.
+vec3 lowlands(vec3 hit,vec3 d,float fine,float rock,float grain,float distance) {
+    vec2 p=hit.xz+.36*vec2(hit.y-viewZ.w);
+    vec2 km=p*.001;
+    float land=noise(km*.014+7.)+.34*noise(km*.046)+.13*noise(km*.16)+.047*rock;
+    land=mix(.94,land,smoothstep(4.,18.,length(km)));
+    float river=abs(km.x-2.8-2.*noise(km.yy*.27)-.52*noise(km.yy*.81));
+    float coast=min(land-.628,(river-.12)*.28);
+    if(coast<0.) {
+        float gloss=pow(max(0.,dot(reflect(d,normalize(hit)),sun)),88.);
+        return mix(vec3(.036,.18,.29),vec3(.08,.44,.48),exp(coast*34.))+
+               vec3(1.,.86,.6)*gloss*(.72+.24*fine);
+    }
+    vec2 field=mat2(.93,.37,-.37,.93)*km*vec2(2.9,4.9)+noise(km*.23);
+    float crop=hash(floor(field));
+    vec3 grass=mix(vec3(.16,.31,.11),vec3(.55,.56,.23),crop);
+    grass*=.74+.28*rock+.19*fine+.12*(grain-.5);
+    vec2 edge=abs(fract(field)-.5);
+    grass*=1.-.32*smoothstep(.486,.5,max(edge.x,edge.y))*(1.-smoothstep(2.e3,10.e3,distance));
+    float wood=noise(km*.42)+.6*rock+.23*fine;
+    vec3 forest=vec3(.075,.21,.115)*(.63+rock);
+    vec3 turf=mix(grass,forest,smoothstep(.91,1.08,wood));
+    turf=mix(vec3(.24,.39,.135)*(.45+fine+grain*.18),turf,smoothstep(70.,240.,length(km)*1000.));
+    turf=mix(turf,mix(forest,vec3(.4,.48,.19),noise(km*.06)),smoothstep(16.e3,105.e3,distance));
+    return mix(vec3(.76,.68,.45),turf,smoothstep(0.,.012,coast));
+}
+
 vec3 ground(vec3 d,float t) {
     vec3 hit=eye.xyz+d*t;
     bool second = route.w>0. && hit.z < -.5*route.w;
@@ -151,6 +162,7 @@ vec3 ground(vec3 d,float t) {
     vec3 c=mix(vec3(.25,.238,.236),vec3(.56,.54,.51),rock);
     c+=.16*(fine-.5)+.08*(grain-.5);
     c+=vec3(.115,.13,.145)*(grid(p,10.,.035,aa)+grid(p,100.,.13,aa)+grid(p,1000.,1.,aa));
+    if(practiceWorld) c=lowlands(hit,d,fine,rock,grain,t);
     if(local.y>0. && r<site.w) c=deck(p,aa,grain,second);
     if(local.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<450.) {
         float lane=stripe(abs(p.x)-3.,.09,aa.x);
@@ -184,6 +196,15 @@ vec3 ground(vec3 d,float t) {
         }
     }
     vec3 lit=c*(vec3(.055,.073,.105)+.92*day*shade);
+    if(practiceWorld) {
+        vec3 tint=mix(vec3(1.,.47,.23),vec3(1.,.99,.95),smoothstep(0.,.36,elevation));
+        float daylight=smoothstep(-.14,.24,elevation);
+        lit=c*(vec3(.036,.055,.09)+daylight*vec3(.26,.34,.45)+tint*shade*day*(storm?.09:.72));
+        if(storm && r<site.w) {
+            vec3 reflection=reflect(d,normalize(hit));
+            lit+=vec3(.12,.16,.21)*daylight*pow(1.-abs(dot(d,normalize(hit))),3.)*(.65+fine);
+        }
+    }
     if(local.y>0. && r<240.) {
         vec2 q=abs(p);
         // Keep the inset lamps visible after sunset. The four perimeter
@@ -221,7 +242,7 @@ vec3 ground(vec3 d,float t) {
             }
         }
     }
-    return mix(lit,vec3(.38,.398,.43),.27*smoothstep(70.,2200.,t)*day);
+    return practiceWorld?lit:mix(lit,vec3(.38,.398,.43),.27*smoothstep(70.,2200.,t)*day);
 }
 
 vec3 blastWall(vec3 hit,vec3 extent) {
@@ -495,7 +516,15 @@ vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
     float key=max(0.,dot(n,l))*localUp.w;
     float reflected=pow(max(0.,dot(reflect(ray,n),l)),26.)*localUp.w;
     vec3 ambient=vec3(.15,.20,.27)+vec3(.20,.21,.22)*localUp.w;
-    vec3 result=c*(ambient+vec3(1.,.89,.72)*key)+reflected*vec3(.33,.29,.24);
+    vec3 direct=vec3(1.,.89,.72);
+    if(practiceWorld) {
+        float altitude=dot(normalize(eye.xyz),sun);
+        float fill=smoothstep(-.135,.24,altitude)*(1.-smoothstep(9000.,32000.,eye.w));
+        ambient+=vec3(.19,.23,.28)*fill*(.77+.23*n.y);
+        direct=mix(vec3(1.,.37,.18),vec3(1.,.94,.84),smoothstep(-.02,.26,altitude));
+        if(storm) key*=smoothstep(layer.x,layer.y,eye.w);
+    }
+    vec3 result=c*(ambient+direct*key)+reflected*vec3(.33,.29,.24);
     for(int i=0;i<4;i++) {
         vec3 delta=padLamps[i].xyz-(p-vec3(0,gear.z,-4.9));
         if(dot(padLamps[i].xyz,padLamps[i].xyz)>0.)
@@ -549,6 +578,26 @@ vec3 chaseView(vec3 background,vec3 ray,float distance) {
 
 #endif
 
+// Project thin streaks along local gravity, with a small crosswind.
+vec3 fallingRain(vec3 c,vec3 d) {
+    vec3 vertical=normalize(eye.xyz);
+    vec3 fall=normalize(vertical-vec3(.12,0.,.04));
+    vec2 slope=vec2(dot(fall,viewX.xyz),dot(fall,viewY.xyz));
+    slope-=dot(fall,d)*vec2(dot(d,viewX.xyz),dot(d,viewY.xyz));
+    vec2 p=gl_FragCoord.xy/viewY.w;
+    float streak=0.;
+    for(int i=0;i<2;++i) {
+        vec2 q=p*(i==0?vec2(113.,6.):vec2(175.,11.));
+        q.x+=p.y*slope.x*148.;
+        float seed=hash(vec2(floor(q.x),i));
+        q.y+=seed*30.+weather.x*(7.+seed*4.)*sign(slope.y);
+        float r=hash(floor(q));
+        vec2 off=fract(q)-vec2(.18+.64*r,.5);
+        streak+=smoothstep(.58,.92,r)*exp(-abs(off.x)*14.-abs(off.y)*21.);
+    }
+    return c+vec3(.64,.76,.85)*weather.z*streak*(.22+.23*localUp.w);
+}
+
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
     uv*=viewY.w/(720.*console.x);
@@ -572,6 +621,10 @@ void main() {
     bool visible=b<0. && disc>=0.;
     float t=visible ? k/(-b+sqrt(max(0.,disc))) : 1.e15;
     vec3 c=visible ? ground(d,t) : sky(d);
+    if(practiceWorld) {
+        vec4 air=textureLod(atmosphere,gl_FragCoord.xy/vec2(viewX.w,viewY.w),0.);
+        c=c*air.a+air.rgb;
+    }
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {
         bool nearB=route.w>0. && eye.z<-.5*route.w;
         if(route.w>0.) c=nearB?markers(eye.xyz,d,t,c,false):markers(atB(eye.xyz),atB(d),t,c,true);
@@ -585,7 +638,9 @@ void main() {
     c*=max(.4,1.-.08*dot(uv,uv));
 #ifdef VIEW_CHASE
     c=chaseView(c,localRay,t);
-#else
+#endif
+    if(weather.z>0.) c=fallingRain(c,d);
+#ifndef VIEW_CHASE
     c=cockpit(c,v);
 #endif
     color=vec4(c,1.);

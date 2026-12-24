@@ -847,6 +847,11 @@ void developerMenu(Canvas &p, const Scene &s, double width) {
         button(solarPreset(i), labels[i], !clock.cycling && clock.hour == presetHours[i]);
     button(cycleButton, clock.cycling ? "STOP CYCLE" : "CYCLE / 60 SEC", clock.cycling);
     button(defaultButton, "DEFAULT");
+    if (s.job == Job::Practice) {
+        p.text(32, 209, "WEATHER", 10, mint);
+        constexpr const char *weather[] = {"CLEAR", "CLOUDS", "RAIN"};
+        for (int i = 0; i < 3; ++i) button(weatherPreset(i), weather[i], s.weather == Weather(i));
+    }
 }
 
 void liftHelp(Canvas &p) {

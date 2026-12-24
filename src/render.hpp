@@ -12,6 +12,10 @@ struct Display {
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
     SDL_Texture *faces{};
+    SDL_Texture *atmosphere{}, *noise{};
+    SDL_GPUSampler *skySampler{};
+    SDL_GPUShader *weatherShader{};
+    SDL_GPURenderState *weather{};
     SDL_GPUShader *shader{}, *chaseShader{}, *bayShader{};
     SDL_GPURenderState *world{}, *chase{}, *warehouse{};
     ~Display();

@@ -569,6 +569,45 @@ void solarTime() {
     CHECK(moving.fuelKg == fixed.fuelKg && moving.solar.hour != fixed.solar.hour);
 }
 
+void practiceWeather() {
+    CHECK(weatherHit(73, 247) == Weather::Clear);
+    CHECK(weatherHit(180, 247) == Weather::Clouds);
+    CHECK(weatherHit(280, 247) == Weather::Rain);
+    CHECK(!weatherHit(1, 247));
+    CHECK(!devPanel(Job::Dispatch).contains(280, 247));
+    CHECK(devPanel(Job::Practice).contains(280, 247));
+    auto moonFlight = update(dispatch(), {.setWeather = Weather::Rain});
+    CHECK(moonFlight == update(dispatch(), {}));
+    CHECK(prepare(moonFlight).rain == 0);
+
+    auto wet = burn(update({}, {.setWeather = Weather::Rain}), {}, 200);
+    CHECK(prepare(wet).rain == 1 && prepare(wet, View::Chase).rain == 1);
+    CHECK(prepare(wet).glass.wet == 1 && prepare(wet).glass.arc.back() == 1);
+    CHECK(update(wet, {.reset = true}).weather == Weather::Rain);
+    auto wiping = burn(update(wet, {.wiperSteps = 2}), {}, wipeStroke / 2 - 1);
+    auto glass = prepare(wiping).glass;
+    CHECK(near(prepare(wiping).blade, .5));
+    CHECK(glass.arc[14] < .06 && glass.arc[24] == 1 && glass.wet == 1);
+    auto parked = burn(update(wiping, {.wiperSteps = -2}), {}, 2 * wipeStroke - wipeStroke / 2 - 1);
+    CHECK(prepare(parked).blade == 0 && prepare(parked).glass.arc.front() < .1);
+    CHECK(prepare(burn(parked, {}, 200)).glass.arc.front() == 1);
+    auto dry = burn(update(parked, {.setWeather = Weather::Clear}), {}, 600);
+    CHECK(prepare(dry).glass == Windscreen{});
+
+    auto climb = airborne(0);
+    auto rainy = climb;
+    rainy.weather = Weather::Rain;
+    CHECK(prepare(climb).weather == Weather::Clouds);
+    rainy.position.y += cloudBase + 225;
+    CHECK(near(prepare(rainy).rain, .5));
+    rainy.position = climb.position;
+    climb = burn(climb, up, 7200);
+    rainy = burn(rainy, up, 7200);
+    CHECK(prepare(rainy).hud.clearance > cloudTop);
+    CHECK(prepare(rainy).rain == 0 && prepare(rainy).glass == Windscreen{});
+    CHECK(climb.position == rainy.position && climb.velocity == rainy.velocity);
+}
+
 void replay() {
     // Sample the same short flight at three display cadences.
     State result{};
@@ -624,6 +663,7 @@ int main() {
     instruments();
     cockpit();
     solarTime();
+    practiceWeather();
     replay();
     stallDisplay();
     std::puts("Flight checks passed");

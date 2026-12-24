@@ -257,6 +257,46 @@ float bladeDistance(vec2 p,out vec2 arm) {
     return min(length(arm)-.042,min(link,rubber));
 }
 
+float waterAt(float angle) {
+    float pos=clamp(angle/1.50*32.-.5,0.,31.);
+    int i=int(pos),j=min(i+1,31);
+    return mix(wetArc[i/4][i%4],wetArc[j/4][j%4],fract(pos));
+}
+
+// Each bead grows on the pane, catches a highlight and lenses the distant
+// sky. Large drops run down between the smaller beads and leave a trail.
+vec3 beads(vec3 c,vec2 uv,float water,float scale,bool running) {
+    float time=weather.x;
+    vec2 cells=uv*scale;
+    if(running) cells.y*=.19;
+    float column=hash(vec2(floor(cells.x),scale));
+    cells.y+=column*7.;
+    if(running) cells.y+=time*(.63+column*.8);
+    vec2 id=floor(cells);
+    float seed=hash(id+41.);
+    float age=fract(time*(.28+.4*seed)+hash(id-31.));
+    vec2 off=fract(cells)-.24-.52*vec2(hash(id+3.),hash(id-5.));
+    float size=(.10+.14*seed)*smoothstep(0.,.23,age)*(1.-smoothstep(.84,1.,age));
+    float strength=smoothstep(seed*.86,seed*.86+.14,water);
+    if(running) {
+        off.y*=3.2;
+        off.x+=.045*sin(uv.y*73.+column*43.);
+        float trail=smoothstep(.1,.27,off.y)*(1.-smoothstep(.33,.67,off.y));
+        c+=strength*trail*.12*exp(-abs(off.x)*22.);
+    }
+    float edge=length(off)-size;
+    if(edge>.05 || size<.012 || strength==0.) return c;
+    vec2 normal=off/size;
+    float lens=1.-smoothstep(-.026,.025,edge);
+    float rim=exp(-abs(edge)*36.);
+    float glint=exp(-dot(normal-vec2(-.32,.50),normal-vec2(-.32,.50))*12.);
+    vec2 screen=gl_FragCoord.xy/vec2(viewX.w,viewY.w);
+    vec3 sky=textureLod(atmosphere,screen+vec2(.074,-.15)*normal,0.).rgb;
+    vec3 drop=c*(.44-.15*normal.y)+sky*.48+vec3(.12,.16,.21)*max(0.,-normal.y);
+    float daylight=.22+.78*smoothstep(-.14,.22,dot(normalize(eye.xyz),sun));
+    return mix(c,drop,lens*strength)+strength*(glint*daylight*.93-c*.42*rim);
+}
+
 vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
     glass=false;
     vec2 uv;
@@ -265,6 +305,7 @@ vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
     if(e<0.) return h.part==side?lining(p,h.part):alloy*.58;
     if(e<.059) return rail(e,along);
     float clean=0.;
+    float water=weather.w;
     if(h.part==front) {
         vec2 arm;
         float blade=bladeDistance(p.xy,arm);
@@ -273,9 +314,16 @@ vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
         if(blade<0.) return blade<-.008?gasket:alloy*.55;
         float angle=atan(arm.y,arm.x);
         if(radius>.165 && radius<.915 && angle>0. && angle<1.50*fittings.z) clean=1.;
+        if(clean>0. && water>0.) water=waterAt(angle);
     }
     glass=true;
     vec3 c=glazing(world,uv,h.normal,ray,light,e-.059,clean);
+    if(water>0. && h.part!=chin) {
+        c=mix(c,vec3(.47,.58,.67),.15*water);
+        c=beads(c,uv,water,51.,false);
+        c=beads(c,uv,water,22.,false);
+        c=beads(c,uv,water,16.,true);
+    }
     if(console.z>.5) {
         if(h.part==front) {
             vec2 g=(uv-vec2(.60,-.06))*330.;
@@ -430,6 +478,12 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
     // Some sunlight scatters from the lit side of the cabin onto shaded faces.
     float sky=localUp.w*max(0.,max(-d.z,abs(d.x)*.72)-.42*abs(d.y));
     vec3 outside=vec3(1.,.87,.66)*(direct*incidence*1.72+sky*(.14+.075*dot(n,d)));
+    if(practiceWorld) {
+        float elevation=dot(normalize(eye.xyz),sun);
+        if(storm) outside*=mix(.12,1.,smoothstep(layer.x,layer.y,eye.w));
+        outside*=mix(vec3(1.,.51,.32),vec3(1.),smoothstep(-.03,.29,elevation));
+        outside+=vec3(.14,.18,.23)*smoothstep(-.12,.22,elevation)*(1.-smoothstep(8500.,31000.,eye.w));
+    }
     if(dot(padLamps[0].xyz,padLamps[0].xyz)>0.) {
         for(int i=0;i<4;++i) {
             vec3 delta=padLamps[i].xyz-p;

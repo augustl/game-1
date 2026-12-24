@@ -18,7 +18,7 @@ Press **H** for the controls of the vehicle you are in. **V** switches between t
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
-To start in the warehouse, run `./run --forklift`. For the original single-pad flight test at Earth gravity, run `./run --practice`.
+To start in the warehouse, run `./run --forklift`. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to choose **Clear**, **Clouds** or **Rain**. Try the cockpit wipers on the pad or [fly through the clouds](docs/flight.md#practice-weather) into space.
 
 ## Build and test
 

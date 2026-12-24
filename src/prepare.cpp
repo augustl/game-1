@@ -42,6 +42,12 @@ std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dr
     return std::nullopt;
 }
 
+std::optional<Weather> weatherHit(double x, double y) {
+    for (int i = 0; i < 3; ++i)
+        if (weatherPreset(i).contains(x, y)) return Weather(i);
+    return std::nullopt;
+}
+
 PhoneAction phoneHit(double x, double y) {
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
@@ -290,7 +296,7 @@ Scene prepare(const State &s, View camera) {
             .cabinToView = toView,
             .cabinEye = Rotation{rest.w, rest.v * (-1)}.apply(offset),
             .cover = travel(cab.coverTicks, coverTravel),
-            .blade = travel(std::min(cab.wipeTicks, 2 * wipeStroke - cab.wipeTicks), wipeStroke),
+            .blade = bladeTravel(cab.wipeTicks),
             .swept = travel(cab.sweptTicks, wipeStroke),
             .gloveboxOpen = cab.gloveboxOpen,
             .headlights = cab.headlights,
@@ -314,6 +320,10 @@ Scene prepare(const State &s, View camera) {
             .gearExtension = 1 - double(cab.retractionTicks) / gearTravel,
             .worldToShip = {s.attitude.w, s.attitude.v * (-1)},
             .solar = s.solar,
+            .weather = s.job == Job::Practice ? s.weather : Weather::Clear,
+            .weatherSeconds = s.tick * dt,
+            .rain = rainfall(s),
+            .glass = cab.glass,
             .sunlight = sunlight,
             .sunVisible = seesSun(s.position, s.body, sunlight),
             .towerFlash = s.tick % 180 < 34,

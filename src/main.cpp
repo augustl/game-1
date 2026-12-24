@@ -48,6 +48,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         if (hit) {
                             c.setSun = hit;
                             changed = true;
+                        } else if (auto weather = weatherHit(p.x, p.y)) {
+                            c.setWeather = weather;
+                            changed = true;
                         }
                     }
                     break;
@@ -389,6 +392,32 @@ static void checkSunMenu(Display &d, State s) {
     render(d, prepare(s, View::Chase), ui, "central-dark.png");
     s.solar = {17.85};
     render(d, prepare(s, View::Chase), ui, "sunset.png");
+
+    s = State{};
+    input(SDL_EVENT_KEY_DOWN);
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 278, 243);
+    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    if (s.weather != Weather::Rain || s.stickX || s.stickY)
+        throw std::runtime_error("Rain preset missed or moved the stick");
+    for (int i = 0; i < 180; ++i) s = update(s, {});
+    render(d, prepare(s), ui, "practice-rain.png");
+    input(SDL_EVENT_KEY_DOWN);
+    Controls wipe;
+    wipe.clicks.set(size_t(Switch::Wipe));
+    s = update(s, wipe);
+    for (int i = 1; i < 54; ++i) s = update(s, {});
+    render(d, prepare(s), ui, "practice-wipe.png");
+    s = State{.solar = {10}, .phase = Phase::Flying};
+    for (double height : {1500., 4200., 15000., 70000.}) {
+        s.position.y = practice.radius + eyeHeight + height;
+        s.orbit.y = height > 50000 ? 10 * rad : -8 * rad;
+        auto name = "practice-" + std::to_string(int(height)) + ".png";
+        render(d, prepare(s, View::Chase), {}, name.c_str());
+    }
+    s.position.y = practice.radius + 3500;
+    s.solar = {17.85};
+    s.orbit = {-164 * rad, -13 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-dusk.png");
 }
 
 static void smoke(Display &d) {

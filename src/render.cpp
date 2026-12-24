@@ -1,6 +1,7 @@
 #include "render.hpp"
 #include "hud.hpp"
 #include <memory>
+#include <random>
 #include <stdexcept>
 
 void check(bool ok) {
@@ -14,10 +15,38 @@ Display::~Display() {
     if (chaseShader) SDL_ReleaseGPUShader(gpu, chaseShader);
     if (world) SDL_DestroyGPURenderState(world);
     if (shader) SDL_ReleaseGPUShader(gpu, shader);
+    if (weather) SDL_DestroyGPURenderState(weather);
+    if (weatherShader) SDL_ReleaseGPUShader(gpu, weatherShader);
+    if (skySampler) SDL_ReleaseGPUSampler(gpu, skySampler);
+    if (atmosphere) SDL_DestroyTexture(atmosphere);
+    if (noise) SDL_DestroyTexture(noise);
     if (faces) SDL_DestroyTexture(faces);
     if (renderer) SDL_DestroyRenderer(renderer);
     if (gpu) SDL_DestroyGPUDevice(gpu);
     if (window) SDL_DestroyWindow(window);
+}
+
+constexpr int skyWidth = 880, skyHeight = 495;
+
+// Adjacent slices of a repeating 3D noise field share the red and green
+// channels. A one-pixel border lets the linear filter cross a tile edge.
+static SDL_Texture *cloudNoise(SDL_Renderer *renderer) {
+    constexpr int size = 256;
+    std::mt19937 rng(17);
+    std::vector<Uint8> field(size * size);
+    for (auto &v : field) v = Uint8(rng());
+    auto sample = [&](int x, int y) { return field[(y & 255) * size + (x & 255)]; };
+    std::vector<SDL_Color> pairs;
+    for (int y = -1; y <= size; ++y)
+        for (int x = -1; x <= size; ++x)
+            pairs.push_back({sample(x, y), sample(x + 37, y + 17), 0, 255});
+    auto *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
+                                      size + 2, size + 2);
+    check(texture);
+    check(SDL_UpdateTexture(texture, nullptr, pairs.data(), (size + 2) * sizeof(SDL_Color)));
+    check(SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE));
+    check(SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR));
+    return texture;
 }
 
 void open(Display &d) {
@@ -43,7 +72,22 @@ void open(Display &d) {
     check(d.faces);
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
-    auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state) {
+    d.noise = cloudNoise(d.renderer);
+    d.atmosphere = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
+                                     skyWidth, skyHeight);
+    check(d.atmosphere);
+    check(SDL_SetTextureBlendMode(d.atmosphere, SDL_BLENDMODE_NONE));
+    check(SDL_SetTextureScaleMode(d.atmosphere, SDL_SCALEMODE_LINEAR));
+    auto *sky = static_cast<SDL_GPUTexture *>(SDL_GetPointerProperty(SDL_GetTextureProperties(d.atmosphere),
+                                                                    SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
+    if (!sky) throw std::runtime_error("Missing GPU texture for atmosphere");
+    SDL_GPUSamplerCreateInfo sampler{};
+    sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
+    sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    d.skySampler = SDL_CreateGPUSampler(d.gpu, &sampler);
+    check(d.skySampler);
+    SDL_GPUTextureSamplerBinding binding{sky, d.skySampler};
+    auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state, bool hasSky = false) {
         SDL_GPUShaderCreateInfo shader{};
         std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
                                                          SDL_free);
@@ -53,21 +97,27 @@ void open(Display &d) {
         shader.format = format;
         shader.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
         shader.num_uniform_buffers = 1;
-        shader.num_samplers = 1;
+        shader.num_samplers = hasSky ? 2 : 1;
         handle = SDL_CreateGPUShader(d.gpu, &shader);
         check(handle);
         SDL_GPURenderStateCreateInfo info{};
         info.fragment_shader = handle;
+        if (hasSky) {
+            info.num_sampler_bindings = 1;
+            info.sampler_bindings = &binding;
+        }
         state = SDL_CreateGPURenderState(d.renderer, &info);
         check(state);
     };
-    load(PLANET_SHADER, d.shader, d.world);
+    load(WEATHER_SHADER, d.weatherShader, d.weather);
+    load(PLANET_SHADER, d.shader, d.world, true);
     load(CHASE_SHADER, d.chaseShader, d.chase);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse);
 }
 
 struct Float4 {
     float x, y, z, w;
+    Float4() = default;
     Float4(Vec v, double a) : x(float(v.x)), y(float(v.y)), z(float(v.z)), w(float(a)) {}
 };
 
@@ -122,7 +172,21 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.chaseOffset, double(s.cabinLight)},
         {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)},
         {s.vents[0], s.reverserExtension}, {s.vents[1], s.exhaustSeconds},
-        {s.vents[2], 0}, {s.vents[3], 0}};
+        {s.vents[2], 0}, {s.vents[3], 0},
+        {{s.weatherSeconds, double(s.weather), s.rain}, s.glass.wet},
+        {{cloudBase, cloudTop, skyWidth}, skyHeight}, {}, {}, {}, {}, {}, {}, {}, {}};
+    if (s.job == Job::Practice) {
+        for (int i = 0; i < 8; ++i) {
+            const double *arc = &s.glass.arc[4 * i];
+            camera[std::size(camera) - 8 + i] = {{arc[0], arc[1], arc[2]}, arc[3]};
+        }
+        check(SDL_SetRenderTarget(r, d.atmosphere));
+        check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, sizeof camera));
+        check(SDL_SetGPURenderState(r, d.weather));
+        check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
+        check(SDL_SetGPURenderState(r, nullptr));
+        check(SDL_SetRenderTarget(r, nullptr));
+    }
     if (bay) {
         // The warehouse uses the slots after driverLean for running gear.
         const auto &truck = s.bay.truck;
@@ -149,7 +213,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
 
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));
     check(SDL_SetGPURenderState(r, pass));
-    check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
+    check(SDL_RenderTexture(r, pass == d.chase ? d.atmosphere : d.faces, nullptr, nullptr));
     check(SDL_SetGPURenderState(r, nullptr));
     auto vertices = prepareHud(s, ui, w, h);
     check(SDL_RenderGeometry(r, nullptr, vertices.data(), int(vertices.size()), nullptr, 0));

@@ -143,6 +143,16 @@ The sun moves across the sky while the moon and pads stay fixed. The new angle a
 
 At night, follow the blue approach lights to the pad. Warm lights mark hangar doors. The red lights at the corners of each tower flash every 1.5 seconds. The red lights along the top of the North Ridge blast wall stay on.
 
+## Practice weather
+
+**Run `./run --practice` and press F3 to change the weather.** Clouds is the default. Clear leaves the atmosphere in place. Rain brings low visibility, an overcast sky and water on the glass. R keeps your weather and solar time settings.
+
+- To fly through the cloud layer, set 100% throttle and hold Space. The layer starts around 1,050 m and ends by 3,450 m. Banks drift, so you can also climb through a gap. In chase view, right-drag to look down at the cloud tops.
+- To watch the sunset, choose Dusk above the clouds. Look behind you and to the left of the initial flight direction. The high clouds can stay lit after the pad goes dark.
+- To test the blades, choose Rain on the pad and click **WIPE 1X**. Drops build up again after the blades pass. Try the interval, medium and fast settings on the wiper knob. Rain fades out as you climb through the cloud base. Water on the glass takes a few seconds to dry.
+
+Weather affects visibility and lighting. The flight model still omits drag, wind forces, icing and atmospheric heating.
+
 ## Cockpit switches
 
 **Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. The controls below have no keyboard shortcuts. Press V to look over the ship from behind. The flight controls still work. Return to the cockpit to read the instruments or operate switches.
@@ -181,7 +191,7 @@ STOP M estimates how much height the ship needs to arrest its descent with upwar
 
 Dispatch 17 starts on a stationary moon with a radius of 150 km and surface gravity of 0.16g. The two pads are 2 km apart along the surface. Each has its own local vertical. The planet in the sky is scenery.
 
-The practice planet has a radius of 600 km and surface gravity of 9.81 m/s². Its high density gives the pilot familiar weight and a short climb to orbital speed. Both worlds are airless.
+The practice planet has a radius of 600 km and surface gravity of 9.81 m/s². Its high density gives the pilot familiar weight and a short climb to orbital speed. The practice sky fades from blue to black as the air thins. The moon remains airless.
 
 Use metres, kilograms, seconds and double precision. Let R be the planet radius, g the surface gravity and **r** the displacement from the planet centre.
 
@@ -192,7 +202,7 @@ Use metres, kilograms, seconds and double precision. Let R be the planet radius,
 | Height of a point above the sphere | length(**r**) − R |
 | Gravitational acceleration | −μ **r** / length(**r**)³ |
 
-The fragment shader intersects each camera ray with the sphere. A surface grid, sunlight, stars and pad markings let the pilot judge motion. Check the horizon from ground level and orbit. Defer the terrain format until we need hills. The drawn surface, landing gear and altimeter must agree on where the ground is.
+The fragment shader intersects each camera ray with the sphere. The moon has a surface grid. The practice planet has fields, woods and water painted on the same smooth collision surface. The drawn surface, landing gear and altimeter must agree on where the ground is.
 
 ## Journey times and gravity
 

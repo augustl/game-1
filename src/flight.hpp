@@ -75,6 +75,14 @@ struct SolarClock {
     bool operator==(const SolarClock &) const = default;
 };
 
+enum class Weather { Clear, Clouds, Rain };
+constexpr double cloudBase = 1050, cloudTop = 3450; // metres above the practice sphere
+struct Windscreen {
+    double wet{};
+    std::array<double, 32> arc{}; // Water in each angular strip swept by both blades.
+    bool operator==(const Windscreen &) const = default;
+};
+
 struct Controls {
     Vec thrustAxes{}; // right, up, aft
     Vec rotation{};   // pitch up, yaw left, roll left
@@ -87,6 +95,7 @@ struct Controls {
     double panX{}, panY{}, zoomWheel{};
     bool recenterView{}, orbit{};
     std::optional<SolarClock> setSun{};
+    std::optional<Weather> setWeather{};
 };
 
 struct Pilot {
@@ -155,6 +164,7 @@ struct Cockpit {
     bool gearUp{};
     int retractionTicks{}; // Zero when down and locked.
     int coverTicks{}, wipeTicks{}, sweptTicks{};
+    Windscreen glass{};
     bool operator==(const Cockpit &) const = default;
 };
 constexpr int coverTravel = 48, wipeStroke = 90, gearTravel = 240;
@@ -176,6 +186,7 @@ struct State {
     Phone phone{};
     Cockpit cockpit{};
     SolarClock solar{};
+    Weather weather{Weather::Clouds};
     Vec position{0, body.radius + eyeHeight, 0}, velocity{};
     Rotation attitude{};
     Vec rate{}; // radians per second about body axes, equal principal moments
@@ -211,6 +222,8 @@ struct Stick {
     double x, y;
 };
 Stick stickPosition(const State &s);
+double rainfall(const State &s);
+double bladeTravel(int ticks);
 double nextThrottle(double position, double setting);
 double nextLift(double output, double throttle, bool firing);
 State update(State s, Controls c);

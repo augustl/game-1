@@ -227,6 +227,28 @@ static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}) {
     return body;
 }
 
+double rainfall(const State &s) {
+    if (s.job != Job::Practice || s.weather != Weather::Rain) return 0;
+    return std::clamp((cloudBase + 450 - altitude(s.position, s.body)) / 450., 0., 1.);
+}
+
+double bladeTravel(int ticks) {
+    double t = double(std::min(ticks, 2 * wipeStroke - ticks)) / wipeStroke;
+    return t * t * (3 - 2 * t);
+}
+
+static void wetGlass(Windscreen &glass, double rain, int before, int after) {
+    // Store film on the glass so a skipped frame cannot miss a blade pass.
+    double change = dt * (rain * .72 - (1 - rain) * .21);
+    glass.wet = std::clamp(glass.wet + change, 0., 1.);
+    double a = bladeTravel(before), b = bladeTravel(after);
+    for (size_t i = 0; i < glass.arc.size(); ++i) {
+        double angle = (i + .5) / glass.arc.size();
+        bool wiped = angle >= std::min(a, b) && angle <= std::max(a, b);
+        glass.arc[i] = wiped ? 0 : std::clamp(glass.arc[i] + change, 0., 1.);
+    }
+}
+
 static Cockpit operate(const State &s, const Controls &input) {
     auto clicks = input.clicks;
     auto cab = s.cockpit;
@@ -266,6 +288,8 @@ static Cockpit operate(const State &s, const Controls &input) {
         cab.sweptTicks = std::min(wipeStroke, std::max(cab.sweptTicks, 2 * wipeStroke - cab.wipeTicks));
         if (!cab.wipeTicks && cab.wiper == Wiper::Interval) cab.intervalTicks = int(4 / dt);
     }
+    if (s.job == Job::Practice && (s.weather == Weather::Rain || cab.glass.wet > 0))
+        wetGlass(cab.glass, rainfall(s), s.cockpit.wipeTicks, cab.wipeTicks);
     if (s.phase == Phase::Flying && clicks[size_t(Switch::Gear)]) cab.gearUp = !cab.gearUp;
     cab.retractionTicks = std::clamp(cab.retractionTicks + (cab.gearUp ? 1 : -1), 0, gearTravel);
     return cab;
@@ -279,6 +303,7 @@ State update(State s, Controls c) {
         fresh.phone.seen = s.phone.seen;
         return fresh;
     }
+    if (c.setWeather && s.job == Job::Practice) s.weather = *c.setWeather;
     if (c.setSun)
         s.solar = *c.setSun;
     else if (s.solar.cycling)
@@ -332,6 +357,7 @@ State update(State s, Controls c) {
         initial.tick = s.tick;
         initial.mode = s.mode;
         initial.solar = s.solar;
+        initial.weather = s.weather;
         initial.phone.seen = s.phone.seen;
         return initial;
     }
