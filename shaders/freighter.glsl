@@ -61,6 +61,14 @@ void box(vec3 pos,vec3 halfSize,vec3 paint,int material) {
         if(uv.y>sz.y-.5 && uv.y<sz.y-.2 && uv.x<-.4 && uv.x>-.95) c=white;
     }
     if(material==2) c=caution((uv.x+uv.y)*2.7);
+    if(material==11) { // Recessed gas ports in the four faces of a jet block.
+        float r=length(uv);
+        c=trim<.04?steel:orange;
+        if(r<.226) c=dark;
+        if(r<.18) c=steel*1.65;
+        if(r<.139) c=dark*(.18+2.*r);
+        if(length(abs(uv)-.221)<.023) c=white;
+    }
     if(material==3) { // hull plates, seams and inspection hatches
         c*=.95+.09*hash(floor(uv*vec2(1,2)));
         if(min(fract(uv.x),fract(uv.y*2.))<.023) c*=.55;
@@ -174,8 +182,51 @@ void endCover(vec3 centre,float radius,float depth,vec3 paint) {
     scene=Hit(t,c,normalize(p/scale));
 }
 
-void enginePod(float side,float h,float thrust,float nav) {
-    vec3 axis=vec3(side*4.46,3.18,h-1.32);
+vec3 engineAxis(float side,float h) {return vec3(side*4.46,3.18,h-1.32);}
+vec3 jetBlock(float side,float end,float h) {return vec3(side*6.25,2.91,h-5.31+end*2.89);}
+vec3 liftExit(float side,float h) {return vec3(side*3.12,.87,h-4.9);}
+vec3 bypass(vec3 axis,float vertical) {return axis+vec3(0,vertical*1.51,.86);}
+
+// The buckets swing in from above and below. Fixed cheek plates hold
+// the pivot pins and leave an opening for the redirected gas.
+void reverser(vec3 axis,float extension) {
+    if(!inRay(axis+vec3(0,0,1.27),vec3(1.43,1.64,1.85))) return;
+    vec3 origin=ro,ray=dir;
+    for(int i=-1;i<=1;i+=2) {
+        float k=float(i);
+        vec3 pivot=axis+vec3(0,k*1.36,1.2);
+        // The cheek covers the side of the nozzle up to the hinge.
+        box(axis+vec3(k*1.19,0,.77),vec3(.061,1.15,.56),steel,6);
+        box(axis+vec3(k*1.25,0,.78),vec3(.028,.84,.32),dark*1.8,6);
+        for(int j=-1;j<=1;j+=2) {
+            vec3 pin=pivot+vec3(j*1.16,0,0);
+            box(pin-vec3(0,.21*k,.74),vec3(.098,.29,.87),steel,6);
+            box(pin,vec3(.172,.175,.175),orange,6);
+            float before=scene.t;
+            frame((origin-pin).zyx,ray.zyx);
+            tube(vec3(0,0,.21),.124,0.,.42,dark);
+            tube(vec3(0,0,.22),.071,0.,.44,steel*1.6);
+            if(scene.t<before) scene.n=scene.n.zyx;
+            frame(origin,ray);
+        }
+        vec3 local=origin-pivot,v=ray;
+        mat2 hinge=yaw(k*asin(1.36/1.72)*extension);
+        frame(vec3(local.x,hinge*local.yz),vec3(v.x,hinge*v.yz));
+        float previous=scene.t;
+        box(vec3(0,0,.86),vec3(1.12,.067,.86),steel,6);
+        for(int j=-1;j<=1;j+=2)
+            box(vec3(j*1.077,-k*.29,.676),vec3(.048,.34,.51),steel,6);
+        box(vec3(0,k*.075,.84),vec3(.96,.033,.66),dark*1.65,6);
+        for(int j=-1;j<=1;j++)
+            box(vec3(j*.79,k*.126,.83),vec3(.041,.04,.71),steel*1.38,0);
+        box(vec3(0,0,1.63),vec3(1.06,.081,.083),gold,2);
+        if(scene.t<previous) scene.n.yz=transpose(hinge)*scene.n.yz;
+        frame(origin,ray);
+    }
+}
+
+void enginePod(float side,float h,float thrust,float nav,float extension) {
+    vec3 axis=engineAxis(side,h);
     endCover(axis-vec3(0,0,7.54),1.63,.72,white*.87);
     tube(axis,1.63,1.33,7.54,white*.78);
     tube(axis+vec3(0,0,.12),1.45,1.16,.32,steel);
@@ -194,7 +245,10 @@ void enginePod(float side,float h,float thrust,float nav) {
     tube(tank,.54,0.,5.17,orange);
     tube(tank+vec3(0,0,.04),.45,0.,.06,steel);
     tube(tank+vec3(0,0,.095),.30,0.,.09,orange);
-    tube(tank+vec3(0,0,.16),.104,0.,.09,mix(dark,side<0.?red:green,nav));
+    for(int j=-1;j<=1;j+=2)
+        box(jetBlock(side,float(j),h),vec3(.32),steel,11);
+    tube(tank+vec3(0,.414,.14),.104,0.,.09,mix(dark,side<0.?red:green,nav));
+    reverser(axis,extension);
 }
 
 // Clip a ray against a closed convex part. Keep the normal of the entry
@@ -387,8 +441,8 @@ void truckCab(float h,float headlights,float hazard) {
     }
 }
 
-void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps,float headlights) {
-    if(!inRay(vec3(0,3,h-5.35),vec3(7.,3.5,5.75))) return;
+void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
+    if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.5))) return;
     // The cargo deck projects from the open rear hatch between two engine pods.
     vec3 latchLight=locked?green:vec3(1.35,.64,.06);
     vec3 workLight=loading?light:mix(steel,light,lamps.w);
@@ -430,7 +484,7 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
         box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
         box(vec3(k*2.93,2.82,h-5.),vec3(.28,.83,2.45),steel,3);
-        if(inRay(vec3(k*4.8,3.18,h-4.),vec3(2.06,1.71,5.74))) enginePod(k,h,thrust,lamps.x);
+        if(inRay(vec3(k*4.8,3.18,h-4.),vec3(2.06,1.71,5.74))) enginePod(k,h,thrust,lamps.x,extension);
         // Telescoping landing struts, collars and broad load-spreading shoes.
         vec3 savedOrigin=ro,savedRay=dir;
         float previous=scene.t;
@@ -444,6 +498,15 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
             tube(foot+vec3(0,0,.2),.92,0.,.2,dark);
         }
         if(previous>scene.t) scene.n=scene.n.xzy;
+        // Lift bells face down between the struts.
+        previous=scene.t;
+        frame(vec3(savedOrigin.xz,-savedOrigin.y),vec3(savedRay.xz,-savedRay.y));
+        vec3 exitPoint=liftExit(k,h);
+        vec3 bell=vec3(exitPoint.xz,-exitPoint.y);
+        tube(bell,.72,.58,1.34,steel);
+        tube(bell+vec3(0,0,.02),.74,.62,.11,orange);
+        tube(bell-vec3(0,0,.18),.58,0.,.12,dark);
+        if(previous>scene.t) scene.n=vec3(scene.n.x,-scene.n.z,scene.n.y);
         frame(savedOrigin,savedRay);
         // Bolt-on service cabinets, rear running lights and protected bump stops.
         box(vec3(k*2.68,2.75,h-.09),vec3(.31,1.76,.19),steel,0);
@@ -453,10 +516,10 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         box(vec3(k*2.21,1.07,h+.12),vec3(.19,.48,.13),dark,0);
         box(vec3(k*2.48,4.98,h-.14),vec3(.35,.18,.16),dark,0);
         box(vec3(k*2.48,4.98,h+.03),vec3(.27,.093,.02),workLight,0);
-        box(vec3(k*4.34,1.48,h-1.29),vec3(1.13,.18,.43),steel,0);
-        box(vec3(k*4.34,1.48,h-.83),vec3(.82,.107,.04),dark,0);
-        box(vec3(k*4.87,1.48,h-.78),vec3(.21,.055,.034),mix(dark,red,max(lamps.x,lamps.y)),0);
-        box(vec3(k*4.28,1.48,h-.78),vec3(.28,.061,.034),white,0);
+        box(vec3(k*4.34,1.48,h-1.79),vec3(1.13,.18,.43),steel,0);
+        box(vec3(k*4.34,1.48,h-1.33),vec3(.82,.107,.04),dark,0);
+        box(vec3(k*4.87,1.48,h-1.28),vec3(.21,.055,.034),mix(dark,red,max(lamps.x,lamps.y)),0);
+        box(vec3(k*4.28,1.48,h-1.28),vec3(.28,.061,.034),white,0);
         box(vec3(k*3.,.81,h-2.9),vec3(.63,.095,.09),workLight,0);
     }
 }

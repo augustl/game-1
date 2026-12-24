@@ -481,7 +481,7 @@ void main() {
     frame(origin,d);
     room(d);
     hangar();
-    ship(equipment.z,equipment.y,true,forkEye.w>.5,0.,0.,vec4(1),0.);
+    ship(equipment.z,equipment.y,true,forkEye.w>.5,0.,0.,vec4(1),0.,0.);
     vec3 offset=origin-loadPose.xyz, ray=d;
     offset.xz=yaw(loadPose.w)*offset.xz;
     ray.xz=yaw(loadPose.w)*ray.xz;

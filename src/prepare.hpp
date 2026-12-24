@@ -73,6 +73,8 @@ enum class View { Cab, Chase };
 struct Scene {
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
+    double reverserExtension{}, exhaustSeconds{};
+    Vec vents[4]{}; // Port fore/aft, then starboard fore/aft. Outboard, signed vertical, end.
     Instruments hud;
     Vec eye, viewRight, viewUp, viewForward;
     Vec rates; // degrees/s

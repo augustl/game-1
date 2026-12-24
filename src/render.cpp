@@ -120,7 +120,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
         {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
         {s.chaseOffset, double(s.cabinLight)},
-        {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)}};
+        {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)},
+        {s.vents[0], s.reverserExtension}, {s.vents[1], s.exhaustSeconds},
+        {s.vents[2], 0}, {s.vents[3], 0}};
     if (bay) {
         // The warehouse uses the slots after driverLean for running gear.
         const auto &truck = s.bay.truck;

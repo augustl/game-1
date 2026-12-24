@@ -494,6 +494,7 @@ static void smoke(Display &d) {
     auto flyby = s;
     for (int i = 0; i < 100; ++i) flyby = update(flyby, {forward});
     render(d, prepare(flyby, View::Chase), {}, "flyby.png");
+    render(d, prepare(update(s, {up + right}), View::Chase), {}, "lift-jets.png");
     render(d, prepare(update(s, {.panY = 345})), {}, "footwell.png");
     render(d, prepare(update(s, {.panX = 1046})), {}, "bulkhead.png");
     render(d, prepare(update(s, {.panX = 520})), {}, "starboard.png");
@@ -511,11 +512,14 @@ static void smoke(Display &d) {
     approach.velocity = {3, -1, -42};
     approach = update(approach, input.pending);
     render(d, prepare(approach), {}, "deploy.png");
-    for (int i = 0; i < 119; ++i)
+    for (int i = 0; i < 119; ++i) {
         approach = update(approach, {});
+        if (i == 58) render(d, prepare(approach, View::Chase), {}, "buckets.png");
+    }
     for (int i = 0; i < 90; ++i)
         approach = update(approach, {.thrustAxes = forward});
     render(d, prepare(approach), {}, "reverse.png");
+    render(d, prepare(approach, View::Chase), {}, "reverse-burn.png");
     render(d, prepare(update(approach, {.thrustAxes = up - right, .wheel = -87, .fine = true})),
            {}, "jets.png");
     while (s.phase == Phase::Flying)

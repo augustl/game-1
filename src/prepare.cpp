@@ -321,6 +321,19 @@ Scene prepare(const State &s, View camera) {
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
     if (camera == View::Chase) {
         chaseView(scene, s, s.attitude);
+        const auto &r = s.reverser;
+        double remaining = travel(r.ticksLeft, reverserTravel);
+        scene.reverserExtension = r.reverseSelected ? 1 - remaining : remaining;
+        scene.exhaustSeconds = (s.tick % 7200) * dt;
+        // Gas leaves opposite the force. Turn with a couple at opposite ends
+        // of the ship. Use the impulse delivered after the fuel check.
+        const Vec jets = s.output.jets, spin = s.output.steering;
+        for (int i = 0; i < 4; ++i) {
+            double side = i < 2 ? -1 : 1, end = i % 2 ? 1 : -1;
+            scene.vents[i] = {std::clamp(-side * (jets.x + end * spin.y), 0., 1.),
+                              std::clamp(-jets.y + end * spin.x - side * spin.z, -1., 1.),
+                              std::max(0., -end * jets.z)};
+        }
         scene.showNavigation = false;
         scene.showTip = false;
     }

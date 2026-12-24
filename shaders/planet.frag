@@ -23,6 +23,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 padLamps[4];
     vec4 chase; // camera offset in ship space
     vec4 drive; // delivered main and lift thrust, deck height
+    vec4 vents[4];
 };
 layout(location=0) out vec4 color;
 
@@ -352,6 +353,10 @@ vec3 shipDirection(vec3 d) {
 vec3 exteriorLights(vec3 p) {
     float dist2=dot(p,p);
     vec3 light=vec3(0.);
+    if(drive.y>0. && p.y<-2.) {
+        vec3 exhaustOffset=vec3(abs(p.x)-3.12,p.y+2.13,p.z);
+        light+=drive.y*vec3(.34,.87,1.76)/(1.+dot(exhaustOffset,exhaustOffset)*.42);
+    }
     if(systems.x>.5 && p.z<-1.6) {
         vec3 beam=p-vec3(sign(p.x)*2.1,-1.,-1.6);
         float axis=dot(normalize(beam),normalize(vec3(.08*sign(p.x),-.135,-1)));
@@ -473,6 +478,7 @@ bool flightDeck(vec3 v,inout Panel hit) {
 
 #else
 #include "freighter.glsl"
+#include "exhaust.glsl"
 
 vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
     if(scene.t>=distance) {
@@ -498,6 +504,10 @@ vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
     vec2 nozzle=vec2(abs(p.x)-4.46,p.y-3.18);
     if(p.z<-.80 && p.z>-2.6)
         result+=vec3(.27,.56,.84)*max(0.,drive.x)*exp(-dot(nozzle,nozzle)*1.55);
+    if(drive.x<0.) {
+        vec3 vent=vec3(nozzle.x,abs(nozzle.y)-1.51,p.z+.46);
+        result+=vec3(.24,.53,.95)*(-drive.x)*exp(-dot(vent,vent)*1.24);
+    }
     float lift=drive.y*exp(-.72*abs(p.y-1.34)-.65*abs(abs(p.x)-3.2));
     result+=vec3(.12,.33,.58)*lift;
     return result;
@@ -510,11 +520,11 @@ vec3 chaseView(vec3 background,vec3 ray,float distance) {
     scene=Hit(distance,background,vec3(0));
     pane=scene;
     paneExit=0.;
-    ship(0.,drive.z,false,true,gear.w*(1.-systems.w),drive.x,signals,systems.x);
+    ship(0.,drive.z,false,true,gear.w*(1.-systems.w),drive.x,signals,systems.x,vents[0].w);
     vec3 l=shipDirection(normalize(sun));
     vec3 p=camera+ray*scene.t;
     vec3 result=shadeExterior(background,ray,distance,l,p);
-    vec3 glow=vec3(0);
+    vec3 glow=exhaust();
     if(pane.t>=scene.t) return result+glow;
 
     // Light the simplified interior separately. If the ray leaves through
@@ -568,7 +578,7 @@ void main() {
         c=nearB?markers(atB(eye.xyz),atB(d),t,c,true):markers(eye.xyz,d,t,c,false);
     }
     vec3 localRay=shipDirection(d);
-    if(t<500. && (systems.x+systems.y+dot(signals,vec4(1.)))>0.) {
+    if(t<500. && (systems.x+systems.y+drive.y+dot(signals,vec4(1.)))>0.) {
         vec3 p=localRay*t+offset;
         c+=exteriorLights(p)*(.3+min(c,vec3(.7)))*(1.-smoothstep(360.,500.,t));
     }

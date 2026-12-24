@@ -165,7 +165,7 @@ static void fireEngines(State &s, Controls c) {
     auto &r = s.reverser;
     if (c.toggleReverser && !r.ticksLeft && !(main && s.actualThrottle > 0)) {
         r.reverseSelected = !r.reverseSelected;
-        r.ticksLeft = int(1 / dt);
+        r.ticksLeft = reverserTravel;
     }
     // Accept X on release. Let the old burn die away before moving the vanes.
     if (main && !r.ticksLeft)
@@ -359,6 +359,7 @@ State update(State s, Controls c) {
     out.lift *= fraction;
     out.jets = out.jets * fraction;
     delta = delta * fraction;
+    out.steering = delta * (1 / (type.angularAccel * dt));
     s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
     s.rate = s.rate + delta;
     const Vec seatAccel = force * (fraction / mass);

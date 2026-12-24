@@ -47,13 +47,15 @@ The manoeuvring jets switch on or off within one simulation tick (8.3 ms), even 
 
 Independent engines can fire together. Each firing engine draws from the same fuel cell.
 
+**Press V to watch the engines in flight.** Right-drag to see the ship from the side. The main and lift plumes grow and fade with delivered thrust. The small white jets vent opposite the force they apply. Strafe right to see both port jets fire. Yaw fires a pair at opposite corners. When you release the controls, the jets stop and the ship keeps turning.
+
 ## Braking with the reversers
 
 **Keep the nose pointed along your flight path to brake in reverse.** Reverse thrust acts along the ship’s axis. It cannot cancel sideways drift, and it will accelerate you backwards if you keep burning after you stop.
 
 1. Release W. Press X once. If thrust is still fading, **SPOOL DOWN** shows until the main engine stops. The reversers ignore X during a commanded burn or a change of direction.
-2. Wait one second for **DEPLOYING** to change to **REV DEPLOYED**. The lift engines and manoeuvring jets remain available. If you hold W during the change, the main engine fires as soon as the mechanism locks.
-3. Hold W and watch the forward speed fall. Release W before you overshoot. Use the small jets for final adjustments.
+2. Wait one second for **DEPLOYING** to change to **REV DEPLOYED**. In chase view, the striped edges of the two hinged buckets meet behind each nozzle. The lift engines and manoeuvring jets remain available. If you hold W during the change, the main engine fires as soon as the mechanism locks.
+3. Hold W and watch the forward speed fall. The buckets direct exhaust forward above and below each engine. Release W before you overshoot. Use the small jets for final adjustments.
 4. Release W and press X again. Once the engine stops, **RETRACTING** changes to **MAIN FWD** after one second.
 
 At high speeds you can also turn the ship around and use full forward thrust to brake.

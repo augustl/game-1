@@ -117,6 +117,7 @@ constexpr double chaseElevation(Job job) {
     return (job == Job::Warehouse ? 30 : 17) * rad;
 }
 
+constexpr int reverserTravel = int(1 / dt);
 struct Reverser {
     bool reverseSelected{};
     int ticksLeft{};
@@ -127,6 +128,7 @@ struct Reverser {
 struct EngineOutput {
     double main{}, lift{};
     Vec jets{}; // right, up, aft
+    Vec steering{}; // angular impulse in units of a full tick of pitch, yaw and roll
     bool operator==(const EngineOutput &) const = default;
 };
 

@@ -174,6 +174,7 @@ static void fuel() {
     auto last = update(s, {.thrustAxes = up + forward + right, .rotation = up});
     REQUIRE(last.fuelKg == 0 && last.output.main == .5 && last.output.lift == .5);
     REQUIRE(last.output.jets.x == .5 && std::abs(last.rate.y - .5 * type.angularAccel * dt) < 1e-10);
+    REQUIRE(std::abs(last.output.steering.y - .5) < 1e-10);
     auto dry = update(last, {.thrustAxes = up + forward + right, .rotation = up});
     auto falling = update(last, {});
     REQUIRE(dry.velocity == falling.velocity && dry.position == falling.position);

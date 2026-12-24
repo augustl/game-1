@@ -202,6 +202,35 @@ void thrusters() {
     }
 }
 
+void exhaust() {
+    auto s = airborne(500);
+    auto firing = [&](Vec axes, Vec rotation, bool fine = false) {
+        return prepare(update(s, {.thrustAxes = axes, .rotation = rotation, .fine = fine}), View::Chase);
+    };
+    auto strafe = firing(right, {});
+    auto yaw = firing({}, up);
+    auto pitch = firing({}, right);
+    auto roll = firing({}, forward * -1);
+    auto trim = firing(forward + right, {}, true);
+    auto down = firing(up * -1 + forward * -1, {});
+    for (int i = 0; i < 4; ++i) {
+        bool port = i < 2, aft = i % 2;
+        CHECK(strafe.vents[i].x == (port ? 1 : 0));
+        CHECK(near(yaw.vents[i].x, port == aft ? 1 : 0));
+        CHECK(near(pitch.vents[i].y, aft ? 1 : -1));
+        CHECK(near(roll.vents[i].y, port ? 1 : -1));
+        CHECK(near(trim.vents[i].x, port ? .2 : 0));
+        CHECK(near(trim.vents[i].z, aft ? .2 : 0));
+        CHECK(down.vents[i].y == 1 && down.vents[i].z == (aft ? 0 : 1));
+    }
+    auto turning = update(s, {.rotation = up});
+    auto coasting = prepare(update(turning, {}), View::Chase);
+    CHECK(coasting.rates.y > 0);
+    for (auto vent : coasting.vents) CHECK(vent == Vec{});
+    s.phase = Phase::Parked;
+    for (auto vent : firing({}, up).vents) CHECK(vent == Vec{});
+}
+
 void reversers() {
     auto s = airborne(500);
     s.velocity = forward * 42;
@@ -210,6 +239,7 @@ void reversers() {
     firing = burn(firing, forward, 60);
     s = update(firing, {.toggleReverser = true});
     CHECK(prepare(s).hud.engines.mode == "SPOOL DOWN");
+    CHECK(prepare(s, View::Chase).reverserExtension == 0);
     CHECK(s.output.main > 0 && s.output.main < firing.output.main);
     auto jets = update(s, {.thrustAxes = forward * -1 + right + up, .toggleReverser = true});
     CHECK(jets.reverser.reverseSelected && jets.output.lift > 0);
@@ -219,10 +249,12 @@ void reversers() {
         s = update(s, {forward});
     }
     CHECK(prepare(s).hud.engines.mode == "DEPLOYING" && s.reverser.ticksLeft == 119);
+    CHECK(near(prepare(burn(s, forward, 59), View::Chase).reverserExtension, .5));
     CHECK(near(update(s, {.thrustAxes = forward, .fine = true}).load, .02));
     s = burn(s, forward, 119);
     CHECK(s.output.main == 0 && s.load == 0 && s.reverser.ticksLeft == 0);
     CHECK(prepare(s).hud.engines.mode == "REV DEPLOYED");
+    CHECK(prepare(s, View::Chase).reverserExtension == 1);
     auto braking = update(s, {forward});
     CHECK(braking.load > 0 && braking.load < 1.25);
     CHECK(near(braking.velocity.z - update(s, {}).velocity.z, braking.load * g * dt));
@@ -250,7 +282,9 @@ void reversers() {
     CHECK(update(partial, {}).output.main < 0);
     s = update(burn(partial, {}, 48), {.toggleReverser = true});
     CHECK(prepare(s).hud.engines.mode == "RETRACTING");
+    CHECK(near(prepare(burn(s, forward, 59), View::Chase).reverserExtension, .5));
     s = burn(s, forward, 119);
+    CHECK(prepare(s, View::Chase).reverserExtension == 0);
     CHECK(s.load == 0 && s.reverser == Reverser{});
     CHECK(near(burn(s, forward, 210).load, 2.75));
     auto reset = update(braking, {.reset = true});
@@ -584,6 +618,7 @@ int main() {
     seatedPilot();
     engineResponse();
     thrusters();
+    exhaust();
     reversers();
     approaches();
     instruments();
