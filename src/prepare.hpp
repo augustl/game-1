@@ -72,6 +72,12 @@ enum class Gear { Down, Raising, Up, Lowering };
 
 enum class View { Cab, Chase };
 
+struct TowerShift {
+    double position{}, facing{}, stride{}, reach{};
+    Vec contact{}; // Ship relative to this pad, in metres.
+    bool operator==(const TowerShift &) const = default;
+};
+
 struct Scene {
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
@@ -110,6 +116,7 @@ struct Scene {
     Windscreen glass{};
     Vec sunlight{};
     bool sunVisible{}, towerFlash{};
+    TowerShift towers[2]{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
     bool rescued{};

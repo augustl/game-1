@@ -71,6 +71,14 @@ Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU 
 
 Drawing a new image and uploading all its assets have different costs. Start by rebuilding the small scene description each frame. Measure preparation time, uploads and GPU time separately before adding caches or comparing consecutive scenes.
 
+## Interiors seen from outside
+
+**Use one 3D layout when the pilot can see a room from several sides.** The control towers at Central and North Ridge each have a room behind three glazed walls. Only rays through the windows test the desks, crew and fittings. The rear wall holds the lift door and traffic displays. The displays plot the ship relative to the local pad.
+
+The crew follows a repeating animation. `prepare` takes the walking pose and ship contact from one snapshot. There is no crew AI or collision inside the tower. Before opening a room to the player, move its layout into shared data so the inside view, outside view and collision checks agree on where the walls and furniture are.
+
+Use simpler interior mapping for the rows of offices. Each pane projects the view onto a desk and a partition behind the glass. These rooms only work from outside. Both types of window fade to lit panes at a distance. Zooming in keeps the detail visible for longer.
+
 ## The two-loop experiment
 
 The prototype keeps SDL events, window operations, preparation and presentation on the main thread. A worker owns the simulation. A monotonic clock schedules updates. Tick numbers measure simulation time.

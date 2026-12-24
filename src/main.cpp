@@ -390,6 +390,19 @@ static void checkSunMenu(Display &d, State s) {
     render(d, prepare(s, View::Chase), ui, "central-beacon.png");
     s.tick += 60;
     render(d, prepare(s, View::Chase), ui, "central-dark.png");
+    auto tower = s;
+    tower.cabLook = {-21.2 * rad, -24 * rad, 3};
+    render(d, prepare(tower), {}, "central-tower.png");
+    tower.phase = Phase::Flying;
+    tower.position = up * moon.radius + buildings[2].centre + Vec{1, 9.1, 15};
+    tower.attitude = {};
+    tower.cabLook = {0, -12 * rad, 2.8};
+    tower.tick = 330;
+    render(d, prepare(tower), {}, "central-crew.png");
+    tower.position = tower.position + right * 9;
+    tower.cabLook.x = -34 * rad;
+    tower.tick += 270;
+    render(d, prepare(tower), {}, "central-terminal.png");
     s.solar = {17.85};
     render(d, prepare(s, View::Chase), ui, "sunset.png");
 

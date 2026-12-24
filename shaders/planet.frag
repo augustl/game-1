@@ -268,6 +268,8 @@ vec3 blastWall(vec3 hit,vec3 extent) {
     return c;
 }
 
+#include "depot.glsl"
+
 vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
     ro.y-=viewZ.w;
     vec3 lightDir=second?atB(sun):sun;
@@ -325,13 +327,18 @@ vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
             }
             float x=t==a.z?hit.x:hit.z;
             float y=hit.y;
+            vec3 beyond=c;
             vec3 wall=mix(vec3(.34,.32,.29),vec3(.14,.16,.17),step(.9,fract(x*.4)));
             if(y<1. && fract((x+4.)/10.)<.8 && !tower) wall=vec3(.085,.097,.11)+.07*fract(y*2.);
             if(abs(y-2.)<.5) wall=amber;
-            if(tower && y>8.) wall=vec3(.06,.085,.12);
+            if(tower && y>7.36) {
+                wall=vec3(.11,.17,.21);
+                if(abs(y-7.62)<.088 || abs(y-10.86)<.073) wall=amber;
+                if(abs(y-7.84)<.06 || abs(y-10.59)<.055) wall=vec3(.56,.58,.58);
+            }
             c=wall*(ambient+direct);
-            if((abs(y-3.6)<.45 || (tower && y>8. && y<10.5)) && fract(x*.55)<.68)
-                c=vec3(1.,.84,.54)*(.63+.58*hash(vec2(floor(x*.55),centre.x)));
+            if(abs(y-3.41)<.78 || (tower && abs(y-9.2)<1.36))
+                c=depotWindow(hit,d,n,t,tower,second,c,beyond,day);
             if(!tower) {
                 float gap=x-10.*clamp(round(x/10.),-1.,1.);
                 float down=1.31-y;
@@ -627,8 +634,12 @@ void main() {
     }
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {
         bool nearB=route.w>0. && eye.z<-.5*route.w;
-        if(route.w>0.) c=nearB?markers(eye.xyz,d,t,c,false):markers(atB(eye.xyz),atB(d),t,c,true);
-        c=nearB?markers(atB(eye.xyz),atB(d),t,c,true):markers(eye.xyz,d,t,c,false);
+        // Draw the farther depot first so the view through a window
+        // includes it. Keep one copy of the room code in the shader.
+        for(int i=practiceWorld?1:0;i<2;i++) {
+            bool second=i==0?!nearB:nearB;
+            c=markers(second?atB(eye.xyz):eye.xyz,second?atB(d):d,t,c,second);
+        }
     }
     vec3 localRay=shipDirection(d);
     if(t<500. && (systems.x+systems.y+drive.y+dot(signals,vec4(1.)))>0.) {

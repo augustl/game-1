@@ -569,6 +569,26 @@ void solarTime() {
     CHECK(moving.fuelKg == fixed.fuelKg && moving.solar.hour != fixed.solar.hour);
 }
 
+void towerCrew() {
+    auto s = dispatch();
+    auto initial = prepare(s);
+    CHECK(initial.towers[0].contact == Vec{});
+    CHECK(initial.towers[0].position != initial.towers[1].position);
+    s.tick = 240;
+    CHECK(near(prepare(s).towers[0].position, 0));
+    CHECK(prepare(s, View::Chase).towers[0] == prepare(s).towers[0]);
+    s.tick = 600;
+    auto atTerminal = prepare(s).towers[0];
+    CHECK(atTerminal.position == 2.5 && atTerminal.reach == 1);
+    s.tick = 1200;
+    CHECK(prepare(s).towers[0].facing == -1);
+    s.tick = 1680;
+    CHECK(prepare(s).towers[0] == initial.towers[0]);
+    s.position = destination() * (moon.radius + eyeHeight);
+    CHECK(length(prepare(s).towers[1].contact) < 1e-6);
+    CHECK(prepare(State{}).towers[0] == TowerShift{});
+}
+
 void practiceWeather() {
     CHECK(weatherHit(73, 247) == Weather::Clear);
     CHECK(weatherHit(180, 247) == Weather::Clouds);
@@ -663,6 +683,7 @@ int main() {
     instruments();
     cockpit();
     solarTime();
+    towerCrew();
     practiceWeather();
     replay();
     stallDisplay();

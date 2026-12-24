@@ -167,6 +167,19 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
     scene.zoom = s.orbit.zoom;
 }
 
+// Walk between the two terminals, stop to use one and turn back. A
+// skipped frame should give exactly the same pose as a continuous view.
+static TowerShift towerShift(uint64_t tick, Vec contact) {
+    double time = (tick % 1680) * dt;
+    double direction = time < 7 ? 1 : -1;
+    double t = std::fmod(time, 7.);
+    double walk = std::min(t, 4.);
+    double turn = std::clamp((t - 6.25) / .75, 0., 1.);
+    return {direction * (walk * 1.25 - 2.5), direction * std::cos(std::numbers::pi * turn),
+            direction * std::sin(2 * std::numbers::pi * walk),
+            std::clamp(std::min(t - 4, 6 - t) * 3, 0., 1.), contact};
+}
+
 Scene prepare(const State &s, View camera) {
     // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
     Rotation torso = turn(s.rider.lean);
@@ -346,6 +359,11 @@ Scene prepare(const State &s, View camera) {
         }
         scene.showNavigation = false;
         scene.showTip = false;
+    }
+    if (s.job != Job::Practice) {
+        Vec origin = up * (radius + eyeHeight);
+        scene.towers[0] = towerShift(s.tick, s.position - origin);
+        scene.towers[1] = towerShift(s.tick + 635, turn(right * (routeLength / radius)).apply(s.position) - origin);
     }
     const bool second = s.job != Job::Practice && s.position.z < -.5 * routeLength;
     const Rotation pad = second ? turn(right * (-routeLength / radius)) : Rotation{};

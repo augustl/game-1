@@ -143,6 +143,8 @@ The sun moves across the sky while the moon and pads stay fixed. The new angle a
 
 At night, follow the blue approach lights to the pad. Warm lights mark hangar doors. The red lights at the corners of each tower flash every 1.5 seconds. The red lights along the top of the North Ridge blast wall stay on.
 
+**To watch the shift at Central, look up and left from the starting seat.** Find the tower with the flashing red lights. Hold the right mouse button and scroll up to zoom in. Two controllers work at the desks while a dispatcher moves between terminals. Both lunar towers are closed to the player.
+
 ## Practice weather
 
 **Run `./run --practice` and press F3 to change the weather.** Clouds is the default. Clear leaves the atmosphere in place. Rain brings low visibility, an overcast sky and water on the glass. R keeps your weather and solar time settings.

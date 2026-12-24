@@ -186,6 +186,13 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
         check(SDL_SetGPURenderState(r, nullptr));
         check(SDL_SetRenderTarget(r, nullptr));
+    } else if (!bay) {
+        // Flight uses the first four warehouse slots for the two control rooms.
+        for (int i = 0; i < 2; ++i) {
+            const auto &shift = s.towers[i];
+            camera[6 + 2 * i] = {{shift.position, shift.facing, shift.stride}, shift.reach};
+            camera[7 + 2 * i] = {shift.contact, 0};
+        }
     }
     if (bay) {
         // The warehouse uses the slots after driverLean for running gear.
