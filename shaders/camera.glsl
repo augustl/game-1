@@ -32,6 +32,8 @@ layout(set=3, binding=0, std140) uniform Camera {
 #define mapX towers[2].xyz
 #define mapSize towers[2].w
 #define mapY towers[3].xyz
+#define eyeGround towers[3].w // terrain in metres directly below the camera
+#define detailMap unusedBay[0] // centre and width in kilometres, texture size
 #define sun sunlight.xyz
 #define forceRain (weather.y==2.)
 #define forceFog (weather.y==3.)

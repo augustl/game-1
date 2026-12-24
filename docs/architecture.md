@@ -71,7 +71,7 @@ Weather uses the direction from the planet centre to sample 3D noise on a sphere
 
 The practice landscape uses a fixed seed. [Terrain functions](../shaders/terrain.glsl) give the simulation the elevation for a direction from the planet centre. Both view passes search for the first surface crossing between the highest possible peak and sea level. Gravity and cloud layers still use the reference sphere.
 
-The GPU [bakes terrain](../shaders/height.frag) into one 2048 × 2048 texture when practice starts and after each 32 km of travel from the map centre. The texture stores heights over a 128 km square and a coarser 640 km square, plus the mountain belts that affect cloud formation. The [surface search](../shaders/surface.glsl) blends between scales and evaluates the original terrain within 500 m of the camera and beyond the map.
+The GPU [bakes terrain](../shaders/height.frag) into one 2048 × 2048 texture when practice starts and after each 32 km of travel from the map centre. The texture stores heights over a 128 km square and a coarser 640 km square, plus the mountain belts that affect cloud formation. A separate 512 × 512 texture covers the nearest 2 km square and stores slopes for lighting. It follows the camera in steps of 256 m. The [surface search](../shaders/surface.glsl) blends between scales and evaluates the original terrain within 10 m of the camera and beyond the maps. Collision checks always use the original terrain.
 
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 

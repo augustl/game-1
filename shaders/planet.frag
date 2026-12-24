@@ -164,6 +164,26 @@ vec3 landscape(vec3 hit,vec3 d,float fine,float rock,float grain,float distance)
     return mix(turf,vec3(.85,.9,.96)*(.89+.18*rock),snow);
 }
 
+// Screen derivatives resolve the quantisation of filtered heights up
+// close. Use slopes from the maps to keep smooth hills evenly lit.
+vec3 terrainNormal(vec3 vertical,float t) {
+    vec3 p=vertical*(viewZ.w*.001);
+    vec2 gradient=vec2(0);
+    if(t>400.) {
+        vec2 q=projectMap(p)/mapWidth+.5;
+        vec2 dx=vec2(.25/mapSize,0.);
+        vec2 dh=textureLod(heights,q+dx,0.).rg-textureLod(heights,q-dx,0.).rg;
+        vec2 dv=textureLod(heights,q+dx.yx,0.).rg-textureLod(heights,q-dx.yx,0.).rg;
+        gradient=vec2(dot(dh,heightScale),dot(dv,heightScale))*(2.*mapSize/mapWidth);
+    }
+    if(t<700.) {
+        vec2 local=nearbyTerrain(p).ba*2.-1.;
+        local/=sqrt(max(.01,1.-dot(local,local)));
+        gradient=mix(local,gradient,smoothstep(400.,700.,t));
+    }
+    return normalize(vertical-gradient.x*mapX-gradient.y*mapY);
+}
+
 vec3 ground(vec3 d,float t) {
     vec3 hit=eye.xyz+d*t;
     bool second = route.w>0. && hit.z < -.5*route.w;
@@ -214,9 +234,11 @@ vec3 ground(vec3 d,float t) {
     if(practiceWorld) {
         vec3 tint=mix(vec3(1.,.47,.23),vec3(1.,.99,.95),smoothstep(0.,.36,elevation));
         float daylight=smoothstep(-.14,.24,elevation);
-        vec3 slope=cross(dFdx(hit),dFdy(hit));
+        vec3 slope=cross(dFdx(d*t),dFdy(d*t));
         if(dot(slope,hit)<0.) slope=-slope;
         float facing=dot(slope,sun)/max(.000001,length(slope));
+        if(t<4000. && length(hit-vec3(0,viewZ.w,0))>3900.)
+            facing=mix(dot(terrainNormal(normalize(hit),t),sun),facing,smoothstep(2500.,4000.,t));
         float direct=day*clamp(.38+.99*facing,0.,1.3);
         lit=c*(vec3(.036,.055,.09)+daylight*vec3(.26,.34,.45)+tint*shade*direct*.72);
         float weight=padWeight(hit);

@@ -99,7 +99,7 @@ struct Bank {
 };
 
 float belt(vec3 p) {
-    vec2 q=vec2(dot(p,mapX),dot(p,mapY))/mapWidth;
+    vec2 q=projectMap(p)/mapWidth;
     if(max(abs(q.x),abs(q.y))>.499 || dot(p,mapNormal)<0.) return mountainBelt(p);
     return textureLod(heights,q+.5,0.).b;
 }

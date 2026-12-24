@@ -1,23 +1,43 @@
 #include "terrain.glsl"
 #ifdef VIEW_PLANET
 layout(set=2,binding=2) uniform sampler2D heights;
+layout(set=2,binding=3) uniform sampler2D detailHeights;
 #else
 layout(set=2,binding=1) uniform sampler2D heights;
+layout(set=2,binding=2) uniform sampler2D detailHeights;
 #endif
 
+const vec2 heightScale=vec2(255.,1.)/64.;
+vec2 projectMap(vec3 p) {
+    return vec2(dot(p,mapX),dot(p,mapY));
+}
+
+vec4 nearbyTerrain(vec3 p) {
+    vec2 local=projectMap(p)-detailMap.xy;
+    return textureLod(detailHeights,local/detailMap.z+.5,0.);
+}
+
+// Use the original terrain for contact, then blend into each larger map.
+// Positions and heights are in kilometres. Ray distances are in metres.
 float mapHeight(vec3 p,float distance) {
-    vec2 q=vec2(dot(p,mapX),dot(p,mapY))/mapWidth;
+    float nearHeight=0.;
+    if(distance<700.) {
+        nearHeight=dot(nearbyTerrain(p).rg,heightScale);
+        if(distance<24.) return mix(max(0.,relief(p)),nearHeight,smoothstep(10.,24.,distance));
+        if(distance<400.) return nearHeight;
+    }
+    vec2 q=projectMap(p)/mapWidth;
     float edge=max(abs(q.x),abs(q.y));
-    float weight=smoothstep(500.,1200.,distance)*(1.-smoothstep(.46,.499,edge/5.));
-    if(dot(p,mapNormal)<0.) weight=0.;
-    vec2 h=textureLod(heights,q+.5,0.).rg;
-    float height=dot(h,vec2(255.,1.))/64.;
+    float height=dot(textureLod(heights,q+.5,0.).rg,heightScale);
     if(edge>.4) {
         float distant=textureLod(heights,q/5.+.5,0.).a*4.;
         height=mix(height,distant,smoothstep(.4,.499,edge));
     }
-    if(weight>=1.) return height;
-    return mix(max(0.,relief(p)),height,weight);
+    if(edge>2.3 || dot(p,mapNormal)<0.) {
+        float fade=dot(p,mapNormal)<0.?1.:smoothstep(2.3,2.49,edge);
+        height=mix(height,max(0.,relief(p)),fade);
+    }
+    return mix(nearHeight,height,smoothstep(400.,700.,distance));
 }
 
 // Return distance in metres. Start at the outer bound of the mountains
@@ -39,7 +59,7 @@ float terrainHit(vec3 d,float sea) {
         vec3 p=eye.xyz+d*t;
         float radius=length(p);
         float altitude=(k+t*(2.*b+t))/(radius+viewZ.w);
-        float terrain=1000.*mapHeight(p*(viewZ.w*.001/radius),t);
+        float terrain=t==0.?eyeGround:1000.*mapHeight(p*(viewZ.w*.001/radius),t);
         float gap=altitude-terrain;
         if(gap<=.01) {
             if(gap>=0. || last==t) return t;
@@ -61,7 +81,10 @@ float terrainHit(vec3 d,float sea) {
         // leave holes in the silhouette, especially on rising sight lines.
         float slope=mix(.34,1.24,smoothstep(150.,850.,terrain));
         float stepSize=gap/max(.28,slope-(b+t)/radius);
-        t=min(end,t+clamp(stepSize,clamp(t*.012,1.,240.),2100.));
+        // Relax the minimum step on long grazing paths. Otherwise a
+        // low ridge can consume every sample before a peak beyond it.
+        float stride=max(clamp(t*.012,1.,240.),float(max(i-18,0))*min(14.,t*.024));
+        t=min(end,t+clamp(stepSize,stride,2100.));
     }
     return sea;
 }

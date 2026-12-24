@@ -19,6 +19,7 @@ Display::~Display() {
     if (weatherShader) SDL_ReleaseGPUShader(gpu, weatherShader);
     if (bake) SDL_DestroyGPURenderState(bake);
     if (heightShader) SDL_ReleaseGPUShader(gpu, heightShader);
+    if (detail) SDL_DestroyTexture(detail);
     if (heights) SDL_DestroyTexture(heights);
     if (skySampler) SDL_ReleaseGPUSampler(gpu, skySampler);
     if (atmosphere) SDL_DestroyTexture(atmosphere);
@@ -83,6 +84,9 @@ void open(Display &d) {
     d.heights = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 2048, 2048);
     check(d.heights);
     check(SDL_SetTextureBlendMode(d.heights, SDL_BLENDMODE_NONE));
+    d.detail = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 512, 512);
+    check(d.detail);
+    check(SDL_SetTextureBlendMode(d.detail, SDL_BLENDMODE_NONE));
     auto gpuTexture = [](SDL_Texture *texture) {
         auto props = SDL_GetTextureProperties(texture);
         auto *handle = SDL_GetPointerProperty(props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr);
@@ -94,8 +98,11 @@ void open(Display &d) {
     sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     d.skySampler = SDL_CreateGPUSampler(d.gpu, &sampler);
     check(d.skySampler);
+    // SDL binds the source texture first. Both flight views and the
+    // weather pass take the terrain maps as their last two samplers.
     SDL_GPUTextureSamplerBinding bindings[] = {
-        {gpuTexture(d.atmosphere), d.skySampler}, {gpuTexture(d.heights), d.skySampler}};
+        {gpuTexture(d.atmosphere), d.skySampler}, {gpuTexture(d.heights), d.skySampler},
+        {gpuTexture(d.detail), d.skySampler}};
     auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state, int extra = 0) {
         SDL_GPUShaderCreateInfo shader{};
         std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
@@ -113,15 +120,15 @@ void open(Display &d) {
         info.fragment_shader = handle;
         if (extra) {
             info.num_sampler_bindings = extra;
-            info.sampler_bindings = bindings + (2 - extra);
+            info.sampler_bindings = bindings + std::size(bindings) - extra;
         }
         state = SDL_CreateGPURenderState(d.renderer, &info);
         check(state);
     };
     load(HEIGHT_SHADER, d.heightShader, d.bake);
-    load(WEATHER_SHADER, d.weatherShader, d.weather, 1);
-    load(PLANET_SHADER, d.shader, d.world, 2);
-    load(CHASE_SHADER, d.chaseShader, d.chase, 1);
+    load(WEATHER_SHADER, d.weatherShader, d.weather, 2);
+    load(PLANET_SHADER, d.shader, d.world, 3);
+    load(CHASE_SHADER, d.chaseShader, d.chase, 2);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse);
 }
 
@@ -193,20 +200,35 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         }
         // Project a local patch of the planet onto the tangent plane.
         Vec normal = unit(s.eye);
-        constexpr double width = 128; // kilometres
+        constexpr double mapWidth = 128; // kilometres
         bool refresh = length(normal - d.mapCentre) * s.body.radius > 32000;
         if (refresh) d.mapCentre = normal;
         Vec x = unit(cross(d.mapCentre, std::abs(d.mapCentre.z) < .9 ? forward : right));
-        camera[7] = {d.mapCentre, width};
+        camera[7] = {d.mapCentre, mapWidth};
         camera[8] = {x, double(d.heights->w)};
-        camera[9] = {cross(d.mapCentre, x), 0};
-        if (refresh) {
-            check(SDL_SetRenderTarget(r, d.heights));
+        Vec y = cross(d.mapCentre, x);
+        camera[9] = {y, groundHeight(s.eye, s.body)};
+        auto bake = [&](SDL_Texture *target) {
+            check(SDL_SetRenderTarget(r, target));
             check(SDL_SetGPURenderStateFragmentUniforms(d.bake, 0, camera, sizeof camera));
             check(SDL_SetGPURenderState(r, d.bake));
             check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
             check(SDL_SetGPURenderState(r, nullptr));
-        }
+        };
+        camera[10] = {{0, 0, 0}, 0};
+        if (refresh) bake(d.heights);
+        // Keep the fine map on the same texel grid as it moves. The
+        // overlap covers every nearby sample up to the 700 m transition.
+        bool refreshDetail = refresh || length(normal - d.detailCentre) * s.body.radius > 256;
+        if (refreshDetail) d.detailCentre = normal;
+        constexpr double detailWidth = 2; // kilometres
+        auto centre = [&](Vec axis) {
+            double km = dot(axis, d.detailCentre) * s.body.radius * .001;
+            double spacing = detailWidth / d.detail->w;
+            return std::round(km / spacing) * spacing;
+        };
+        camera[10] = {{centre(x), centre(y), detailWidth}, double(d.detail->w)};
+        if (refreshDetail) bake(d.detail);
         check(SDL_SetRenderTarget(r, d.atmosphere));
         check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, sizeof camera));
         check(SDL_SetGPURenderState(r, d.weather));
