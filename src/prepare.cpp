@@ -96,19 +96,20 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     if (s.warehouseView) {
         if (s.ground.place != Place::Foot) return Switch::None;
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (.62 / (360 * s.zoom)));
-        if (ray.z > 0 && s.eye.z < stairPanel.z && s.eye.x < -1.5 && s.eye.x > -2.7 &&
+        Vec eye = s.berthEye;
+        if (ray.z > 0 && eye.z < stairPanel.z && eye.x < -1.5 && eye.x > -2.7 &&
             s.ground.feet.y == deck && s.job == Job::Dispatch) {
-            double t = (stairPanel.z - s.eye.z) / ray.z;
-            Vec point = s.eye + ray * t;
+            double t = (stairPanel.z - eye.z) / ray.z;
+            Vec point = eye + ray * t;
             if (t <= 2.65) {
                 if (length(point - stairButton(false)) <= capRadius) return Switch::OpenStair;
                 if (length(point - stairButton(true)) <= capRadius) return Switch::CloseStair;
             }
         }
-        if (ray.z >= 0 || s.eye.z <= servicePanel.z) return Switch::None;
-        double t = (servicePanel.z - s.eye.z) / ray.z;
+        if (ray.z >= 0 || eye.z <= servicePanel.z) return Switch::None;
+        double t = (servicePanel.z - eye.z) / ray.z;
         if (t > 2.65) return Switch::None;
-        Vec point = s.eye + ray * t;
+        Vec point = eye + ray * t;
         for (int i = 0; i < (s.job == Job::Warehouse ? 4 : 6); ++i)
             if (length(point - serviceButton(i)) <= capRadius)
                 return Switch(int(Switch::Lock) + i);
@@ -380,6 +381,7 @@ Scene prepare(const State &s, View camera) {
         Rotation yaw = turn(up * (-s.bay.truck.heading));
         if (camera == View::Chase) {
             chaseView(bay, s, yaw);
+            bay.berthEye = bay.eye;
             return bay;
         }
         Vec carriage = s.bay.truck.position + up * s.bay.lift;
@@ -387,6 +389,7 @@ Scene prepare(const State &s, View camera) {
                                       carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
         Rotation cab = yaw * bay.chassis.tilt;
         bay.eye = s.bay.truck.position + up * bay.chassis.heave + cab.apply(Vec{0, 2.15, .35} + offset);
+        bay.berthEye = bay.eye;
         auto view = cab * head * look * turn(right * (-18 * rad));
         bay.viewRight = view.apply(right);
         bay.viewUp = view.apply(up);
@@ -582,7 +585,6 @@ Scene prepare(const State &s, View camera) {
     scene.terminal = terminalPoint(scene.eye, scene.ridge);
     if (walking) {
         scene.warehouseView = true;
-        scene.eye = pilotEye + offset;
         scene.viewRight = look.apply(right);
         scene.viewUp = look.apply(up);
         scene.viewForward = look.apply(forward);
@@ -590,11 +592,11 @@ Scene prepare(const State &s, View camera) {
         scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay);
         scene.orderClosed = s.job == Job::Warehouse && s.ground.secured && !s.ground.shutter.travel;
     }
-    // Aft views at Central can see into the live cargo aisle. The forward
-    // view uses the lunar pass for the actual sky, pad and towers.
+    // Only aft views at Central need the live cargo aisle behind the seat.
     scene.lookingIntoBay = !walking && scene.atDock && !scene.ridge && camera == View::Cab &&
                            scene.worldToShip.apply(scene.viewForward).z > .25;
     if (walking || scene.lookingIntoBay) {
+        scene.berthEye = pilotEye + offset;
         scene.chassis = ride(s.bay.truck, forklift);
         scene.baySeconds = s.tick * dt;
     }

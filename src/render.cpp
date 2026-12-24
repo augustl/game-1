@@ -170,10 +170,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
                    double(s.job == Job::Dispatch)}, double(s.ground.secured)};
-    Vec berthView = s.lookingIntoBay ? pilotEye + cockpitRest.apply(s.cabinEye) : s.eye;
-    constexpr int warehouseSlots = 18;
+    constexpr int warehouseSlots = 19;
     Float4 camera[] = {
-        {s.eye, s.warehouseView ? eyeHeight : length(s.eye) - s.body.radius},
+        {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
         {s.viewUp, double(height)},
         {s.viewForward, s.body.radius},
@@ -205,7 +204,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{s.stickX, s.stickY, 0}, 0},
         {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
         {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke},
-        {s.warehouseView ? up : s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
+        {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
         {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
         {s.chaseOffset, double(s.cabinLight)},
         {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)},
@@ -244,8 +243,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {}, {}, {}, {}, {}, // forklift hubs and spin
         {servicePanel, servicePitch},
         {{stairX, stepRun, buttonOffset}, capRadius},
-        {berthView, double(s.lookingIntoBay)},
-        {stairPanel, 0}};
+        {s.berthEye, double(s.lookingIntoBay)},
+        {stairPanel, 0},
+        {{s.zoom, double(s.bay.truck.braking), 0}, 0}};
     constexpr auto flightSlots = std::size(camera) - warehouseSlots;
     if (!bay) {
         for (int i = 0; i < 2; ++i) {
@@ -296,8 +296,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
         check(SDL_SetGPURenderState(r, nullptr));
         check(SDL_SetRenderTarget(r, nullptr));
-    } else if (!bay) {
-        // Flight uses the first four warehouse slots for the two control rooms.
+    } else {
+        // The same two tower crews are visible from the aisle and the pilot seat.
         for (int i = 0; i < 2; ++i) {
             const auto &shift = s.towers[i];
             camera[6 + 2 * i] = {{shift.position, shift.facing, shift.stride}, shift.reach};
@@ -307,15 +307,11 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     if (bay) {
         // The warehouse uses the slots after driverLean for running gear.
         const auto &truck = s.bay.truck;
-        camera[4].w = float(truck.braking);
         if (s.lookingIntoBay) {
             camera[1] = {s.worldToShip.apply(s.viewRight), double(width)};
             camera[2] = {s.worldToShip.apply(s.viewUp), double(height)};
             camera[3] = {s.worldToShip.apply(s.viewForward), s.body.radius};
         }
-        camera[0] = {berthView, eyeHeight};
-        camera[3].w = float(s.zoom);
-        camera[5].w = float(routeLength);
         auto *warehouse = camera + flightSlots;
         for (int i = 0; i < 4; ++i) {
             const auto &wheel = truck.wheels[i];

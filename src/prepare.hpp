@@ -169,6 +169,7 @@ struct Scene {
     bool rescued{}, warehouseView{}, lookingIntoBay{};
     Ground ground{};
     bool atPad{}, atDock{}, clearForks{}, ridge{};
+    Vec berthEye{}; // Same viewpoint in the loading lane for controls and indoor geometry.
     Vec terminal{};
     Vec terminalX{}, terminalZ{};
     DockView dock{};

@@ -349,6 +349,14 @@ vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
         if(clean>0. && water>0.) water=waterAt(angle);
     }
     glass=true;
+#ifdef VIEW_WAREHOUSE
+    // Trace beyond the cabin only through unobstructed panes.
+    vec3 q=-worldToShip.xyz;
+    vec3 d=ray+2.*cross(q,cross(q,ray)+worldToShip.w*ray);
+    float t=surfaceDistance(d);
+    float land=t<1.e15?1.:0.;
+    world=exterior(d,toShip(cabinEye.xyz),t,vec3(0),land,1.-land);
+#endif
     vec3 c=glazing(world,uv,h.normal,ray,light,e-.059,clean);
     if(water>0. && h.part!=chin) {
         c=mix(c,vec3(.47,.58,.67),.15*water);
@@ -650,15 +658,13 @@ void footwell(inout Panel h,vec3 o,vec3 r) {
     }
 }
 
-Panel cabinShell(vec3 world,vec3 v) {
+Panel cabinShell(vec3 world,vec3 v,float limit) {
     vec3 o=toShip(cabinEye.xyz),r=toShip(v);
     vec3 light=shipDirection(normalize(sun))*localUp.w*shipLight.x;
     Skin h=hull(o,r);
     vec3 p=o+h.t*r;
-    vec3 c;
-    bool glass=false;
-    if(h.part<=chin) c=canopy(world,p,h,r,light,glass);
-    else {
+    vec3 c=vec3(0);
+    if(h.part>chin) {
         c=lining(p,h.part);
         if(h.part==floorPan) c=floorSlips(c,p.xz);
         c*=.65+.35*smoothstep(0.,.33,min(1.57-p.z,1.49+p.y)+
@@ -669,7 +675,7 @@ Panel cabinShell(vec3 world,vec3 v) {
         c=mix(c,vec3(.22,.158,.09),.22*smoothstep(.55,1.16,grime));
         c+=.034*(hash(floor(uv*480.))-.5);
     }
-    Panel hit=Panel(h.t,vec2(-1),c,glass?vec3(0):-h.normal);
+    Panel hit=Panel(h.t,vec2(-1),c,-h.normal);
 #ifdef VIEW_WAREHOUSE
     // The aft opening joins the cross aisle. Rays through it continue
     // into the warehouse, unless they hit the seat or another fitting.
@@ -693,6 +699,11 @@ Panel cabinShell(vec3 world,vec3 v) {
         footwell(hit,o,r);
         cupTray(hit,o,r);
         seat(hit,o,r);
+    }
+    if(h.part<=chin && hit.t==h.t && h.t<limit) {
+        bool glass;
+        hit.paint=canopy(world,p,h,r,light,glass);
+        if(glass) hit.normal=vec3(0);
     }
     return hit;
 }

@@ -621,6 +621,14 @@ static void departureViews(Display &d) {
     s.cabLook.x = .63;
     render(d,prepare(s),{},"bay-seat.png");
     timeView(d, "From aisle", prepare(s));
+    s.ground.feet = {-.45,deck,pilotSeat.z+1.38};
+    s.cabLook = {.18,.14};
+    render(d,prepare(s),{},"bay-doorway.png");
+    s.ground.feet.z = pilotSeat.z + .91;
+    s.cabLook = {1.32,.16};
+    render(d,prepare(s),{},"bay-cross-aisle.png");
+    s.ground.feet.z += .36;
+    render(d,prepare(s),{},"bay-sidestep.png");
     s.ground.feet = {-1.,deck,pilotSeat.z+.38};
     s.cabLook = {.61,.42};
     render(d,prepare(s),{},"bay-stand.png");

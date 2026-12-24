@@ -22,9 +22,9 @@ static void click(State &s, Switch sw) {
     Vec point;
     double focal;
     if (scene.warehouseView) {
-        Vec cap = scene.eye.z < hatch ? stairButton(sw == Switch::CloseStair)
+        Vec cap = scene.berthEye.z < hatch ? stairButton(sw == Switch::CloseStair)
                                       : serviceButton(int(sw) - int(Switch::Lock));
-        point = cap - scene.eye;
+        point = cap - scene.berthEye;
         focal = 360 / .62;
     } else {
         Vec local = overheadCentre + right * ((overheadX(i)-480)*overheadScale) + unit({0,-1,1})*.030;
@@ -202,7 +202,7 @@ static State board() {
     blocked.ground.feet = {stairX,0,hatch+2};
     press(blocked, Switch::CloseStair);
     CHECK(blocked.ground.airstair.open);
-    auto spot = servicePanel - prepare(s).eye;
+    auto spot = servicePanel - prepare(s).berthEye;
     CHECK(cockpitHit(prepare(s), spot.x * (360/.62) / -spot.z, 0) == Switch::None);
     run(s,41,right*-1);
     run(s,100,forward);
@@ -248,7 +248,11 @@ static State board() {
     CHECK(standing.tint == .74 && standing.cabinLight == seated.cabinLight);
     CHECK(standing.cover > seated.cover && standing.blade != seated.blade);
     CHECK(standing.hud.fuelFraction == seated.hud.fuelFraction && standing.phoneDocked);
-    CHECK(length(standing.eye - pilotEye - cockpitRest.apply(standing.cabinEye)) < 1e-8);
+    Vec offset = visit.ground.feet + up * 1.65 - pilotEye;
+    CHECK(length(standing.berthEye - pilotEye - offset) < 1e-8);
+    CHECK(length(cockpitRest.apply(standing.cabinEye) - offset) < 1e-8);
+    CHECK(length(standing.eye - seated.eye - visit.attitude.apply(offset)) < 1e-8);
+    CHECK(standing.terminal == terminalPoint(standing.eye, false));
     CHECK(!tabletHit(standing, 0, 0));
     auto back = update(visit,{.seat=true});
     CHECK(back.ground.place == Place::Pilot && back.computer == seated.computer);

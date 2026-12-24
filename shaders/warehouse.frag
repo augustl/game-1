@@ -3,8 +3,8 @@
 #include "instruments.glsl"
 #include "camera.glsl"
 #include "cabin-light.glsl"
+#include "exterior.glsl"
 #include "cockpit.glsl"
-#include "terminal.glsl"
 layout(location=0) out vec4 color;
 
 #include "freighter.glsl"
@@ -277,7 +277,7 @@ void chassis(bool cab) {
         float k=i==0?-1.:1.;
         if(!cab) {
             box(vec3(k*.595,.94,1.40),vec3(.092,.16,.035),dark,0);
-            box(vec3(k*.595,1.,1.447),vec3(.065,.059,.021),mix(red*.3,red,site.w),0);
+            box(vec3(k*.595,1.,1.447),vec3(.065,.059,.021),mix(red*.3,red,baySettings.y),0);
             box(vec3(k*.595,.87,1.447),vec3(.065,.041,.021),running.w<-.015?light:white,0);
             box(vec3(k*.872,.883,-.72),vec3(.126,.06,.46),steel,0);
             box(vec3(k*.868,.38,-.02),vec3(.14,.052,.293),steel,0);
@@ -482,20 +482,11 @@ bool throughCab(vec3 ray,float limit,out vec3 result) {
         if(t>limit || abs(q.x)>1.31 || q.y< -1.49 || q.y>.61) return false;
     }
     vec3 v=vec3(ray.x,mat2(restUp.y,-restUp.z,restUp.z,restUp.y)*ray.yz);
-    vec3 q=-worldToShip.xyz;
-    vec3 d=ray+2.*cross(q,cross(q,ray)+worldToShip.w*ray);
-    float t=1.e6;
-    vec3 outside=vec3(.004,.006,.012);
-    if(d.y<-.002) {
-        t=-terminal.y/d.y;
-        outside=vec3(.22,.21,.20)*(.31+.69*max(0.,sun.y)*localUp.w);
-    }
-    freightDepot(d,t,outside);
-    outside+=exteriorLights(ray*t+o)*(.3+min(outside,vec3(.7)))*(1.-smoothstep(360.,500.,t));
-    Panel shell=cabinShell(outside,v);
     vec3 panel;
     float distance;
-    if(cabinFittings(v,panel,distance) && distance<min(shell.t,limit)) {
+    bool fitted=cabinFittings(v,panel,distance);
+    Panel shell=cabinShell(vec3(0),v,min(limit,distance));
+    if(fitted && distance<min(shell.t,limit)) {
         result=panel;
         return true;
     }
@@ -506,7 +497,7 @@ bool throughCab(vec3 ray,float limit,out vec3 result) {
 
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/min(viewY.w,viewX.w*720./1180.);
-    uv/=viewZ.w; // Pilot zoom. The two monitor feeds have fixed lenses.
+    uv/=baySettings.x; // Pilot zoom. The two monitor feeds have fixed lenses.
     shipLight=vec2(1);
     bool pilot=berthEye.w>.5;
     vec3 origin=berthEye.xyz;
@@ -555,7 +546,9 @@ void main() {
     // The only openings to the loading floor are aft.
     if(!aboard || d.z>0.) {
         hangar();
-        ship(equipment.z,equipment.y,true,accessState.w>.5,0.,0.,vec4(1),0.,0.);
+        // Only the mating face is exposed inside the sealed bridge. The
+        // exterior cab braces and engine mounts would cut through the aisle.
+        loadingFace(equipment.z,equipment.y);
     }
     vec3 offset=origin-loadPose.xyz, ray=d;
     offset.xz=yaw(loadPose.w)*offset.xz;

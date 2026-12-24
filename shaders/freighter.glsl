@@ -159,6 +159,28 @@ void tube(vec3 centre,float radius,float bore,float depth,vec3 finish) {
     }
 }
 
+#include "airstair.glsl"
+void loadingFace(float h,float y) {
+    // Continuous landing face for the bridge gasket, outside both rear doors.
+    float w=portSize.x,top=portSize.y;
+    box(vec3(0,top+.09,h+.05),vec3(w+.13,.09,.05),steel,0);
+    box(vec3(0,.36,h-.07),vec3(w,.36,.07),dark,3);
+    for(int k=-1;k<=1;k+=2) {
+        box(vec3(k*(w+.064),top*.5,h+.05),vec3(.064,top*.5,.05),steel,0);
+        box(vec3(k*(w-.52),.34,h),vec3(.23,.095,.02),gold,0);
+        for(int j=0;j<2;j++)
+            box(vec3(k*(w+.083),.83+2.86*j,h),vec3(.083,.18,.085),orange,0);
+    }
+    // Door roller, threshold rollers and a rub strip below the cargo deck.
+    box(vec3(0,4.48,h-.09),vec3(1.96,.135,.16),steel,9);
+    box(vec3(0,y-.38,h+.05),vec3(2.55,.11,.095),dark,0);
+    for(int i=-5;i<=5;++i) {
+        box(vec3(float(i)*.42,y-.25,h+.065),vec3(.183,.052,.068),steel,0);
+        box(vec3(float(i)*.42,y-.38,h+.15),vec3(.083,.025,.008),white,0);
+    }
+}
+
+#ifdef VIEW_CHASE
 // Shallow dished covers close the forward ends of the engines and reservoirs.
 void endCover(vec3 centre,float radius,float depth,vec3 paint) {
     vec3 scale=vec3(radius,radius,depth);
@@ -182,19 +204,14 @@ void endCover(vec3 centre,float radius,float depth,vec3 paint) {
     scene=Hit(t,c,normalize(p/scale));
 }
 
-// Map the local bell's +Z axis to the exhaust direction. Warehouse
-// freighters have centred nozzles.
+// Map the local bell's +Z axis to the exhaust direction.
 mat3 bellFrame(float side,bool lift) {
     mat3 base=lift?mat3(1,0,0, 0,0,1, 0,-1,0):mat3(1.);
-#ifdef VIEW_CHASE
     vec4 thrust=nozzles[side<0.?0:1];
     vec2 lateral=lift?thrust.zw:thrust.xy;
     vec3 z=vec3(-lateral,sqrt(1.-dot(lateral,lateral)));
     vec3 x=normalize(vec3(z.z,0,-z.x));
     return base*mat3(x,cross(z,x),z);
-#else
-    return base;
-#endif
 }
 
 vec3 engineAxis(float side,float h) {return vec3(side*4.46,3.18,h-1.32);}
@@ -353,7 +370,6 @@ float windowEdge(vec3 p,vec3 plane) {
     return -1.;
 }
 
-#ifdef VIEW_CHASE
 // Keep the pane separate from the nearest solid so an engine or the
 // visor can hide it. Only rays through glass need to test the furniture.
 Hit pane;
@@ -393,7 +409,6 @@ void cabInterior(vec3 o,Hit entry,Hit leave) {
     box(vec3(.54,.34,1.55),vec3(.049,.19,.063),dark,0);
     ro=saved;
 }
-#endif
 
 void cabShell(float h) {
     // Local origin at the lower edge of the main windscreen.
@@ -432,7 +447,6 @@ void cabShell(float h) {
     }
     if(edge>0.) c=edge<.028?steel:dark*.6;
     if(edge>.082) {
-#ifdef VIEW_CHASE
         bool windscreen=entry.n.z<0. && entry.n.y>0. && entry.n.x==0.;
         float angle=1.5*fittings.y;
         vec2 arm=vec2(x-.10,(y-.16)*1.1);
@@ -441,20 +455,12 @@ void cabShell(float h) {
             cabInterior(o,entry,leave);
             return;
         }
-#else
-        // The warehouse looks at the loading door. Keep its distant glass simple.
-        c=vec3(.08,.16,.2);
-#endif
     }
     scene=Hit(entry.t,c,n);
 }
 
 void truckCab(float h,float headlights,float hazard) {
-#ifdef VIEW_WAREHOUSE
-    // The walkable day cab replaces the distant shell inside the aisle.
-    if(abs(ro.x)>2.86 || ro.z<h-10.65 || ro.y>4.2)
-#endif
-        cabShell(h);
+    cabShell(h);
     // Rain visor, marker lamps and a replaceable bumper with two tow points.
     box(vec3(0,4.31,h-10.15),vec3(1.65,.064,.35),steel,0);
     box(vec3(0,1.11,h-10.03),vec3(2.24,.21,.25),dark,0);
@@ -471,23 +477,12 @@ void truckCab(float h,float headlights,float hazard) {
     }
 }
 
-#include "airstair.glsl"
-void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
+void ship(float h,float y,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
     if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.8))) return;
-    // Continuous landing face for the bridge gasket, outside both rear doors.
-    float w=portSize.x,top=portSize.y;
-    box(vec3(0,top+.09,h+.05),vec3(w+.13,.09,.05),steel,0);
-    box(vec3(0,.36,h-.07),vec3(w,.36,.07),dark,3);
-    for(int k=-1;k<=1;k+=2) {
-        box(vec3(k*(w+.064),top*.5,h+.05),vec3(.064,top*.5,.05),steel,0);
-        box(vec3(k*(w-.52),.34,h),vec3(.23,.095,.02),gold,0);
-        for(int j=0;j<2;j++)
-            box(vec3(k*(w+.083),.83+2.86*j,h),vec3(.083,.18,.085),orange,0);
-    }
+    loadingFace(h,y);
     // The cargo deck projects from the open rear hatch between two engine pods.
     vec3 latchLight=locked?green:vec3(1.35,.64,.06);
-    vec3 workLight=loading?light:mix(steel,light,lamps.w);
-#ifndef VIEW_WAREHOUSE
+    vec3 workLight=mix(steel,light,lamps.w);
     float height=1.74*(1.-accessState.x);
     if(height>0.) {
         box(vec3(.43,4.49-height,h-.05),vec3(1.76,height,.09),white,10);
@@ -506,29 +501,19 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
     box(vec3(0,2.85,h-2.9),vec3(1.2,.09,.05),latchLight,0);
     box(vec3(0,y-.25,h-2.8),vec3(2.5,.25,2.8),steel,3);
     box(vec3(0,y-.095,h+.01),vec3(2.52,.095,.04),gold,2);
-#endif
     if(inRay(vec3(0,2.7,h-9.18),vec3(3.,1.85,1.82)))
         truckCab(h,headlights,lamps.y);
     cargoRoof(h);
     box(vec3(0,4.48,h-3.),vec3(2.64,.083,2.8),steel,0);
     box(vec3(0,4.87,h-.17),vec3(1.72,.25,.08),dark,0);
     box(vec3(0,4.87,h-.08),vec3(1.29,.065,.04),workLight,0);
-    // Door roller, threshold rollers and a rub strip below the cargo deck.
-    box(vec3(0,4.48,h-.09),vec3(1.96,.135,.16),steel,9);
-    box(vec3(0,y-.38,h+.05),vec3(2.55,.11,.095),dark,0);
-    for(int i=-5;i<=5;++i) {
-        box(vec3(float(i)*.42,y-.25,h+.065),vec3(.183,.052,.068),steel,0);
-        box(vec3(float(i)*.42,y-.38,h+.15),vec3(.083,.025,.008),white,0);
-    }
     box(vec3(0,5.38,h-.13),vec3(.46,.24,.11),white,7);
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
-        if(!loading) {
-            box(vec3(k*2.4,2.85,h-2.64),vec3(.46,1.8,2.39),white,3);
-            box(vec3(k*2.36,2.78,h-.155),vec3(.23,1.92,.13),orange,0);
-            box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
-            box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
-        }
+        box(vec3(k*2.4,2.85,h-2.64),vec3(.46,1.8,2.39),white,3);
+        box(vec3(k*2.36,2.78,h-.155),vec3(.23,1.92,.13),orange,0);
+        box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
+        box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
         box(vec3(k*2.93,2.82,h-5.),vec3(.28,.83,2.45),steel,3);
         if(inRay(vec3(k*4.8,3.18,h-4.),vec3(2.13,2.04,5.96))) enginePod(k,h,thrust,lamps.x,extension);
         // Each oleo carries two tyres on a steering knuckle.
@@ -580,7 +565,7 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         if(previous>scene.t) scene.n=lift*scene.n;
         frame(savedOrigin,savedRay);
         // Bolt-on service cabinets, rear running lights and protected bump stops.
-        if(k>0. && !loading) {
+        if(k>0.) {
             box(vec3(k*2.68,2.75,h-.09),vec3(.31,1.76,.19),steel,0);
             box(vec3(k*2.70,3.41,h+.12),vec3(.25,.76,.05),dark,9);
             box(vec3(k*2.70,1.94,h+.12),vec3(.26,.51,.05),white,3);
@@ -596,3 +581,4 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         box(vec3(k*3.,.81,h-2.9),vec3(.63,.095,.09),workLight,0);
     }
 }
+#endif
