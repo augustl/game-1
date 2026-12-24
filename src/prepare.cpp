@@ -30,6 +30,18 @@ static std::optional<double> liftStop(const State &s, double sink, double vertic
     return distance + *rest;
 }
 
+std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dragging) {
+    if (dragging || solarTrack.contains(x, y)) {
+        double hour = 24 * (x - solarTrack.x) / solarTrack.w;
+        return SolarClock{std::clamp(hour, 0., 24 - 1. / 60)};
+    }
+    for (int i = 0; i < 4; ++i)
+        if (solarPreset(i).contains(x, y)) return SolarClock{presetHours[i]};
+    if (cycleButton.contains(x, y)) return SolarClock{clock.hour, !clock.cycling};
+    if (defaultButton.contains(x, y)) return SolarClock{};
+    return std::nullopt;
+}
+
 PhoneAction phoneHit(double x, double y) {
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
@@ -247,6 +259,7 @@ Scene prepare(const State &s, View camera) {
     bool red = cab.beacon && s.tick % 144 < 24;
     bool white = cab.strobe && s.tick % 120 < 10;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
+    const Vec sunlight = sunDirection(s.solar);
     Scene scene{.camera = camera,
             .hud = h,
             .eye = s.position + s.attitude.apply(offset),
@@ -299,7 +312,10 @@ Scene prepare(const State &s, View camera) {
             .gear = gear,
             .gearExtension = 1 - double(cab.retractionTicks) / gearTravel,
             .worldToShip = {s.attitude.w, s.attitude.v * (-1)},
-            .sunVisible = seesSun(s.position, s.body),
+            .solar = s.solar,
+            .sunlight = sunlight,
+            .sunVisible = seesSun(s.position, s.body, sunlight),
+            .towerFlash = s.tick % 180 < 34,
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
     if (camera == View::Chase) {

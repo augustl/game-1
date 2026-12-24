@@ -48,6 +48,8 @@ std::string_view glyph(char c) {
     if (c >= 'A' && c <= 'Z') return letters[c - 'A'];
     if (c >= '0' && c <= '9') return digits[c - '0'];
     switch (c) {
+    case ':':
+        return "2122 2425";
     case '.':
         return "2526";
     case '/':
@@ -174,10 +176,11 @@ void help(Canvas &p, double x, double y) {
                                        {"M / C", "CHANGE MODE / CENTRE STICK"},
                                        {"RIGHT DRAG / WHEEL", "LOOK OR ORBIT / ZOOM"},
                                        {"TAP RIGHT MOUSE / V", "RESET / CAB OR CHASE"},
-                                       {"T / R / F5", "PHONE / RESET / NEW RUN"}};
+                                       {"T / R / F5", "PHONE / RESET / NEW RUN"},
+                                       {"F3", "DEVELOPER LIGHTING MENU"}};
     int j = 0;
     for (auto &row : rows) {
-        double v = y - 157 + 23 * j++;
+        double v = y - 157 + 21 * j++;
         p.text(x - 330, v, row[0], 11, mint);
         p.text(x - 69, v, row[1], 11, paper);
     }
@@ -817,6 +820,35 @@ void tunnelVision(Canvas &p, double w, double h, double loss) {
     }
 }
 
+void developerMenu(Canvas &p, const Scene &s, double width) {
+    const auto clock = s.solar;
+    const auto panel = devPanel(s.job);
+    p.ox = devLeft(width);
+    p.oy = 0;
+    p.plate(panel.x, panel.y, panel.w, panel.h, 6, black);
+    p.text(32, 32, "DEV / SOLAR TIME", 12, mint);
+    int minute = int(clock.hour * 60 + 1e-7) % 1440;
+    char time[8];
+    std::snprintf(time, sizeof time, "%02d:%02d", minute / 60, minute % 60);
+    p.text(322, 30, time, 18, paper, 1);
+    p.text(32, 60, "FLIGHT AT 1X   /   F3 TO CLOSE", 9, dim);
+    p.box(solarTrack.x, 90, solarTrack.w, 6, {.12, .24, .45, 1});
+    p.box(solarTrack.x + solarTrack.w / 4, 90, solarTrack.w / 2, 6, amber);
+    for (int i = 0; i <= 4; ++i)
+        p.box(solarTrack.x + i * solarTrack.w / 4 - .5, 86, 1, 14, dim);
+    double x = solarTrack.x + solarTrack.w * clock.hour / 24;
+    p.plate(x - 4, 81, 8, 24, 2, paper);
+    auto button = [&](TouchArea area, std::string_view label, bool active = false) {
+        p.plate(area.x, area.y, area.w, area.h, 3, active ? mint : Color{.10, .18, .23, 1});
+        p.text(area.x + area.w / 2, area.y + area.h / 2 - 5, label, 10, active ? black : paper, .5);
+    };
+    constexpr const char *labels[] = {"DAWN", "NOON", "DUSK", "NIGHT"};
+    for (int i = 0; i < 4; ++i)
+        button(solarPreset(i), labels[i], !clock.cycling && clock.hour == presetHours[i]);
+    button(cycleButton, clock.cycling ? "STOP CYCLE" : "CYCLE / 60 SEC", clock.cycling);
+    button(defaultButton, "DEFAULT");
+}
+
 void liftHelp(Canvas &p) {
     p.box(325, 150, 630, 420, black);
     p.line(325, 150, 955, 150, amber, 3);
@@ -870,6 +902,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.ox = p.oy = 0;
         p.box(0, 0, w, h, {0, 0, 0, float(s.crashFade)});
     }
+    if (ui.dev && !ui.paused && !ui.help && !s.phone.held) developerMenu(p, s, w);
     p.ox = w * .5 - 640;
     p.oy = h * .5 - 360;
     if (ui.help) {

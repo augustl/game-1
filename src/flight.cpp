@@ -240,8 +240,8 @@ static Cockpit operate(const State &s, const Controls &input) {
     cab.insideC += (cab.setC - cab.insideC) * dt / 8;
     // Outside is the roof skin in vacuum. Approximate radiative equilibrium
     // with a 200 K shaded floor and a 390 K sun-facing surface.
-    const Vec sun = unit(sunDirection);
-    double exposure = seesSun(s.position, s.body) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
+    const Vec sun = sunDirection(s.solar);
+    double exposure = seesSun(s.position, s.body, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
     constexpr double shaded = 200., sunlit = 390.;
     double radiation = std::lerp(std::pow(shaded, 4), std::pow(sunlit, 4), exposure);
     double skin = std::sqrt(std::sqrt(radiation)) - 273.15;
@@ -279,6 +279,10 @@ State update(State s, Controls c) {
         fresh.phone.seen = s.phone.seen;
         return fresh;
     }
+    if (c.setSun)
+        s.solar = *c.setSun;
+    else if (s.solar.cycling)
+        s.solar.hour = std::fmod(s.solar.hour + dt * 24 / 60, 24.);
     // Momentary controls spring back to neutral. Never cancel momentum or rotation.
     if (s.pilot.unconsciousTicks > 0) c = {.center = true, .reset = c.reset};
     s.phone = usePhone(s.phone, c.phone);
@@ -327,6 +331,7 @@ State update(State s, Controls c) {
         State initial = s.job == Job::Practice ? State{} : dispatch();
         initial.tick = s.tick;
         initial.mode = s.mode;
+        initial.solar = s.solar;
         initial.phone.seen = s.phone.seen;
         return initial;
     }

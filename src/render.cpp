@@ -113,14 +113,14 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{s.cover, s.blade, s.swept}, focalLength},
         {{double(s.headlights), double(s.floods), s.tint}, s.gearExtension},
         {s.worldToShip.v, s.worldToShip.w},
-        {sunDirection, double(s.cabinLight)},
+        {s.sunlight, double(s.cabinLight)},
         {{s.stickX, s.stickY, 0}, 0},
         {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
         {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke},
         {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
         {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
         {s.chaseOffset, double(s.cabinLight)},
-        {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, 0}};
+        {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)}};
     // The freighter exterior never samples the instrument sheet. The
     // forklift still shows its gauges through the open sides of the cab.
     if (bay || s.camera == View::Cab) {

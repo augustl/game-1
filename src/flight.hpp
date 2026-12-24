@@ -2,6 +2,7 @@
 #include "warehouse.hpp"
 #include <bitset>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 constexpr double dt = 1.0 / 120, g = 9.81;
@@ -66,6 +67,14 @@ enum class Switch {
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
 
+// The developer clock changes the angle of sunlight at Central.
+// Only the light completes a day in 60 seconds. Flight still runs at 1x.
+struct SolarClock {
+    double hour{6 + 40. / 60};
+    bool cycling{};
+    bool operator==(const SolarClock &) const = default;
+};
+
 struct Controls {
     Vec thrustAxes{}; // right, up, aft
     Vec rotation{};   // pitch up, yaw left, roll left
@@ -77,6 +86,7 @@ struct Controls {
     int wiperSteps{};
     double panX{}, panY{}, zoomWheel{};
     bool recenterView{}, orbit{};
+    std::optional<SolarClock> setSun{};
 };
 
 struct Pilot {
@@ -120,10 +130,13 @@ struct EngineOutput {
     bool operator==(const EngineOutput &) const = default;
 };
 
-constexpr Vec sunDirection{.531, .175, -.829};
+inline Vec sunDirection(SolarClock clock) {
+    const Vec east = unit(Vec{.531, 0, -.829});
+    double angle = (clock.hour - 6) * 15 * rad;
+    return east * std::cos(angle) + up * std::sin(angle);
+}
 
-inline bool seesSun(Vec position, Body body) {
-    const Vec direction = unit(sunDirection);
+inline bool seesSun(Vec position, Body body, Vec direction) {
     const double along = dot(position, direction);
     return along >= 0 || length(position - direction * along) >= body.radius;
 }
@@ -160,6 +173,7 @@ struct State {
     Warehouse bay{};
     Phone phone{};
     Cockpit cockpit{};
+    SolarClock solar{};
     Vec position{0, body.radius + eyeHeight, 0}, velocity{};
     Rotation attitude{};
     Vec rate{}; // radians per second about body axes, equal principal moments

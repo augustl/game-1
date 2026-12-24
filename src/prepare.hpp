@@ -32,6 +32,15 @@ struct TouchArea {
     double x, y, w, h;
     bool contains(double u, double v) const { return u >= x && u < x + w && v >= y && v < y + h; }
 };
+// Anchor the developer panel at the right to leave the tower in view.
+constexpr double devLeft(double width) { return width - 356; }
+constexpr TouchArea devPanel(Job) { return {16, 16, 324, 200.}; }
+constexpr TouchArea solarTrack{36, 79, 284, 28};
+constexpr TouchArea solarPreset(int i) { return {32. + 74 * i, 117, 70, 33}; }
+constexpr TouchArea cycleButton{32, 164, 176, 36}, defaultButton{214, 164, 110, 36};
+constexpr double presetHours[] = {6.15, 12, 17.85, 0};
+std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dragging);
+
 constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
 PhoneAction phoneHit(double x, double y);
 
@@ -91,7 +100,9 @@ struct Scene {
     Gear gear{};
     double gearExtension{};
     Rotation worldToShip{};
-    bool sunVisible{};
+    SolarClock solar{};
+    Vec sunlight{};
+    bool sunVisible{}, towerFlash{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
     bool rescued{};

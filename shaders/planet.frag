@@ -76,6 +76,7 @@ vec3 sky(vec3 d) {
         }
         c+=vec3(.14,.36,.59)*exp(-abs(disc-1.)*47.);
     }
+    if(localUp.w==0.) return c;
     vec3 skyBase=c;
     float r=length(d-normalize(sun));
     vec3 axis = normalize(sun);
@@ -131,8 +132,6 @@ vec3 deck(vec2 p,vec2 aa,float grain,bool second) {
         }
     }
     if(q.y>18. && q.x<5.) c=mix(c,paint,.8*stripe(q.x-3.7,.35,w)*step(.5,fract(q.y*.8)));
-    vec2 l=vec2(q.x-5.6,mod(p.y+2.,4.)-2.);
-    c+=lamp*(1.6*exp(-length(l)*10.)+.12*exp(-length(l)*1.9));
     return c*(.85+.24*grain);
 }
 
@@ -157,29 +156,71 @@ vec3 ground(vec3 d,float t) {
         c=mix(c,paint,.75*lane);
         c=mix(c,amber,.85*stripe(p.x,.14,aa.x)*step(.4,fract(p.y*.12)));
     }
-    // Long shadows from four perimeter markers.
-    if(local.y>0. && r<80.) {
-        float dz=mod(p.y+site.y,2.*site.y);
-        float dx=abs(p.x-sun.x*dz/sun.z)-site.x;
-        if(dz < -site.z*sun.z/sun.y) c*=1.-.7*stripe(dx,.36,.05+aa.x);
-    }
-    if(route.w>0. && local.y>0. && abs(p.x)<14. && r>site.w && abs(p.y)<225.) {
-        float dist=length(vec2(abs(p.x)-8.,mod(p.y+6.,12.)-6.));
-        c+=lamp*exp(-dist*2.);
-    }
-    // Sunlit side and cast shadows tie the sheds to the surface.
-    if(route.w>0. && local.y>0. && r<(second?900.:230.)) {
-        vec3 foot=vec3(p.x,0.,p.y);
-        for(int i=0;i<(second?4:3);i++) {
-            vec3 q=(buildings[i*2].xyz-foot)/sun;
-            vec3 size=buildings[i*2+1].xyz/abs(sun);
-            vec3 a=q-size,b=q+size;
-            if(max(max(a.x,a.y),a.z)<min(min(b.x,b.y),b.z)) c*=i==3?.58:.32;
+    // Cast shadows toward the current sun in this pad's tangent frame.
+    // Guard the horizontal and vertical directions at noon and the horizon.
+    float elevation=dot(normalize(hit),sun);
+    float day=smoothstep(-.006,.14,elevation);
+    float shade=1.;
+    vec3 lightDir=second?atB(sun):sun;
+    if(local.y>0. && lightDir.y>0. && r<(second?900.:230.)) {
+        if(r<80.) {
+            vec2 toTop=lightDir.xz*site.z/max(.0001,lightDir.y);
+            for(int k=0;k<4;++k) {
+                vec2 delta=vec2(k<2?-site.x:site.x,k%2==0?-site.y:site.y)-p;
+                float u=clamp(dot(delta,toTop)/max(.0001,dot(toTop,toTop)),0.,1.);
+                shade=min(shade,1.-.70*stripe(length(delta-u*toTop),.36,.05+aa.x));
+            }
+        }
+        if(route.w>0.) {
+            vec3 foot=vec3(p.x,0.,p.y);
+            vec3 inv=1./(lightDir+1.e-8);
+            for(int i=0;i<(second?4:3);i++) {
+                vec3 q=(buildings[i*2].xyz-foot)*inv;
+                vec3 size=buildings[i*2+1].xyz*abs(inv);
+                vec3 a=q-size,b=q+size;
+                if(max(max(a.x,a.y),max(0.,a.z))<min(min(b.x,b.y),b.z)) shade=min(shade,i==3?.58:.32);
+            }
         }
     }
-    float light=dot(normalize(hit),sun);
-    c*=.11+.89*smoothstep(-.01,.17,light);
-    return mix(c,vec3(.38,.398,.43),.27*smoothstep(70.,2200.,t)*max(0.,light)*5.);
+    vec3 lit=c*(vec3(.055,.073,.105)+.92*day*shade);
+    if(local.y>0. && r<240.) {
+        vec2 q=abs(p);
+        // Keep the inset lamps visible after sunset. The four perimeter
+        // masts cast overlapping pools of cool light onto the landing marks.
+        if(r<site.w) {
+            vec2 l=vec2(q.x-5.6,mod(p.y+2.,4.)-2.);
+            lit+=lamp*(1.7*exp(-length(l)*10.)+.15*exp(-length(l)*1.9));
+            float edge=abs(r-site.w+1.);
+            float angle=atan(p.y,p.x);
+            float arc=r*abs(fract(angle*(36./6.2831853)+.5)-.5)*(6.2831853/36.);
+            lit+=vec3(.32,.72,1.)*exp(-3.5*length(vec2(edge,arc)));
+            lit+=vec3(.14,.38,.55)*exp(-edge*1.8)*(1.-day);
+        }
+        if(r<48.) {
+            vec2 offset=q-site.xy;
+            float dist2=dot(offset,offset);
+            float apron=1.-smoothstep(31.,48.,r);
+            lit+=c*vec3(.65,.88,1.)*apron*(.15+.35*(1.-day)+1.34/(1.+dist2*.023));
+            lit+=lamp*.16*exp(-dist2*.12);
+        }
+        if(route.w>0. && q.x<14. && r>site.w && q.y<225.) {
+            float dist=length(vec2(q.x-8.,mod(p.y+6.,12.)-6.));
+            lit+=lamp*(1.5*exp(-dist*4.)+.16*exp(-dist*.7));
+        }
+        // Downlights above the hangar doors illuminate the apron below.
+        if(route.w>0. && r<130.) {
+            for(int i=0;i<2;++i) {
+                vec2 delta=p-buildings[2*i].xz;
+                vec2 gap=abs(delta)-buildings[2*i+1].xz;
+                bool front=gap.y>gap.x;
+                float along=front?delta.x:delta.y;
+                float outwards=max(gap.x,gap.y);
+                vec2 v=vec2(along-clamp(round(along/10.),-1.,1.)*10.,outwards-3.);
+                if(outwards>0.) lit+=c*vec3(1.,.77,.48)*1.72*exp(-dot(v,v)*.032);
+            }
+        }
+    }
+    return mix(lit,vec3(.38,.398,.43),.27*smoothstep(70.,2200.,t)*day);
 }
 
 vec3 blastWall(vec3 hit,vec3 extent) {
@@ -201,12 +242,14 @@ vec3 blastWall(vec3 hit,vec3 extent) {
         if(p.x>0.) stroke=abs(q.y)>12. || abs(q.y)<2. || (q.y>0.?q.x:-q.x)>4.;
         if(stroke) c=paint;
     }
-    if(hit.y>extent.y-2. && rib<2.) c=vec3(1.7,.13,.04);
+
     return c;
 }
 
 vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
     ro.y-=viewZ.w;
+    vec3 lightDir=second?atB(sun):sun;
+    float day=smoothstep(-.006,.14,lightDir.y);
     vec3 inv=1./(d+vec3(1.e-9));
     for(int i=0;i<4;++i) {
         vec3 base=vec3((i<2?-1.:1.)*site.x,0.,(i%2==0?-1.:1.)*site.y);
@@ -221,7 +264,7 @@ vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
             vec3 col=vec3(.105,.13,.16);
             if(h<1.65) col=fract(h*1.7)>.5?amber:col;
             if(h>2.2 && h<3.45) col=paint;
-            c=col*(a.x>a.z?.63:.95);
+            c=col*(.25+.75*day)*(a.x>a.z?.63:.95);
             if(h>site.z-.44) c=lamp*1.5;
         }
         vec3 delta=base+vec3(0.,site.z-.22,0.)-ro;
@@ -239,19 +282,61 @@ vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
             if(t<=0. || t>=maxT || t>min(min(b.x,b.y),b.z)) continue;
             maxT=t;
             vec3 hit=ro+t*d-centre;
+            vec3 n=-sign(d)*step(vec3(t),a);
+            float direct=day*(.41+.77*max(0.,dot(n,lightDir)));
+            vec3 ambient=vec3(.085,.106,.14);
             if(i==3) {
-                c=t==a.z?blastWall(hit,extent):vec3(.21,.23,.24);
+                vec3 wall=t==a.z?blastWall(hit,extent):vec3(.21,.23,.24);
+                float rib=abs(mod(hit.x+10.,20.)-10.);
+                float top=extent.y-hit.y;
+                // Flood the painted 02 and mark the top of the blast wall.
+                float wash=exp(-dot(hit.xy,hit.xy)*.00073);
+                c=wall*(ambient+direct+vec3(.5,.59,.68)*wash);
+                if(top<2. && rib<2.) c=vec3(1.55,.10,.035);
+                c+=vec3(.88,.035,.012)*exp(-.32*length(vec2(rib,top)));
                 continue;
             }
-            float x=a.z>a.x ? hit.x : hit.z;
+            if(t==a.y) {
+                c=vec3(.26,.30,.32)*(ambient+direct);
+                if(tower) c+=vec3(1.5,.065,.018)*drive.w*exp(-length(abs(hit.xz)-extent.xz));
+                continue;
+            }
+            float x=t==a.z?hit.x:hit.z;
             float y=hit.y;
             vec3 wall=mix(vec3(.34,.32,.29),vec3(.14,.16,.17),step(.9,fract(x*.4)));
             if(y<1. && fract((x+4.)/10.)<.8 && !tower) wall=vec3(.085,.097,.11)+.07*fract(y*2.);
             if(abs(y-2.)<.5) wall=amber;
             if(tower && y>8.) wall=vec3(.06,.085,.12);
-            if((abs(y-3.6)<.45 || (tower && y>8. && y<10.5)) && fract(x*.55)<.68) wall=vec3(1.,.84,.54);
-            if(tower && y>11.35) wall=vec3(1.,.19,.06);
-            c=wall*(t==a.y?1.4:a.x>a.z?.93:.74);
+            c=wall*(ambient+direct);
+            if((abs(y-3.6)<.45 || (tower && y>8. && y<10.5)) && fract(x*.55)<.68)
+                c=vec3(1.,.84,.54)*(.63+.58*hash(vec2(floor(x*.55),centre.x)));
+            if(!tower) {
+                float gap=x-10.*clamp(round(x/10.),-1.,1.);
+                float down=1.31-y;
+                if(down>0.) {
+                    float width=.8+.53*down;
+                    float wash=exp(-gap*gap/(width*width)-.21*down);
+                    c+=vec3(1.,.79,.52)*wash*(.43+wall);
+                }
+                c+=vec3(1.,.76,.45)*exp(-1.8*length(vec2(max(0.,abs(gap)-.95),down)));
+                if(abs(gap)<1.14 && abs(down)<.15) c=vec3(1.7,1.48,1.1);
+            } else if(y>11.35 && abs(x)>3.38) c=vec3(.53,.02,.009)+vec3(1.1,.08,.015)*drive.w;
+        }
+        // A subpixel warning lamp must still be visible on final approach.
+        vec3 tower=buildings[4].xyz;
+        vec3 halfSize=buildings[5].xyz;
+        vec3 top=tower+vec3(0,halfSize.y+.15,0);
+        // Only test the four roof corners for rays close to the tower.
+        vec3 offset=top-ro;
+        if(length(cross(offset,d))<8.+length(offset)*.006) {
+            for(int i=0;i<4;i++) {
+                vec3 delta=offset+halfSize*vec3(i<2?-1.:1.,0.,i%2==0?-1.:1.);
+                float along=dot(delta,d);
+                if(along>0. && along<maxT+.55) {
+                    float spot=length(delta-d*along)/max(.38,along*.0012);
+                    c+=vec3(1.,.053,.018)*(.24+drive.w*3.6)*exp(-spot*.77);
+                }
+            }
         }
     }
     return c;

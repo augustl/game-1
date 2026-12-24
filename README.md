@@ -16,6 +16,8 @@ Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs
 
 Press **H** for the controls of the vehicle you are in. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
 
+Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
+
 To start in the warehouse, run `./run --forklift`. For the original single-pad flight test at Earth gravity, run `./run --practice`.
 
 ## Build and test

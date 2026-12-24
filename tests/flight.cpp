@@ -470,11 +470,11 @@ void cockpit() {
     pad.attitude = turn(right * (-routeLength / moon.radius));
     CHECK(length(prepare(pad).padLamps[0] - lamp) < 1e-8);
     auto shaded = airborne(500);
-    shaded.position = unit(sunDirection) * -length(shaded.position);
+    shaded.position = sunDirection({}) * -length(shaded.position);
     CHECK(!prepare(shaded).sunVisible && prepare(shaded).padLamps[0] == Vec{});
     // Clear the planet's limb at altitude even on the far side of the terminator.
     auto high = shaded;
-    high.position = unit(cross(up, sunDirection)) * (radius + 500) - unit(sunDirection) * 1000;
+    high.position = unit(cross(up, sunDirection({}))) * (radius + 500) - sunDirection({}) * 1000;
     CHECK(prepare(high).sunVisible);
     CHECK(update(shaded, {}).cockpit.outsideC < update(airborne(500), {}).cockpit.outsideC);
 
@@ -499,6 +499,40 @@ void cockpit() {
     s.position.y = radius + eyeHeight + .001;
     s.velocity = up * -1;
     CHECK(update(s, {}).phase == Phase::Parked);
+}
+
+void solarTime() {
+    const auto start = dispatch();
+    auto noon = update(start, {.setSun = SolarClock{12}});
+    auto night = update(start, {.setSun = SolarClock{0}});
+    CHECK(prepare(noon).sunVisible && !prepare(night, View::Chase).sunVisible);
+    CHECK(near(dot(prepare(noon).sunlight, up), 1));
+    CHECK(near(dot(prepare(night).sunlight, up), -1));
+    CHECK(noon.cockpit.outsideC > night.cockpit.outsideC);
+    CHECK(prepare(noon).padLamps[0] == prepare(night).padLamps[0]);
+    CHECK(prepare(night).towerFlash && !prepare(burn(night, {}, 60)).towerFlash);
+    CHECK(prepare(burn(night, {}, 180)).towerFlash);
+    CHECK(solarHit({}, 285, 130, false) == night.solar);
+    CHECK(solarHit({}, 178, 91, false) == noon.solar);
+    CHECK(solarHit({}, -500, 310, true) == night.solar);
+    CHECK(solarHit({}, 700, 310, true)->hour < 24);
+    CHECK(!solarHit({}, 1, 1, false));
+    auto run = solarHit(noon.solar, 80, 181, false);
+    CHECK(run && run->cycling);
+    auto cycle = update(start, {.setSun = run});
+    auto half = burn(cycle, {}, 3600);
+    CHECK(!prepare(half).sunVisible);
+    CHECK(near(burn(half, {}, 3600).solar.hour, 12));
+    CHECK(update(half, {.setSun = solarHit(half.solar, 80, 181, false)}).solar.cycling == false);
+    CHECK(update(night, {.reset = true}).solar == night.solar);
+    CHECK(update(night, {.restart = true}).solar == start.solar);
+    // Advancing the light must leave the actual flight at the same tick.
+    cycle.throttle = noon.throttle = .25;
+    auto moving = burn(cycle, up, 480);
+    auto fixed = burn(noon, up, 480);
+    CHECK(moving.tick == fixed.tick && moving.phase == Phase::Flying);
+    CHECK(moving.position == fixed.position && moving.velocity == fixed.velocity);
+    CHECK(moving.fuelKg == fixed.fuelKg && moving.solar.hour != fixed.solar.hour);
 }
 
 void replay() {
@@ -554,6 +588,7 @@ int main() {
     approaches();
     instruments();
     cockpit();
+    solarTime();
     replay();
     stallDisplay();
     std::puts("Flight checks passed");

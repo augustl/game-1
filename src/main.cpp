@@ -14,11 +14,18 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     bool changed = false;
     auto release = [&] {
         ui.drag = 0;
+        ui.scrubbing = false;
         ui.knob = Switch::None;
         ui.detentMotion = 0;
         ui.stepped = false;
         c.center = true;
         c.mouseX = c.mouseY = 0;
+    };
+    auto menuPoint = [&](double x, double y) {
+        int w, h;
+        check(SDL_GetWindowSize(d.window, &w, &h));
+        double scale = panelScale(w, h);
+        return Vec{x / scale - devLeft(w / scale), y / scale, 0};
     };
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -31,6 +38,21 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (ui.paused || ui.help) break;
+            if (ui.scrubbing) break;
+            if (ui.dev && !ui.drag) {
+                auto p = menuPoint(event.button.x, event.button.y);
+                if (devPanel(shown.job).contains(p.x, p.y)) {
+                    if (event.button.button == SDL_BUTTON_LEFT) {
+                        ui.scrubbing = solarTrack.contains(p.x, p.y);
+                        auto hit = solarHit(c.setSun.value_or(shown.solar), p.x, p.y, false);
+                        if (hit) {
+                            c.setSun = hit;
+                            changed = true;
+                        }
+                    }
+                    break;
+                }
+            }
             if (shown.phone.held) {
                 if (event.button.button != SDL_BUTTON_LEFT) break;
                 int w, h;
@@ -62,6 +84,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (event.button.button == SDL_BUTTON_LEFT) ui.scrubbing = false;
             if (ui.drag && event.button.button == ui.drag) {
                 if (ui.drag == SDL_BUTTON_RIGHT && ui.lookMotion <= 4 &&
                     event.button.timestamp - ui.lookStart <= SDL_MS_TO_NS(240))
@@ -72,7 +95,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (ui.drag == SDL_BUTTON_RIGHT) {
+            if (ui.scrubbing) {
+                auto p = menuPoint(event.motion.x, event.motion.y);
+                c.setSun = solarHit(shown.solar, p.x, p.y, true);
+                changed = true;
+            } else if (ui.drag == SDL_BUTTON_RIGHT) {
                 ui.lookMotion += std::abs(event.motion.xrel) + std::abs(event.motion.yrel);
                 c.panX += event.motion.xrel;
                 c.panY += event.motion.yrel;
@@ -94,6 +121,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             break;
         case SDL_EVENT_MOUSE_WHEEL: {
+            if (ui.scrubbing) break;
+            if (ui.dev && !ui.drag) {
+                auto p = menuPoint(event.wheel.mouse_x, event.wheel.mouse_y);
+                if (devPanel(shown.job).contains(p.x, p.y)) break;
+            }
             // One detent can arrive as several lines. Preserve fractional trackpad motion.
             double steps = std::clamp(event.wheel.y, -1.f, 1.f);
             if (ui.drag == SDL_BUTTON_RIGHT && steps) {
@@ -111,15 +143,25 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             if (event.key.repeat) break;
             changed = true;
             switch (event.key.scancode) {
+            case SDL_SCANCODE_F3:
+            case SDL_SCANCODE_GRAVE:
+                if (shown.job != Job::Warehouse && !shown.phone.held && !ui.help && !ui.paused) {
+                    ui.dev = !ui.dev;
+                    release();
+                }
+                break;
             case SDL_SCANCODE_T:
+                ui.dev = false;
                 release();
                 c.phone = PhoneAction::Toggle;
                 break;
             case SDL_SCANCODE_ESCAPE:
                 if (ui.help)
                     ui.help = false;
-                else if (ui.drag)
+                else if (ui.drag || ui.scrubbing)
                     release();
+                else if (ui.dev)
+                    ui.dev = false;
                 else
                     ui.paused = !ui.paused;
                 break;
@@ -304,6 +346,51 @@ static void checkSwitches(Display &d, State s) {
         throw std::runtime_error("Cockpit switches changed flight controls or failed");
 }
 
+static void checkSunMenu(Display &d, State s) {
+    Overlay ui;
+    int w, h;
+    check(SDL_GetWindowSize(d.window, &w, &h));
+    auto input = [&](Uint32 type, double x = 0, double y = 0) {
+        SDL_Event event{};
+        event.type = type;
+        double scale = panelScale(w, h);
+        x += devLeft(w / scale);
+        if (type == SDL_EVENT_KEY_DOWN)
+            event.key.scancode = SDL_SCANCODE_F3;
+        else if (type == SDL_EVENT_MOUSE_MOTION) {
+            event.motion.x = x * scale;
+            event.motion.y = y * scale;
+        } else {
+            event.button.button = SDL_BUTTON_LEFT;
+            event.button.x = x * scale;
+            event.button.y = y * scale;
+        }
+        check(SDL_PushEvent(&event));
+        Exchange e;
+        if (!poll(d, e, ui, s) || ui.drag) throw std::runtime_error("Solar control captured the stick");
+        s = update(s, e.pending);
+    };
+    input(SDL_EVENT_KEY_DOWN);
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 80, 93);
+    input(SDL_EVENT_MOUSE_MOTION, 178, 95);
+    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    if (ui.scrubbing || std::abs(s.solar.hour - 12) > .01) throw std::runtime_error("Missed solar slider");
+    render(d, prepare(s, View::Chase), ui, "noon.png");
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 288, 130);
+    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    if (prepare(s).sunVisible || s.throttle || s.stickX || s.stickY)
+        throw std::runtime_error("Night preset missed or moved the controls");
+    render(d, prepare(s, View::Chase), ui, "dev-night.png");
+    input(SDL_EVENT_KEY_DOWN);
+    if (ui.dev) throw std::runtime_error("Solar menu did not close");
+    render(d, prepare(s), ui, "central-night.png");
+    render(d, prepare(s, View::Chase), ui, "central-beacon.png");
+    s.tick += 60;
+    render(d, prepare(s, View::Chase), ui, "central-dark.png");
+    s.solar = {17.85};
+    render(d, prepare(s, View::Chase), ui, "sunset.png");
+}
+
 static void smoke(Display &d) {
     State s = dispatch();
     render(d, prepare(s), {}, "pad.png");
@@ -350,7 +437,7 @@ static void smoke(Display &d) {
     light.cabLook.x = 0;
     light.attitude = turn(up * (-154 * rad));
     render(d, prepare(light), {}, "side-sun.png");
-    light.position = unit(sunDirection) * -(moon.radius + eyeHeight);
+    light.position = sunDirection(light.solar) * -(moon.radius + eyeHeight);
     light.attitude = turn(unit(cross(up, light.position)) * std::acos(dot(up, unit(light.position))));
     render(d, prepare(light), {}, "night.png");
     light.cockpit.floods = light.cockpit.headlights = true;
@@ -376,6 +463,7 @@ static void smoke(Display &d) {
     exterior.orbit = {158.5 * rad, -17 * rad, 2.5};
     exterior.cockpit.tint = 1;
     render(d, prepare(exterior, View::Chase), {}, "chase-tint.png");
+    checkSunMenu(d, s);
     checkMouse(d);
     checkSwitches(d, s);
     auto bank = update(s, {.mouseX = -150, .mouseY = 150});
@@ -473,6 +561,7 @@ static void smoke(Display &d) {
     s.fuelKg = dispatchFuelKg * .55;
     s.ship.massKg -= dispatchFuelKg - s.fuelKg;
     render(d, prepare(update(s, {})), {}, "approach.png");
+    render(d, prepare(update(s, {.setSun = SolarClock{0}})), {}, "approach-night.png");
     auto dry = s;
     dry.ship.massKg -= dry.fuelKg;
     dry.fuelKg = 0;
@@ -579,8 +668,10 @@ static void run(std::string_view option) {
     while (poll(d, e, ui, shown->state)) {
         capturePointer(d, ui);
         auto snapshot = readSnapshot(e);
-        if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse)
+        if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse) {
             ui.camera = View::Cab;
+            ui.dev = ui.scrubbing = false;
+        }
         shown = snapshot;
         render(d, prepare(snapshot->state, ui.camera), ui);
         if (snapshot->lastInput > lastInput) {

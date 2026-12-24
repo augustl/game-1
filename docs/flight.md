@@ -120,6 +120,7 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | V | Switch between the cockpit and chase views |
 | P / H | Pause / show controls |
 | R | Reset the current flight or advance past the crash report |
+| F3 or backtick | Open or close the [developer lighting menu](#developer-lighting-menu) |
 | F5 | Start a new lunar dispatch |
 
 **Release W before releasing Shift.** While the panel reads **FINE**, W uses a small forward jet even with the reversers deployed. Releasing Shift with W held fires the main engine in its selected direction. Lift stays available at the selected throttle in both modes.
@@ -129,6 +130,16 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 Virtual stick mode ignores small movements across the main axis. For example, a 100 pixel pull with 12 pixels of sideways movement gives pure pitch. Between 12 and 28 pixels, roll comes in gradually. At 28 pixels and above, both axes respond fully. The grip and the small indicator on the engine panel show the filtered command.
 
 Press M for impulse mode. Each mouse movement with the left button held applies a short angular impulse. Move the mouse back to cancel the rotation. C centres the virtual stick without stopping rotation. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
+
+## Developer lighting menu
+
+**Press F3 or the backtick key in either ship view to change the sunlight.** Drag the time slider or choose Dawn, Noon, Dusk or Night. The slider covers a 24-hour solar day at the starting pad. Default restores the morning light at 06:40.
+
+Select **Cycle** to run a full day in 60 seconds. The cycle continues when you close the menu. Select **Stop cycle** or choose a time to hold the sun still. R keeps the setting for the next attempt. F5 restores the default.
+
+The sun moves across the sky while the moon and pads stay fixed. The new angle affects shadows, glare, sunlight in the cockpit and the temperature of the roof. Flight, fuel consumption and warning lights keep their normal timing. The menu is available during flight and on the pad with the phone docked.
+
+At night, follow the blue approach lights to the pad. Warm lights mark hangar doors. The red lights at the corners of each tower flash every 1.5 seconds. The red lights along the top of the North Ridge blast wall stay on.
 
 ## Cockpit switches
 

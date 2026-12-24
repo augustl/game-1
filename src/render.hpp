@@ -20,7 +20,7 @@ struct Display {
     Display &operator=(const Display &) = delete;
 };
 struct Overlay {
-    bool paused{}, help{};
+    bool paused{}, help{}, dev{}, scrubbing{};
     View camera{};
     Switch knob{Switch::None};
     float detentMotion{};

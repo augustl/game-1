@@ -16,6 +16,7 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     p.panY += c.panY;
     p.zoomWheel += c.zoomWheel;
     p.recenterView |= c.recenterView;
+    if (c.setSun) p.setSun = c.setSun;
     p.fine = c.fine;
     p.mouseX += c.mouseX;
     p.mouseY += c.mouseY;
@@ -61,6 +62,7 @@ void simulate(std::stop_token stop, Exchange &e) {
             e.pending.wiperSteps = 0;
             e.pending.panX = e.pending.panY = e.pending.zoomWheel = 0;
             e.pending.recenterView = false;
+            e.pending.setSun.reset();
             e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
             e.pending.swapMode = e.pending.center = e.pending.reset = e.pending.restart = false;
         }
