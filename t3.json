@@ -1,0 +1,12 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Copy local assets",
+      "icon": "configure",
+      "command": "git -C \"${T3CODE_PROJECT_ROOT:?}\" ls-files --others -z -- assets/ | rsync -a --ignore-existing --from0 --files-from=- \"${T3CODE_PROJECT_ROOT:?}/\" \"${T3CODE_WORKTREE_PATH:?}/\"",
+      "runOnWorktreeCreate": true,
+      "async": false
+    }
+  ]
+}
