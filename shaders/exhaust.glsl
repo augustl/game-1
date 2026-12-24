@@ -51,16 +51,20 @@ vec3 exhaust() {
     vec3 glow=vec3(0);
     for(int i=0;i<2;i++) {
         float side=i==0?-1.:1.;
-        vec3 axis=engineAxis(side,0.);
+        vec3 pivot=mainPivot(engineAxis(side,0.));
+        mat3 bell=bellFrame(side,false);
         if(drive.x>0.)
-            glow+=plume(axis-vec3(0,0,.87),vec3(0,0,1),drive.x,.73,12.,false);
+            glow+=plume(pivot,bell[2],drive.x,.73,12.,false);
         if(drive.x<0.) {
             for(int j=-1;j<=1;j+=2) {
                 float k=float(j);
-                glow+=plume(bypass(axis,k),vec3(0,k*.8,-.6),-drive.x,.48,5.5,false);
+                glow+=plume(pivot+bell*vec3(0,k*1.51,1.73),bell*vec3(0,k*.8,-.6),-drive.x,.48,5.5,false);
             }
         }
-        if(drive.y>0.) glow+=plume(liftExit(side,0.),vec3(0,-1,0),drive.y,.52,6.5,false);
+        if(drive.y>0.) {
+            vec3 down=bellFrame(side,true)[2];
+            glow+=plume(liftPivot(side,0.)+down,down,drive.y,.52,6.5,false);
+        }
         for(int j=0;j<2;j++) {
             vec3 duty=vents[i*2+j].xyz;
             float end=j==0?-1.:1.;

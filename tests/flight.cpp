@@ -434,6 +434,87 @@ Controls click(Switch button) {
     return c;
 }
 
+void gimbals() {
+    const auto toggle = click(Switch::Gimbal);
+    auto idle = update(airborne(500), toggle);
+    CHECK(prepare(idle).gimbal && !prepare(update(idle, toggle)).gimbal);
+    CHECK(!update(idle, {.reset = true}).cockpit.gimbal);
+    auto left = update(idle, {.mouseX = -150});
+    CHECK(left.stickX == -1 && left.rate == Vec{} && left.output == EngineOutput{});
+    CHECK(left.nozzles[0].main.x > 0 && left.nozzles[0].main.x < std::sin(5 * rad));
+    left = burn(left, {}, 20);
+    CHECK(left.rate == Vec{} && near(left.nozzles[0].main.x, std::sin(5 * rad)));
+    CHECK(left.nozzles[0].lift.z == -left.nozzles[1].lift.z);
+    // Full left stick pushes the tail right. Lift alone yaws with opposed nozzles.
+    auto main = update(left, {forward});
+    auto lift = update(left, {up});
+    CHECK(main.rate.y > 0 && main.rate.z == 0 && main.velocity.x > 0);
+    CHECK(lift.rate.y > 0 && near(lift.rate.x, 0) && near(lift.velocity.x, 0));
+    auto half = left;
+    half.throttle = half.actualThrottle = .5;
+    CHECK(near(update(half, {forward}).rate.y, main.rate.y * .5, 1e-12));
+    auto hover = left;
+    hover.throttle = hover.actualThrottle = hover.output.lift = .8;
+    hover.velocity.y = -1;
+    // At the printed hover setting, yaw diverts enough lift to prevent braking.
+    CHECK(!prepare(hover).hud.canLift && !prepare(hover).hud.stop);
+    hover.nozzles = {};
+    CHECK(prepare(hover).hud.canLift && prepare(hover).hud.stop);
+    auto chase = prepare(main, View::Chase);
+    CHECK(chase.nozzles == main.nozzles && chase.gimbal);
+    for (auto vent : chase.vents) CHECK(vent == Vec{});
+    // Centre the stick during a burn. The bells take time to follow, then
+    // angular velocity holds even while the engines keep pushing.
+    auto release = update(main, {.thrustAxes = forward, .center = true});
+    CHECK(!release.stickX && release.nozzles[0].main.x < main.nozzles[0].main.x);
+    CHECK(release.rate.y > main.rate.y);
+    auto centred = burn(release, forward, 20);
+    CHECK(centred.nozzles == idle.nozzles && update(centred, {forward}).rate == centred.rate);
+    auto rcs = update(left, toggle);
+    CHECK(rcs.rate.z > 0 && rcs.stickX == -1 && rcs.output.steering.z > 0);
+    CHECK(burn(rcs, {}, 20).nozzles == idle.nozzles);
+
+    for (Vec engine : {forward, up}) {
+        auto pitch = update(idle, {.thrustAxes = engine, .mouseY = -150});
+        CHECK(pitch.rate.x > 0 && near(pitch.rate.y, 0) && near(pitch.rate.z, 0));
+        auto roll = update(idle, {.thrustAxes = engine, .rotation = up});
+        CHECK(roll.rate.z > 0 && near(roll.rate.x, 0) && near(roll.rate.y, 0));
+        auto yaw = update(idle, {.thrustAxes = engine, .rotation = forward});
+        CHECK(yaw.rate.y < 0 && near(yaw.rate.z, 0));
+        auto pulse = update(idle, {.thrustAxes = engine, .mouseX = 30, .swapMode = true});
+        CHECK(pulse.rate.y < 0 && update(pulse, {engine}).nozzles == idle.nozzles);
+    }
+    auto reverse = idle;
+    reverse.reverser.reverseSelected = true;
+    auto braking = update(reverse, {.thrustAxes = forward, .mouseX = -150});
+    CHECK(braking.velocity.z > 0 && braking.rate.y > 0 && braking.velocity.x > 0);
+    auto diagonal = update(idle, {.mouseX = 150, .mouseY = 150});
+    diagonal = burn(diagonal, {}, 20);
+    for (const auto &pair : diagonal.nozzles) {
+        CHECK(near(length(pair.main), 1) && near(length(pair.lift), 1));
+        CHECK(near(dot(pair.main, forward), std::cos(5 * rad)));
+        CHECK(dot(pair.lift, up) >= std::cos(5 * rad) - 1e-9);
+    }
+    auto fine = left;
+    for (int i = 0; i < 20; ++i) fine = update(fine, {.fine = true});
+    CHECK(near(fine.nozzles[0].main.x, left.nozzles[0].main.x * .2));
+
+    // Take off on lift alone with the stick already deflected.
+    auto pad = update(dispatch(), toggle);
+    pad = update(pad, {.mouseX = -150, .wheel = 3});
+    CHECK(pad.phase == Phase::Parked && pad.rate == Vec{} && pad.fuelKg == dispatchFuelKg);
+    auto climb = burn(pad, up, 180);
+    CHECK(climb.phase == Phase::Flying && climb.rate.y > 0);
+    auto straight = burn(update(pad, {.thrustAxes = up, .center = true}), up, 179);
+    CHECK(climb.fuelKg == straight.fuelKg && climb.output.steering == Vec{});
+    auto full = update(climb, {up});
+    climb.fuelKg = climb.output.lift * freighter.liftN * dt / exhaustSpeed * .5;
+    auto last = update(climb, {up});
+    CHECK(last.fuelKg == 0 && near(last.rate.y - climb.rate.y, (full.rate.y - climb.rate.y) * .5));
+    auto dry = update(last, {up});
+    CHECK(dry.rate == last.rate && dry.output == EngineOutput{});
+}
+
 void cockpit() {
     auto s = dispatch();
     auto checkStick = update(s, {.mouseX = 75, .mouseY = -180});
@@ -454,6 +535,9 @@ void cockpit() {
     Vec q = zoomed.cabinToView.apply(gloveButton - zoomed.cabinEye);
     CHECK(cockpitHit(zoomed, -q.x * focal * 3 / q.z, q.y * focal * 3 / q.z) ==
           Switch::Glovebox);
+    Vec rocker = zoomed.cabinToView.apply(selectorCentre - zoomed.cabinEye);
+    CHECK(cockpitHit(zoomed, -rocker.x * focal * 3 / rocker.z, rocker.y * focal * 3 / rocker.z) ==
+          Switch::Gimbal);
     CHECK(cockpitHit(view, -p.x * focal / p.z, p.y * focal / p.z) == Switch::Glovebox);
     CHECK(cockpitHit(prepare({}), 0, 0) == Switch::None);
     CHECK(cockpitHit(prepare({}), -523 * cockpitScale, 296 * cockpitScale) == Switch::Tint);
@@ -685,6 +769,7 @@ int main() {
     reversers();
     approaches();
     instruments();
+    gimbals();
     cockpit();
     solarTime();
     towerCrew();

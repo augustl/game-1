@@ -12,7 +12,7 @@ The work phone starts in the magnetic dock with the destination and range in vie
 
 **Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. Tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
 
-Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
+Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll in **RCS**. Press **C** or click the [RCS / GIMBAL rocker](docs/flight.md#steering-modes) beside the 28 V meter to steer with the main and lift engines. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
 Press **H** for the controls of the vehicle you are in. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
 

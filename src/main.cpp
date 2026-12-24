@@ -198,7 +198,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 c.toggleReverser = true;
                 break;
             case SDL_SCANCODE_C:
-                c.center = true;
+                c.clicks.set(size_t(Switch::Gimbal));
                 break;
             case SDL_SCANCODE_KP_PLUS:
             case SDL_SCANCODE_EQUALS:
@@ -310,6 +310,8 @@ static void checkSwitches(Display &d, State s) {
         s = update(s, e.pending);
     };
     click(1187, 510, Switch::Glovebox);
+    click(640, 388, Switch::Gimbal);
+    if (!s.cockpit.gimbal) throw std::runtime_error("Gimbal selector missed");
     click(117, 527, Switch::Head);
     click(117, 553, Switch::Flood);
     click(117, 587, Switch::Wipe);
@@ -319,6 +321,14 @@ static void checkSwitches(Display &d, State s) {
     render(d, prepare(update(closeup, {.zoomWheel = 10})), {}, "dials.png");
     render(d, prepare(s, View::Chase), {}, "floods.png");
     click(1187, 510, Switch::Glovebox);
+    SDL_Event key{};
+    key.type = SDL_EVENT_KEY_DOWN;
+    key.key.scancode = SDL_SCANCODE_C;
+    check(SDL_PushEvent(&key));
+    Exchange selectorInput;
+    if (!poll(d, selectorInput, ui, s)) throw std::runtime_error("Selector check interrupted");
+    s = update(s, selectorInput.pending);
+    if (s.cockpit.gimbal) throw std::runtime_error("C did not return the selector to RCS");
     click(117, 621, Switch::WipeMode);
     SDL_Event turn{};
     turn.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -497,6 +507,13 @@ static void smoke(Display &d) {
     render(d, prepare(s, View::Chase), {}, "chase.png");
     render(d, prepare(update(s, {.panX = -630, .panY = -55, .orbit = true}), View::Chase),
            {}, "chase-orbit.png");
+    // Check the moving hardware without plume glare, with the engines idle.
+    auto bells = s;
+    bells.orbit = {-21.5 * rad, -17 * rad, 2.1};
+    bells.cockpit.gimbal = true;
+    render(d, prepare(bells, View::Chase), {}, "nozzles.png");
+    for (int i = 0; i < 16; ++i) bells = update(bells, {.rotation = up});
+    render(d, prepare(bells, View::Chase), {}, "nozzles-roll.png");
     // Inspect the roof and engine caps from the opposite side of the loading door.
     auto exterior = s;
     exterior.orbit = {128.5 * rad, -12 * rad, 2.05};
@@ -537,6 +554,13 @@ static void smoke(Display &d) {
     auto flyby = s;
     for (int i = 0; i < 100; ++i) flyby = update(flyby, {forward});
     render(d, prepare(flyby, View::Chase), {}, "flyby.png");
+    Controls steer{.thrustAxes = forward + up, .mouseX = 150};
+    steer.clicks.set(size_t(Switch::Gimbal));
+    auto vectored = update(flyby, steer);
+    for (int i = 0; i < 24; ++i) vectored = update(vectored, {forward + up});
+    render(d, prepare(vectored, View::Chase), {}, "gimbal.png");
+    vectored.orbit = {-21.5 * rad, -72 * rad, 1.65};
+    render(d, prepare(vectored, View::Chase), {}, "gimbal-lift.png");
     render(d, prepare(update(s, {up + right}), View::Chase), {}, "lift-jets.png");
     render(d, prepare(update(s, {.panY = 345})), {}, "footwell.png");
     render(d, prepare(update(s, {.panX = 1046})), {}, "bulkhead.png");

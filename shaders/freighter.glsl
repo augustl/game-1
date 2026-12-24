@@ -182,10 +182,27 @@ void endCover(vec3 centre,float radius,float depth,vec3 paint) {
     scene=Hit(t,c,normalize(p/scale));
 }
 
+// Map the local bell's +Z axis to the exhaust direction. Warehouse
+// freighters have centred nozzles.
+mat3 bellFrame(float side,bool lift) {
+    mat3 base=lift?mat3(1,0,0, 0,0,1, 0,-1,0):mat3(1.);
+#ifdef VIEW_CHASE
+    vec4 thrust=nozzles[side<0.?0:1];
+    vec2 lateral=lift?thrust.zw:thrust.xy;
+    vec3 z=vec3(-lateral,sqrt(1.-dot(lateral,lateral)));
+    vec3 x=normalize(vec3(z.z,0,-z.x));
+    return base*mat3(x,cross(z,x),z);
+#else
+    return base;
+#endif
+}
+
 vec3 engineAxis(float side,float h) {return vec3(side*4.46,3.18,h-1.32);}
 vec3 jetBlock(float side,float end,float h) {return vec3(side*6.25,2.91,h-5.31+end*2.89);}
 vec3 liftExit(float side,float h) {return vec3(side*3.12,.87,h-4.9);}
-vec3 bypass(vec3 axis,float vertical) {return axis+vec3(0,vertical*1.51,.86);}
+// Pivot at the throat so the exit rim sweeps across the fixed collar.
+vec3 mainPivot(vec3 axis) {return axis-vec3(0,0,.87);}
+vec3 liftPivot(float side,float h) {return liftExit(side,h)+vec3(0,1,0);}
 
 // The buckets swing in from above and below. Fixed cheek plates hold
 // the pivot pins and leave an opening for the redirected gas.
@@ -229,14 +246,24 @@ void enginePod(float side,float h,float thrust,float nav,float extension) {
     vec3 axis=engineAxis(side,h);
     endCover(axis-vec3(0,0,7.54),1.63,.72,white*.87);
     tube(axis,1.63,1.33,7.54,white*.78);
-    tube(axis+vec3(0,0,.12),1.45,1.16,.32,steel);
-    tube(axis+vec3(0,0,.35),1.17,1.04,.66,steel*1.65);
+    tube(axis+vec3(0,0,.12),1.45,1.28,.32,steel);
+    tube(axis-vec3(0,0,.09),1.32,1.03,.28,dark);
+    mat3 bell=bellFrame(side,false);
+    vec3 origin=ro,ray=dir;
+    float previous=scene.t;
+    vec3 pivot=mainPivot(axis);
+    frame(pivot+(origin-pivot)*bell,ray*bell);
+    tube(axis+vec3(0,0,.51),1.15,1.04,.82,steel*1.65);
+    tube(axis+vec3(0,0,.53),1.16,1.02,.09,orange);
     tube(axis+vec3(0,0,.27),1.05,.93,1.1,dark*1.6);
     tube(axis-vec3(0,0,.62),.94,.68,.4,steel);
     tube(axis-vec3(0,0,.94),.69,.60,.26,steel*1.7);
     vec3 hot=vec3(.68,1.28,1.8)*sqrt(max(0.,thrust));
     tube(axis-vec3(0,0,1.1),.62,0.,.09,dark*.28+hot);
     tube(axis-vec3(0,0,1.07),.25,0.,.1,steel*.72);
+    reverser(axis,extension);
+    if(scene.t<previous) scene.n=bell*scene.n;
+    frame(origin,ray);
     // Retaining bands and an outboard reservoir with a painted end cap.
     for(int i=0;i<3;++i)
         tube(axis-vec3(0,0,.68+2.67*float(i)),1.675,1.61,.14,steel);
@@ -248,7 +275,6 @@ void enginePod(float side,float h,float thrust,float nav,float extension) {
     for(int j=-1;j<=1;j+=2)
         box(jetBlock(side,float(j),h),vec3(.32),steel,11);
     tube(tank+vec3(0,.414,.14),.104,0.,.09,mix(dark,side<0.?red:green,nav));
-    reverser(axis,extension);
 }
 
 // Clip a ray against a closed convex part. Keep the normal of the entry
@@ -442,7 +468,7 @@ void truckCab(float h,float headlights,float hazard) {
 }
 
 void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
-    if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.5))) return;
+    if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.8))) return;
     // The cargo deck projects from the open rear hatch between two engine pods.
     vec3 latchLight=locked?green:vec3(1.35,.64,.06);
     vec3 workLight=loading?light:mix(steel,light,lamps.w);
@@ -484,7 +510,7 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
         box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
         box(vec3(k*2.93,2.82,h-5.),vec3(.28,.83,2.45),steel,3);
-        if(inRay(vec3(k*4.8,3.18,h-4.),vec3(2.06,1.71,5.74))) enginePod(k,h,thrust,lamps.x,extension);
+        if(inRay(vec3(k*4.8,3.18,h-4.),vec3(2.13,2.04,5.96))) enginePod(k,h,thrust,lamps.x,extension);
         // Telescoping landing struts, collars and broad load-spreading shoes.
         vec3 savedOrigin=ro,savedRay=dir;
         float previous=scene.t;
@@ -500,13 +526,12 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         if(previous>scene.t) scene.n=scene.n.xzy;
         // Lift bells face down between the struts.
         previous=scene.t;
-        frame(vec3(savedOrigin.xz,-savedOrigin.y),vec3(savedRay.xz,-savedRay.y));
-        vec3 exitPoint=liftExit(k,h);
-        vec3 bell=vec3(exitPoint.xz,-exitPoint.y);
-        tube(bell,.72,.58,1.34,steel);
-        tube(bell+vec3(0,0,.02),.74,.62,.11,orange);
-        tube(bell-vec3(0,0,.18),.58,0.,.12,dark);
-        if(previous>scene.t) scene.n=vec3(scene.n.x,-scene.n.z,scene.n.y);
+        mat3 lift=bellFrame(k,true);
+        frame((savedOrigin-liftPivot(k,h))*lift,savedRay*lift);
+        tube(vec3(0,0,1),.72,.58,1.34,steel);
+        tube(vec3(0,0,1.02),.74,.62,.11,orange);
+        tube(vec3(0,0,.82),.58,0.,.12,dark);
+        if(previous>scene.t) scene.n=lift*scene.n;
         frame(savedOrigin,savedRay);
         // Bolt-on service cabinets, rear running lights and protected bump stops.
         box(vec3(k*2.68,2.75,h-.09),vec3(.31,1.76,.19),steel,0);

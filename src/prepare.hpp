@@ -64,6 +64,8 @@ constexpr double buttonWidth = .128, buttonHeight = .052, buttonStep = .060, foc
 // Each design pixel on the dashboard switch strip covers 1.5 mm.
 constexpr Vec stripCentre{-.102, -.14, -.845};
 constexpr double stripScale = .0015;
+constexpr Vec selectorCentre{0, -.045, -.855};
+constexpr TouchArea selector{3, 440, 112, 48};
 constexpr TouchArea strip{354, 421, 412, 66};
 constexpr TouchArea rocker(int i) { return {5. + i * 44, 6, 40, 54}; }
 constexpr TouchArea cooler{228, 11, 32, 44}, warmer{375, 11, 32, 44};
@@ -90,7 +92,8 @@ struct Scene {
     Mouse mode;
     double throttle, actualThrottle, load, stickX, stickY;
     double sink, drift, tiltAtImpact;
-    bool fine;
+    bool fine, gimbal;
+    std::array<Nozzles, 2> nozzles{};
     Job job{};
     Body body{};
     Ship ship{};

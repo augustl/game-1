@@ -161,23 +161,24 @@ void radar(Canvas &p, double x, double y, const Instruments &h) {
     p.line(x + 5, y + 4, x, y - 4, paper, 2);
 }
 
-void help(Canvas &p, double x, double y) {
+void help(Canvas &p, double x, double y, bool gimbal) {
     p.box(x - 365, y - 242, 730, 484, black);
     p.line(x - 365, y - 242, x + 365, y - 242, mint, 3);
-    p.text(x - 330, y - 205, "FLIGHT CONTROLS", 18, paper);
-    constexpr const char *rows[][2] = {{"SPACE / CTRL", "LIFT 1.25G / DOWN 0.1G"},
-                                       {"W / S A D", "MAIN 5.5G / JETS 0.1G"},
-                                       {"X", "REVERSERS 1.25G / MAIN IDLE"},
-                                       {"WHEEL / - +", "THROTTLE / MAIN AND LIFT ONLY"},
-                                       {"SHIFT", "FINE JETS AND ROTATION"},
-                                       {"HOLD LEFT MOUSE", "PITCH AND ROLL"},
-                                       {"Q E", "YAW"},
-                                       {"ARROWS", "PITCH AND ROLL"},
-                                       {"M / C", "CHANGE MODE / CENTRE STICK"},
-                                       {"RIGHT DRAG / WHEEL", "LOOK OR ORBIT / ZOOM"},
-                                       {"TAP RIGHT MOUSE / V", "RESET / CAB OR CHASE"},
-                                       {"T / R / F5", "PHONE / RESET / NEW RUN"},
-                                       {"F3", "DEVELOPER LIGHTING MENU"}};
+    p.text(x - 330, y - 205, gimbal ? "FLIGHT CONTROLS / GIMBAL" : "FLIGHT CONTROLS / RCS", 18, paper);
+    const char *rows[][2] = {
+        {"SPACE / CTRL", "LIFT 1.25G / DOWN 0.1G"},
+        {"W / S A D", "MAIN 5.5G / JETS 0.1G"},
+        {"X", "REVERSERS 1.25G / MAIN IDLE"},
+        {"WHEEL / - +", "THROTTLE / MAIN AND LIFT ONLY"},
+        {"SHIFT", "FINE JETS AND ROTATION"},
+        {"C", "RCS / GIMBAL NEEDS THRUST"},
+        {"LEFT DRAG / ARROWS", gimbal ? "PITCH AND YAW" : "PITCH AND ROLL"},
+        {"Q E", gimbal ? "ROLL" : "YAW"},
+        {"M", "STICK / MOUSE IMPULSE"},
+        {"RIGHT DRAG / WHEEL", "LOOK OR ORBIT / ZOOM"},
+        {"TAP RIGHT MOUSE / V", "RESET / CAB OR CHASE"},
+        {"T / R / F5", "PHONE / RESET / NEW RUN"},
+        {"F3", "DEVELOPER LIGHTING MENU"}};
     int j = 0;
     for (auto &row : rows) {
         double v = y - 157 + 21 * j++;
@@ -490,6 +491,17 @@ void cabinFittings(Canvas &p, const Scene &s) {
     p.plate(636, 360, 124, 50, 4, metal);
     p.text(698, 374, s.gloveboxOpen ? "CLOSE" : "OPEN", 18, paper, .5);
     p.box(673, 398, 50, 4, s.gloveboxOpen ? mint : amber);
+
+    // The selected half of the steering rocker lights up and tips inward.
+    p.ox = selector.x;
+    p.oy = selector.y;
+    p.plate(0, 0, 112, 48, 5, metal);
+    p.plate(3, 3, 106, 42, 4, rubber);
+    p.box(48, 6, 2, 36, edge);
+    p.text(26, 11, "RCS", 11, s.gimbal ? dim : paper, .5);
+    p.text(79, 11, "GIMBAL", 10, s.gimbal ? paper : dim, .5);
+    p.box(12, 30, 28, 6, s.gimbal ? black : mint);
+    p.box(65, 30, 28, 6, s.gimbal ? amber : black);
 
     // Backlit rocker switches and a single-zone thermostat.
     p.ox = strip.x;
@@ -891,8 +903,8 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.oy += 32;
         handset(p, s);
     } else if (s.showTip) {
-        p.plate(500, 335, 280, 50, 7, glass);
-        p.text(640, 352, "T   PICK UP PHONE", 15, paper, .5);
+        p.plate(500, 266, 280, 50, 7, glass);
+        p.text(640, 283, "T   PICK UP PHONE", 15, paper, .5);
     } else {
         p.ox = 0;
         p.oy = h - 53;
@@ -914,7 +926,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         if (s.job == Job::Warehouse)
             liftHelp(p);
         else
-            help(p, 640, 360);
+            help(p, 640, 360, s.gimbal);
     } else if (ui.paused) {
         p.box(480, 332, 320, 56, black);
         p.text(640, 354, "PAUSED   /   P TO RESUME", 11, paper, .5);

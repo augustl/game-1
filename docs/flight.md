@@ -1,6 +1,6 @@
 # Flight and world design
 
-The pilot controls thrust and rotation independently. In empty space, you can turn the ship around and keep travelling in the same direction. To slow down, apply thrust against your direction of travel.
+The MF-10 starts in **RCS**. Its manoeuvring jets let you control thrust and rotation independently. In empty space, you can turn the ship around and keep travelling in the same direction. To slow down, apply thrust against your direction of travel.
 
 The pilot has to allow time to brake, and a hard landing can destroy the ship. There is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
 
@@ -44,15 +44,30 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 | Release W | 0.12 s |
 | Release Space | 0.08 s |
 
-The manoeuvring jets switch on or off within one simulation tick (8.3 ms), even at zero throttle. Hold Shift to pulse the horizontal jets at full power for one fifth of each tick. The gauge shows their average output. The downward jet stays at full power. Rotation also works at zero throttle.
+The manoeuvring jets switch on or off within one simulation tick (8.3 ms), even at zero throttle. Hold Shift to pulse the horizontal jets at full power for one fifth of each tick. The gauge shows their average output. The downward jet stays at full power. RCS steering also works at zero throttle.
 
 Independent engines can fire together. Each firing engine draws from the same fuel cell.
 
-**Press V to watch the engines in flight.** Right-drag to see the ship from the side. The main and lift plumes grow and fade with delivered thrust. The small white jets vent opposite the force they apply. Strafe right to see both port jets fire. Yaw fires a pair at opposite corners. When you release the controls, the jets stop and the ship keeps turning.
+**Press V to watch the engines in flight.** Right-drag to see the ship from the side. The main and lift plumes grow and fade with delivered thrust. The small white jets vent opposite the force they apply. Strafe right to see both port jets fire. In RCS, yaw fires a pair at opposite corners. When you release the controls, the jets stop and the ship keeps turning.
+
+## Steering modes
+
+**Press C or click the RCS / GIMBAL rocker beside the 28 V meter.** The lamp shows the selected mode. Press H to see the current controls. M changes how the mouse moves the stick in either mode.
+
+| Mode | Vertical stick or up / down | Horizontal stick or left / right | Q / E | When you can steer |
+| --- | --- | --- | --- | --- |
+| RCS (green) | Pitch | Roll | Yaw | Whenever you have fuel, even while coasting |
+| GIMBAL (amber) | Pitch | Yaw | Roll | While the main or lift engines deliver thrust |
+
+**Try GIMBAL on the pad.** Press V, select GIMBAL and hold Q. Look at the orange nozzle rims at the rear. One tilts up and the other tilts down. Release Q to centre them. The nozzles can move up to 5 degrees from centre in about an eighth of a second, even with the engines off.
+
+Set the throttle above the white hover mark and hold Space to lift off. Once clear of the pad, move the stick sideways to turn the nose. The two lift nozzles tilt in opposite directions. As you add forward thrust with W, the main nozzles turn together. Start with small inputs. The main engines can turn the ship much faster at high throttle. Deflecting a nozzle can also change your flight path.
+
+**Switch back to RCS to steer during a coast.** As the engines spool down, the gimbals lose authority. The jets never take over automatically. Centring the stick lets the nozzles return to neutral. Use opposite input to stop a turn. The translation keys still work in either mode.
 
 ## Braking with the reversers
 
-**Keep the nose pointed along your flight path to brake in reverse.** Reverse thrust acts along the ship’s axis. It cannot cancel sideways drift, and it will accelerate you backwards if you keep burning after you stop.
+**Keep the nose pointed along your flight path to brake in reverse.** With the nozzles centred, reverse thrust acts along the ship’s axis. It cannot cancel sideways drift, and it will accelerate you backwards if you keep burning after you stop.
 
 1. Release W. Press X once. If thrust is still fading, **SPOOL DOWN** shows until the main engine stops. The reversers ignore X during a commanded burn or a change of direction.
 2. Wait one second for **DEPLOYING** to change to **REV DEPLOYED**. In chase view, the striped edges of the two hinged buckets meet behind each nozzle. The lift engines and manoeuvring jets remain available. If you hold W during the change, the main engine fires as soon as the mechanism locks.
@@ -61,7 +76,7 @@ Independent engines can fire together. Each firing engine draws from the same fu
 
 At high speeds you can also turn the ship around and use full forward thrust to brake.
 
-For a level turn from rest, hold Q for five seconds and then E for five seconds. The first burn builds yaw rate and the second cancels it. At 7.2 degrees per second squared, that turns the ship 180 degrees. Keep enough lift during the turn to stay clear of the ground.
+For a level turn from rest in RCS, hold Q for five seconds and then E for five seconds. The first burn builds yaw rate and the second cancels it. At 7.2 degrees per second squared, that turns the ship 180 degrees. Keep enough lift during the turn to stay clear of the ground.
 
 ## What the pilot feels
 
@@ -85,7 +100,7 @@ During the six seconds of unconsciousness, the pilot releases the flight control
 
 Hold Shift and scroll to set 13% for a slight upward acceleration with Space held on the moon. The same throttle setting also scales the main engine.
 
-**Pad 02 starts 7.2 degrees to the right of the nose.** Use E to start turning right and Q to stop the turn. A 120 m blast wall stands 90 m beyond the pad centre. Its painted 02 marks the approach. The wall spans 600 m, so flying straight ahead can still put you into it.
+**Pad 02 starts 7.2 degrees to the right of the nose.** In RCS, use E to start turning right and Q to stop the turn. A 120 m blast wall stands 90 m beyond the pad centre. Its painted 02 marks the approach. The wall spans 600 m, so flying straight ahead can still put you into it.
 
 Set 100% at launch, hold Space immediately for 1.2 seconds and then hold W for five seconds. The ship reaches about 925 km/h and uses about half the starting fuel. If you coast, you hit the wall about 12 seconds after the lift command.
 
@@ -110,11 +125,12 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | T | Undock or dock the work phone |
 | Click a cockpit switch | Operate the switch |
 | Hold left mouse button on a knob and drag up / down | Increase / decrease the setting |
-| Hold left mouse button elsewhere and move vertically / horizontally | Pitch / roll |
+| Hold left mouse button elsewhere and move vertically / horizontally | Pitch / roll in RCS, pitch / yaw in GIMBAL |
 | Release the button or press Esc during a drag | Free the pointer and centre the stick |
-| Arrow keys | Pitch / roll without the mouse |
-| M / C | Switch mouse mode / centre the virtual stick |
-| Q / E | Yaw |
+| Arrow keys | Move the stick without the mouse |
+| C | Toggle [RCS and GIMBAL](#steering-modes) |
+| M | Switch between virtual stick and impulse mode |
+| Q / E | Yaw in RCS, roll in GIMBAL |
 | Scroll wheel or minus / plus | Change main and lift throttle by up to 5 percentage points per wheel event or 5 per keypress |
 | Hold Shift | Use fine horizontal jets and 20% rotation input. Adjust throttle in 1 point steps |
 | Right-drag | Look around the cab or orbit the ship in chase view. Release to keep the angle |
@@ -130,9 +146,11 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 
 **Hold the left mouse button away from the switches to move the stick on the right armrest.** Try it on the pad to check the travel. In flight, hold the stick off centre to apply torque. Release the button to centre the stick. The pilot must apply opposite torque to stop the rotation.
 
-Virtual stick mode ignores small movements across the main axis. For example, a 100 pixel pull with 12 pixels of sideways movement gives pure pitch. Between 12 and 28 pixels, roll comes in gradually. At 28 pixels and above, both axes respond fully. The grip and the small indicator on the engine panel show the filtered command.
+Virtual stick mode ignores small movements across the main axis. For example, a 100 pixel pull with 12 pixels of sideways movement gives pure pitch. Between 12 and 28 pixels, the horizontal command comes in gradually. At 28 pixels and above, both axes respond fully. The grip and the small indicator on the engine panel show the filtered command.
 
-Press M for impulse mode. Each mouse movement with the left button held applies a short angular impulse. Move the mouse back to cancel the rotation. C centres the virtual stick without stopping rotation. Try swapping yaw and roll during docking. Map hardware to three translation axes and three rotation axes so that a controller or a hands-on throttle and stick (HOTAS) can use the same simulation.
+Press M for impulse mode. Each mouse movement with the left button held gives a short steering command. In GIMBAL, nozzle travel and engine output limit the impulse. Move the mouse back to counter the rotation.
+
+For future controller support, map hardware to three translation axes and three rotation axes.
 
 ## Developer lighting menu
 
@@ -158,10 +176,11 @@ Weather affects visibility and lighting. The flight model still omits drag, wind
 
 ## Cockpit switches
 
-**Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. The controls below have no keyboard shortcuts. Press V to look over the ship from behind. The flight controls still work. Return to the cockpit to read the instruments or operate switches.
+**Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. The steering rocker also responds to C. Press V to look over the ship from behind. The flight controls still work. Return to the cockpit to read the instruments or operate switches.
 
 | Marking | What it does |
 | --- | --- |
+| RCS / GIMBAL | Select steering jets or [steer with engine thrust](#steering-modes) |
 | HEAD / FLOOD | Light the route ahead / illuminate the ground under and around the ship |
 | WIPE 1X | Run the two windscreen wipers once |
 | Wiper knob | Drag up or down through OFF, AUTO, MED and FAST, or click to cycle. AUTO waits four seconds between sweeps. The blades park after switch-off. |
@@ -188,7 +207,7 @@ The central instrument shows heading, pitch, tilt and the local horizon. The ins
 
 **FUEL** shows the percentage of a full cell remaining. Dispatch 17 starts at 18%. A controlled flight can leave about 9% at touchdown. The gauge turns red at 5%. When the cell runs dry, all thrusters cut out. The ship keeps moving and rotating.
 
-STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It includes throttle travel and lift buildup. It assumes you hold Space from now on, with no other engines firing, and treats mass, attitude and local gravity as constant. A red reading means there is too little room to brake. Red dashes mean the selected lift or remaining fuel cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
+STOP M estimates how much height the ship needs to arrest its descent with upward thrust at the current setting and attitude. It includes throttle travel and lift buildup. It assumes you hold Space from now on, with no other engines firing, and treats mass, attitude, lift nozzle angles and local gravity as constant. A red reading means there is too little room to brake. Red dashes mean the selected lift or remaining fuel cannot stop the descent. Later, show predicted paths and burns. The pilot still flies each manoeuvre.
 
 ## The moon and practice planet
 

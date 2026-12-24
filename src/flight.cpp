@@ -52,26 +52,24 @@ Stick stickPosition(const State &s) {
 static Vec aim(State &s, Controls c) {
     if (c.swapMode) s.mode = s.mode == Mouse::Stick ? Mouse::Impulse : Mouse::Stick;
     if (c.center || c.swapMode || c.look) s.stickX = s.stickY = 0;
-    // The mouse and keys change angular velocity. Neutral input keeps it.
-    const double angularAccel = s.ship.type.angularAccel;
-    const double sensitivity = c.fine ? .2 : 1;
-    Vec delta = c.rotation * (angularAccel * dt * sensitivity);
+    Vec command = c.rotation;
     if (!c.look && !c.center) {
         if (s.mode == Mouse::Stick) {
             s.stickX = std::clamp(s.stickX + c.mouseX / 150, -1., 1.);
             s.stickY = std::clamp(s.stickY + c.mouseY / 150, -1., 1.);
             const Stick stick = stickPosition(s);
-            delta = delta + Vec{-stick.y, 0, -stick.x} * (angularAccel * dt * sensitivity);
+            command = command + Vec{-stick.y, 0, -stick.x};
         } else {
             // Show the pulse on the grip for one tick. The impulse is independent of grip travel.
             s.stickX = std::clamp(c.mouseX * .003 / dt, -1., 1.);
             s.stickY = std::clamp(c.mouseY * .003 / dt, -1., 1.);
-            // Each pixel commands the impulse of three milliseconds of full torque.
-            delta = delta + Vec{-c.mouseY, 0, -c.mouseX} * (.003 * angularAccel * sensitivity);
+            // Each pixel requests three milliseconds of full input. Gimbals have travel limits.
+            command = command + Vec{-c.mouseY, 0, -c.mouseX} * (.003 / dt);
         }
     }
-    // The pilot can check stick travel on the pad without firing the jets.
-    return s.phase == Phase::Flying ? delta : Vec{};
+    // The horizontal stick and arrows control yaw in GIMBAL. Q/E take roll.
+    if (s.cockpit.gimbal) std::swap(command.y, command.z);
+    return command;
 }
 
 static bool hitsStructure(Vec start, Vec end, Structure building) {
@@ -181,6 +179,47 @@ static void fireEngines(State &s, Controls c) {
     out.jets = {jet(axes.x), axes.y < 0 ? -1. : 0., main ? 0. : jet(axes.z)};
 }
 
+// Slew within a five-degree cone. Limit the combined deflection so a
+// diagonal command cannot exceed the mechanical stop or add thrust.
+static Vec swivel(Vec axis, Vec current, Vec command, double sensitivity) {
+    const double limit = std::sin(5 * rad);
+    Vec target = command * (limit * sensitivity / std::max(1., length(command)));
+    Vec lateral = current - axis * dot(current, axis);
+    Vec change = target - lateral;
+    const double step = limit * dt / .125;
+    const double distance = length(change);
+    lateral = distance <= step ? target : lateral + change * (step / distance);
+    return lateral + axis * std::sqrt(1 - dot(lateral, lateral));
+}
+
+struct Burn {
+    Vec force{}, torque{};
+};
+
+static Burn vectorThrust(State &s, Vec command, double sensitivity, double mainN, double liftN) {
+    Burn burn;
+    // Keep steering sense when the exhaust is redirected forward. During
+    // spool-down the outgoing thrust still has its original sign.
+    const bool reverse = mainN < 0 || (mainN == 0 && s.reverser.reverseSelected);
+    for (int i = 0; i < 2; ++i) {
+        const double side = i ? 1 : -1;
+        auto &pod = s.nozzles[i];
+        // Common deflection pitches both pairs. Opposite deflections roll
+        // the mains or yaw the lift bells without translating the ship.
+        Vec main{command.y, -command.x + side * command.z, 0};
+        Vec lift{command.z, 0, -command.x - side * command.y};
+        pod.main = swivel(forward, pod.main, reverse ? main * -1 : main, sensitivity);
+        pod.lift = swivel(up, pod.lift, lift, sensitivity);
+        Vec drive = pod.main * (.5 * mainN), raise = pod.lift * (.5 * liftN);
+        burn.force = burn.force + drive + raise;
+        // MF-10 gimbal pivot offsets in metres from the centre of mass. The
+        // straight main thrust lines are trimmed to pass at centre height.
+        burn.torque = burn.torque + cross({side * 4.46, 0, 2.71}, drive)
+                                  + cross({side * 3.12, -1.13, 0}, raise);
+    }
+    return burn;
+}
+
 // Count the main and lift engines separately from any jets opposing them.
 // One full steering axis costs as much as one manoeuvring jet.
 static double burnFuel(State &s, double mainN, double liftN, Vec deltaRate) {
@@ -252,6 +291,7 @@ static void wetGlass(Windscreen &glass, double rain, int before, int after) {
 static Cockpit operate(const State &s, const Controls &input) {
     auto clicks = input.clicks;
     auto cab = s.cockpit;
+    if (clicks[size_t(Switch::Gimbal)]) cab.gimbal = !cab.gimbal;
     if (clicks[size_t(Switch::Cabin)]) cab.cabinLight = !cab.cabinLight;
     if (clicks[size_t(Switch::Hazards)]) cab.hazards = !cab.hazards;
     if (clicks[size_t(Switch::Nav)]) cab.nav = !cab.nav;
@@ -371,21 +411,30 @@ State update(State s, Controls c) {
     if (s.throttle < 1e-10) s.throttle = 0;
     const Rotation startAttitude = s.attitude;
     const Vec startRate = s.rate;
-    Vec delta = aim(s, c);
+    const Vec command = aim(s, c);
     const auto &type = s.ship.type;
     fireEngines(s, c);
     auto &out = s.output;
     const double mainN = out.main * (out.main < 0 ? type.reverseN : type.mainN);
     const double liftN = out.lift * type.liftN;
-    const Vec force = out.jets * type.jetN + up * liftN + forward * mainN;
+    const double sensitivity = c.fine ? .2 : 1;
+    const Burn burn = vectorThrust(s, s.cockpit.gimbal ? command : Vec{}, sensitivity, mainN, liftN);
+    const Vec force = out.jets * type.jetN + burn.force;
+    Vec rcsDelta{};
+    if (!s.cockpit.gimbal && s.phase == Phase::Flying)
+        rcsDelta = command * (type.angularAccel * dt * sensitivity);
     // Share a partial last burn across translation and steering.
     const double mass = s.ship.massKg;
-    const double fraction = burnFuel(s, mainN, liftN, delta);
+    const double fraction = burnFuel(s, mainN, liftN, rcsDelta);
     out.main *= fraction;
     out.lift *= fraction;
     out.jets = out.jets * fraction;
-    delta = delta * fraction;
-    out.steering = delta * (1 / (type.angularAccel * dt));
+    out.steering = rcsDelta * (fraction / (type.angularAccel * dt));
+    // Equal principal moments with a squared radius of gyration of 12 m².
+    // The landing gear resists torque while parked.
+    Vec delta{};
+    if (s.phase == Phase::Flying)
+        delta = (rcsDelta + burn.torque * (dt / (mass * 12))) * fraction;
     s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
     s.rate = s.rate + delta;
     const Vec seatAccel = force * (fraction / mass);

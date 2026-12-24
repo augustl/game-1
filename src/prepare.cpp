@@ -99,6 +99,9 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     if (hits(gloveButton)) return Switch::Glovebox;
     for (int i = 0; i < int(Switch::Glovebox); ++i)
         if (hits(firstButton - up * (i * buttonStep))) return Switch(i);
+    Vec lever = relativeHit(selectorCentre);
+    if (std::abs(lever.x) <= selector.w * stripScale / 2 &&
+        std::abs(lever.y) <= selector.h * stripScale / 2) return Switch::Gimbal;
     Vec p = relativeHit(stripCentre);
     double u = strip.w / 2 + p.x / stripScale, v = strip.h / 2 - p.y / stripScale;
     for (int i = 0; i < 5; ++i)
@@ -255,7 +258,8 @@ Scene prepare(const State &s, View camera) {
     h.terrestrialLift = levelLift(type.referenceKg, practice.surfaceG, type.liftN);
     h.localLift = levelLift(s.ship.massKg, localGravity, type.liftN);
     if (s.job != Job::Practice) h.fuelFraction = s.fuelKg / cellCapacityKg;
-    const double verticalAccel = type.liftN * dot(s.attitude.apply(up), vertical) / s.ship.massKg;
+    const Vec lift = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
+    const double verticalAccel = type.liftN * dot(s.attitude.apply(lift), vertical) / s.ship.massKg;
     h.canLift = h.fuelFraction != 0 && verticalAccel * s.throttle > localGravity;
     h.stop = liftStop(s, -h.climb, verticalAccel, localGravity);
     if (!h.stop)
@@ -298,6 +302,8 @@ Scene prepare(const State &s, View camera) {
             .drift = s.impactDrift,
             .tiltAtImpact = s.impactTilt / rad,
             .fine = s.fine,
+            .gimbal = cab.gimbal,
+            .nozzles = s.nozzles,
             .job = s.job,
             .body = s.body,
             .ship = s.ship,

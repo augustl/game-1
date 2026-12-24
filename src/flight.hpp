@@ -63,7 +63,7 @@ struct Phone {
 // The first six controls form the vertical switch bank on the left.
 enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
-    Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer, None
+    Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer, Gimbal, None
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
 
@@ -85,7 +85,7 @@ struct Windscreen {
 
 struct Controls {
     Vec thrustAxes{}; // right, up, aft
-    Vec rotation{};   // pitch up, yaw left, roll left
+    Vec rotation{};   // up arrow, Q, left arrow (positive inputs)
     double mouseX{}, mouseY{}, wheel{};
     bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{}, toggleReverser{};
     PhoneAction phone{};
@@ -137,7 +137,7 @@ struct Reverser {
 struct EngineOutput {
     double main{}, lift{};
     Vec jets{}; // right, up, aft
-    Vec steering{}; // angular impulse in units of a full tick of pitch, yaw and roll
+    Vec steering{}; // RCS angular impulse in units of a full tick of pitch, yaw and roll
     bool operator==(const EngineOutput &) const = default;
 };
 
@@ -161,6 +161,7 @@ struct Cockpit {
     bool cabinLight{true}, hazards{}, nav{}, beacon{}, strobe{};
     int setC{21};
     double insideC{21}, outsideC{12};
+    bool gimbal{};
     bool gearUp{};
     int retractionTicks{}; // Zero when down and locked.
     int coverTicks{}, wipeTicks{}, sweptTicks{};
@@ -172,6 +173,12 @@ constexpr double gearStroke = 1.1; // metres from full extension to the belly
 inline double gearRetraction(const Cockpit &cab) {
     return gearStroke * cab.retractionTicks / gearTravel;
 }
+
+// Unit thrust directions in ship coordinates. Reversers negate the main direction.
+struct Nozzles {
+    Vec main{forward}, lift{up};
+    bool operator==(const Nozzles &) const = default;
+};
 
 struct State {
     uint64_t tick{};
@@ -196,6 +203,7 @@ struct State {
     double load{body.surfaceG / g};
     Reverser reverser{};
     EngineOutput output{};
+    std::array<Nozzles, 2> nozzles{}; // Port, starboard
     bool primaryThrustRequested{};
     Mouse mode{Mouse::Stick};
     double stickX{}, stickY{}; // Raw travel. Keep small motions until the pilot crosses the axis filter.

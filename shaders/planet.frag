@@ -472,6 +472,10 @@ bool flightDeck(vec3 v,inout Panel hit) {
     }
     housing(hit,eyeLocal,v,vec3(-.235,-.058,-.90),vec3(.262,.074,.13),
             vec2(0),vec4(780,356,157,58),rubber);
+    housing(hit,eyeLocal,v,selector.xyz-vec3(0,0,.011),vec3(.18,.082,.13),
+            vec2(0),vec4(0),rubber);
+    housing(hit,eyeLocal,v,selector.xyz,vec3(vec2(112,48)*stripCentre.w,.022),
+            vec2(selector.w,0),vec4(3,440,112,48),shell);
     housing(hit,eyeLocal,v,stripCentre.xyz,vec3(stripArt.zw*stripCentre.w,.115),
             vec2(0),stripArt,rubber);
     if(hit.t>=1.e6) return false;

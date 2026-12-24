@@ -175,6 +175,13 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.vents[2], 0}, {s.vents[3], 0},
         {{s.weatherSeconds, double(s.weather), s.rain}, s.glass.wet},
         {{cloudBase, cloudTop, skyWidth}, skyHeight}, {}, {}, {}, {}, {}, {}, {}, {}};
+    if (!bay) {
+        camera[12] = {selectorCentre, s.gimbal ? .10 : -.10};
+        for (int i = 0; i < 2; ++i) {
+            const auto &bell = s.nozzles[i];
+            camera[10 + i] = {{bell.main.x, bell.main.y, bell.lift.x}, bell.lift.z};
+        }
+    }
     if (s.job == Job::Practice) {
         for (int i = 0; i < 8; ++i) {
             const double *arc = &s.glass.arc[4 * i];

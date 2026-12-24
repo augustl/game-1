@@ -6,7 +6,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 site;       // beacon x, z, height, pad radius
     vec4 route;      // destination normal, arc length (zero in practice)
     vec4 towers[4]; // Walking pose and ship contact for each pad.
-    vec4 unusedBay[3];
+    vec4 nozzles[2]; // port and starboard thrust directions: main xy, lift xz
+    vec4 selector; // rocker centre and tilt
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
     vec4 cabinEye;   // xyz from the resting eye, w fuel gauge fitted
