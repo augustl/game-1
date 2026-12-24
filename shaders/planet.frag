@@ -4,12 +4,12 @@
 #include "instruments.glsl"
 #endif
 #include "camera.glsl"
-#include "surface.glsl"
 #ifdef VIEW_CHASE
 layout(set=2,binding=0) uniform sampler2D atmosphere;
 #else
 layout(set=2,binding=1) uniform sampler2D atmosphere;
 #endif
+#include "surface.glsl"
 layout(location=0) out vec4 color;
 // Direct sunlight and diffuse skylight at the ship, from the weather pass.
 vec2 shipLight;

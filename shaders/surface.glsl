@@ -1,4 +1,24 @@
 #include "terrain.glsl"
+#ifdef VIEW_PLANET
+layout(set=2,binding=2) uniform sampler2D heights;
+#else
+layout(set=2,binding=1) uniform sampler2D heights;
+#endif
+
+float mapHeight(vec3 p,float distance) {
+    vec2 q=vec2(dot(p,mapX),dot(p,mapY))/mapWidth;
+    float edge=max(abs(q.x),abs(q.y));
+    float weight=smoothstep(500.,1200.,distance)*(1.-smoothstep(.46,.499,edge/5.));
+    if(dot(p,mapNormal)<0.) weight=0.;
+    vec2 h=textureLod(heights,q+.5,0.).rg;
+    float height=dot(h,vec2(255.,1.))/64.;
+    if(edge>.4) {
+        float distant=textureLod(heights,q/5.+.5,0.).a*4.;
+        height=mix(height,distant,smoothstep(.4,.499,edge));
+    }
+    if(weight>=1.) return height;
+    return mix(max(0.,relief(p)),height,weight);
+}
 
 // Return distance in metres. Start at the outer bound of the mountains
 // and stop at sea level, even if the far side of the planet is visible.
@@ -19,7 +39,7 @@ float terrainHit(vec3 d,float sea) {
         vec3 p=eye.xyz+d*t;
         float radius=length(p);
         float altitude=(k+t*(2.*b+t))/(radius+viewZ.w);
-        float terrain=1000.*max(0.,relief(p*(viewZ.w*.001/radius)));
+        float terrain=1000.*mapHeight(p*(viewZ.w*.001/radius),t);
         float gap=altitude-terrain;
         if(gap<=.01) {
             if(gap>=0. || last==t) return t;
@@ -28,7 +48,7 @@ float terrainHit(vec3 d,float sea) {
                 float mid=(last+t)*.5;
                 vec3 m=eye.xyz+d*mid;
                 float h=(k+mid*(2.*b+mid))/(length(m)+viewZ.w);
-                float delta=h-1000.*max(0.,relief(normalize(m)*(viewZ.w*.001)));
+                float delta=h-1000.*mapHeight(normalize(m)*(viewZ.w*.001),mid);
                 if(delta>0.) { last=mid; previous=delta; }
                 else { t=mid; gap=delta; }
             }

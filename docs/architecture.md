@@ -69,7 +69,9 @@ Practice flights draw air, clouds, fog and rain at 880 × 495 before drawing the
 
 Weather uses the direction from the planet centre to sample 3D noise on a sphere. Rotating the sampling point moves each layer without a longitude seam. The simulation and shader share the shower calculation and noise lattice. The simulation samples rain at the ship once per tick and stores water along the wiper arc. Skipping a frame cannot undo a sweep.
 
-The practice landscape uses a fixed seed. [Terrain functions](../shaders/terrain.glsl) give the simulation and shaders the same elevation for a direction from the planet centre. The camera ray enters a sphere above the highest peak, then searches for the first surface crossing down to sea level. Both the weather and ground passes stop there. Gravity and cloud layers still use the reference sphere.
+The practice landscape uses a fixed seed. [Terrain functions](../shaders/terrain.glsl) give the simulation the elevation for a direction from the planet centre. Both view passes search for the first surface crossing between the highest possible peak and sea level. Gravity and cloud layers still use the reference sphere.
+
+The GPU [bakes terrain](../shaders/height.frag) into one 2048 × 2048 texture when practice starts and after each 32 km of travel from the map centre. The texture stores heights over a 128 km square and a coarser 640 km square, plus the mountain belts that affect cloud formation. The [surface search](../shaders/surface.glsl) blends between scales and evaluates the original terrain within 500 m of the camera and beyond the map.
 
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 

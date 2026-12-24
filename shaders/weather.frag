@@ -1,8 +1,8 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "camera.glsl"
-#include "surface.glsl"
 layout(set=2,binding=0) uniform sampler2D slices;
+#include "surface.glsl"
 layout(location=0) out vec4 color;
 
 // Distances in this pass are kilometres. Keep rays in planet space, even
@@ -98,6 +98,12 @@ struct Bank {
     float strength, moisture, cover;
 };
 
+float belt(vec3 p) {
+    vec2 q=vec2(dot(p,mapX),dot(p,mapY))/mapWidth;
+    if(max(abs(q.x),abs(q.y))>.499 || dot(p,mapNormal)<0.) return mountainBelt(p);
+    return textureLod(heights,q+.5,0.).b;
+}
+
 Bank sampleBank(vec3 p,float h) {
     if(forceFog || h<.25) return Bank(0.,0.,0.);
     vec3 surface=normalize(p)*radius;
@@ -110,7 +116,7 @@ Bank sampleBank(vec3 p,float h) {
     if(moisture>.28) {
         float a=weather.x*spinZ;
         vec3 wind=cross(vec3(spinX*cos(a),spinX*sin(a),spinZ),surface);
-        float rise=mountainBelt(surface)-mountainBelt(surface-wind*330.);
+        float rise=belt(surface)-belt(surface-wind*330.);
         moisture+=.46*rise*smoothstep(.28,.48,moisture);
     }
     float cover=moisture>.37?field(low*.18+vec3(.38,0,0)):0.;

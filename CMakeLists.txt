@@ -43,7 +43,7 @@ if(BUILD_PLAYGROUND)
     if(APPLE)
       set(shader "${CMAKE_CURRENT_BINARY_DIR}/${name}.metal")
       add_custom_command(OUTPUT "${shader}"
-        COMMAND "${SPIRV_CROSS}" "${spv}" --msl --output "${shader}"
+        COMMAND "${SPIRV_CROSS}" "${spv}" --msl --msl-decoration-binding --output "${shader}"
         DEPENDS "${spv}" VERBATIM)
     endif()
     add_custom_target(${name} DEPENDS "${shader}")
@@ -72,6 +72,7 @@ if(BUILD_PLAYGROUND)
     message(WARNING "Install ffmpeg to enable flight audio")
   endif()
   set(surface_shaders shaders/camera.glsl shaders/surface.glsl shaders/terrain.glsl)
+  fragment_shader(height height shaders/terrain.glsl shaders/camera.glsl)
   fragment_shader(weather weather ${surface_shaders} shaders/regions.glsl)
   fragment_shader(planet planet ${surface_shaders} shaders/cockpit.glsl shaders/depot.glsl)
   fragment_shader(chase planet ${surface_shaders} shaders/freighter.glsl shaders/exhaust.glsl shaders/depot.glsl)

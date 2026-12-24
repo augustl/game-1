@@ -17,6 +17,9 @@ Display::~Display() {
     if (shader) SDL_ReleaseGPUShader(gpu, shader);
     if (weather) SDL_DestroyGPURenderState(weather);
     if (weatherShader) SDL_ReleaseGPUShader(gpu, weatherShader);
+    if (bake) SDL_DestroyGPURenderState(bake);
+    if (heightShader) SDL_ReleaseGPUShader(gpu, heightShader);
+    if (heights) SDL_DestroyTexture(heights);
     if (skySampler) SDL_ReleaseGPUSampler(gpu, skySampler);
     if (atmosphere) SDL_DestroyTexture(atmosphere);
     if (noise) SDL_DestroyTexture(noise);
@@ -77,16 +80,23 @@ void open(Display &d) {
     check(d.atmosphere);
     check(SDL_SetTextureBlendMode(d.atmosphere, SDL_BLENDMODE_NONE));
     check(SDL_SetTextureScaleMode(d.atmosphere, SDL_SCALEMODE_LINEAR));
-    auto *sky = static_cast<SDL_GPUTexture *>(SDL_GetPointerProperty(SDL_GetTextureProperties(d.atmosphere),
-                                                                    SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
-    if (!sky) throw std::runtime_error("Missing GPU texture for atmosphere");
+    d.heights = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 2048, 2048);
+    check(d.heights);
+    check(SDL_SetTextureBlendMode(d.heights, SDL_BLENDMODE_NONE));
+    auto gpuTexture = [](SDL_Texture *texture) {
+        auto props = SDL_GetTextureProperties(texture);
+        auto *handle = SDL_GetPointerProperty(props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr);
+        check(handle);
+        return static_cast<SDL_GPUTexture *>(handle);
+    };
     SDL_GPUSamplerCreateInfo sampler{};
     sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
     sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     d.skySampler = SDL_CreateGPUSampler(d.gpu, &sampler);
     check(d.skySampler);
-    SDL_GPUTextureSamplerBinding binding{sky, d.skySampler};
-    auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state, bool hasSky = false) {
+    SDL_GPUTextureSamplerBinding bindings[] = {
+        {gpuTexture(d.atmosphere), d.skySampler}, {gpuTexture(d.heights), d.skySampler}};
+    auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state, int extra = 0) {
         SDL_GPUShaderCreateInfo shader{};
         std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
                                                          SDL_free);
@@ -96,21 +106,22 @@ void open(Display &d) {
         shader.format = format;
         shader.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
         shader.num_uniform_buffers = 1;
-        shader.num_samplers = hasSky ? 2 : 1;
+        shader.num_samplers = 1 + extra;
         handle = SDL_CreateGPUShader(d.gpu, &shader);
         check(handle);
         SDL_GPURenderStateCreateInfo info{};
         info.fragment_shader = handle;
-        if (hasSky) {
-            info.num_sampler_bindings = 1;
-            info.sampler_bindings = &binding;
+        if (extra) {
+            info.num_sampler_bindings = extra;
+            info.sampler_bindings = bindings + (2 - extra);
         }
         state = SDL_CreateGPURenderState(d.renderer, &info);
         check(state);
     };
-    load(WEATHER_SHADER, d.weatherShader, d.weather);
-    load(PLANET_SHADER, d.shader, d.world, true);
-    load(CHASE_SHADER, d.chaseShader, d.chase);
+    load(HEIGHT_SHADER, d.heightShader, d.bake);
+    load(WEATHER_SHADER, d.weatherShader, d.weather, 1);
+    load(PLANET_SHADER, d.shader, d.world, 2);
+    load(CHASE_SHADER, d.chaseShader, d.chase, 1);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse);
 }
 
@@ -179,6 +190,22 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         for (int i = 0; i < 8; ++i) {
             const double *arc = &s.glass.arc[4 * i];
             camera[std::size(camera) - 8 + i] = {{arc[0], arc[1], arc[2]}, arc[3]};
+        }
+        // Project a local patch of the planet onto the tangent plane.
+        Vec normal = unit(s.eye);
+        constexpr double width = 128; // kilometres
+        bool refresh = length(normal - d.mapCentre) * s.body.radius > 32000;
+        if (refresh) d.mapCentre = normal;
+        Vec x = unit(cross(d.mapCentre, std::abs(d.mapCentre.z) < .9 ? forward : right));
+        camera[7] = {d.mapCentre, width};
+        camera[8] = {x, double(d.heights->w)};
+        camera[9] = {cross(d.mapCentre, x), 0};
+        if (refresh) {
+            check(SDL_SetRenderTarget(r, d.heights));
+            check(SDL_SetGPURenderStateFragmentUniforms(d.bake, 0, camera, sizeof camera));
+            check(SDL_SetGPURenderState(r, d.bake));
+            check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
+            check(SDL_SetGPURenderState(r, nullptr));
         }
         check(SDL_SetRenderTarget(r, d.atmosphere));
         check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, sizeof camera));

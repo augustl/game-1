@@ -26,6 +26,12 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 layer;   // cumulus base and top in metres, weather buffer size
     vec4 wetArc[8];
 };
+// Practice uses the other tower slots for the terrain map.
+#define mapNormal towers[1].xyz
+#define mapWidth towers[1].w
+#define mapX towers[2].xyz
+#define mapSize towers[2].w
+#define mapY towers[3].xyz
 #define sun sunlight.xyz
 #define forceRain (weather.y==2.)
 #define forceFog (weather.y==3.)

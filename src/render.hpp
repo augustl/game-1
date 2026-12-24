@@ -14,6 +14,10 @@ struct Display {
     SDL_Texture *faces{};
     SDL_Texture *atmosphere{}, *noise{};
     SDL_GPUSampler *skySampler{};
+    SDL_Texture *heights{};
+    SDL_GPUShader *heightShader{};
+    SDL_GPURenderState *bake{};
+    Vec mapCentre{};
     SDL_GPUShader *weatherShader{};
     SDL_GPURenderState *weather{};
     SDL_GPUShader *shader{}, *chaseShader{}, *bayShader{};
