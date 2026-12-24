@@ -121,12 +121,16 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
         {s.chaseOffset, double(s.cabinLight)},
         {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, 0}};
-    auto faces = instrumentFaces(s);
-    check(SDL_SetRenderTarget(r, d.faces));
-    check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
-    check(SDL_RenderClear(r));
-    if (!faces.empty()) check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
-    check(SDL_SetRenderTarget(r, nullptr));
+    // The freighter exterior never samples the instrument sheet. The
+    // forklift still shows its gauges through the open sides of the cab.
+    if (bay || s.camera == View::Cab) {
+        auto faces = instrumentFaces(s);
+        check(SDL_SetRenderTarget(r, d.faces));
+        check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
+        check(SDL_RenderClear(r));
+        if (!faces.empty()) check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
+        check(SDL_SetRenderTarget(r, nullptr));
+    }
 
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));
     check(SDL_SetGPURenderState(r, pass));

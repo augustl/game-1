@@ -63,7 +63,7 @@ Each prepared scene describes the whole frame. The renderer must be able to jump
 
 The renderer draws live instrument faces into one texture when the view includes instruments. Both vehicles use the same shader code to place those faces on solid housings. A ray that hits the forklift monitor samples the mast or fork camera from the same snapshot. Moving the driver's head changes the angle of the monitor while the lenses stay on the truck. The small monochrome feeds use one light and skip the warehouse shadows, reflections and haze.
 
-The ship chase view and warehouse use the same MF-10 geometry. The cargo door closes for flight. Compile the planet shader separately for the cockpit and chase views so each draws only the parts of the ship in view.
+The ship chase view and warehouse use the same MF-10 geometry. The cargo door closes for flight. In chase view, only rays through the cab windows test the simplified seat, dashboard and bulkhead. A ray that crosses two windows can reach the scenery beyond the ship. The glass responds to the tint control. The chase view skips the instrument sheet and the detailed cockpit interior. The cockpit and chase views use separate builds of the planet shader.
 
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 

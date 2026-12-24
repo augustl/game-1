@@ -357,23 +357,57 @@ static void freeLook() {
         auto start = dispatch();
         start.job = job;
         auto glance = update(start, {.panX = -320, .panY = 160});
-        REQUIRE(fly(glance, 60).lookX == glance.lookX);
-        REQUIRE(fly(glance, 60).lookY == glance.lookY);
+        REQUIRE(fly(glance, 60).cabLook.x == glance.cabLook.x);
+        REQUIRE(fly(glance, 60).cabLook.y == glance.cabLook.y);
         auto zoomed = fly(update(glance, {.zoomWheel = 5}), 60);
         REQUIRE(prepare(zoomed).zoom > 1 && prepare(zoomed, View::Chase).zoom == 1);
         auto midway = fly(update(zoomed, {.recenterView = true}), 14);
-        REQUIRE(midway.zoom > 1 && midway.zoom < zoomed.zoom);
-        REQUIRE(glance.lookX < midway.lookX && midway.lookX < 0);
-        REQUIRE(glance.lookY > midway.lookY && midway.lookY > 0);
+        REQUIRE(midway.cabLook.zoom > 1 && midway.cabLook.zoom < zoomed.cabLook.zoom);
+        REQUIRE(glance.cabLook.x < midway.cabLook.x && midway.cabLook.x < 0);
+        REQUIRE(glance.cabLook.y > midway.cabLook.y && midway.cabLook.y > 0);
         REQUIRE(prepare(midway).viewForward != prepare(start).viewForward);
         auto held = update(midway, {.look = true});
-        REQUIRE(held.lookX == midway.lookX && held.lookY == midway.lookY);
+        REQUIRE(held.cabLook.x == midway.cabLook.x && held.cabLook.y == midway.cabLook.y);
         auto resumed = update(held, {.panX = 20});
-        REQUIRE(std::abs(resumed.lookX - midway.lookX - .06 / midway.zoom) < 1e-9);
+        REQUIRE(std::abs(resumed.cabLook.x - midway.cabLook.x - .06 / midway.cabLook.zoom) < 1e-9);
         auto back = fly(update(resumed, {.recenterView = true}), 60);
         REQUIRE(prepare(back).viewForward == prepare(start).viewForward);
-        REQUIRE(back.lookReturn == LookReturn{} && back.zoom == 1);
+        REQUIRE(back.cabLook.returning == LookReturn{} && back.cabLook.zoom == 1);
         REQUIRE(prepare(update(midway, {.reset = true})).viewForward == prepare(start).viewForward);
+    }
+}
+
+static void orbitCamera() {
+    for (Job job : {Job::Dispatch, Job::Warehouse}) {
+        auto start = dispatch();
+        start.job = job;
+        start = update(start, {.panX = 200, .zoomWheel = 3});
+        Vec pivot = job == Job::Warehouse ? start.bay.truck + up * 1.45 : start.position;
+        auto rest = prepare(start, View::Chase);
+        double radius = length(rest.eye - pivot);
+        auto moved = update(start, {.panX = 550, .panY = 100, .orbit = true});
+        auto side = prepare(moved, View::Chase);
+        REQUIRE(side.eye.y > rest.eye.y && side.eye.z < pivot.z);
+        REQUIRE(length(side.eye + side.viewForward * radius - pivot) < 1e-8);
+        REQUIRE(moved.cabLook == start.cabLook && moved.rate == start.rate);
+        REQUIRE(prepare(moved).viewForward == prepare(start).viewForward);
+        REQUIRE(fly(moved, 60).orbit == moved.orbit);
+        auto circle = update(moved, {.panX = 360 * rad / .003, .orbit = true});
+        REQUIRE(length(prepare(circle, View::Chase).eye - side.eye) < 1e-8);
+        auto zoom = update(moved, {.zoomWheel = 4, .orbit = true});
+        REQUIRE(prepare(zoom, View::Chase).zoom > 1 && zoom.throttle == start.throttle);
+        auto back = fly(update(zoom, {.recenterView = true, .orbit = true}), 60);
+        REQUIRE(back.orbit == Look{} && back.cabLook == start.cabLook);
+        REQUIRE(prepare(back, View::Chase).eye == rest.eye);
+        REQUIRE(update(moved, {.reset = true}).orbit == Look{});
+        auto low = update(start, {.panY = -2000, .orbit = true});
+        REQUIRE(prepare(low, View::Chase).eye.y > (job == Job::Warehouse ? 0 : start.body.radius));
+        if (job == Job::Warehouse) {
+            low.bay.truck.x = -8;
+            auto wall = prepare(low, View::Chase);
+            REQUIRE(wall.eye.x >= -9 && wall.eye.y > 5);
+            REQUIRE(length(wall.eye + wall.viewForward * radius - low.bay.truck - up * 1.45) < 1e-8);
+        }
     }
 }
 
@@ -513,6 +547,7 @@ int main() {
     firstRun();
     approaches();
     freeLook();
+    orbitCamera();
     liftCameras();
     seatedDriver();
     hydraulics();

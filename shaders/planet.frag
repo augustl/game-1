@@ -389,19 +389,12 @@ bool flightDeck(vec3 v,inout Panel hit) {
 #else
 #include "freighter.glsl"
 
-vec3 chaseView(vec3 background,vec3 ray,float distance) {
-    // Align the four landing feet with the contact points in the simulation.
-    vec3 camera=chase.xyz+vec3(0,gear.z,-4.9);
-    frame(camera,ray);
-    scene=Hit(distance,background,vec3(0));
-    ship(0.,drive.z,false,true,gear.w*(1.-systems.w),drive.x,signals);
-    vec3 l=shipDirection(normalize(sun));
-    vec3 p=camera+ray*scene.t;
+vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
     if(scene.t>=distance) {
         if(distance<160. && localUp.w>0.) {
-            bool shade=blocksLight(p,l,vec3(0,3.,-4.4),vec3(2.9,2.58,4.4));
+            bool shade=blocksLight(p,l,vec3(0,3.,-5.3),vec3(2.9,2.58,5.3));
             for(int i=-1;i<=1;i+=2)
-                shade=shade || blocksLight(p,l,vec3(i*4.46,3.18,-4.9),vec3(1.56,1.49,3.7));
+                shade=shade || blocksLight(p,l,vec3(i*4.46,3.18,-5.25),vec3(1.56,1.49,4.));
             if(shade) background*=.36;
         }
         return background;
@@ -423,6 +416,40 @@ vec3 chaseView(vec3 background,vec3 ray,float distance) {
     float lift=drive.y*exp(-.72*abs(p.y-1.34)-.65*abs(abs(p.x)-3.2));
     result+=vec3(.12,.33,.58)*lift;
     return result;
+}
+
+vec3 chaseView(vec3 background,vec3 ray,float distance) {
+    // Align the four landing feet with the contact points in the simulation.
+    vec3 camera=chase.xyz+vec3(0,gear.z,-4.9);
+    frame(camera,ray);
+    scene=Hit(distance,background,vec3(0));
+    pane=scene;
+    paneExit=0.;
+    ship(0.,drive.z,false,true,gear.w*(1.-systems.w),drive.x,signals,systems.x);
+    vec3 l=shipDirection(normalize(sun));
+    vec3 p=camera+ray*scene.t;
+    vec3 result=shadeExterior(background,ray,distance,l,p);
+    vec3 glow=vec3(0);
+    if(pane.t>=scene.t) return result+glow;
+
+    // Light the simplified interior separately. If the ray leaves through
+    // a second pane, the scenery or engine beyond it remains visible.
+    vec3 transmission=mix(vec3(.84,.92,.95),vec3(.084,.15,.18),systems.z);
+    if(scene.t<=paneExit) {
+        vec3 fill=vec3(.075,.10,.14)+cabinLight*vec3(.42,.39,.33);
+        fill*=.8+.2*scene.n.y;
+        result=scene.c*fill+result*(.27-.22*systems.z);
+    } else result*=transmission;
+    vec3 reflection=reflect(ray,pane.n);
+    float horizon=dot(reflection,localUp.xyz);
+    float fresnel=.11+.78*pow(clamp(1.+dot(ray,pane.n),0.,1.),3.);
+    vec3 sheen=mix(vec3(.46,.55,.60),vec3(.055,.13,.21),smoothstep(-.4,.6,horizon));
+    sheen+=vec3(.36,.54,.67)*exp(-abs(horizon)*20.);
+    float height=camera.y+ray.y*pane.t;
+    sheen+=vec3(.12,.29,.39)*smoothstep(2.6,4.2,height);
+    sheen*=.17+.83*localUp.w;
+    float glint=pow(max(0.,dot(reflection,l)),140.)*localUp.w;
+    return mix((result+glow)*transmission,sheen,fresnel)+vec3(1.,.91,.72)*glint;
 }
 
 #endif

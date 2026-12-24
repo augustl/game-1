@@ -81,6 +81,7 @@ void box(vec3 pos,vec3 halfSize,vec3 paint,int material) {
     if(material==7 && n.z>.5) {
         // The waybill and the ship both carry dispatch number 17.
         vec2 g=uv/sz;
+        g.x*=normal.z;
         float one=max(stripe(g.x+.45,.09)*stripe(g.y,.72),stripe(g.x+.59,.17)*stripe(g.y-.6,.12));
         float seven=max(stripe(g.y-.58,.12)*stripe(g.x-.33,.35),
                         stripe(g.x-.33-.33*g.y,.083)*stripe(g.y,.71));
@@ -105,15 +106,17 @@ void tube(vec3 centre,float radius,float bore,float depth,vec3 finish) {
     float a=max(dot(dir.xy,dir.xy),1.e-9),b=dot(o.xy,dir.xy);
     float disc=b*b-a*(dot(o.xy,o.xy)-radius*radius);
     if(disc<0.) return;
-    float tz=-o.z*inv.z;
+    // A ray approaching the nose enters at the opposite end of the tube.
+    float endZ=dir.z>0.?-depth:0.;
+    float tz=(endZ-o.z)*inv.z;
     vec2 face=o.xy+tz*dir.xy;
     float r=length(face);
-    if(tz>.005 && tz<scene.t && r<=radius && r>=bore && dir.z<0.) {
+    if(tz>.005 && tz<scene.t && r<=radius && r>=bore && dir.z!=0.) {
         vec3 c=finish;
         float rim=min(radius-r,r-bore);
-        vec3 n=vec3(0,0,1);
+        vec3 n=vec3(0,0,-sign(dir.z));
         if(rim<.025 && r>.01) {
-            n=normalize(vec3(face/r*(r>(radius+bore)*.5?1.:-1.)*(1.-rim/.025),.55));
+            n=normalize(vec3(face/r*(r>(radius+bore)*.5?1.:-1.)*(1.-rim/.025),.55*n.z));
             c+=.13;
         }
         if(bore>.7 && radius-bore>.14) {
@@ -148,8 +151,32 @@ void tube(vec3 centre,float radius,float bore,float depth,vec3 finish) {
     }
 }
 
+// Shallow dished covers close the forward ends of the engines and reservoirs.
+void endCover(vec3 centre,float radius,float depth,vec3 paint) {
+    vec3 scale=vec3(radius,radius,depth);
+    vec3 o=(ro-centre)/scale,v=dir/scale;
+    float a=dot(v,v),b=dot(o,v);
+    vec3 closest=o-v*(b/a);
+    float span=1.-dot(closest,closest);
+    if(span<0.) return;
+    float t=-b/a-sqrt(span/a);
+    vec3 p=o+t*v;
+    if(t<.005 || t>=scene.t || p.z>0.) return;
+    float r=length(p.xy);
+    vec3 c=paint;
+    if(r>.95 || abs(r-.68)<.022) c=steel;
+    if(radius>1.) {
+        if(r>.73 && r<.88) c=orange;
+        if(r<.55) c=steel;
+        if(r<.46) c=fract(p.y*19.)<.65?dark:steel;
+        if(abs(r-.61)<.028 && abs(fract(atan(p.y,p.x)*2.54648)-.5)<.095) c=dark;
+    }
+    scene=Hit(t,c,normalize(p/scale));
+}
+
 void enginePod(float side,float h,float thrust,float nav) {
     vec3 axis=vec3(side*4.46,3.18,h-1.32);
+    endCover(axis-vec3(0,0,7.54),1.63,.72,white*.87);
     tube(axis,1.63,1.33,7.54,white*.78);
     tube(axis+vec3(0,0,.12),1.45,1.16,.32,steel);
     tube(axis+vec3(0,0,.35),1.17,1.04,.66,steel*1.65);
@@ -163,28 +190,51 @@ void enginePod(float side,float h,float thrust,float nav) {
     for(int i=0;i<3;++i)
         tube(axis-vec3(0,0,.68+2.67*float(i)),1.675,1.61,.14,steel);
     vec3 tank=axis+vec3(side*1.79,-.27,-1.41);
+    endCover(tank-vec3(0,0,5.17),.54,.34,orange);
     tube(tank,.54,0.,5.17,orange);
     tube(tank+vec3(0,0,.04),.45,0.,.06,steel);
     tube(tank+vec3(0,0,.095),.30,0.,.09,orange);
     tube(tank+vec3(0,0,.16),.104,0.,.09,mix(dark,side<0.?red:green,nav));
 }
 
-// A bowed panel spans the square cargo opening. The elliptical section
-// continues down the shoulders to meet the door runners.
+// Clip a ray against a closed convex part. Keep the normal of the entry
+// plane. An exit before the entry means that the ray missed the part.
+void clipPlane(inout Hit entry,inout Hit leave,vec3 o,vec3 n,float bound) {
+    float slope=dot(n,dir),gap=bound-dot(n,o);
+    if(slope<0.) {
+        float t=gap/slope;
+        if(t>entry.t) {entry.t=t;entry.n=n;}
+    } else if(slope>0.) {
+        float t=gap/slope;
+        if(t<leave.t) {leave.t=t;leave.n=n;}
+    } else if(gap<0.) leave.t=-1.;
+}
+
+// The cargo roof is a half ellipse with a flat rear and a raked front cap.
 void cargoRoof(float h) {
     vec3 o=ro-vec3(0,4.42,h-.18);
     vec2 size=vec2(3.05,1.67);
     vec2 q=o.xy/size,v=dir.xy/size;
     float a=dot(v,v),b=dot(q,v),disc=b*b-a*(dot(q,q)-1.);
     if(disc<0.) return;
-    float t=max(-o.z*inv.z,(-b-sqrt(disc))/max(a,1.e-9));
-    vec3 p=o+t*dir;
-    if(t<.005 || t>=scene.t || p.z< -8.8 || p.z>.001 || p.y<0.) return;
+    Hit entry=Hit(.005,white,vec3(0));
+    Hit leave=Hit(1.e15,white,vec3(0));
+    if(a>1.e-12) {
+        float t=(-b-sqrt(disc))/a;
+        if(t>entry.t) {
+            entry.t=t;
+            entry.n=vec3((q+t*v)/size,0);
+        }
+        leave.t=(-b+sqrt(disc))/a;
+    } else if(dot(q,q)>1.) return;
+    clipPlane(entry,leave,o,vec3(0,0,1),0.);
+    clipPlane(entry,leave,o,vec3(0,.82,-1),7.4);
+    clipPlane(entry,leave,o,vec3(0,-1,0),0.);
+    if(entry.t>min(leave.t,scene.t) || entry.t<=.005) return;
+    vec3 p=o+entry.t*dir;
     vec2 uv=p.xy/size;
-    if(dot(uv,uv)>1.001) return;
-    vec3 c=white;
-    vec3 n;
-    if(p.z>-.001) {
+    vec3 c=white,n=normalize(entry.n);
+    if(n.z>.5) {
         float r=length(uv);
         n=normalize(vec3(uv*smoothstep(.96,1.,r),1.));
         c*=.75+.14*uv.y;
@@ -193,16 +243,152 @@ void cargoRoof(float h) {
         if(r>.97 || abs(p.x)<.64) c=dark;
         if(abs(p.x)>.68 && abs(p.x)<1.74 && p.y>.95 && p.y<1.27)
             c=fract(p.x*15.)<.62?dark:steel;
-    } else {
-        n=normalize(vec3(uv/size,0));
+    } else if(n.z<-.5) {
+        float r=length(uv);
+        if(r>.77) c=orange;
+        if(r>.94 || r<.73 && r>.70 || p.y<.09) c=steel;
+        vec2 vent=abs(vec2(abs(p.x)-.96,p.y-.61));
+        if(vent.x<.75 && vent.y<.30 && r<.68)
+            c=fract(p.y*14.)<.76?dark:steel;
+    } else if(n.y<0.) c=steel;
+    else {
         if(abs(p.x)<1.42) c=orange;
         if(fract(-p.z*.61)<.059 || abs(abs(p.x)-1.52)<.09) c=steel;
     }
-    scene=Hit(t,c,n);
+    scene=Hit(entry.t,c,n);
 }
 
-void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps) {
-    if(!inRay(vec3(0,3,h-4.4),vec3(7.,3.5,5.))) return;
+// Window openings are the same on the way in and on the way out.
+// A positive distance is inside the perimeter of the rubber seal.
+float windowEdge(vec3 p,vec3 plane) {
+    float x=abs(p.x),y=p.y,z=p.z;
+    float cheek=1.65-x-.52*y+.85*z;
+    if(plane.z<0.) {
+        if(plane.x!=0.) return min(min(z-.46*y,2.66-x-.18*y),min(1.62-y,y-.04));
+        if(plane.y>0.) return min(min(cheek,1.62-y),y-.04);
+        return min(min(x-.075,1.31-x),min(-y-.15,y+1.08));
+    }
+    if(plane.x!=0. && plane.y>0.)
+        return min(min(cheek,3.06-z),min(1.55-y,y-.04));
+    return -1.;
+}
+
+#ifdef VIEW_CHASE
+// Keep the pane separate from the nearest solid so an engine or the
+// visor can hide it. Only rays through glass need to test the furniture.
+Hit pane;
+float paneExit;
+void cabInterior(vec3 o,Hit entry,Hit leave) {
+    pane=entry;
+    pane.n=normalize(entry.n);
+    paneExit=leave.t;
+    if(leave.t<scene.t) {
+        vec3 farPoint=o+dir*leave.t;
+        float edge=windowEdge(farPoint,leave.n);
+        if(edge<=.082) scene=Hit(leave.t,edge<0.?steel:dark,-normalize(leave.n));
+    }
+    vec3 saved=ro;
+    ro=o;
+    // Bulkhead, sliding door and overhead light.
+    box(vec3(0,.12,3.31),vec3(2.31,1.66,.04),steel,3);
+    box(vec3(0,.06,3.23),vec3(.76,1.32,.06),dark,0);
+    box(vec3(0,.06,3.15),vec3(.66,1.22,.04),white*.59,0);
+    box(vec3(0,.54,3.08),vec3(.54,.48,.035),steel,6);
+    box(vec3(.5,.04,3.06),vec3(.04,.17,.045),orange,0);
+    box(vec3(0,1.48,3.12),vec3(1.44,.041,.08),mix(dark,light,cabinLight),0);
+    // Seat, head restraint, webbing and armrests.
+    box(vec3(0,-.74,1.95),vec3(.51,.66,.45),dark,0);
+    box(vec3(0,.34,2.27),vec3(.5,.61,.15),dark,6);
+    box(vec3(0,1.08,2.29),vec3(.34,.21,.16),dark*1.46,6);
+    box(vec3(0,.42,2.104),vec3(.25,.44,.022),steel*.56,0);
+    for(int k=-1;k<=1;k+=2) {
+        box(vec3(.32*k,.53,2.10),vec3(.048,.43,.027),gold*.82,0);
+        box(vec3(.58*k,.15,1.92),vec3(.09,.079,.34),steel,0);
+    }
+    // The backs of the dashboard housings face the windscreen.
+    box(vec3(0,.044,.64),vec3(1.53,.125,.21),dark,0);
+    box(vec3(0,.23,.73),vec3(.94,.15,.14),steel,9);
+    box(vec3(0,.38,.71),vec3(1.,.023,.21),dark,0);
+    box(vec3(-1.18,.37,.8),vec3(.13,.237,.06),dark,0);
+    box(vec3(.54,.34,1.55),vec3(.049,.19,.063),dark,0);
+    ro=saved;
+}
+#endif
+
+void cabShell(float h) {
+    // Local origin at the lower edge of the main windscreen.
+    vec3 o=ro-vec3(0,2.58,h-10.95);
+    Hit entry=Hit(.005,white,vec3(0));
+    Hit leave=Hit(1.e15,white,vec3(0));
+    clipPlane(entry,leave,o,vec3(0,.46,-1),0.);
+    clipPlane(entry,leave,o,vec3(0,-.68,-1),0.);
+    clipPlane(entry,leave,o,vec3(0,1,0),1.87);
+    clipPlane(entry,leave,o,vec3(0,-1,0),1.53);
+    clipPlane(entry,leave,o,vec3(0,0,1),3.58);
+    for(int i=-1;i<=1;i+=2) {
+        clipPlane(entry,leave,o,vec3(i,.18,0),2.66);
+        clipPlane(entry,leave,o,vec3(i,.52,-.85),1.65);
+        clipPlane(entry,leave,o,vec3(i,-.62,0),3.11);
+    }
+    if(entry.t>min(leave.t,scene.t) || entry.t<=.005) return;
+    vec3 p=o+entry.t*dir,n=normalize(entry.n);
+    float x=abs(p.x),y=p.y,z=p.z;
+    float edge=windowEdge(p,entry.n);
+    vec3 c=white;
+    if(abs(n.x)>.95) {
+        if(abs(z-3.22)<.022 || abs(y+.74)<.024) c=steel;
+        if(abs(z-2.82)<.21 && abs(y+.39)<.08) c=dark;
+    } else if(n.y>.99) {
+        c=steel*1.5;
+        if(abs(x-1.75)<.09 || abs(z-2.85)<.045) c=dark;
+        if(x<1.45 && abs(z-2.13)<.73) c=white*.86;
+    }
+    if(abs(y+.055)<.095 || y< -1.14) c=steel;
+    if((y>1.58 && n.y<.99) || abs(y+1.06)<.075) c=orange;
+    if(n.x!=0. && y<-.16 && y>-.88 && z<1.76) {
+        float panel=min(min(z+.68*y,1.76-z),min(-y-.16,y+.88));
+        if(panel>.05 && panel<.08) c=steel;
+        if(panel>.16 && z>1.14) c=fract(y*13.)<.47?dark:steel;
+    }
+    if(edge>0.) c=edge<.028?steel:dark*.6;
+    if(edge>.082) {
+#ifdef VIEW_CHASE
+        bool windscreen=entry.n.z<0. && entry.n.y>0. && entry.n.x==0.;
+        float angle=1.5*fittings.y;
+        vec2 arm=vec2(x-.10,(y-.16)*1.1);
+        vec2 blade=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*arm;
+        if(!windscreen || abs(blade.x-.68)>.66 || abs(blade.y)>.023) {
+            cabInterior(o,entry,leave);
+            return;
+        }
+#else
+        // The warehouse looks at the loading door. Keep its distant glass simple.
+        c=vec3(.08,.16,.2);
+#endif
+    }
+    scene=Hit(entry.t,c,n);
+}
+
+void truckCab(float h,float headlights,float hazard) {
+    cabShell(h);
+    // Rain visor, marker lamps and a replaceable bumper with two tow points.
+    box(vec3(0,4.31,h-10.15),vec3(1.65,.064,.35),steel,0);
+    box(vec3(0,1.11,h-10.03),vec3(2.24,.21,.25),dark,0);
+    box(vec3(0,1.15,h-10.29),vec3(.47,.154,.026),white,7);
+    for(int i=-1;i<=1;i+=2) {
+        float k=float(i);
+        box(vec3(k*1.34,4.32,h-10.51),vec3(.18,.045,.02),gold,0);
+        box(vec3(k*1.34,1.1,h-10.31),vec3(.19,.105,.06),orange,0);
+        box(vec3(k*1.34,1.1,h-10.38),vec3(.095,.046,.02),dark,0);
+        box(vec3(k*1.83,1.86,h-10.32),vec3(.45,.27,.34),dark,0);
+        box(vec3(k*1.82,1.92,h-10.67),vec3(.345,.12,.024),mix(steel*1.9,light,headlights),0);
+        box(vec3(k*1.83,1.69,h-10.67),vec3(.34,.041,.025),mix(orange,light*gold,hazard),0);
+        box(vec3(k*2.44,1.36,h-8.75),vec3(.34,.09,.93),steel,0);
+    }
+}
+
+void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps,float headlights) {
+    if(!inRay(vec3(0,3,h-5.35),vec3(7.,3.5,5.75))) return;
     // The cargo deck projects from the open rear hatch between two engine pods.
     vec3 latchLight=locked?green:vec3(1.35,.64,.06);
     vec3 workLight=loading?light:mix(steel,light,lamps.w);
@@ -218,7 +404,9 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         box(vec3(0,2.92,h-.13),vec3(.58,.31,.04),white,7);
         box(vec3(0,6.12,h-3.8),vec3(.22,.081,.19),mix(dark,red,lamps.z),0);
     }
-    box(vec3(0,2.65,h-6.),vec3(2.76,1.82,2.9),white,3);
+    box(vec3(0,2.65,h-5.34),vec3(2.76,1.82,2.24),white,3);
+    if(inRay(vec3(0,2.7,h-9.18),vec3(3.,1.85,1.82)))
+        truckCab(h,headlights,lamps.y);
     box(vec3(0,2.83,h-3.05),vec3(2.03,1.84,.13),dark,3);
     box(vec3(0,2.85,h-2.9),vec3(1.2,.09,.05),latchLight,0);
     box(vec3(0,y-.25,h-2.8),vec3(2.5,.25,2.8),steel,3);
@@ -241,7 +429,8 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         box(vec3(k*2.36,2.78,h-.155),vec3(.23,1.92,.13),orange,0);
         box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
         box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
-        if(inRay(vec3(k*4.75,3.18,h-4.9),vec3(2.2,1.7,4.1))) enginePod(k,h,thrust,lamps.x);
+        box(vec3(k*2.93,2.82,h-5.),vec3(.28,.83,2.45),steel,3);
+        if(inRay(vec3(k*4.8,3.18,h-4.),vec3(2.06,1.71,5.74))) enginePod(k,h,thrust,lamps.x);
         // Telescoping landing struts, collars and broad load-spreading shoes.
         vec3 savedOrigin=ro,savedRay=dir;
         float previous=scene.t;

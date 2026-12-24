@@ -10,6 +10,7 @@
 
 static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     Controls c;
+    c.orbit = ui.camera == View::Chase;
     bool changed = false;
     auto release = [&] {
         ui.drag = 0;
@@ -52,7 +53,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         c.clicks.set(size_t(hit));
                         changed = true;
                     }
-                } else if (event.button.button == SDL_BUTTON_RIGHT && ui.camera == View::Cab) {
+                } else if (event.button.button == SDL_BUTTON_RIGHT) {
+                    c.orbit = ui.camera == View::Chase;
                     ui.drag = SDL_BUTTON_RIGHT;
                     ui.lookStart = event.button.timestamp;
                     ui.lookMotion = 0;
@@ -211,7 +213,7 @@ static void checkMouse(Display &d) {
         s = update(s, e.pending);
     };
     input(SDL_EVENT_MOUSE_MOTION);
-    if (s.stickX || s.lookX) throw std::runtime_error("Free pointer moved the ship");
+    if (s.stickX || s.cabLook.x) throw std::runtime_error("Free pointer moved the ship");
     input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
     input(SDL_EVENT_MOUSE_MOTION);
     if (!s.stickX || !s.rate.z) throw std::runtime_error("Left drag missed the stick");
@@ -219,23 +221,27 @@ static void checkMouse(Display &d) {
     input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
     input(SDL_EVENT_MOUSE_MOTION);
     if (ui.drag || s.stickX || s.rate != rate) throw std::runtime_error("Left release changed roll");
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
-    input(SDL_EVENT_MOUSE_MOTION);
-    if (!s.lookX || s.rate != rate) throw std::runtime_error("Right drag failed to look around");
-    input(SDL_EVENT_MOUSE_WHEEL);
-    if (s.zoom <= 1 || s.throttle != 0) throw std::runtime_error("Zoom changed throttle");
-    double glance = s.lookX;
-    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
-    if (ui.drag || s.zoom <= 1 || s.lookX != glance || s.rate != rate)
-        throw std::runtime_error("Right release failed to hold the view");
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
-    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
-    if (ui.drag || s.lookX <= 0 || s.lookX >= glance || s.rate != rate)
-        throw std::runtime_error("Right tap failed to start the return");
-    for (int i = 0; i < 60; ++i)
-        s = update(s, {});
-    if (s.lookX || s.zoom != 1 || s.rate != rate)
-        throw std::runtime_error("Look return failed or changed roll");
+    for (auto camera : {View::Cab, View::Chase}) {
+        ui.camera = camera;
+        auto &view = camera == View::Cab ? s.cabLook : s.orbit;
+        input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+        input(SDL_EVENT_MOUSE_MOTION);
+        if (!view.x || s.rate != rate) throw std::runtime_error("Right drag failed to look around");
+        input(SDL_EVENT_MOUSE_WHEEL);
+        if (view.zoom <= 1 || s.throttle != 0) throw std::runtime_error("Zoom changed throttle");
+        double glance = view.x;
+        input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+        if (ui.drag || view.zoom <= 1 || view.x != glance || s.rate != rate)
+            throw std::runtime_error("Right release failed to hold the view");
+        input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+        input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+        if (ui.drag || view.x <= 0 || view.x >= glance || s.rate != rate)
+            throw std::runtime_error("Right tap failed to start the return");
+        for (int i = 0; i < 60; ++i)
+            s = update(s, {});
+        if (view != Look{} || s.rate != rate)
+            throw std::runtime_error("Look return failed or changed roll");
+    }
 }
 
 static void checkSwitches(Display &d, State s) {
@@ -334,14 +340,14 @@ static void smoke(Display &d) {
     // Keep the camera fixed as the ship turns and the sun crosses the side glass.
     auto light = s;
     light.cockpit.cabinLight = false;
-    light.lookX = 2.96;
+    light.cabLook.x = 2.96;
     render(d, prepare(light), {}, "sun-door.png");
     light.cockpit.tint = 1;
     render(d, prepare(light), {}, "tint-door.png");
     light.cockpit.tint = 0;
     light.attitude = turn(up * (-105 * rad));
     render(d, prepare(light), {}, "shade-door.png");
-    light.lookX = 0;
+    light.cabLook.x = 0;
     light.attitude = turn(up * (-154 * rad));
     render(d, prepare(light), {}, "side-sun.png");
     light.position = unit(sunDirection) * -(moon.radius + eyeHeight);
@@ -359,6 +365,17 @@ static void smoke(Display &d) {
             throw std::runtime_error("Flight camera cycle failed");
     }
     render(d, prepare(s, View::Chase), {}, "chase.png");
+    render(d, prepare(update(s, {.panX = -630, .panY = -55, .orbit = true}), View::Chase),
+           {}, "chase-orbit.png");
+    // Inspect the roof and engine caps from the opposite side of the loading door.
+    auto exterior = s;
+    exterior.orbit = {128.5 * rad, -12 * rad, 2.05};
+    render(d, prepare(exterior, View::Chase), {}, "chase-nose.png");
+    exterior.orbit = {158.5 * rad, 65 * rad, 2.05};
+    render(d, prepare(exterior, View::Chase), {}, "chase-roof.png");
+    exterior.orbit = {158.5 * rad, -17 * rad, 2.5};
+    exterior.cockpit.tint = 1;
+    render(d, prepare(exterior, View::Chase), {}, "chase-tint.png");
     checkMouse(d);
     checkSwitches(d, s);
     auto bank = update(s, {.mouseX = -150, .mouseY = 150});
@@ -422,6 +439,8 @@ static void smoke(Display &d) {
     render(d, prepare(update(s, {.panX = -210, .panY = 85})), {}, "monitor.png");
     render(d, prepare(update(s, {.panX = 180, .panY = 115})), {}, "speedometer.png");
     render(d, prepare(s, View::Chase), {}, "bay.png");
+    render(d, prepare(update(s, {.panX = -850, .panY = -60, .orbit = true}), View::Chase),
+           {}, "bay-orbit.png");
     render(d, prepare(update(s, {.phone = PhoneAction::Toggle})), {}, "shift.png");
     auto driveFor = [&](int ticks, Controls input) {
         for (int i = 0; i < ticks; ++i)

@@ -87,7 +87,7 @@ void seatedPilot() {
     CHECK(cockpitHit(chase, -523 * cockpitScale, 296 * cockpitScale) == Switch::None);
     auto turned = pushed;
     turned.attitude = turn(up * (90 * rad));
-    turned.lookX = 1.;
+    turned.cabLook.x = 1.;
     auto rotated = prepare(turned, View::Chase);
     CHECK(near(length(rotated.chaseOffset - chase.chaseOffset), 0));
     CHECK(near(rotated.viewForward.x, chase.viewForward.z));
@@ -404,8 +404,8 @@ void cockpit() {
     auto neutral = update(checkStick, {.center = true});
     CHECK(!neutral.stickX && !neutral.stickY);
     // Hit the button as seen after a turn and a shift in the seat.
-    s.lookX = .5;
-    s.lookY = .18;
+    s.cabLook.x = .5;
+    s.cabLook.y = .18;
     s.rider.lean = {.04, 0, -.02};
     const double focal = focalLength * cockpitScale;
     auto view = prepare(s);
@@ -462,7 +462,7 @@ void cockpit() {
     CHECK(lights.sunVisible);
     Vec lamp{-beacon.x, beacon.z - .22 - eyeHeight, -beacon.y};
     CHECK(length(lights.padLamps[0] - lamp) < 1e-8);
-    pad.lookX = 1.7;
+    pad.cabLook.x = 1.7;
     CHECK(prepare(pad).padLamps[0] == lights.padLamps[0]);
     pad.attitude = turn(up * (90 * rad));
     CHECK(length(pad.attitude.apply(prepare(pad).padLamps[0]) - lamp) < 1e-8);

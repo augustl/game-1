@@ -76,7 +76,7 @@ struct Controls {
     double tintDelta{};
     int wiperSteps{};
     double panX{}, panY{}, zoomWheel{};
-    bool recenterView{};
+    bool recenterView{}, orbit{};
 };
 
 struct Pilot {
@@ -96,6 +96,16 @@ struct LookReturn {
     int ticks{};
     bool operator==(const LookReturn &) const = default;
 };
+
+struct Look {
+    double x{}, y{}, zoom{1}; // Angles from the default view, in radians.
+    LookReturn returning{};
+    bool operator==(const Look &) const = default;
+};
+
+constexpr double chaseElevation(Job job) {
+    return (job == Job::Warehouse ? 30 : 17) * rad;
+}
 
 struct Reverser {
     bool reverseSelected{};
@@ -162,8 +172,7 @@ struct State {
     bool primaryThrustRequested{};
     Mouse mode{Mouse::Stick};
     double stickX{}, stickY{}; // Raw travel. Keep small motions until the pilot crosses the axis filter.
-    double lookX{}, lookY{}, zoom{1};
-    LookReturn lookReturn{};
+    Look cabLook{}, orbit{};
     double impactSink{}, impactDrift{}, impactTilt{};
     bool operator==(const State &) const = default;
 };

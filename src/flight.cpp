@@ -1,26 +1,35 @@
 #include "flight.hpp"
 #include <algorithm>
 
-static void lookAround(State &s, Controls c) {
+static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Phase phase) {
+    auto &r = view.returning;
+    const bool active = c.orbit == exterior;
     if (c.reset) {
-        s.lookX = s.lookY = 0;
-        s.zoom = 1;
-        s.lookReturn = {};
-    } else if (c.look || c.zoomWheel || (!c.recenterView && (c.panX || c.panY))) {
-        s.lookReturn = {};
-        s.zoom = std::clamp(s.zoom * std::pow(1.15, c.zoomWheel), 1., 3.);
-        s.lookX = std::clamp(s.lookX + c.panX * .003 / s.zoom, -3.14, 3.14);
-        s.lookY = std::clamp(s.lookY + c.panY * .003 / s.zoom, -1.57, 1.57);
-    } else if ((c.recenterView || s.lookReturn.ticks) && (s.lookX || s.lookY || s.zoom != 1)) {
+        view = {};
+    } else if (active && (c.look || c.zoomWheel || (!c.recenterView && (c.panX || c.panY)))) {
+        r = {};
+        view.zoom = std::clamp(view.zoom * std::pow(1.15, c.zoomWheel), 1., 3.);
+        double x = view.x + c.panX * .003 / view.zoom;
+        double y = view.y + c.panY * .003 / view.zoom;
+        if (exterior) {
+            // Wrap at the back so a tap always returns along the shorter arc.
+            view.x = std::remainder(x, 360 * rad);
+            // Stop dragging at ground level so reversing the mouse responds immediately.
+            double low = (job == Job::Warehouse ? -7 : phase == Phase::Parked ? -4 : -85) * rad;
+            view.y = std::clamp(y, low - chaseElevation(job), 85 * rad - chaseElevation(job));
+        } else {
+            view.x = std::clamp(x, -3.14, 3.14);
+            view.y = std::clamp(y, -1.57, 1.57);
+        }
+    } else if (r.ticks || (active && c.recenterView && (view.x || view.y || view.zoom != 1))) {
         // Ease both axes together. A glance returns faster than a look over the shoulder.
-        auto &r = s.lookReturn;
-        if (!r.ticks) r = {s.lookX, s.lookY, s.zoom};
+        if (!r.ticks) r = {view.x, view.y, view.zoom};
         double duration = .18 + .08 * std::hypot(r.fromX, r.fromY);
         double t = std::min(1., ++r.ticks * dt / duration);
         double remaining = 1 - t * t * (3 - 2 * t);
-        s.lookX = r.fromX * remaining;
-        s.lookY = r.fromY * remaining;
-        s.zoom = 1 + (r.fromZoom - 1) * remaining;
+        view.x = r.fromX * remaining;
+        view.y = r.fromY * remaining;
+        view.zoom = 1 + (r.fromZoom - 1) * remaining;
         if (t == 1) r = {};
     }
 }
@@ -280,7 +289,10 @@ State update(State s, Controls c) {
         c.panX = c.panY = c.zoomWheel = 0;
         c.recenterView = c.look = c.swapMode = false;
     }
-    if (s.phase != Phase::Crashed) lookAround(s, c);
+    if (s.phase != Phase::Crashed) {
+        lookAround(s.cabLook, c, false, s.job, s.phase);
+        lookAround(s.orbit, c, true, s.job, s.phase);
+    }
     if (s.job == Job::Warehouse) {
         if (c.reset) {
             s.bay = {};
@@ -415,9 +427,7 @@ State update(State s, Controls c) {
         s.primaryThrustRequested = false;
         s.pilot = {};
         s.phone.held = false;
-        s.lookX = s.lookY = 0;
-        s.zoom = 1;
-        s.lookReturn = {};
+        s.cabLook = s.orbit = {};
     }
     s.velocity = s.rate = {};
     s.stickX = s.stickY = 0;

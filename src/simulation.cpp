@@ -11,6 +11,7 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     // A look delta must never become a steering command on button release.
     if (p.look != c.look || c.center) p.mouseX = p.mouseY = 0;
     p.look = c.look;
+    if (c.look || c.panX || c.panY || c.zoomWheel || c.recenterView) p.orbit = c.orbit;
     p.panX += c.panX;
     p.panY += c.panY;
     p.zoomWheel += c.zoomWheel;

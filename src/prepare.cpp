@@ -107,19 +107,60 @@ static double busAmps(const Cockpit &c, Gear gear, bool amber, bool red, bool wh
     return watts / 28;
 }
 
+// Orbit in vehicle coordinates. Keep the vehicle centred even when
+// a wall or the ground forces the camera to move.
+static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
+    const bool bay = s.job == Job::Warehouse;
+    const double distance = bay ? 7.8 : 21.;
+    const Vec pivot = bay ? s.bay.truck + up * 1.45 : s.position;
+    const double azimuth = (bay ? 43 : 21.5) * rad + s.orbit.x;
+    const double elevation = chaseElevation(s.job) + s.orbit.y;
+    const Rotation heading = vehicle * turn(up * -azimuth);
+    Vec arm = heading.apply({0, distance * std::sin(elevation), distance * std::cos(elevation)});
+    if (bay) {
+        // Swing up over the truck before crossing the racks, hatch or back wall.
+        double reach = 1;
+        if (arm.x != 0)
+            reach = std::min(reach, (std::copysign(9., arm.x) - pivot.x) / arm.x);
+        if (arm.z < 0) reach = std::min(reach, (hatch + .4 - pivot.z) / arm.z);
+        if (arm.z > 0) reach = std::min(reach, (20.5 - pivot.z) / arm.z);
+        if (reach < 1) {
+            arm.x *= reach;
+            arm.z *= reach;
+            arm.y = std::sqrt(distance * distance - arm.x * arm.x - arm.z * arm.z);
+        }
+    } else {
+        const Vec vertical = unit(pivot);
+        const double floor = s.body.radius + 1.5 - length(pivot);
+        const double height = dot(arm, vertical);
+        if (height < floor) {
+            // Slide along the surface instead of pushing the camera into the hull.
+            Vec tangent = arm - vertical * height;
+            if (length(tangent) < 1e-7) tangent = heading.apply(up);
+            arm = vertical * floor + unit(tangent) * std::sqrt(distance * distance - floor * floor);
+        }
+        scene.chaseOffset = scene.worldToShip.apply(arm);
+    }
+    scene.eye = pivot + arm;
+    scene.viewForward = unit(arm) * -1;
+    Vec across = cross(scene.viewForward, vehicle.apply(up));
+    scene.viewRight = length(across) < 1e-7 ? heading.apply(right) : unit(across);
+    scene.viewUp = cross(scene.viewRight, scene.viewForward);
+    scene.zoom = s.orbit.zoom;
+}
+
 Scene prepare(const State &s, View camera) {
-    const bool fixed = camera != View::Cab;
     // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
     Rotation torso = turn(s.rider.lean);
     Rotation head = turn(s.rider.lean * .24);
-    Rotation look = turn(up * (-s.lookX)) * turn(right * (-s.lookY));
+    Rotation look = turn(up * (-s.cabLook.x)) * turn(right * (-s.cabLook.y));
     Vec offset = (torso.apply(up) - up) * .58 + (head.apply(up) - up) * .18 -
                  up * s.rider.compression;
     if (s.job == Job::Warehouse) {
         Scene bay{};
         bay.camera = camera;
         bay.job = s.job;
-        bay.zoom = fixed ? 1 : s.zoom;
+        bay.zoom = s.cabLook.zoom;
         bay.phone = s.phone;
         bay.rescued = s.impactTick != 0;
         bay.showTip = !s.phone.seen && !bay.rescued;
@@ -129,22 +170,16 @@ Scene prepare(const State &s, View camera) {
         bay.loadStatus = loadStatus(s.bay);
         bay.orderClosed = bay.loadStatus == LoadStatus::Secured;
         Rotation yaw = turn(up * (-s.bay.heading));
-        if (!fixed) {
-            Vec carriage = s.bay.truck + up * s.bay.lift;
-            bay.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
-                                          carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
+        if (camera == View::Chase) {
+            chaseView(bay, s, yaw);
+            return bay;
         }
-        // Third-person chase view or a close view down the mast.
-        Vec chase = yaw.apply({-4.65, 0, 4.95});
-        // Swing up over the truck as the camera approaches stacked freight or the ship.
-        double reach = 1;
-        if (chase.x != 0)
-            reach = std::min(reach, (std::copysign(9., chase.x) - s.bay.truck.x) / chase.x);
-        if (chase.z < 0) reach = std::min(reach, (hatch + .4 - s.bay.truck.z) / chase.z);
-        bay.eye = s.bay.truck + (fixed ? up * 5.35 + chase * reach
-                                          : yaw.apply(Vec{0, 2.15, .35} + offset));
-        double pitch = fixed ? -25 - 40 * (1 - reach) : -18;
-        auto view = yaw * (fixed ? turn(up * (-29 * rad)) : head * look) * turn(right * (pitch * rad));
+        Vec carriage = s.bay.truck + up * s.bay.lift;
+        bay.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
+                                      carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
+        Rotation cab = yaw;
+        bay.eye = s.bay.truck + cab.apply(Vec{0, 2.15, .35} + offset);
+        auto view = cab * head * look * turn(right * (-18 * rad));
         bay.viewRight = view.apply(right);
         bay.viewUp = view.apply(up);
         bay.viewForward = view.apply(forward);
@@ -237,7 +272,7 @@ Scene prepare(const State &s, View camera) {
             .showTip = !s.phone.seen && s.phase == Phase::Parked && s.job == Job::Dispatch,
             .showNavigation = !s.phone.held,
             .orderClosed = s.job == Job::Delivered,
-            .zoom = fixed ? 1 : s.zoom,
+            .zoom = s.cabLook.zoom,
             .cabinToView = toView,
             .cabinEye = Rotation{rest.w, rest.v * (-1)}.apply(offset),
             .cover = travel(cab.coverTicks, coverTravel),
@@ -268,15 +303,7 @@ Scene prepare(const State &s, View camera) {
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
     if (camera == View::Chase) {
-        // Lift the camera above the surface when the nose pitches up near the pad.
-        Vec arm = s.attitude.apply({-7.3, 6.1, 18.6});
-        double height = length(s.position) - radius + dot(arm, vertical);
-        arm = arm + vertical * std::max(0., 1.5 - height);
-        scene.eye = s.position + arm;
-        scene.chaseOffset = scene.worldToShip.apply(arm);
-        scene.viewForward = unit(s.attitude.apply({0, 1.4, 1}) - arm);
-        scene.viewRight = unit(cross(scene.viewForward, s.attitude.apply(up)));
-        scene.viewUp = cross(scene.viewRight, scene.viewForward);
+        chaseView(scene, s, s.attitude);
         scene.showNavigation = false;
         scene.showTip = false;
     }

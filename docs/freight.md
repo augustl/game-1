@@ -30,7 +30,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | A / D | Steer with the rear wheels |
 | Space | Brake |
 | E / Q | Raise / lower forks |
-| Right-drag | Look around the cab and hold that view on release |
+| Right-drag | Look around the cab or orbit the forklift in chase view. Release to keep the angle |
 | Hold right mouse button and scroll | Zoom in or out |
 | Tap right mouse button | Reset the viewing angle and zoom |
 | V | Switch between the cab and chase views |
