@@ -683,18 +683,20 @@ void main() {
     float disc=b*b-k;
     bool visible=b<0. && disc>=0.;
     float t=visible ? k/(-b+sqrt(max(0.,disc))) : 1.e15;
-    if(practiceWorld) {
-        t=terrainHit(d,t);
-        visible=t<1.e15;
-    }
-    vec3 c=visible ? ground(d,t) : sky(d);
+    vec4 air=vec4(0,0,0,1);
     if(practiceWorld) {
         vec2 pixel=gl_FragCoord.xy/vec2(viewX.w,viewY.w)*layer.zw;
         vec2 off=vec2(.62,.38);
-        vec4 air=.25*(airSample(pixel+off)+airSample(pixel-off)
-                     +airSample(pixel+vec2(off.y,-off.x))+airSample(pixel-vec2(off.y,-off.x)));
-        c=c*air.a+air.rgb;
+        air=.25*(airSample(pixel+off)+airSample(pixel-off)
+                 +airSample(pixel+vec2(off.y,-off.x))+airSample(pixel-vec2(off.y,-off.x)));
+        // A fully opaque sky hides the landscape. Still trace close
+        // surfaces that can occlude the ship or receive its lights.
+        if(air.a>0. || (eye.w<4200. && length(eye.xyz-vec3(0,viewZ.w,0))>3500.))
+            t=terrainHit(d,t);
+        visible=t<1.e15;
     }
+    vec3 c=air.rgb;
+    if(air.a>0.) c+=air.a*(visible ? ground(d,t) : sky(d));
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {
         bool nearB=route.w>0. && eye.z<-.5*route.w;
         // Draw the farther depot first so the view through a window

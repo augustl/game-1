@@ -467,6 +467,19 @@ static void checkWeatherViews(Display &d) {
     s.position.y = practice.radius + 145000;
     s.orbit = {-21.5 * rad, 55 * rad};
     render(d, prepare(s, View::Chase), {}, "practice-coast.png");
+
+    // Fly low along the snow line, then move far enough to replace
+    // both terrain maps before approaching the lake.
+    auto flyOver = [&](Vec axis, double distance, double clearance, const char *name) {
+        s.attitude = turn(unit(axis) * (distance / practice.radius));
+        Vec vertical = s.attitude.apply(up);
+        s.position = vertical * (practice.radius + groundHeight(vertical, practice) + eyeHeight + clearance);
+        render(d, prepare(s, View::Chase), {}, name);
+    };
+    s.orbit = {-71.5 * rad, -12 * rad};
+    flyOver({-.01745, 0, 1}, 13000, 50, "practice-summit.png");
+    s.orbit = {-21.5 * rad, -8 * rad};
+    flyOver(right, 34000, 1200, "practice-lake.png");
 }
 
 static void smoke(Display &d) {

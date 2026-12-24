@@ -19,6 +19,7 @@ Display::~Display() {
     if (weatherShader) SDL_ReleaseGPUShader(gpu, weatherShader);
     if (bake) SDL_DestroyGPURenderState(bake);
     if (heightShader) SDL_ReleaseGPUShader(gpu, heightShader);
+    if (scene) SDL_DestroyTexture(scene);
     if (detail) SDL_DestroyTexture(detail);
     if (heights) SDL_DestroyTexture(heights);
     if (skySampler) SDL_ReleaseGPUSampler(gpu, skySampler);
@@ -30,7 +31,7 @@ Display::~Display() {
     if (window) SDL_DestroyWindow(window);
 }
 
-constexpr int skyWidth = 880, skyHeight = 495;
+constexpr int skyWidth = 576, skyHeight = 324;
 
 // Adjacent slices of a repeating 3D noise field share the red and green
 // channels. A one-pixel border lets the linear filter cross a tile edge.
@@ -138,6 +139,24 @@ struct Float4 {
     Float4(Vec v, double a) : x(float(v.x)), y(float(v.y)), z(float(v.z)), w(float(a)) {}
 };
 
+// Limit the number of rays on high-density displays. The HUD and input
+// still use the window dimensions. Smaller windows render directly.
+static SDL_Texture *practiceTarget(Display &d, int w, int h) {
+    constexpr double budget = 1600 * 900;
+    if (double(w) * h <= budget) return nullptr;
+    double scale = std::sqrt(budget / (double(w) * h));
+    int width = std::max(1, int(std::lround(w * scale)));
+    int height = std::max(1, int(std::lround(h * scale)));
+    if (!d.scene || d.scene->w != width || d.scene->h != height) {
+        if (d.scene) SDL_DestroyTexture(d.scene);
+        d.scene = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+        check(d.scene);
+        check(SDL_SetTextureScaleMode(d.scene, SDL_SCALEMODE_LINEAR));
+        check(SDL_SetTextureBlendMode(d.scene, SDL_BLENDMODE_NONE));
+    }
+    return d.scene;
+}
+
 void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto *r = d.renderer;
     int w, h;
@@ -145,12 +164,14 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     if (!w || !h) return;
     const bool bay = s.job == Job::Warehouse;
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
-    const float scale = panelScale(w, h);
+    auto *target = s.job == Job::Practice ? practiceTarget(d, w, h) : nullptr;
+    const int width = target ? target->w : w, height = target ? target->h : h;
+    const float scale = panelScale(width, height);
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 camera[] = {
         {s.eye, bay ? s.baySeconds : length(s.eye) - s.body.radius},
-        {s.viewRight, double(w)},
-        {s.viewUp, double(h)},
+        {s.viewRight, double(width)},
+        {s.viewUp, double(height)},
         {s.viewForward, bay ? s.zoom : s.body.radius},
         {beacon, padRadius},
         {destination(), s.job == Job::Practice ? 0. : routeLength},
@@ -267,10 +288,15 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_SetRenderTarget(r, nullptr));
     }
 
+    if (target) check(SDL_SetRenderTarget(r, target));
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));
     check(SDL_SetGPURenderState(r, pass));
     check(SDL_RenderTexture(r, pass == d.chase ? d.atmosphere : d.faces, nullptr, nullptr));
     check(SDL_SetGPURenderState(r, nullptr));
+    if (target) {
+        check(SDL_SetRenderTarget(r, nullptr));
+        check(SDL_RenderTexture(r, target, nullptr, nullptr));
+    }
     auto vertices = prepareHud(s, ui, w, h);
     check(SDL_RenderGeometry(r, nullptr, vertices.data(), int(vertices.size()), nullptr, 0));
     if (capture) {

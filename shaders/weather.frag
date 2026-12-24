@@ -47,10 +47,12 @@ void air(vec2 span,out vec3 scatter,out vec3 transmission) {
     float mu=dot(ray,sun);
     float phase=.78+.56*mu*mu;
     float glare=.16+.023/pow(max(.04,1.045-mu),1.55);
-    float ds=(span.y-span.x)/16.;
+    // Short air paths near the ground cross little change in density.
+    int steps=clamp(int(ceil(span.y-span.x)),2,16);
+    float ds=(span.y-span.x)/float(steps);
     transmission=vec3(1);
     scatter=vec3(0);
-    for(int i=0;i<16;i++) {
+    for(int i=0;i<steps;i++) {
         vec3 p=camera+ray*(span.x+(float(i)+.5)*ds);
         float h=max(0.,length(p)-radius);
         float elevation=dot(normalize(p),sun);
@@ -256,10 +258,13 @@ void clouds(vec2 span,bool lower,inout vec3 radiance,inout float through) {
     float len=span.y-span.x;
     if(len<=0. || through<.012) return;
     float farView=smoothstep(18.,85.,span.x);
-    float n=ceil(lower?clamp(len*mix(13.,6.,farView),2.,mix(86.,42.,farView)):
-                  clamp(len*mix(3.,1.9,farView),4.,mix(68.,40.,farView)));
+    float n=ceil(lower?clamp(len*mix(10.,5.,farView),2.,mix(64.,34.,farView)):
+                  clamp(len*mix(2.7,1.6,farView),4.,mix(52.,32.,farView)));
     float bias=.93*smoothstep(6.,32.,len);
-    float jitter=textureLod(slices,(mod(floor(gl_FragCoord.xy),256.)+1.5)/258.,0.).r;
+    // Spread neighbouring rays across each step, then break up the regular
+    // pattern that would otherwise show through thin clouds.
+    float jitter=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+    jitter+=.32*textureLod(slices,(mod(floor(gl_FragCoord.xy),256.)+1.5)/258.,0.).r;
     vec3 lightDir=windPosition(sun,weather.x);
     float mu=max(0.,dot(ray,sun));
     float forwardLight=.22*pow(mu,8.)+1.8*pow(mu,80.);
@@ -367,7 +372,7 @@ void main() {
         }
         if(surface && through>.012 && dot(camera+ray*ground.x,sun)>0.) {
             vec3 point=camera+ray*ground.x;
-            // The full-resolution pass lights the pad before adding lamps.
+            // The ground pass lights the pad before adding lamps.
             float weight=padWeight(point*1000.);
             if(weight<1.) visibility*=pow(groundLight(illumination(point),dot(normalize(point),sun)),1.-weight);
         }

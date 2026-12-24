@@ -14,7 +14,7 @@ struct Display {
     SDL_Texture *faces{};
     SDL_Texture *atmosphere{}, *noise{};
     SDL_GPUSampler *skySampler{};
-    SDL_Texture *heights{}, *detail{};
+    SDL_Texture *heights{}, *detail{}, *scene{};
     SDL_GPUShader *heightShader{};
     SDL_GPURenderState *bake{};
     Vec mapCentre{}, detailCentre{};
