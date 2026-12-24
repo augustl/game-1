@@ -548,6 +548,7 @@ void cockpit() {
         double k = focal * armrest.zoom / dot(ray, armrest.viewForward);
         double x = k * dot(ray, armrest.viewRight), y = -k * dot(ray, armrest.viewUp);
         CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
+        CHECK(!tabletHit(armrest, x, y));
         CHECK(cockpitHit(armrest, x, y) == Switch(int(Switch::Taxi) + i));
     }
     CHECK(cockpitHit(view, -p.x * focal / p.z, p.y * focal / p.z) == Switch::Glovebox);
@@ -844,7 +845,109 @@ void stallDisplay() {
                 std::chrono::duration<double, std::milli>(Clock::now() - latest->published).count());
 }
 
+void navigation() {
+    auto s = dispatch();
+    auto first = prepare(s);
+    CHECK(first.hud.director && first.hud.director->fix == Fix::Ridge);
+    CHECK(near(first.hud.director->range, routeLength));
+    CHECK(near(first.hud.director->bearing, 7.2));
+    CHECK(first.hud.director->lateralCue > 0 && first.hud.director->verticalCue > 0);
+    CHECK(first.corridor.count == 0 && !first.glasses);
+    CHECK(!prepare({}).hud.director);
+    auto tap = [&](NavKey key, int i = 0) { s = update(s, {.taps = {{key, i}}}); };
+    tap(NavKey::Insert);
+    tap(NavKey::Execute);
+    CHECK(s.computer.draft && !connected(*s.computer.draft));
+    CHECK(s.computer.active == dispatchRoute);
+    tap(NavKey::Choose, int(Fix::Ridge));
+    CHECK(!connected(*s.computer.draft));
+    tap(NavKey::Choose, int(Fix::East));
+    CHECK(prepare(s).hud.director == first.hud.director);
+    tap(NavKey::Execute);
+    CHECK(s.computer.active.count == 2 && !s.computer.draft);
+    auto east = prepare(s).hud.director.value();
+    CHECK(east.fix == Fix::East && near(east.range, std::hypot(300., 1000.)));
+    CHECK(east.fixRight > 400 && east.fixAhead > 900);
+    CHECK(s.phone == first.phone);
+    CHECK(near(prepare(s).hud.padDistance, routeLength));
+    tap(NavKey::Row, 1);
+    tap(NavKey::Direct);
+    CHECK(s.computer.draft->count == 1 && s.computer.draft->legs[0] == Fix::Ridge);
+    tap(NavKey::Cancel);
+    CHECK(s.computer.active.count == 2 && !s.computer.draft);
+    s.phase = Phase::Flying;
+    s.position = fixNormal(Fix::East, moon.radius) * (moon.radius + 50);
+    s.velocity = forward * 22;
+    auto coast = update(s, {});
+    tap(NavKey::Glasses);
+    CHECK(s.position == coast.position && s.velocity == coast.velocity && s.attitude == coast.attitude);
+    CHECK(s.computer.active.count == 1 && s.computer.active.legs[0] == Fix::Ridge);
+    auto ar = prepare(s);
+    CHECK(ar.corridor.count == 4 && !ar.corridor.ring);
+    CHECK(prepare(s, View::Chase).corridor.count == 0);
+    s.cabLook = {.3, .15, 2};
+    CHECK(prepare(s).corridor == ar.corridor);
+    s.rider.compression = .04;
+    auto moved = prepare(s);
+    CHECK(length(moved.corridor.gates[0] + moved.eye - ar.corridor.gates[0] - ar.eye) < 1e-7);
+    tap(NavKey::Inertial);
+    CHECK(prepare(s).hud.referenceVelocity == s.velocity && prepare(s).corridor.count == 4);
+    tap(NavKey::Surface);
+    CHECK(prepare(s).hud.referenceVelocity != s.velocity);
+    s.position = destination() * (moon.radius + 13);
+    s.velocity = right * 4;
+    s = update(s, {});
+    auto final = prepare(s);
+    CHECK(final.hud.director->landing && final.hud.director->brake);
+    CHECK(final.hud.director->targetSpeed == 0 && final.hud.director->targetHeight == 0);
+    CHECK(final.corridor.ring && !final.corridor.count && s.job == Job::Dispatch);
+    s.position = destination() * (moon.radius + eyeHeight + .001);
+    s.velocity = destination() * -1;
+    s = update(s, {});
+    CHECK(s.job == Job::Delivered && !prepare(s).hud.director);
+
+    s = dispatch();
+    tap(NavKey::Remove);
+    tap(NavKey::Execute);
+    CHECK(!prepare(s).hud.director && s.job == Job::Dispatch);
+    s = update(s, {.phone = PhoneAction::Toggle});
+    tap(NavKey::Insert);
+    CHECK(!s.computer.draft && s.phone.held);
+    s = update(s, {.restart = true});
+    CHECK(!s.pilot.glasses && s.computer.active == dispatchRoute);
+
+    s = dispatch();
+    Exchange e;
+    send(e, {.taps = {{NavKey::Insert}}}, true, false);
+    send(e, {.taps = {{NavKey::Choose, int(Fix::West)}, {NavKey::Execute}}}, true, false);
+    CHECK(update(s, e.pending).computer.active.legs[0] == Fix::West);
+}
+
+void tabletInput() {
+    auto s = dispatch();
+    s.cabLook = {1.36, .32, 2.5};
+    s.rider.lean = {.04, 0, -.02};
+    const auto view = prepare(s);
+    Vec n = unit(tabletCentre * -1), x = unit(cross(up, n));
+    auto hit = [&](TouchArea area) {
+        Vec point = tabletCentre + x * ((area.x + area.w / 2 - tablet.w / 2) * tabletScale) -
+                    cross(n, x) * ((area.y + area.h / 2 - tablet.h / 2) * tabletScale);
+        Vec p = s.attitude.apply(point + up * (moon.radius + eyeHeight)) - view.eye;
+        double k = focalLength * cockpitScale * view.zoom / dot(view.viewForward, p);
+        return tabletHit(view, k * dot(p, view.viewRight), -k * dot(p, view.viewUp));
+    };
+    CHECK(hit(navTab(4)) == (NavTap{NavKey::Tab, 4}));
+    CHECK(hit(editKey(4))->key == NavKey::Execute);
+    CHECK(hit(routeRow(1)) == (NavTap{NavKey::Row, 1}));
+    CHECK(hit({2, 120, 3, 3})->key == NavKey::None);
+    CHECK(!tabletHit(prepare(s, View::Chase), 0, 0));
+    s.phone.held = true;
+    CHECK(!tabletHit(prepare(s), 0, 0));
+}
+
 int main() {
+    navigation();
+    tabletInput();
     physics();
     seatedPilot();
     engineResponse();

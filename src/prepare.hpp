@@ -11,7 +11,26 @@ struct EnginePanel {
     bool operator==(const EnginePanel &) const = default;
 };
 
+struct Director {
+    Fix fix{};
+    double range{}, bearing{}, targetSpeed{}, targetHeight{}, verticalCue{}, lateralCue{};
+    double brakeDistance{}, brakeFuel{};
+    double fixRight{}, fixAhead{};
+    std::optional<double> seconds{};
+    bool brake{}, landing{};
+    bool operator==(const Director &) const = default;
+};
+struct Corridor {
+    Vec along{}, vertical{}, pad{}; // Positions relative to the pilot's eye.
+    std::array<Vec, 4> gates{};
+    int count{};
+    bool ring{};
+    bool operator==(const Corridor &) const = default;
+};
 struct Instruments {
+    std::optional<Director> director{};
+    std::array<double, 4> legDistance{};
+    Vec referenceVelocity{};
     double clearance{}, climb{}, speed{}, bankTilt{};
     double padDistance{}, padRight{}, padAhead{};
     double driftRight{}, driftAhead{};
@@ -23,7 +42,7 @@ struct Instruments {
     std::optional<double> fuelFraction; // Practice has no fuel limit.
     std::optional<double> stop;
     Warning warning{};
-    bool onPad{}, atCentral{}, canLift{};
+    bool onPad{}, atCentral{}, canLift{}, taxiDisplay{};
     bool operator==(const Instruments &) const = default;
 };
 
@@ -34,7 +53,7 @@ struct TouchArea {
 };
 // Anchor the developer panel at the right to leave the tower in view.
 constexpr double devLeft(double width) { return width - 356; }
-constexpr TouchArea devPanel(Job job) { return {16, 16, 324, job == Job::Practice ? 330. : 200.}; }
+constexpr TouchArea devPanel(Job job) { return {16, 16, 324, job == Job::Practice ? 330. : 228.}; }
 constexpr TouchArea solarTrack{36, 79, 284, 28};
 constexpr TouchArea weatherPreset(int i) { return {32. + 74 * i, 229, 70, 33}; }
 constexpr TouchArea windPreset(int i) { return {32. + 74 * i, 297, 70, 33}; }
@@ -110,6 +129,9 @@ struct Scene {
     Body body{};
     Ship ship{};
     Phone phone{};
+    Computer computer{};
+    bool glasses{};
+    Corridor corridor{};
     bool phoneDocked{}, orderClosed{};
     double zoom{1};
     Rotation cabinToView{};
@@ -156,3 +178,13 @@ std::optional<double> stoppingDistance(double sink, double braking);
 // Pointer offset from the centre in design pixels.
 Switch cockpitHit(const Scene &scene, double x, double y);
 Scene prepare(const State &s, View camera = View::Cab);
+
+// The tablet is mounted outboard of the right armrest, facing the resting eye.
+constexpr Vec tabletCentre{.81, -.36, -.16};
+constexpr double tabletScale = .001;
+constexpr TouchArea tablet{1280, 360, 360, 248};
+constexpr TouchArea navTab(int i) { return {17. + 66 * i, 38, 62, 29}; }
+constexpr TouchArea routeRow(int i) { return {17, 73. + 30 * i, 326, 27}; }
+constexpr TouchArea editKey(int i) { return {17. + 66 * i, 197, 62, 34}; }
+constexpr TouchArea glassesKey{32, 208, 290, 31};
+std::optional<NavTap> tabletHit(const Scene &s, double x, double y);

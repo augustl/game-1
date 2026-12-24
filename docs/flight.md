@@ -128,6 +128,7 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | A / D | Strafe left / right |
 | Space / Left Ctrl | Thrust up / down |
 | T | Undock or dock the work phone |
+| Click the screen beside the right armrest | Use the [flight computer](#flight-computer) |
 | Click a cockpit switch | Operate the switch |
 | Hold left mouse button on a knob and drag up / down | Increase / decrease the setting |
 | Hold left mouse button elsewhere and move vertically / horizontally | Pitch / roll in RCS, pitch / yaw in GIMBAL |
@@ -205,7 +206,35 @@ Sunlight enters through the windows. The window frames and wipers cast shadows. 
 
 The [28 V meter](ship-systems.md#accessory-power) shows how much current the equipment draws. Try switching on the headlights while parked.
 
+## Flight computer
+
+**Dispatch 17 starts with North Ridge 02 active.** To change the route, right-drag until you see the screen beside the right armrest. Scroll up while holding the right button to zoom. Release it and click the screen. Flight continues while you work. Tap the right button to look forward again.
+
+During taxi, the centre display keeps showing ground speed and distance along the lane. Arm **THRUST** to see the flight director and the range and bearing to the active waypoint. The scope shows pads in amber and intermediate waypoints in magenta. The work phone keeps the original assignment.
+
+Try adding a waypoint before North Ridge while parked at Central.
+
+1. On **ROUTE**, select **N RIDGE** and tap **INS**.
+2. On **DATA**, choose **EAST**. The draft now takes you east of the direct path before turning back towards Pad 02.
+3. Check the distances and arrival instructions on **LEGS**. Return to **ROUTE** and tap **EXEC** to activate the draft or **UNDO** to discard it. The main instruments follow the active route throughout the edit.
+
+Use **+ ADD WAYPOINT** to append a leg. To replace a waypoint, select its row, open **DATA** and choose another. **DEL** removes the selected row. **DIR** proposes flying straight to that waypoint and keeps the legs after it. Fill empty legs and remove adjacent duplicates before executing. Delete every leg and execute to turn off guidance.
+
+The computer holds four legs. Pass within 24 m horizontally of East or West to advance. Land safely on a pad or taxi onto it and stop. The work order still requires North Ridge even if you divert. Practice starts without a route and has no North Ridge.
+
+**NAV** selects the velocity readout. Surface mode gives right, up and forward motion relative to the local ground. Inertial mode shows velocity along the world's fixed X, Y and Z axes. Each flight currently has one stationary world. The choice leaves the ship's motion, active route and ground instruments unchanged.
+
+**PERF** shows the active speed and height targets, time to the waypoint at the current closing speed and an estimate of the distance and fuel to stop horizontally. The estimate assumes the nose points along the track and full reverse thrust starts as soon as the reversers deploy. Allow extra distance for engine response and lower throttle. The fuel figure excludes lift and steering.
+
+### AR glasses
+
+**On the moon, press F3 and select AR GLASSES to try them.** Close the menu with F3. Magenta gates mark the active leg through the cockpit windows. A ring marks the pad on approach. The gates disappear on arrival. Resetting the flight removes the glasses.
+
 ## Cockpit guidance
+
+**Follow the magenta bars on the central horizon to correct your flight path.** The vertical bar calls for motion left or right. The horizontal bar calls for more or less climb. Aim to centre both on the amber nose symbol. The computer never moves the controls. On the motion scope, bring the green velocity arrow towards the magenta circle. Turning the nose alone leaves your drift unchanged.
+
+The top row shows the reference, heading and active waypoint. White numbers show actual ground speed in m/s and altitude in metres. Magenta numbers below them show targets. **BRAKE** means you exceed the planned speed. On the pad approach, aim for zero drift and a gentle descent. Check the [landing limits](#the-first-landing) and gear before touchdown.
 
 **Green arrows show motion. Amber marks on the ship show which engines are firing.** During reverse braking the arrow can still point forward. The top view shows the direction of travel over the surface relative to the nose. **GND** gives total ground speed. The figures beside the ship give forward or aft speed and left or right drift. The side view shows climb or descent and gear clearance. Speeds are in m/s.
 

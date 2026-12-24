@@ -191,12 +191,15 @@ static State board() {
     s = update(s,{.seat=true});
     CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.waybill && s.bay.truck == truck);
     CHECK(s.fuelKg == dispatchFuelKg && s.ground.parking);
+    CHECK(s.computer.active == dispatchRoute && prepare(s).hud.taxiDisplay);
     auto visit = s;
     press(visit,Switch::Cabin);
     press(visit,Switch::Wipe);
     press(visit,Switch::Glovebox);
     visit = update(visit,{.tintDelta=.74});
+    visit = update(visit, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::West)}, {NavKey::Execute}}});
     auto seated = prepare(visit);
+    CHECK(seated.computer.active.legs[0] == Fix::West && seated.hud.taxiDisplay);
     visit = update(visit,{.seat=true});
     CHECK(visit.ground.place == Place::Foot);
     run(visit,12);
@@ -205,12 +208,17 @@ static State board() {
     CHECK(standing.cover > seated.cover && standing.blade != seated.blade);
     CHECK(standing.hud.fuelFraction == seated.hud.fuelFraction && standing.phoneDocked);
     CHECK(length(standing.eye - pilotEye - cockpitRest.apply(standing.cabinEye)) < 1e-8);
-    CHECK(update(visit,{.seat=true}).ground.place == Place::Pilot);
+    CHECK(!tabletHit(standing, 0, 0));
+    auto back = update(visit,{.seat=true});
+    CHECK(back.ground.place == Place::Pilot && back.computer == seated.computer);
     return s;
 }
 
 static void depart() {
     auto s=board();
+    // Plan the departure pad as the first stop while still in the berth.
+    s = update(s, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::Central)}, {NavKey::Execute}}});
+    CHECK(s.computer.active.count == 2 && s.computer.active.legs[0] == Fix::Central);
     s=update(s,{.panY=-345});
     // The overhead window shows the door position and has no switch behind it.
     auto cab = prepare(s);
@@ -257,11 +265,14 @@ static void depart() {
     CHECK(prepare(s).bayPressure == 0);
     click(s,Switch::Parking);
     run(s,1010,forward);
+    CHECK(s.computer.active.count == 2);
     run(s,720,up);
     CHECK(onFlightPad(s) && s.fuelKg==dispatchFuelKg && !s.ground.gear.speed);
+    CHECK(s.computer.active.count == 1 && s.computer.active.legs[0] == Fix::Ridge);
     click(s,Switch::Parking);
     click(s,Switch::Engines);
     CHECK(s.ground.engines && s.cockpit.steering == Steering::Taxi);
+    CHECK(!prepare(s).hud.taxiDisplay && prepare(s).hud.director->fix == Fix::Ridge);
     CHECK(!s.ground.stairDragMetres);
     press(s, Switch::Rcs);
     s=update(s,{.wheel=3});

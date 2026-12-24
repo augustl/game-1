@@ -9,6 +9,7 @@
 namespace {
 using Color = SDL_FColor;
 constexpr Color mint{.42, 1, .84, 1}, paper{.91, .98, .99, 1}, amber{1, .67, .28, 1};
+constexpr Color magenta{1, .49, .91, 1};
 constexpr Color alarm{1, .32, .24, 1}, dim{.57, .71, .76, 1}, hair{.46, .69, .72, .55};
 constexpr Color glass{.017, .047, .068, .86}, black{.01, .023, .036, .98};
 
@@ -151,10 +152,13 @@ void radar(Canvas &p, double x, double y, const Instruments &h) {
     p.line(x - 47, y, x - 36, y, dim);
     p.line(x + 47, y, x + 36, y, dim);
     p.line(x, y - 46, x, y - 38, paper, 2);
-    // Above the pilot on this scope is ahead of the nose. Amber is the pad.
-    double k = 36 / std::max(48., std::hypot(h.padRight, h.padAhead));
-    double px = x + h.padRight * k, py = y - h.padAhead * k;
-    p.circle(px, py, std::max(4., padRadius * k), amber, 2);
+    // The scope points directly at the fix. The director shows how to intercept the leg.
+    double rightM = h.director ? h.director->fixRight : h.padRight;
+    double aheadM = h.director ? h.director->fixAhead : h.padAhead;
+    double k = 36 / std::max(48., std::hypot(rightM, aheadM));
+    double px = x + rightM * k, py = y - aheadM * k;
+    bool pad = !h.director || waypoint(h.director->fix).pad;
+    p.circle(px, py, pad ? std::max(4., padRadius * k) : 4., pad ? amber : magenta, 2);
     double dv = 34 / std::max(5., h.speed);
     p.line(x, y, x + h.driftRight * dv, y - h.driftAhead * dv, mint, 2.4);
     p.line(x - 5, y + 4, x, y - 4, paper, 2);
@@ -181,10 +185,11 @@ void help(Canvas &p, double x, double y, Steering steering) {
         {"RIGHT DRAG / WHEEL", "LOOK OR ORBIT / ZOOM"},
         {"TAP RIGHT MOUSE / V", "RESET / CAB OR CHASE"},
         {"T / R / F5", "PHONE / RESET / NEW RUN"},
-        {"F3", "DEVELOPER LIGHTING MENU"}};
+        {"LOOK RIGHT / CLICK", "FLIGHT COMPUTER"},
+        {"F3", "DEVELOPER MENU"}};
     int j = 0;
     for (auto &row : rows) {
-        double v = y - 157 + 21 * j++;
+        double v = y - 157 + 20 * j++;
         p.text(x - 330, v, row[0], 11, mint);
         p.text(x - 69, v, row[1], 11, paper);
     }
@@ -218,7 +223,7 @@ void navUnit(Canvas &p, const Scene &s) {
     const auto &a = s.hud;
     p.plate(949, 289, 240, 110, 8, rubber);
     p.box(955, 295, 228, 98, lcd);
-    if (!s.ground.engines && s.job != Job::Practice) {
+    if (a.taxiDisplay) {
         p.text(966, 305, s.steering == Steering::Taxi ? "TAXI" : "IDLE", 14, paper);
         p.text(1173, 305, s.ground.parking ? "PARK SET" : "PARK FREE", 12, amber, 1);
         p.text(966, 334, fmt("%.1f", 3.6 * std::abs(s.ground.gear.speed)), 21, mint);
@@ -228,10 +233,14 @@ void navUnit(Canvas &p, const Scene &s) {
         p.text(1173, 369, fmt("%+.1f M", s.padRange), 13, paper, 1);
     } else {
         radar(p, 1007, 344, a);
-        p.text(1115, 307, s.job == Job::Practice ? "PAD 01" : "PAD 02", 13, paper, .5);
-        p.text(1115, 337, metres(a.padDistance), 13, amber, .5);
-        double bearing = std::atan2(a.padRight, a.padAhead) / rad;
-        p.text(1115, 366, a.onPad ? "ON SITE" : fmt("%+.0f DEG", bearing), 11, mint, .5);
+        const auto &d = a.director;
+        Fix id = d ? d->fix : s.job == Job::Practice ? Fix::Central : Fix::Ridge;
+        auto fix = waypoint(id);
+        double range = d ? d->range : a.padDistance;
+        double bearing = d ? std::atan2(d->fixRight, d->fixAhead) : std::atan2(a.padRight, a.padAhead);
+        p.text(1115, 307, fix.pad ? "PAD " + std::string(fix.code) : std::string(fix.name), 13, paper, .5);
+        p.text(1115, 337, metres(range), 13, fix.pad ? amber : magenta, .5);
+        p.text(1115, 366, range <= padRadius ? "ON SITE" : fmt("%+.0f DEG", bearing / rad), 11, mint, .5);
     }
 }
 
@@ -263,7 +272,23 @@ void phoneDock(Canvas &p, const Phone &phone, bool docked) {
 void attitude(Canvas &p, const Scene &s) {
     auto &a = s.hud;
     bezel(p, 518, 492, 244, 204);
-    p.text(640, 514, fmt("HDG %03.0f", std::fmod(std::round(a.heading) + 360, 360)), 12, paper, .5);
+    p.text(635, 515, fmt("HDG %03.0f", std::fmod(std::round(a.heading) + 360, 360)), 10, paper, .5);
+    const Director *fd = !a.taxiDisplay && a.director ? &*a.director : nullptr;
+    p.text(536, 515, s.computer.inertial ? "INERT" : s.job == Job::Practice ? "PLANET" : "MOON", 9, dim);
+    if (fd) {
+        auto &d = *fd;
+        auto fix = waypoint(d.fix);
+        p.text(743, 515, fix.name, 9, magenta, 1);
+        p.text(555, 555, "GND", 10, dim, .5);
+        p.text(555, 575, fmt("%.0f", a.speed), 13, paper, .5);
+        p.text(555, 597, fmt("%.0f", d.targetSpeed), 13, magenta, .5);
+        p.text(725, 555, "ALT", 10, dim, .5);
+        p.text(725, 575, fmt("%.0f", a.clearance), a.clearance >= 1000 ? 9 : 13, paper, .5);
+        p.text(725, 597, fmt("%.0f", d.targetHeight), 13, magenta, .5);
+        p.text(555, 631, d.brake ? "BRAKE" : d.landing ? "LAND" : "FD", 9, d.brake ? amber : mint, .5);
+        p.text(725, 631, fix.code, 10, dim, .5);
+        p.text(640, 670, metres(d.range), 8, magenta, .5);
+    }
     // Clip pitch lines to the round artificial horizon.
     double cx = 640, cy = 600;
     double nx = -std::sin(a.bank), ny = std::cos(a.bank);
@@ -285,8 +310,14 @@ void attitude(Canvas &p, const Scene &s) {
         p.line(cx + k * 32, cy, cx + k * 8, cy, amber, 3);
         p.line(cx + k * 8, cy, cx, cy + 6, amber, 3);
     }
-    p.text(541, 670, fmt("P %+.1f", a.pitch), 10, mint);
-    p.text(737, 670, fmt("TILT %.1f", a.bankTilt), 10, a.bankTilt > 12 ? amber : mint, 1);
+    if (fd) {
+        double x = cx + 32 * std::clamp(fd->lateralCue, -1., 1.);
+        double y = cy - 32 * std::clamp(fd->verticalCue, -1., 1.);
+        p.line(x, cy - 35, x, cy + 35, magenta, 2.6);
+        p.line(cx - 35, y, cx + 35, y, magenta, 2.6);
+    }
+    p.text(535, 670, fmt("P %+.1f", a.pitch), 9, mint);
+    p.text(745, 670, fmt("T %.1f", a.bankTilt), 9, a.bankTilt > 12 ? amber : mint, 1);
 }
 
 void liftPlacard(Canvas &p, const Scene &s) {
@@ -411,6 +442,10 @@ void motionMonitor(Canvas &p, const Instruments &h) {
     }
     arrow(p, x, y, h.motion.x, h.motion.z, 33);
     p.box(x - 2, y - 2, 4, 4, mint);
+    if (const auto &d = h.director; d && !h.taxiDisplay && !d->landing) {
+        double u = x + 34 * std::sin(d->bearing * rad), v = y - 34 * std::cos(d->bearing * rad);
+        p.circle(u, v, 4, magenta, 2.5);
+    }
 
     // Side view. Vertical speed and gear clearance use the local surface as reference.
     p.text(332, 633, "ALT M", 9, dim);
@@ -594,7 +629,84 @@ void cabinFittings(Canvas &p, const Scene &s) {
     }
 }
 
+void flightComputer(Canvas &p, const Scene &s) {
+    const auto &c = s.computer;
+    const auto &h = s.hud;
+    const auto route = c.draft.value_or(c.active);
+    p.ox = tablet.x;
+    p.oy = tablet.y;
+    bezel(p, 3, 2, tablet.w - 6, tablet.h - 7);
+    p.text(20, 19, "MF-10 / FLIGHT", 10, paper);
+    p.text(340, 19, c.draft ? (connected(route) ? "MOD / EXEC" : "CHECK LEGS")
+                            : c.active.count ? "ACTIVE" : "NO ROUTE",
+           10, c.draft ? amber : mint, 1);
+    auto key = [&](TouchArea b, std::string_view name, bool active) {
+        p.plate(b.x, b.y, b.w, b.h, 3, active ? mint : Color{.11, .205, .24, 1});
+        p.text(b.x + b.w / 2, b.y + b.h / 2 - 5, name, 10, active ? black : paper, .5);
+    };
+    constexpr std::string_view tabs[]{"NAV", "ROUTE", "LEGS", "PERF", "DATA"};
+    for (int i = 0; i < 5; ++i) key(navTab(i), tabs[i], int(c.page) == i);
+    auto item = [&](int row, std::string_view name, std::string_view value, Color ink = paper) {
+        double y = routeRow(row).y;
+        p.text(23, y + 8, name, 11, dim);
+        p.text(335, y + 8, value, 11, ink, 1);
+        p.box(20, y + 26, 320, 1, hair);
+    };
+    if (c.page == Page::Nav) {
+        key(routeRow(0), s.job == Job::Practice ? "PLANET / SURFACE" : "MOON / SURFACE", !c.inertial);
+        key(routeRow(1), "INERTIAL / NO BODY", c.inertial);
+        auto v = h.referenceVelocity;
+        item(2, c.inertial ? "X / Y / Z" : "RIGHT / UP / FWD", "M/S", mint);
+        for (int i = 0; double n : {v.x, v.y, v.z})
+            p.text(70 + 110 * i++, 176, fmt("%+.1f", n), 12, paper, .5);
+        item(4, "GROUND SPEED", fmt("%.1f M/S", h.speed));
+    } else if (c.page == Page::Perf) {
+        if (auto d = h.director) {
+            item(0, "TARGET GND", fmt("%.1f M/S", d->targetSpeed), magenta);
+            item(1, "TARGET ALT", metres(d->targetHeight), magenta);
+            item(2, "FULL REV STOP", metres(d->brakeDistance));
+            item(3, "REV FUEL", fmt("%.2f KG", d->brakeFuel));
+            item(4, "AT CLOSING SPD", d->seconds ? fmt("%.0f S", *d->seconds) : "---");
+        } else item(0, "NO ACTIVE LEG", "----");
+    } else if (c.page == Page::Data) {
+        for (int i = 0; i < 4; ++i) {
+            if (s.job == Job::Practice && Fix(i) == Fix::Ridge) continue;
+            auto fix = fixes[i];
+            key(routeRow(i), fix.name, false);
+            p.text(28, routeRow(i).y + 8, fix.code, 11, mint);
+            p.text(331, routeRow(i).y + 8, fix.pad ? "PAD" : "FIX", 10, dim, 1);
+        }
+        item(4, "TAP TO SET LEG", fmt("%02.0f", c.row + 1), amber);
+    } else {
+        bool edit = c.page == Page::Route;
+        for (int i = 0; i < 4; ++i) {
+            auto b = routeRow(i);
+            if (i == route.count && edit) key(b, "+ ADD WAYPOINT", false);
+            if (i >= route.count) break;
+            auto fix = waypoint(route.legs[i]);
+            bool selected = edit && c.row == i;
+            if (selected) p.plate(b.x, b.y, b.w, b.h, 3, {.1, .23, .27, 1});
+            p.text(26, b.y + 8, fmt("%02.0f", i + 1), 10, dim);
+            p.text(62, b.y + 8, fix.name, 11, selected ? mint : paper);
+            if (route.legs[i] == Fix::Gap || (i && route.legs[i] == route.legs[i - 1]))
+                p.text(332, b.y + 8, "DISCONTINUITY", 10, amber, 1);
+            else {
+                p.text(217, b.y + 8, edit ? fix.code : (fix.pad ? "LAND" : "40 M"), 10, dim, 1);
+                p.text(332, b.y + 8, i && route.legs[i - 1] == Fix::Gap ? "---" : metres(h.legDistance[i]),
+                       10, i ? paper : magenta, 1);
+            }
+        }
+        if (edit) {
+            constexpr std::string_view actions[]{"INS", "DEL", "DIR", "UNDO", "EXEC"};
+            for (int i = 0; i < 5; ++i)
+                key(editKey(i), actions[i], i == 4 && c.draft && connected(route));
+        } else item(4, "ALTITUDE", "ABOVE SURFACE");
+    }
+    p.ox = p.oy = 0;
+}
+
 void flightDeck(Canvas &p, const Scene &s) {
+    flightComputer(p, s);
     cabinFittings(p, s);
     auto &a = s.hud;
 
@@ -855,7 +967,7 @@ void developerMenu(Canvas &p, const Scene &s, double width) {
     p.ox = devLeft(width);
     p.oy = 0;
     p.plate(panel.x, panel.y, panel.w, panel.h, 6, black);
-    p.text(32, 32, "DEV / SOLAR TIME", 12, mint);
+    p.text(32, 32, "DEV / FLIGHT", 12, mint);
     int minute = int(clock.hour * 60 + 1e-7) % 1440;
     char time[8];
     std::snprintf(time, sizeof time, "%02d:%02d", minute / 60, minute % 60);
@@ -876,7 +988,9 @@ void developerMenu(Canvas &p, const Scene &s, double width) {
         button(solarPreset(i), labels[i], !clock.cycling && clock.hour == presetHours[i]);
     button(cycleButton, clock.cycling ? "STOP CYCLE" : "CYCLE / 60 SEC", clock.cycling);
     button(defaultButton, "DEFAULT");
-    if (s.job == Job::Practice) {
+    if (s.job != Job::Practice) {
+        button(glassesKey, "AR GLASSES", s.glasses);
+    } else {
         p.text(32, 209, "WEATHER", 10, mint);
         constexpr const char *weather[] = {"CLEAR", "DYNAMIC", "RAIN", "FOG"};
         for (int i = 0; i <= int(Weather::Fog); ++i) button(weatherPreset(i), weather[i], s.weather == Weather(i));

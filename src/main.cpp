@@ -52,6 +52,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         if (hit) {
                             c.setSun = hit;
                             changed = true;
+                        } else if (shown.job != Job::Practice && glassesKey.contains(p.x, p.y)) {
+                            c.taps.push_back({NavKey::Glasses});
+                            changed = true;
                         } else if (auto weather = weatherHit(p.x, p.y)) {
                             c.setWeather = weather;
                             changed = true;
@@ -76,8 +79,14 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     int w, h;
                     check(SDL_GetWindowSize(d.window, &w, &h));
                     const double k = panelScale(w, h);
-                    auto hit = cockpitHit(prepare(shown, ui.camera), (event.button.x - w * .5) / k,
-                                          (event.button.y - h * .5) / k);
+                    const auto scene = prepare(shown, ui.camera);
+                    double x = (event.button.x - w * .5) / k, y = (event.button.y - h * .5) / k;
+                    if (auto tap = tabletHit(scene, x, y)) {
+                        c.taps.push_back(*tap);
+                        changed = true;
+                        break;
+                    }
+                    auto hit = cockpitHit(scene, x, y);
                     if (hit == Switch::None && inBay(shown)) break;
                     if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode) {
                         ui.drag = SDL_BUTTON_LEFT;
@@ -636,6 +645,9 @@ static void departureViews(Display &d) {
     render(d,prepare(s),{},"bay-windshield.png");
     render(d, prepare(s), {.help = true}, "bay-windshield-help.png");
     timeView(d, "Seated at berth", prepare(s));
+    auto planned = update(s, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::East)}}});
+    planned.cabLook = {1.375, .202, 3};
+    render(d, prepare(planned), {}, "bay-flight-computer.png");
     s.position = terminalFrame(false).apply({0,moon.radius+eyeHeight,45});
     render(d,prepare(s),{},"bay-lock.png");
     s.ground.locks[0] = {600,true};
@@ -692,6 +704,29 @@ static void smoke(Display &d) {
     phoneInput(toggle, PhoneAction::Toggle);
     if (!prepare(s).phoneDocked) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
+    // Look down at the right console. A touch must never grab the stick.
+    auto nav = s;
+    nav.cabLook = {1.375, .202, 3};
+    render(d, prepare(nav), {}, "flight-computer.png");
+    event.button.x = w * .5f;
+    event.button.y = h * .5f - 115 * panelScale(w, h);
+    Exchange touch;
+    Overlay tabletView;
+    check(SDL_PushEvent(&event));
+    if (!poll(d, touch, tabletView, nav) || tabletView.drag ||
+        update(nav, touch.pending).computer.page != Page::Legs)
+        throw std::runtime_error("Flight computer missed LEGS");
+    auto via = update(s, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::East)}, {NavKey::Execute}}});
+    render(d, prepare(via), {}, "via-east.png");
+    auto guided = s;
+    guided.phase = Phase::Flying;
+    guided.pilot.glasses = true;
+    guided.attitude = turn(right * (-1550 / moon.radius));
+    guided.position = guided.attitude.apply({15, moon.radius + eyeHeight + 45, 0});
+    guided.velocity = guided.attitude.apply({3, -1, -49});
+    render(d, prepare(guided), {}, "guided-ar.png");
+    guided.cabLook.x = -.38;
+    render(d, prepare(guided), {}, "guided-look.png");
     // Keep the camera fixed as the ship turns and the sun crosses the side glass.
     auto light = s;
     light.cockpit.cabinLight = false;

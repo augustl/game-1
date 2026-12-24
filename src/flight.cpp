@@ -434,6 +434,8 @@ State update(State s, Controls c) {
         return initial;
     }
     if (s.phase == Phase::Crashed) return s;
+    if (!s.phone.held)
+        for (auto tap : c.taps) operateComputer(s, tap);
     const double startRetraction = gearRetraction(s.cockpit);
     s.cockpit = operate(s, s.phone.held ? Controls{} : c);
     const double retraction = gearRetraction(s.cockpit);
@@ -490,9 +492,11 @@ State update(State s, Controls c) {
     const Vec down = gravity(s.position, s.body);
     if (s.phase == Phase::Parked && dot(applied + down, s.position) <= 0) {
         Vec previous = s.velocity;
-        if (taxiMode || s.ground.gear.speed || s.ground.gear.steering ||
+        const bool rolling = s.ground.gear.speed != 0;
+        if (taxiMode || rolling || s.ground.gear.steering ||
             std::abs(s.ground.gear.wheels[0].rate) > .0001)
             taxi(s, applied);
+        if (rolling && !s.ground.gear.speed) sequenceRoute(s);
         s.rider = sway(s.rider, s.tick, Rotation{s.attitude.w,s.attitude.v * -1}.apply(s.velocity - previous));
         s.pilot = feelLoad(s.pilot, up * s.load);
         return s;
@@ -524,6 +528,7 @@ State update(State s, Controls c) {
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
         s.velocity = s.velocity + (a + applied + gravity(next, s.body)) * (.5 * dt);
         s.position = next;
+        sequenceRoute(s);
         return s;
     }
 
@@ -589,6 +594,7 @@ State update(State s, Controls c) {
     s.stickX = s.stickY = 0;
     s.load = s.body.surfaceG / g;
     s.impactTick = s.tick;
+    if (safe) sequenceRoute(s);
     // The pad shortcut starts loaded. A warehouse departure only delivers
     // pallet 17 if the forklift actually put it aboard.
     const bool aboard = !s.ground.shift || s.bay.support == Support::Ship;

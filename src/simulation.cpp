@@ -26,6 +26,7 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     p.reset |= c.reset;
     p.restart |= c.restart;
     p.toggleReverser |= c.toggleReverser;
+    p.taps.insert(p.taps.end(), c.taps.begin(), c.taps.end());
     p.clicks |= c.clicks;
     p.seat |= c.seat;
     p.tintDelta += c.tintDelta;
@@ -63,6 +64,7 @@ void simulate(std::stop_token stop, Exchange &e) {
             e.pending.toggleReverser = false;
             e.pending.clicks.reset();
             e.pending.seat = false;
+            e.pending.taps.clear();
             e.pending.tintDelta = 0;
             e.pending.wiperSteps = 0;
             e.pending.panX = e.pending.panY = e.pending.zoomWheel = 0;

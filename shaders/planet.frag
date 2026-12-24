@@ -556,6 +556,34 @@ float traceSurface(vec3 direction,bool edge,out float coverage) {
 
 #include "terminal.glsl"
 
+#ifndef VIEW_CHASE
+// Only draw the glasses through unobstructed panes, after window tint.
+vec3 guidance(vec3 c,vec3 d,float depth) {
+    vec3 along=alongLeg.xyz, vertical=legUp.xyz, across=cross(along,vertical);
+    float ink=0., pixel=.68/(360.*console.x);
+    float slope=dot(d,along);
+    if(abs(slope)>.001) {
+        for(int i=0;i<int(alongLeg.w);i++) {
+            float t=dot(gates[i].xyz,along)/slope;
+            if(t<2. || t>depth) continue;
+            vec3 v=t*d-gates[i].xyz;
+            vec2 q=abs(vec2(dot(v,across),dot(v,vertical)))-vec2(16.,8.);
+            float edge=abs(max(q.x,q.y));
+            if(q.x>-6. && q.y>-3.)
+                ink=max(ink,1.-smoothstep(.6,1.9,edge/(pixel*t)));
+        }
+    }
+    if(legUp.w>.5 && dot(d,vertical)<-.001) {
+        float t=dot(padRing.xyz,vertical)/dot(d,vertical);
+        if(t>0. && t<=depth) {
+            float delta=abs(length(d*t-padRing.xyz)-site.w);
+            ink=max(ink,1.-smoothstep(.12,.22+pixel*t*2.,delta));
+        }
+    }
+    return mix(c,vec3(1.,.37,.89),ink*.94);
+}
+#endif
+
 void main() {
     shipLight=practiceWorld?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
@@ -619,7 +647,9 @@ void main() {
 #endif
     if(weather.z>0.) c=fallingRain(c,d);
 #ifndef VIEW_CHASE
-    c=shadeCabin(cabinShell(c,v),toShip(v));
+    Panel shell=cabinShell(c,v);
+    c=shadeCabin(shell,toShip(v));
+    if(dot(shell.normal,shell.normal)<.5 && (alongLeg.w>0. || legUp.w>.5)) c=guidance(c,d,t);
 #endif
     color=vec4(c,1.);
 }

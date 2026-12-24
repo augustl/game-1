@@ -71,7 +71,7 @@ void open(Display &d) {
     SDL_SetRenderVSync(d.renderer, 1);
     check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
     d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
-                                1280 * faceScale, 1080 * faceScale);
+                                int(tablet.x + tablet.w) * faceScale, 1080 * faceScale);
     check(d.faces);
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
@@ -213,6 +213,13 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.vents[0], s.reverserExtension}, {s.vents[1], s.exhaustSeconds},
         {s.vents[2], 0}, {s.vents[3], 0},
         {{s.weatherSeconds, double(s.weather), s.rain}, s.glass.wet},
+        {tabletCentre, tabletScale},
+        {{tablet.x, tablet.y, tablet.w}, tablet.h},
+        {s.corridor.along, double(s.corridor.count)},
+        {s.corridor.vertical, double(s.corridor.ring)},
+        {s.corridor.pad, 0},
+        {s.corridor.gates[0], 0}, {s.corridor.gates[1], 0},
+        {s.corridor.gates[2], 0}, {s.corridor.gates[3], 0},
         {{cloudBase, cloudTop, skyWidth}, skyHeight},
         {{double(s.ground.secured),double(s.ground.shutter.open),double(s.ground.airstair.open)},s.ground.stairDragMetres},
         {{0,double(s.ground.parking),double(s.ground.locks[s.ridge].outbound)},double(s.ground.engines)},

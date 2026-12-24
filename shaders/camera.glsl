@@ -24,6 +24,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 drive; // delivered main and lift thrust, deck height, tower flash
     vec4 vents[4]; // x lateral, y vertical, z axial. First two w values are travel and time.
     vec4 weather; // seconds, preset, local rainfall, glass film
+    vec4 tabletCentre, tabletArt;
+    vec4 alongLeg, legUp, padRing, gates[4]; // Eye-relative AR, count and ring flag in w.
     vec4 layer;   // cumulus base and top in metres, weather buffer size
     vec4 rockers[2]; // Unused fourth slot in the first row carries stair skid travel (m).
     vec4 accessState, terminal, terminalX, terminalZ, overhead, tyres, axleSpin;

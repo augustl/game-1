@@ -603,7 +603,7 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
     // Backlit legends must stay readable when the cases fall into shadow.
     vec2 uv=hit.pixel;
     bool placard=uv.x>100. && uv.x<351. && uv.y>375. && uv.y<501.;
-    bool screen=uv.y>500. && uv.y<720. && uv.x<1110.;
+    bool screen=(uv.y>500. && uv.y<720. && uv.x<1110.) || uv.x>=tabletArt.x;
     vec3 reflected=reflect(ray,n);
     float alignment=max(0.,dot(reflected,d));
     float gloss=screen?.32*pow(alignment,120.):.26*pow(alignment,22.);
@@ -924,6 +924,15 @@ bool cabinFittings(vec3 v,out vec3 colour,out float distance) {
     sideStick(v,grip);
     flightDeck(v,deckHit);
     Panel hit=grip.t<deckHit.t?grip:deckHit;
+    vec3 centre=tabletCentre.xyz;
+    if(crosses(o,r,centre-vec3(0,.46,0),vec3(.24,.69,.24))) {
+        float previous=hit.t;
+        vec2 tilt=centre.xy/centre.z;
+        housing(hit,o,r,centre,vec3(tabletArt.zw*tabletCentre.w,.045),tilt,tabletArt,gasket);
+        housing(hit,o,r,centre+vec3(.09,-.06,0),vec3(.14,.15,.10),tilt,vec4(0),alloy);
+        housing(hit,o,r,centre+vec3(.10,-.60,.045),vec3(.09,1.1,.09),vec2(0),vec4(0),alloy);
+        if(hit.t<previous) hit.paint=panelColor(hit);
+    }
     if(bank && t<hit.t) {
         colour=upper;
         distance=t;

@@ -10,7 +10,7 @@ else()
 endif()
 
 find_package(Threads REQUIRED)
-add_library(flight src/ground.cpp src/flight.cpp src/weather.cpp src/terrain.cpp src/warehouse.cpp
+add_library(flight src/ground.cpp src/flight.cpp src/navigation.cpp src/weather.cpp src/terrain.cpp src/warehouse.cpp
                    src/vehicle.cpp src/prepare.cpp src/simulation.cpp src/audio.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC Threads::Threads)

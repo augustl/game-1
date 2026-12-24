@@ -251,6 +251,73 @@ static TowerShift towerShift(uint64_t tick, Vec contact) {
             std::clamp(std::min(t - 4, 6 - t) * 3, 0., 1.), contact};
 }
 
+static double pathHeight(double range, bool pad) {
+    return pad ? std::clamp(.10 * range, 8., 40.) : 40.;
+}
+
+static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
+    const auto &c = s.computer;
+    auto &h = scene.hud;
+    const double radius = s.body.radius;
+    Vec here = unit(s.position);
+    const auto route = c.draft.value_or(c.active);
+    Vec from = here;
+    for (int i = 0; i < route.count; ++i) {
+        Vec to = fixNormal(route.legs[i], radius);
+        h.legDistance[i] = surfaceDistance(s.body, from, to);
+        from = to;
+    }
+    if (!c.active.count || s.phase == Phase::Crashed) return;
+    Director d;
+    d.fix = c.active.legs[0];
+    const bool pad = waypoint(d.fix).pad;
+    Vec target = fixNormal(d.fix, radius);
+    d.range = surfaceDistance(s.body, here, target);
+    Vec offset = target * (radius + eyeHeight) - s.position;
+    d.fixRight = dot(offset, across);
+    d.fixAhead = dot(offset, ahead);
+    d.landing = pad && d.range <= padRadius;
+    d.targetHeight = d.landing ? 0 : pathHeight(d.range, pad);
+    // A conservative surface speed schedule. Slow for turns and stop inside the pad.
+    double remaining = std::max(0., d.range - padRadius * .5);
+    d.targetSpeed = d.landing ? 0 : std::min(60., std::sqrt(3 * remaining + (pad ? 0 : 100)));
+    const double decel = s.ship.type.reverseN / s.ship.massKg;
+    double deploy = (s.reverser.reverseSelected ? s.reverser.ticksLeft : reverserTravel) * dt;
+    d.brakeDistance = h.speed * deploy + .5 * h.speed * h.speed / decel;
+    d.brakeFuel = h.speed * s.ship.massKg / exhaustSpeed;
+    d.brake = h.speed > d.targetSpeed + .5;
+    double closing = d.range < .1 ? 0 : dot(s.velocity, unit(target - here * dot(here, target)));
+    if (closing > .1) d.seconds = d.range / closing;
+    // Intercept the active great circle a few seconds ahead. Keep a fixed
+    // approach corridor even when the ship drifts sideways off the leg.
+    Vec axis = cross(c.origin, target);
+    if (length(axis) < 1e-9) axis = cross(here, target);
+    axis = length(axis) > 1e-9 ? unit(axis) : unit(cross(ahead, target));
+    Vec along = cross(axis, target);
+    double before = radius * std::atan2(-dot(here, along), dot(here, target));
+    auto point = [&](double distance) { return turn(axis * (-distance / radius)).apply(target); };
+    double lookAhead = std::clamp(4 * h.speed, 60., 240.);
+    Vec intercept = point(std::max(0., before - lookAhead));
+    d.bearing = d.range < .1 ? 0 : std::atan2(dot(intercept, across), dot(intercept, ahead)) / rad;
+    // Compare requested and actual flight paths, independent of ship attitude.
+    const double track = h.speed < .1 ? 0 : std::atan2(h.driftRight, h.driftAhead) / rad;
+    d.lateralCue = d.landing ? -h.driftRight / 2 : std::remainder(d.bearing - track, 360.) / 20;
+    double climb = d.landing ? -std::min(1.5, h.clearance * .5) :
+                   std::clamp((d.targetHeight - h.clearance) * .35, -4., 6.);
+    d.verticalCue = (climb - h.climb) / 4;
+    h.director = d;
+    if (!s.pilot.glasses || h.taxiDisplay || scene.camera != View::Cab || inBay(s)) return;
+    auto &ar = scene.corridor;
+    ar.along = along;
+    ar.vertical = target;
+    ar.pad = target * (radius + .2) - scene.eye;
+    ar.ring = pad && d.range < 800;
+    if (d.landing) return;
+    // Quantize along the route, never relative to the camera.
+    for (double m = 100 * std::floor((before - 35) / 100); m >= 100 && ar.count < 4; m -= 100)
+        ar.gates[ar.count++] = point(m) * (radius + eyeHeight + pathHeight(m, pad)) - scene.eye;
+}
+
 Scene prepare(const State &s, View camera) {
     // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
     Rotation torso = turn(s.rider.lean);
@@ -309,6 +376,7 @@ Scene prepare(const State &s, View camera) {
     const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
+    h.taxiDisplay = !s.ground.engines && s.job != Job::Practice;
     h.clearance = std::max(0., clearance(s.position, s.body) + gearRetraction(s.cockpit));
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
@@ -319,6 +387,7 @@ Scene prepare(const State &s, View camera) {
     h.padAhead = dot(ahead, home);
     h.driftRight = dot(across, s.velocity);
     h.driftAhead = dot(ahead, s.velocity);
+    h.referenceVelocity = s.computer.inertial ? s.velocity : Vec{h.driftRight, h.climb, h.driftAhead};
     // Suppress direction flicker below the display's 0.1 m/s precision.
     if (h.speed >= .05) {
         h.motion.x = h.driftRight / h.speed;
@@ -388,6 +457,8 @@ Scene prepare(const State &s, View camera) {
             .body = s.body,
             .ship = s.ship,
             .phone = s.phone,
+            .computer = s.computer,
+            .glasses = s.pilot.glasses,
             .phoneDocked = !s.phone.held,
             .orderClosed = s.job == Job::Delivered,
             .zoom = s.cabLook.zoom,
@@ -445,6 +516,7 @@ Scene prepare(const State &s, View camera) {
     scene.padRange = vehicle.z;
     int cycle = s.ground.locks[scene.ridge].stroke;
     scene.bayPressure = 101 * std::clamp((960 - cycle) / 720., 0., 1.);
+    guidance(scene, s, across, ahead);
     if (camera == View::Chase) {
         chaseView(scene, s, s.attitude);
         const auto &r = s.reverser;
@@ -495,4 +567,37 @@ Scene prepare(const State &s, View camera) {
         scene.baySeconds = s.tick * dt;
     }
     return scene;
+}
+
+std::optional<NavTap> tabletHit(const Scene &s, double x, double y) {
+    if (s.camera != View::Cab || s.warehouseView || s.phone.held ||
+        s.phase == Phase::Crashed || s.visionLoss >= 1) return {};
+    const auto q = s.cabinToView;
+    const Vec ray = cockpitRest.apply(Rotation{q.w, q.v * (-1)}.apply(
+        {x, -y, -focalLength * cockpitScale * s.zoom}));
+    // Match the tilted housing's local axes in instruments.glsl.
+    const Vec normal = unit(tabletCentre * -1);
+    const Vec horizontal = unit(cross(up, normal));
+    if (dot(normal, ray) >= 0) return {};
+    const Vec eye = cockpitRest.apply(s.cabinEye) - tabletCentre;
+    const Vec p = eye - ray * (dot(eye, normal) / dot(ray, normal));
+    double u = tablet.w / 2 + dot(p, horizontal) / tabletScale;
+    double v = tablet.h / 2 - dot(p, cross(normal, horizontal)) / tabletScale;
+    if (u < 0 || v < 0 || u >= tablet.w || v >= tablet.h) return {};
+    const Page page = s.computer.page;
+    for (int i = 0; i < 5; ++i) {
+        if (navTab(i).contains(u, v)) return NavTap{NavKey::Tab, i};
+        if (page == Page::Route && editKey(i).contains(u, v)) {
+            constexpr NavKey keys[]{NavKey::Insert, NavKey::Remove, NavKey::Direct,
+                                    NavKey::Cancel, NavKey::Execute};
+            return NavTap{keys[i]};
+        }
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!routeRow(i).contains(u, v)) continue;
+        if (page == Page::Route) return NavTap{NavKey::Row, i};
+        if (page == Page::Data) return NavTap{NavKey::Choose, i};
+        if (page == Page::Nav && i < 2) return NavTap{i ? NavKey::Inertial : NavKey::Surface};
+    }
+    return NavTap{}; // The bezel and empty space also consume the click.
 }

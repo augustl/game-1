@@ -72,6 +72,8 @@ Try company shifts with assigned routes, a fuel allowance and a rack of empty ce
 
 Buying a first ship could open up independent contracts on the work phone. The pilot chooses the load, pays for fuel and maintenance, and decides which trips are worth the risk. Keep the [cargo standard](freight.md#one-cargo-standard-across-the-fleet) familiar across the fleet. Check whether choosing the work makes ownership worthwhile on its own.
 
+Keep the [flight computer](flight.md#flight-computer) standard on the MF-10. Try AR glasses as personal equipment the pilot can take between vehicles. They are available for testing in the lunar developer menu. Keep every route flyable with the panel alone.
+
 ## Fuel and range
 
 **Dispatch 17 uses a partly spent [fuel cell](fuel-cells.md).** The next step is a manual cartridge change at a single socket. Check that the player can diagnose a stuck latch with sound off. Later, compare two journeys to the home planet with different braking reserves. Keep the destination reachable even when the pilot risks running dry on arrival.

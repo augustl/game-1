@@ -1,12 +1,14 @@
 #pragma once
 #include "warehouse.hpp"
+#include "navigation.hpp"
 #include <bitset>
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 constexpr double dt = 1.0 / 120, g = 9.81;
-constexpr double eyeHeight = 3, padRadius = 24, routeLength = 2000;
+constexpr double eyeHeight = 3, padRadius = 24, routeLength = waypoint(Fix::Ridge).north;
 struct Body {
     double radius, surfaceG;
     bool operator==(const Body &) const = default;
@@ -105,9 +107,11 @@ struct Controls {
     std::optional<SolarClock> setSun{};
     std::optional<Weather> setWeather{};
     std::optional<Wind> setWind{};
+    std::vector<NavTap> taps{};
 };
 
 struct Pilot {
+    bool glasses{};
     double strain{}; // 0 rested, 1 loss of consciousness
     int unconsciousTicks{};
     bool operator==(const Pilot &) const = default;
@@ -233,6 +237,7 @@ struct State {
     Ground ground{};
     Phone phone{};
     Cockpit cockpit{};
+    Computer computer{};
     SolarClock solar{};
     Weather weather{Weather::Clouds};
     Wind wind{Wind::Calm};
@@ -260,7 +265,9 @@ inline bool driving(const State &s) {
 inline bool inBay(const State &s) { return driving(s) || s.ground.place == Place::Foot; }
 inline State dispatch() {
     return {.job = Job::Dispatch, .body = moon, .fuelKg = dispatchFuelKg,
-            .phone = {Assignment::Delivery}, .attitude = turn(up * (7.2 * rad))};
+            .phone = {Assignment::Delivery},
+            .computer = {.active = dispatchRoute, .page = Page::Route},
+            .attitude = turn(up * (7.2 * rad))};
 }
 double groundHeight(Vec position, Body body);
 inline double altitude(Vec p, Body body) {
