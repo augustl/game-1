@@ -17,7 +17,8 @@ constexpr VehicleSpec forklift{
     .steeringLock = 35 * rad, .steeringRate = 96 * rad, .rearSteer = true,
     .motorTorque = 1570, .regenTorque = 1040, .brakeTorque = 2400,
     .motorResponse = .105, .grip = .93,
-    .spring = 94000, .damping = 9500, .travel = .043};
+    // The solid tyres provide most of the give on a rigid warehouse truck.
+    .spring = 360000, .damping = 28500, .travel = .018};
 constexpr double palletKg = 720;
 
 struct Warehouse {

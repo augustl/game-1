@@ -82,7 +82,8 @@ static bool blocked(const Warehouse &w) {
 // rolls up and down the rounded edge over a longer distance than the strip.
 static double floorHeight(double z) {
     double u = std::remainder(z - 7., 4.) / .16;
-    return std::abs(u) < 1 ? .006 * (1 + std::cos(u * std::numbers::pi)) : 0;
+    constexpr double jointHeight = .004;
+    return std::abs(u) < 1 ? .5 * jointHeight * (1 + std::cos(u * std::numbers::pi)) : 0;
 }
 
 Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brake,

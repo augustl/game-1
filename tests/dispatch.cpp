@@ -1,4 +1,5 @@
 #include "prepare.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -509,6 +510,34 @@ static void groundVehicles() {
     REQUIRE(fly(loaded, 1, {.reset = true}).bay.truck == start.bay.truck);
 }
 
+static void brakingPitch() {
+    // Measure the whole swing, including rebound and any static trim from cargo.
+    auto check = [](State s, double maxSwing) {
+        const auto &vehicle = driving(s) ? s.bay.truck : s.ground.gear;
+        const auto &spec = driving(s) ? forklift : undercarriage;
+        double high = 0, low = 0;
+        for (int i = 0; i < 420; ++i) {
+            s = update(s, {.thrustAxes = i < 150 ? forward : up});
+            double pitch = std::asin(ride(vehicle, spec).tilt.apply(forward).y) / rad;
+            high = std::max(high, pitch);
+            low = std::min(low, pitch);
+            if (i == 149) REQUIRE(vehicle.speed > 1);
+        }
+        REQUIRE(vehicle.speed == 0 && high > 0 && low < 0 && high - low < maxSwing);
+    };
+    auto truck = opening();
+    check(truck, .7);
+    truck.bay.pallet = truck.bay.truck.position + forward * forkReach + up * 1.1;
+    truck.bay.lift = 1.1 + slot;
+    truck.bay.support = Support::Forks;
+    check(truck, 1.);
+
+    auto ship = dispatch();
+    ship.ground.engines = false;
+    ship.cockpit.steering = Steering::Taxi;
+    check(ship, 1.2);
+}
+
 static void seatedDriver() {
     State s{.job = Job::Warehouse};
     auto start = fly(s, 60, {.thrustAxes = forward});
@@ -640,6 +669,7 @@ int main() {
     orbitCamera();
     liftCameras();
     groundVehicles();
+    brakingPitch();
     seatedDriver();
     hydraulics();
     warehouse();

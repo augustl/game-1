@@ -94,7 +94,7 @@ Later, offer several standard port sizes across manufacturers. Match the flange,
 
 The MF-10 uses four dual-wheel assemblies. The electric wheel motors taper off at 20 km/h. Steering, grip, braking and suspension use the same model as the forklift.
 
-The forklift uses a four-wheel model with rear steering. The drive and suspension functions also accept a front-steering layout. Each tyre follows its own path. Four springs and dampers let the cab settle after braking or rolling over a joint. Raising the load increases the weight transfer in a turn.
+The forklift uses a four-wheel model with rear steering. The drive and suspension functions also accept a front-steering layout. Each tyre follows its own path. A spring and damper at each wheel model the small amount of give in the solid tyres. The cab pitches as the truck accelerates, brakes or crosses a 4 mm floor joint. Raising the load increases weight transfer during braking and turns.
 
 The current tuning assumes a 3,200 kg truck, a 720 kg pallet and a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. The model limits tyre forces using local gravity and assumes continuous ground contact. It does not simulate tipping, wheel lift or a battery charge cycle.
 

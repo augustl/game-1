@@ -35,7 +35,7 @@ constexpr VehicleSpec undercarriage{
     .wheelbase = 2 * freighter.gearHalfLength, .track = 2 * freighter.gearHalfWidth,
     .radius = .43, .steeringLock = 26 * rad, .steeringRate = 38 * rad,
     .rearSteer = false, .motorTorque = 4400, .regenTorque = 1250, .brakeTorque = 15000,
-    .motorResponse = .22, .grip = .68, .spring = 210000, .damping = 31000, .travel = .26};
+    .motorResponse = .22, .grip = .68, .spring = 300000, .damping = 45000, .travel = .26};
 
 State opening(Job job = Job::Dispatch);
 Rotation terminalFrame(bool ridge);
