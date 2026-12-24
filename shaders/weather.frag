@@ -92,38 +92,49 @@ float billows(vec3 p) {
     return 1.-smoothstep(.16,.70,sqrt(nearest));
 }
 
-// Extinction per kilometre. Keep the footprint of a weather system fixed
-// through its depth, but sample the billows at their actual 3D positions.
-float cloud(vec3 p,float h,bool detail,out float tower) {
-    tower=0.;
-    if(h<.25 || h>13. || forceFog) return 0.;
+// A shadow probe only travels a few kilometres. Share the weather
+// region with its starting point, then sample the actual folds in 3D.
+struct Bank {
+    float strength, moisture, cover;
+};
+
+Bank sampleBank(vec3 p,float h) {
+    if(forceFog || h<.25) return Bank(0.,0.,0.);
     vec3 surface=normalize(p)*radius;
     vec3 low=windPosition(surface,weather.x);
     float strength=forceRain?.79:convection(low,weather.x);
-    tower=smoothstep(.61,.81,strength);
-    vec3 pos=windPosition(p,weather.x);
+    if(h>=layer.y*.001) return Bank(strength,0.,0.);
+    float moisture=field(windPosition(surface,weather.x*.67)*.02+vec3(0,10,0));
+    // Moist air rises on the windward side of mountain belts. Sample
+    // the same broad relief as the ground, skipping individual crags.
+    if(moisture>.28) {
+        float a=weather.x*spinZ;
+        vec3 wind=cross(vec3(spinX*cos(a),spinX*sin(a),spinZ),surface);
+        float rise=mountainBelt(surface)-mountainBelt(surface-wind*330.);
+        moisture+=.46*rise*smoothstep(.28,.48,moisture);
+    }
+    float cover=moisture>.37?field(low*.18+vec3(.38,0,0)):0.;
+    return Bank(strength,moisture,cover);
+}
+
+// Extinction per kilometre in coordinates moving with the low banks.
+float cloud(vec3 pos,float h,Bank region,bool detail) {
+    if(h<.25 || h>12.5 || forceFog) return 0.;
+    float strength=region.strength;
     float density=0.;
     if(h<layer.y*.001) {
-        float moisture=field(windPosition(surface,weather.x*.67)*.02+vec3(0,10,0));
-        // Moist air rises on the windward side of mountain belts. Sample
-        // the same broad relief as the ground, skipping individual crags.
-        if(moisture>.28) {
-            float a=weather.x*spinZ;
-            vec3 wind=cross(vec3(spinX*cos(a),spinX*sin(a),spinZ),surface);
-            float rise=mountainBelt(surface)-mountainBelt(surface-wind*330.);
-            moisture+=.46*rise*smoothstep(.28,.48,moisture);
-        }
+        float moisture=region.moisture;
         float humid=smoothstep(.37,.70,moisture);
         // Low, almost level stratus breaks into banks at the dry edge.
         if(h<1.5 && moisture>.56) {
-            float bank=field(low*.104+7.);
+            float bank=field(normalize(pos)*(radius*.104)+7.);
             float q=(h-.28-.28*bank)/(.48+.45*bank);
             density=5.*smoothstep(.64,.81,moisture+.21*(bank-.5))
                     *smoothstep(0.,.18,q)*(1.-smoothstep(.58,1.,q+.24*(field(pos*2.)-.5)));
         }
         if(h>layer.x*.001 && humid>0.) {
             vec3 cell=(pos+vec3(2.1,0,0))*.69;
-            float cover=field(low*.18+vec3(.38,0,0));
+            float cover=region.cover;
             float q=(h-layer.x*.001)/((layer.y-layer.x)*.001);
             float shape=.58*field(cell)+.29*field(cell*2.09)+.13*field(cell*4.25)
                        +.56*(cover-.5)+.57*(humid-.78)-.50-.45*q*q-.19*(1.-smoothstep(0.,.17,q));
@@ -206,9 +217,9 @@ vec2 illumination(vec3 p) {
         float next=sqrt(bSun*bSun+(height-h)*(2.*radius+height+h))-bSun;
         vec3 probe=p+sun*(.5*(distance+next));
         float altitude=length(probe)-radius;
-        float tower;
-        float k=cloud(probe,altitude,false,tower);
-        k+=highCloud(probe,altitude)*(1.-tower);
+        Bank region=sampleBank(probe,altitude);
+        float k=cloud(windPosition(probe,weather.x),altitude,region,false);
+        k+=highCloud(probe,altitude)*(1.-smoothstep(.61,.81,region.strength));
         if(i==0) k+=precipitation(probe,altitude).x;
         depth+=k*(next-distance);
         if(depth>7.) break;
@@ -220,18 +231,17 @@ vec2 illumination(vec3 p) {
     return vec2(exp(-depth),diffuse);
 }
 
-// Shorter steps near the illuminated face resolve the folds. The last
-// probe catches a thick column behind the nearest billow.
-float selfShadow(vec3 p,float distance) {
-    float depth=0.;
-    // At orbital distances one pixel can cover several nearby probes.
-    float first=mix(.105,.42,smoothstep(12.,70.,distance));
-    for(int j=0;j<5;j++) {
-        float ds=first*exp2(float(j));
-        vec3 probe=p+sun*(ds*1.5-first);
-        float tower;
-        depth+=ds*cloud(probe,length(probe)-radius,false,tower);
-        if(depth>6. || ds>1.5) break;
+// Three intervals grow away from the lit edge. The sun and position
+// are already in the same rotating coordinates as the cloud density.
+float selfShadow(vec3 pos,vec3 light,Bank region,float distance) {
+    float ds=mix(.16,.34,smoothstep(12.,70.,distance));
+    float depth=0.,start=0.;
+    for(int j=0;j<3;j++) {
+        vec3 probe=pos+light*(start+.5*ds);
+        depth+=ds*cloud(probe,length(probe)-radius,region,false);
+        if(depth>6.) break;
+        start+=ds;
+        ds*=3.;
     }
     return depth;
 }
@@ -244,6 +254,7 @@ void clouds(vec2 span,bool lower,inout vec3 radiance,inout float through) {
                   clamp(len*mix(3.,1.9,farView),4.,mix(68.,40.,farView)));
     float bias=.93*smoothstep(6.,32.,len);
     float jitter=textureLod(slices,(mod(floor(gl_FragCoord.xy),256.)+1.5)/258.,0.).r;
+    vec3 lightDir=windPosition(sun,weather.x);
     float mu=max(0.,dot(ray,sun));
     float forwardLight=.22*pow(mu,8.)+1.8*pow(mu,80.);
     for(float i=0.;i<n;i++) {
@@ -253,8 +264,10 @@ void clouds(vec2 span,bool lower,inout vec3 radiance,inout float through) {
         float t=span.x+len*mix(u,u*u,bias)+ds*sampleOffset;
         vec3 p=camera+ray*t;
         float h=max(0.,length(p)-radius);
-        float tower;
-        float dense=cloud(p,h,t<55.,tower);
+        Bank region=sampleBank(p,h);
+        float tower=smoothstep(.61,.81,region.strength);
+        vec3 pos=windPosition(p,weather.x);
+        float dense=cloud(pos,h,region,t<55.);
         float high=0.;
         if(!lower) {
             // Resolve thin decks along grazing rays even when a tower step
@@ -269,7 +282,7 @@ void clouds(vec2 span,bool lower,inout vec3 radiance,inout float through) {
         float density=dense+high+wet.x+wet.y;
         if(density<=0.) continue;
         float v=dot(normalize(p),sun);
-        float shadow=dense>0.?selfShadow(p,t):0.;
+        float shadow=dense>0. && v>-.013-sqrt(2.*h/radius)?selfShadow(pos,lightDir,region,t):0.;
         float q=clamp((h-.85)/mix(2.6,10.7,tower),0.,1.);
         vec3 light=sunlightAt(h,v)*mix(vec3(1.,.43,.23),vec3(1.,.99,.98),smoothstep(-.07,.22,v));
         float day=smoothstep(-.19,.15,v);
