@@ -227,11 +227,6 @@ static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}) {
     return body;
 }
 
-double rainfall(const State &s) {
-    if (s.job != Job::Practice || s.weather != Weather::Rain) return 0;
-    return std::clamp((cloudBase + 450 - altitude(s.position, s.body)) / 450., 0., 1.);
-}
-
 double bladeTravel(int ticks) {
     double t = double(std::min(ticks, 2 * wipeStroke - ticks)) / wipeStroke;
     return t * t * (3 - 2 * t);
@@ -288,8 +283,8 @@ static Cockpit operate(const State &s, const Controls &input) {
         cab.sweptTicks = std::min(wipeStroke, std::max(cab.sweptTicks, 2 * wipeStroke - cab.wipeTicks));
         if (!cab.wipeTicks && cab.wiper == Wiper::Interval) cab.intervalTicks = int(4 / dt);
     }
-    if (s.job == Job::Practice && (s.weather == Weather::Rain || cab.glass.wet > 0))
-        wetGlass(cab.glass, rainfall(s), s.cockpit.wipeTicks, cab.wipeTicks);
+    if (double rain = rainfall(s); rain > 0 || cab.glass.wet > 0)
+        wetGlass(cab.glass, rain, s.cockpit.wipeTicks, cab.wipeTicks);
     if (s.phase == Phase::Flying && clicks[size_t(Switch::Gear)]) cab.gearUp = !cab.gearUp;
     cab.retractionTicks = std::clamp(cab.retractionTicks + (cab.gearUp ? 1 : -1), 0, gearTravel);
     return cab;

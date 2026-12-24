@@ -65,7 +65,9 @@ The renderer draws live instrument faces into one texture when the view includes
 
 The ship chase view and warehouse use the same MF-10 geometry. The cargo door closes for flight. In chase view, only rays through the cab windows test the simplified seat, dashboard and bulkhead. A ray that crosses two windows can reach the scenery beyond the ship. The glass responds to the tint control. The chase view skips the instrument sheet and the detailed cockpit interior. The cockpit and chase views use separate builds of the planet shader.
 
-Practice flights draw air and clouds into an 880 × 495 texture before drawing the ground, ship and cockpit at full resolution. Each ray crosses spherical layers. The shader samples a moving density field along the ray and towards the sun. The same field casts shadows on the ground. Each snapshot carries the water left on the glass along the wiper arc, so the display can skip a sweep and still show what the blade cleared.
+Practice flights draw air, clouds, fog and rain at 880 × 495 before drawing the ground, ship and cockpit at full resolution. The shader integrates cloud density along the view and towards the sun. Two samples in an extra texture row carry the light at the ship and pad. The ground pass adds the electric lamps after applying the cloud shadow.
+
+Weather uses the direction from the planet centre to sample 3D noise on a sphere. Rotating the sampling point moves each layer without a longitude seam. The simulation and shader share the shower calculation and noise lattice. The simulation samples rain at the ship once per tick and stores water along the wiper arc. Skipping a frame cannot undo a sweep.
 
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 

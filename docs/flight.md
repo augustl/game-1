@@ -148,11 +148,12 @@ At night, follow the blue approach lights to the pad. Warm lights mark hangar do
 
 ## Practice weather
 
-**Run `./run --practice` and press F3 to change the weather.** Clouds is the default. Clear leaves the atmosphere in place. Rain brings low visibility, an overcast sky and water on the glass. R keeps your weather and solar time settings.
+**Run `./run --practice` to fly through moving weather.** On a fresh start, look ahead and slightly right for a dark rain shaft under a towering cloud. Fly towards it or wait about 12 minutes on the pad for the shower to arrive. The cockpit darkens in the shadow before rain hits the glass.
 
-- To fly through the cloud layer, set 100% throttle and hold Space. The layer starts around 1,050 m and ends by 3,450 m. Banks drift, so you can also climb through a gap. In chase view, right-drag to look down at the cloud tops.
-- To watch the sunset, choose Dusk above the clouds. Look behind you and to the left of the initial flight direction. The high clouds can stay lit after the pad goes dark.
-- To test the blades, choose Rain on the pad and click **WIPE 1X**. Drops build up again after the blades pass. Try the interval, medium and fast settings on the wiper knob. Rain fades out as you climb through the cloud base. Water on the glass takes a few seconds to dry.
+- Set 100% throttle and hold Space to climb. Low stratus and ground fog can hide the surface. Scattered cumulus occupies roughly 1,050–3,450 m. Cumulonimbus towers can reach 12 km.
+- Look for rippled altocumulus around 5 km and wispy cirrus around 12 km. Choose Dusk and look back to the left. High clouds can stay lit after the pad goes dark.
+- Press **F3** to switch from **Dynamic** to **Clear**, **Rain** or **Fog**. Clear keeps the atmosphere. Rain forces a shower. Fog puts a low bank on the pad. **R** keeps the selected weather and solar time. Changing the sunlight leaves weather on simulation time.
+- To test the blades, choose Rain on the pad and click **WIPE 1X**. Try the interval, medium and fast settings on the wiper knob. Rain fades out as you climb through the cloud base. The glass dries a few seconds after you leave a shower.
 
 Weather affects visibility and lighting. The flight model still omits drag, wind forces, icing and atmospheric heating.
 

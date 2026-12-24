@@ -75,7 +75,7 @@ struct SolarClock {
     bool operator==(const SolarClock &) const = default;
 };
 
-enum class Weather { Clear, Clouds, Rain };
+enum class Weather { Clear, Clouds, Rain, Fog };
 constexpr double cloudBase = 1050, cloudTop = 3450; // metres above the practice sphere
 struct Windscreen {
     double wet{};

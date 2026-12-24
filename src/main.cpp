@@ -409,7 +409,7 @@ static void checkSunMenu(Display &d, State s) {
 
     s = State{};
     input(SDL_EVENT_KEY_DOWN);
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 278, 243);
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 215, 243);
     input(SDL_EVENT_MOUSE_BUTTON_UP);
     if (s.weather != Weather::Rain || s.stickX || s.stickY)
         throw std::runtime_error("Rain preset missed or moved the stick");
@@ -421,15 +421,35 @@ static void checkSunMenu(Display &d, State s) {
     s = update(s, wipe);
     for (int i = 1; i < 54; ++i) s = update(s, {});
     render(d, prepare(s), ui, "practice-wipe.png");
-    s = State{.solar = {10}, .phase = Phase::Flying};
+}
+
+static void checkWeatherViews(Display &d) {
+    State s{.solar = {10}, .phase = Phase::Flying};
     for (double height : {1500., 4200., 15000., 70000.}) {
         s.position.y = practice.radius + eyeHeight + height;
         s.orbit.y = height > 50000 ? 10 * rad : -8 * rad;
         auto name = "practice-" + std::to_string(int(height)) + ".png";
         render(d, prepare(s, View::Chase), {}, name.c_str());
     }
+    s.position.y = practice.radius + 450;
+    s.orbit = {0, -26 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-shower.png");
+    s.tick = 315 * 120;
+    s.orbit = {34.5 * rad, -20 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-curtain.png");
+    s.weather = Weather::Fog;
+    render(d, prepare(s, View::Chase), {}, "practice-fog-top.png");
+    s.position.y = practice.radius + eyeHeight;
+    s.orbit = {0, -16 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-fog.png");
+    s.weather = Weather::Clouds;
+    s.phase = Phase::Parked;
+    s.tick = 760 * 120;
+    render(d, prepare(s, View::Chase), {}, "practice-storm.png");
+    for (int i = 0; i < 180; ++i) s = update(s, {});
+    render(d, prepare(s), {}, "practice-wet.png");
+    s = State{.solar = {17.85}, .phase = Phase::Flying};
     s.position.y = practice.radius + 3500;
-    s.solar = {17.85};
     s.orbit = {-164 * rad, -13 * rad};
     render(d, prepare(s, View::Chase), {}, "practice-dusk.png");
 }
@@ -507,6 +527,7 @@ static void smoke(Display &d) {
     exterior.cockpit.tint = 1;
     render(d, prepare(exterior, View::Chase), {}, "chase-tint.png");
     checkSunMenu(d, s);
+    checkWeatherViews(d);
     checkMouse(d);
     checkSwitches(d, s);
     auto bank = update(s, {.mouseX = -150, .mouseY = 150});
@@ -710,6 +731,7 @@ static void run(std::string_view option) {
     Display d;
     open(d);
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
     State start = option == "--practice" ? State{} : dispatch();

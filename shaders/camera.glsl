@@ -23,9 +23,19 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 drive; // delivered main and lift thrust, deck height, tower flash
     vec4 vents[4]; // x lateral, y vertical, z axial. First two w values are travel and time.
     vec4 weather; // seconds, preset, local rainfall, glass film
-    vec4 layer;   // cloud base and top in metres, weather buffer size
+    vec4 layer;   // cumulus base and top in metres, weather buffer size
     vec4 wetArc[8];
 };
 #define sun sunlight.xyz
-#define storm (weather.y>1.5)
+#define forceRain (weather.y==2.)
+#define forceFog (weather.y==3.)
 #define practiceWorld (route.w==0.)
+
+// Share the pad shadow with the ground pass so electric lamps stay lit.
+// The two passes multiply their respective fractions of the attenuation.
+float padWeight(vec3 pointMetres) {
+    return 1.-smoothstep(50.,130.,length(pointMetres-vec3(0,viewZ.w,0)));
+}
+float groundLight(vec2 light,float elevation) {
+    return mix(1.,mix(.34*light.y,1.,light.x),smoothstep(0.,.14,elevation));
+}

@@ -10,6 +10,8 @@ layout(set=2,binding=0) uniform sampler2D atmosphere;
 layout(set=2,binding=1) uniform sampler2D atmosphere;
 #endif
 layout(location=0) out vec4 color;
+// Direct sunlight and diffuse skylight at the ship, from the weather pass.
+vec2 shipLight;
 
 #define cabinLight sunlight.w
 const vec3 paint = vec3(.89,.88,.79);
@@ -199,10 +201,15 @@ vec3 ground(vec3 d,float t) {
     if(practiceWorld) {
         vec3 tint=mix(vec3(1.,.47,.23),vec3(1.,.99,.95),smoothstep(0.,.36,elevation));
         float daylight=smoothstep(-.14,.24,elevation);
-        lit=c*(vec3(.036,.055,.09)+daylight*vec3(.26,.34,.45)+tint*shade*day*(storm?.09:.72));
-        if(storm && r<site.w) {
-            vec3 reflection=reflect(d,normalize(hit));
-            lit+=vec3(.12,.16,.21)*daylight*pow(1.-abs(dot(d,normalize(hit))),3.)*(.65+fine);
+        lit=c*(vec3(.036,.055,.09)+daylight*vec3(.26,.34,.45)+tint*shade*day*.72);
+        float weight=padWeight(hit);
+        if(weight>0.) {
+            vec3 pad=texelFetch(atmosphere,ivec2(1,int(layer.w)),0).rgb;
+            lit*=pow(groundLight(pad.xy,elevation),weight);
+            if(r<site.w) {
+                vec3 reflection=reflect(d,normalize(hit));
+                lit+=pad.z*vec3(.12,.16,.21)*daylight*pow(1.-abs(dot(d,normalize(hit))),3.)*(.65+fine);
+            }
         }
     }
     if(local.y>0. && r<240.) {
@@ -529,7 +536,9 @@ vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
         float fill=smoothstep(-.135,.24,altitude)*(1.-smoothstep(9000.,32000.,eye.w));
         ambient+=vec3(.19,.23,.28)*fill*(.77+.23*n.y);
         direct=mix(vec3(1.,.37,.18),vec3(1.,.94,.84),smoothstep(-.02,.26,altitude));
-        if(storm) key*=smoothstep(layer.x,layer.y,eye.w);
+        key*=shipLight.x;
+        reflected*=shipLight.x;
+        ambient*=shipLight.y;
     }
     vec3 result=c*(ambient+direct*key)+reflected*vec3(.33,.29,.24);
     for(int i=0;i<4;i++) {
@@ -605,7 +614,15 @@ vec3 fallingRain(vec3 c,vec3 d) {
     return c+vec3(.64,.76,.85)*weather.z*streak*(.22+.23*localUp.w);
 }
 
+// Average neighbouring stochastic samples when enlarging the weather pass.
+// Clamp before the extra row containing the ship lighting.
+vec4 airSample(vec2 pixel) {
+    pixel.y=min(pixel.y,layer.w-.5);
+    return textureLod(atmosphere,pixel/(layer.zw+vec2(0,1)),0.);
+}
+
 void main() {
+    shipLight=practiceWorld?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
     uv*=viewY.w/(720.*console.x);
 #ifdef VIEW_CHASE
@@ -629,7 +646,10 @@ void main() {
     float t=visible ? k/(-b+sqrt(max(0.,disc))) : 1.e15;
     vec3 c=visible ? ground(d,t) : sky(d);
     if(practiceWorld) {
-        vec4 air=textureLod(atmosphere,gl_FragCoord.xy/vec2(viewX.w,viewY.w),0.);
+        vec2 pixel=gl_FragCoord.xy/vec2(viewX.w,viewY.w)*layer.zw;
+        vec2 off=vec2(.62,.38);
+        vec4 air=.25*(airSample(pixel+off)+airSample(pixel-off)
+                     +airSample(pixel+vec2(off.y,-off.x))+airSample(pixel-vec2(off.y,-off.x)));
         c=c*air.a+air.rgb;
     }
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {

@@ -474,15 +474,14 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
     vec3 p=toShip(cabinEye.xyz)+ray*hit.t;
     vec3 d=shipDirection(normalize(sun));
     float incidence=max(0.,dot(n,d));
-    float direct=incidence>0.?sunThroughCabin(p,d):0.;
+    float direct=incidence>0.?shipLight.x*sunThroughCabin(p,d):0.;
     // Some sunlight scatters from the lit side of the cabin onto shaded faces.
-    float sky=localUp.w*max(0.,max(-d.z,abs(d.x)*.72)-.42*abs(d.y));
+    float sky=shipLight.y*localUp.w*max(0.,max(-d.z,abs(d.x)*.72)-.42*abs(d.y));
     vec3 outside=vec3(1.,.87,.66)*(direct*incidence*1.72+sky*(.14+.075*dot(n,d)));
     if(practiceWorld) {
         float elevation=dot(normalize(eye.xyz),sun);
-        if(storm) outside*=mix(.12,1.,smoothstep(layer.x,layer.y,eye.w));
         outside*=mix(vec3(1.,.51,.32),vec3(1.),smoothstep(-.03,.29,elevation));
-        outside+=vec3(.14,.18,.23)*smoothstep(-.12,.22,elevation)*(1.-smoothstep(8500.,31000.,eye.w));
+        outside+=shipLight.y*vec3(.14,.18,.23)*smoothstep(-.12,.22,elevation)*(1.-smoothstep(8500.,31000.,eye.w));
     }
     if(dot(padLamps[0].xyz,padLamps[0].xyz)>0.) {
         for(int i=0;i<4;++i) {
@@ -529,7 +528,7 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
 
 vec3 cockpit(vec3 world,vec3 v) {
     vec3 o=toShip(cabinEye.xyz),r=toShip(v);
-    vec3 light=shipDirection(normalize(sun))*localUp.w;
+    vec3 light=shipDirection(normalize(sun))*localUp.w*shipLight.x;
     Skin h=hull(o,r);
     vec3 p=o+h.t*r;
     vec3 c;

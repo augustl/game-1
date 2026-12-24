@@ -1,7 +1,7 @@
 #include "render.hpp"
 #include "hud.hpp"
+#include "weather.hpp"
 #include <memory>
-#include <random>
 #include <stdexcept>
 
 void check(bool ok) {
@@ -32,14 +32,12 @@ constexpr int skyWidth = 880, skyHeight = 495;
 // channels. A one-pixel border lets the linear filter cross a tile edge.
 static SDL_Texture *cloudNoise(SDL_Renderer *renderer) {
     constexpr int size = 256;
-    std::mt19937 rng(17);
-    std::vector<Uint8> field(size * size);
-    for (auto &v : field) v = Uint8(rng());
-    auto sample = [&](int x, int y) { return field[(y & 255) * size + (x & 255)]; };
     std::vector<SDL_Color> pairs;
     for (int y = -1; y <= size; ++y)
-        for (int x = -1; x <= size; ++x)
-            pairs.push_back({sample(x, y), sample(x + 37, y + 17), 0, 255});
+        for (int x = -1; x <= size; ++x) {
+            auto pair = weatherNoise(x, y);
+            pairs.push_back({pair.lower, pair.upper, 0, 255});
+        }
     auto *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
                                       size + 2, size + 2);
     check(texture);
@@ -73,8 +71,9 @@ void open(Display &d) {
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
     d.noise = cloudNoise(d.renderer);
+    // Reserve a row below the sky for ship and pad lighting.
     d.atmosphere = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
-                                     skyWidth, skyHeight);
+                                     skyWidth, skyHeight + 1);
     check(d.atmosphere);
     check(SDL_SetTextureBlendMode(d.atmosphere, SDL_BLENDMODE_NONE));
     check(SDL_SetTextureScaleMode(d.atmosphere, SDL_SCALEMODE_LINEAR));

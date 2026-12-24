@@ -18,7 +18,7 @@ Press **H** for the controls of the vehicle you are in. **V** switches between t
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
-To start in the warehouse, run `./run --forklift`. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to choose **Clear**, **Clouds** or **Rain**. Try the cockpit wipers on the pad or [fly through the clouds](docs/flight.md#practice-weather) into space.
+To start in the warehouse, run `./run --forklift`. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Try the cockpit wipers on the pad or [fly through the clouds](docs/flight.md#practice-weather) into space.
 
 **Press V during a burn to hear the difference between the cab and chase views.** With the local sound pack installed, the pilot hears the machinery through the hull even in vacuum. The lunar chase view is silent. On the practice planet, exhaust and wind fade as the air thins. Release **W** and press **X** to hear the turbine coast down, the hydraulics move and the reversers lock.
 
@@ -34,7 +34,7 @@ brew install cmake sdl3 glslang spirv-cross
 
 Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out of Git. To hear them, install FFmpeg (`brew install ffmpeg` on macOS) and run `./run` in the checkout that holds the files. The build converts each changed clip to 48 kHz stereo PCM under `build/audio/`. A fresh checkout runs silently.
 
-Use `./test -V` to see the flight replay, display stall, freight and audio test results. Headless tests need only a C++20 compiler, threads and CMake 3.21 or later. Use `./run --smoke` to exercise mouse capture, cockpit switches and phone input, capture game views under `build/` and measure the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
+Run `./run --weather-smoke` to capture practice weather from the pad to orbit under `build/`. Use `./test -V` to see the flight replay, display stall, freight and audio test results. Headless tests need only a C++20 compiler, threads and CMake 3.21 or later. Use `./run --smoke` to exercise mouse capture, cockpit switches and phone input, capture game views under `build/` and measure the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
 
 The game uses SDL 3.4 or later. The macOS build uses Metal. Linux and Windows builds target Vulkan and require a Vulkan driver, SDL3 development files, CMake and glslang on the search path. Only macOS has been tested. For a native CMake build, run the following commands from the project root.
 

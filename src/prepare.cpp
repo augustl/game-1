@@ -43,7 +43,7 @@ std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dr
 }
 
 std::optional<Weather> weatherHit(double x, double y) {
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i <= int(Weather::Fog); ++i)
         if (weatherPreset(i).contains(x, y)) return Weather(i);
     return std::nullopt;
 }
