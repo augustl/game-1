@@ -11,25 +11,7 @@ layout(set=2,binding=1) uniform sampler2D atmosphere;
 #endif
 #include "surface.glsl"
 layout(location=0) out vec4 color;
-// Direct sunlight and diffuse skylight at the ship, from the weather pass.
-vec2 shipLight;
-
-#define cabinLight sunlight.w
-const vec3 paint = vec3(.89,.88,.79);
-const vec3 amber = vec3(.99,.43,.09);
-const vec3 lamp = vec3(.37,.96,1.0);
-
-float hash(vec2 p) {
-    vec3 q = fract(p.xyx*vec3(.1031,.1030,.0973));
-    q += dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-}
-float noise(vec2 p) {
-    vec2 i=floor(p), f=fract(p);
-    f=f*f*(3.-2.*f);
-    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-               mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-}
+#include "cabin-light.glsl"
 
 vec3 sky(vec3 d) {
     vec3 a=abs(d);
@@ -73,9 +55,6 @@ vec3 sky(vec3 d) {
     return console.y>.5?c:mix(c,skyBase,smoothstep(0.,.86,systems.z));
 }
 
-float stripe(float d, float width, float aa) {
-    return 1.-smoothstep(max(0.,width-aa),width+aa,abs(d));
-}
 float grid(vec2 p,float scale,float width,vec2 aa) {
     vec2 dist=abs(fract(p/scale+.5)-.5)*scale;
     vec2 lines=(1.-smoothstep(vec2(width),vec2(width)+aa,dist))*
@@ -122,7 +101,7 @@ vec3 deck(vec2 p,vec2 aa,float grain,bool second) {
     return c*(.85+.24*grain);
 }
 
-vec3 atB(vec3 p) { return vec3(p.x,dot(p,route.xyz),dot(p.yz,vec2(-route.z,route.y))); }
+
 
 // The climate axis puts the practice pad in the temperate belt. The
 // height field supplies both ocean coasts and enclosed lake shores.
@@ -426,142 +405,8 @@ vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
     return c;
 }
 
-vec3 shipDirection(vec3 d) {
-    vec3 q=worldToShip.xyz;
-    return d+2.*cross(q,cross(q,d)+worldToShip.w*d);
-}
-
-// Illuminate the nearest visible surface in metres relative to the ship.
-// In vacuum there is no visible cone between a lamp and the surface.
-vec3 exteriorLights(vec3 p) {
-    float dist2=dot(p,p);
-    vec3 light=vec3(0.);
-    if(drive.y>0. && p.y<-2.) {
-        vec3 exhaustOffset=vec3(abs(p.x)-3.12,p.y+2.13,p.z);
-        light+=drive.y*vec3(.34,.87,1.76)/(1.+dot(exhaustOffset,exhaustOffset)*.42);
-    }
-    if(systems.x>.5 && p.z<-1.6) {
-        vec3 beam=p-vec3(sign(p.x)*2.1,-1.,-1.6);
-        float axis=dot(normalize(beam),normalize(vec3(.08*sign(p.x),-.135,-1)));
-        float spot=smoothstep(.93,.996,axis)+.36*smoothstep(.85,.976,axis);
-        light+=vec3(.69,.77,.81)*spot/(1.+dist2/1740.);
-    }
-    if(systems.y>.5 && p.y<-.8) {
-        // Four broad pools overlap under the load deck.
-        vec3 q=vec3(abs(p.x)-3.,p.y+.8,abs(p.z)-2.);
-        float pool=smoothstep(.06,.72,-normalize(q).y);
-        light+=vec3(.85,.82,.69)*pool/(1.+dot(q,q)/175.);
-    }
-    vec3 side=p.x<0.?vec3(.82,.025,.01):vec3(.015,.71,.32);
-    float edge=smoothstep(1.,4.,abs(p.x));
-    vec3 nav=p.z>abs(p.x)?vec3(.84):side*edge;
-    vec3 flash=signals.x*nav*.62+signals.y*vec3(1.,.42,.035)*edge;
-    flash+=signals.z*vec3(.68,.025,.018)+signals.w*vec3(.65,.75,.9)*edge;
-    return light+flash/(1.+dist2/58.);
-}
-
-bool blocksLight(vec3 p,vec3 d,vec3 centre,vec3 halfSize) {
-    vec3 inv=1./(d+1.e-8);
-    vec3 mid=(centre-p)*inv,span=halfSize*abs(inv);
-    vec3 a=mid-span,b=mid+span;
-    float start=max(a.x,max(a.y,a.z));
-    return start>.002 && start<min(b.x,min(b.y,b.z));
-}
-
 #ifndef VIEW_CHASE
 #include "cockpit.glsl"
-
-// The panel bank is fixed to the hull. Coordinates are metres from the
-// pilot's eye in the resting view, before the pilot turns their head.
-bool flightDeck(vec3 v,inout Panel hit) {
-    if(v.z>=0. || v.y>.04 || v.y<1.02*v.z) return false;
-    vec3 eyeLocal=cabinEye.xyz;
-    vec3 shell=vec3(.19,.23,.25), rubber=vec3(.057,.071,.078);
-    housing(hit,eyeLocal,v,vec3(0,-.427,-.938),vec3(1.99,.48,.32),vec2(0),
-            vec4(90,32,1100,255),shell);
-    housing(hit,eyeLocal,v,vec3(0,-.186,-.91),vec3(2.02,.038,.37),vec2(0),vec4(0),rubber);
-    // Left to right: engines, motion, attitude and braking.
-    housing(hit,eyeLocal,v,vec3(-.60,-.352,-.789),vec3(.195,.284,.19),vec2(.21,.14),
-            vec4(155,501,152,201),shell);
-    housing(hit,eyeLocal,v,vec3(-.365,-.376,-.833),vec3(.28,.295,.16),vec2(.12,.14),
-            vec4(312,496,197,206),shell);
-    housing(hit,eyeLocal,v,vec3(0,-.385,-.865),vec3(.403,.322,.115),vec2(0,.14),
-            vec4(515,490,250,211),shell);
-    housing(hit,eyeLocal,v,vec3(.333,-.376,-.836),vec3(.233,.292,.165),vec2(-.12,.14),
-            vec4(771,501,161,201),shell);
-    // Hood placard, fuel gauge and phone cradle.
-    housing(hit,eyeLocal,v,vec3(-.612,-.104,-.803),vec3(.326,.179,.143),vec2(.21,.05),
-            vec4(111,376,239,124),shell);
-    if(cabinEye.w>.5)
-        housing(hit,eyeLocal,v,vec3(.34,-.148,-.86),vec3(.241,.113,.12),vec2(-.12,.04),
-                vec4(771,425,161,75),rubber);
-    if(v.x>-.28*v.z) {
-        housing(hit,eyeLocal,v,vec3(.554,-.256,-.756),vec3(.207,.303,.22),vec2(-.30,.18),
-                console.w>.5?vec4(0):vec4(950,474,164,246),rubber);
-        if(console.w>.5)
-            housing(hit,eyeLocal,v,vec3(.518,-.187,-.695),vec3(.187,.348,.055),vec2(-.30,.18),
-                    vec4(955,417,154,291),rubber);
-        for(int side=-1;side<=1;side+=2) {
-            float k=float(side);
-            housing(hit,eyeLocal,v,vec3(.512+.102*k,-.194,-.675+.031*k),
-                    vec3(.022,.094,.092),vec2(-.30,.18),vec4(0),shell);
-        }
-    }
-    // Glovebox and switch bezels.
-    if(v.x>-.52*v.z) {
-        housing(hit,eyeLocal,v,vec3(1.027,-.416,-.937),vec3(.348,.422,.27),vec2(0),vec4(0),shell);
-        housing(hit,eyeLocal,v,vec3(1.027,-.461,-.932),vec3(.315,.298,.03),vec2(0),vec4(0),rubber);
-        housing(hit,eyeLocal,v,vec3(1.027,-.461,-.928),vec3(.293,.274,.02),vec2(0),
-                vec4(1124,402,150,136),shell);
-    }
-    vec3 size=vec3(gloveButton.w,firstButton.w,.025);
-    if(v.x>0.) {
-        housing(hit,eyeLocal,v,gloveButton.xyz,size,vec2(0),vec4(632,356,132,58),rubber);
-    }
-    if(v.x<.62*v.z) {
-        housing(hit,eyeLocal,v,firstButton.xyz+vec3(0,-2.5*restUp.w,-.006),
-                vec3(.148,.36,.035),vec2(0),vec4(0),rubber);
-        for(int i=0;i<6;++i)
-            housing(hit,eyeLocal,v,firstButton.xyz-vec3(0,float(i)*restUp.w,0),
-                    size,vec2(0),vec4(3,150+i*48,84,40),rubber);
-    }
-    housing(hit,eyeLocal,v,vec3(-.235,-.058,-.90),vec3(.262,.074,.13),
-            vec2(0),vec4(780,356,157,58),rubber);
-    housing(hit,eyeLocal,v,selector.xyz-vec3(0,0,.011),vec3(.18,.082,.13),
-            vec2(0),vec4(0),rubber);
-    housing(hit,eyeLocal,v,selector.xyz,vec3(vec2(112,48)*stripCentre.w,.022),
-            vec2(selector.w,0),vec4(3,440,112,48),shell);
-    housing(hit,eyeLocal,v,stripCentre.xyz,vec3(stripArt.zw*stripCentre.w,.115),
-            vec2(0),stripArt,rubber);
-    if(hit.t>=1.e6) return false;
-    vec3 face=panelColor(hit);
-    // The atlas coordinates follow each face as the pilot looks around.
-    // Warm dust gathers on paint and leaves the bright legends readable.
-    if(hit.pixel.x>=0.) {
-        vec2 p=hit.pixel;
-        float smear=noise(p*.047)*.65+noise(p*.21)*.35;
-        float speck=hash(floor(p*1.8));
-        float dirt=smoothstep(.34,.81,smear)*(.09+.12*speck)+.12*step(.985,speck);
-        if(p.y<287. && p.x>90.) dirt+=.13*smoothstep(85.,125.,abs(p.y-159.));
-        else dirt*=.48;
-        float surface=1.-smoothstep(.26,.65,max(face.r,max(face.g,face.b)));
-        face=mix(face,vec3(.48,.374,.255),dirt*surface);
-    }
-    // The cases stand proud of the backplate. Shade the narrow gaps
-    // behind their edges, even under diffuse cabin light.
-    if(hit.pixel.y>=32. && hit.pixel.y<287. && hit.pixel.x>=90.) {
-        vec2 p=(eyeLocal+v*hit.t).xy;
-        float gap=plate(p-vec2(-.60,-.352),vec2(.096,.14),.015);
-        gap=min(gap,plate(p-vec2(-.365,-.376),vec2(.139,.146),.015));
-        gap=min(gap,plate(p-vec2(0,-.385),vec2(.2,.16),.015));
-        gap=min(gap,plate(p-vec2(.333,-.376),vec2(.116,.145),.015));
-        gap=min(gap,plate(p-vec2(.554,-.256),vec2(.101,.15),.015));
-        face*=.48+.52*smoothstep(-.008,.042,gap);
-    }
-    hit.paint=face;
-    hit.normal=toShip(hit.normal);
-    return true;
-}
 
 #else
 #include "freighter.glsl"
