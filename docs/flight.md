@@ -208,7 +208,9 @@ Use metres, kilograms, seconds and double precision. Let R be the planet radius,
 | Height of a point above the sphere | length(**r**) − R |
 | Gravitational acceleration | −μ **r** / length(**r**)³ |
 
-The fragment shader intersects each camera ray with the sphere. The moon has a surface grid. The practice planet has fields, woods and water painted on the same smooth collision surface. The drawn surface, landing gear and altimeter must agree on where the ground is.
+**On the practice planet, ALT M measures gear clearance above local terrain.** Choose Clear, climb to 1,400 m and look left for snow on the ridge. Climb above 3 km to see the lakes and coastline ahead. Forest cover varies with moisture, latitude and height. Low clouds build more readily on the windward side of mountain ranges.
+
+The practice pad has a level approach for 4 km. Away from it, touchdown uses the ground height beneath the ship centre. The gear does not follow individual slopes. Water supports the ship at sea level. The moon keeps its smooth sphere and surface grid.
 
 ## Journey times and gravity
 

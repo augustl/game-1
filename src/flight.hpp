@@ -211,8 +211,12 @@ inline State dispatch() {
     return {.job = Job::Dispatch, .body = moon, .fuelKg = dispatchFuelKg,
             .attitude = turn(up * (7.2 * rad))};
 }
+double groundHeight(Vec position, Body body);
 inline double altitude(Vec p, Body body) {
     return length(p) - body.radius - eyeHeight;
+}
+inline double clearance(Vec p, Body body) {
+    return altitude(p, body) - groundHeight(p, body);
 }
 inline Vec gravity(Vec p, Body body) {
     return unit(p) * (-body.surfaceG * body.radius * body.radius / dot(p, p));

@@ -459,6 +459,14 @@ static void checkWeatherViews(Display &d) {
     s.position.y = practice.radius + 3500;
     s.orbit = {-164 * rad, -13 * rad};
     render(d, prepare(s, View::Chase), {}, "practice-dusk.png");
+    s.weather = Weather::Clear;
+    s.solar = {10};
+    s.position.y = practice.radius + 1400;
+    s.orbit = {-71 * rad, -17 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-ridge.png");
+    s.position.y = practice.radius + 145000;
+    s.orbit = {-21.5 * rad, 55 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-coast.png");
 }
 
 static void smoke(Display &d) {

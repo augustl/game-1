@@ -417,7 +417,7 @@ State update(State s, Controls c) {
         Rotation local = turn(right * (routeLength / radius));
         obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body, true);
     }
-    if (!obstacle && altitude(next, s.body) + retraction > 0) {
+    if (!obstacle && clearance(next, s.body) + retraction > 0) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
         s.velocity = s.velocity + (a + applied + gravity(next, s.body)) * (.5 * dt);
@@ -429,8 +429,8 @@ State update(State s, Controls c) {
     double lo = 0, hi = dt;
     for (int i = 0; !obstacle && i < 18; ++i) {
         double t = (lo + hi) * .5;
-        double clearance = altitude(s.position + s.velocity * t + a * (.5 * t * t), s.body);
-        if (clearance + std::lerp(startRetraction, retraction, t / dt) > 0)
+        double gap = clearance(s.position + s.velocity * t + a * (.5 * t * t), s.body);
+        if (gap + std::lerp(startRetraction, retraction, t / dt) > 0)
             lo = t;
         else
             hi = t;
@@ -441,7 +441,7 @@ State update(State s, Controls c) {
     s.impactDrift = length(impact + normal * s.impactSink);
     if (!obstacle) {
         double contactHeight = eyeHeight - std::lerp(startRetraction, retraction, hi / dt);
-        s.position = normal * (radius + contactHeight);
+        s.position = normal * (radius + groundHeight(normal, s.body) + contactHeight);
         // Stop the turn at contact, which can occur partway through the tick.
         const Vec rate = startRate + (s.rate - startRate) * (hi / dt);
         s.attitude = startAttitude * turn((startRate + rate) * (.5 * hi));

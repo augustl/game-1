@@ -18,7 +18,7 @@ Press **H** for the controls of the vehicle you are in. **V** switches between t
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
-To start in the warehouse, run `./run --forklift`. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Try the cockpit wipers on the pad or [fly through the clouds](docs/flight.md#practice-weather) into space.
+To start in the warehouse, run `./run --forklift`. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
 
 **Press V during a burn to hear the difference between the cab and chase views.** With the local sound pack installed, the pilot hears the machinery through the hull even in vacuum. The lunar chase view is silent. On the practice planet, exhaust and wind fade as the air thins. Release **W** and press **X** to hear the turbine coast down, the hydraulics move and the reversers lock.
 

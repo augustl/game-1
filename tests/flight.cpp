@@ -593,6 +593,33 @@ void towerCrew() {
     CHECK(prepare(State{}).towers[0] == TowerShift{});
 }
 
+void practiceTerrain() {
+    CHECK(groundHeight(up, practice) == 0);
+    CHECK(groundHeight({3, 600, 0}, practice) == 0);
+    Vec ridge = unit({-11, 600, -12});
+    double peak = groundHeight(ridge, practice);
+    CHECK(peak > 1800 && peak < 3700);
+    CHECK(groundHeight(ridge, moon) == 0);
+    CHECK(near(groundHeight(ridge * radius, practice), peak, .001));
+    // Clearance and touchdown use the same terrain. Weather and gravity
+    // still measure height from the reference sphere.
+    auto s = airborne(0);
+    s.position = ridge * (radius + peak + eyeHeight + .004);
+    s.velocity = ridge * -1.;
+    CHECK(near(prepare(s).hud.clearance, .004, .001));
+    auto parked = update(s, {});
+    CHECK(parked.phase == Phase::Parked);
+    CHECK(near(altitude(parked.position, practice), peak, .001));
+    CHECK(near(prepare(parked).hud.clearance, 0, .001));
+    for (int i = 0; i < 8; ++i) {
+        parked.orbit = {i * 45. * rad, -75 * rad};
+        Vec eye = prepare(parked, View::Chase).eye;
+        CHECK(length(eye) >= radius + groundHeight(eye, practice) + 1.49);
+    }
+    s.velocity = ridge * -4.;
+    CHECK(update(s, {}).phase == Phase::Crashed);
+}
+
 void practiceWeather() {
     CHECK(weatherHit(73, 247) == Weather::Clear);
     CHECK(weatherHit(140, 247) == Weather::Clouds);
@@ -733,6 +760,7 @@ int main() {
     cockpit();
     solarTime();
     towerCrew();
+    practiceTerrain();
     practiceWeather();
     practiceWind();
     replay();

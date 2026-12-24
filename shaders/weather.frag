@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "camera.glsl"
+#include "surface.glsl"
 layout(set=2,binding=0) uniform sampler2D slices;
 layout(location=0) out vec4 color;
 
@@ -104,6 +105,14 @@ float cloud(vec3 p,float h,bool detail,out float tower) {
     float density=0.;
     if(h<layer.y*.001) {
         float moisture=field(windPosition(surface,weather.x*.67)*.02+vec3(0,10,0));
+        // Moist air rises on the windward side of mountain belts. Sample
+        // the same broad relief as the ground, skipping individual crags.
+        if(moisture>.28) {
+            float a=weather.x*spinZ;
+            vec3 wind=cross(vec3(spinX*cos(a),spinX*sin(a),spinZ),surface);
+            float rise=mountainBelt(surface)-mountainBelt(surface-wind*330.);
+            moisture+=.46*rise*smoothstep(.28,.48,moisture);
+        }
         float humid=smoothstep(.37,.70,moisture);
         // Low, almost level stratus breaks into banks at the dry edge.
         if(h<1.5 && moisture>.56) {
@@ -303,6 +312,7 @@ void main() {
     b=dot(camera,ray);
     vec2 ground=shell(0.);
     if(b>=0.) ground.x=1.e8;
+    ground.x=terrainHit(ray,ground.x*1000.)*.001;
     vec2 span=shell(52.);
     span.x=max(0.,span.x);
     span.y=min(ground.x,span.y);

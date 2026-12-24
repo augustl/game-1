@@ -4,6 +4,7 @@
 #include "instruments.glsl"
 #endif
 #include "camera.glsl"
+#include "surface.glsl"
 #ifdef VIEW_CHASE
 layout(set=2,binding=0) uniform sampler2D atmosphere;
 #else
@@ -123,20 +124,23 @@ vec3 deck(vec2 p,vec2 aa,float grain,bool second) {
 
 vec3 atB(vec3 p) { return vec3(p.x,dot(p,route.xyz),dot(p.yz,vec2(-route.z,route.y))); }
 
-// A painted surface at the collision radius. The same coastline and
-// field boundaries are visible from the pad and from above the clouds.
-vec3 lowlands(vec3 hit,vec3 d,float fine,float rock,float grain,float distance) {
-    vec2 p=hit.xz+.36*vec2(hit.y-viewZ.w);
-    vec2 km=p*.001;
-    float land=noise(km*.014+7.)+.34*noise(km*.046)+.13*noise(km*.16)+.047*rock;
-    land=mix(.94,land,smoothstep(4.,18.,length(km)));
-    float river=abs(km.x-2.8-2.*noise(km.yy*.27)-.52*noise(km.yy*.81));
-    float coast=min(land-.628,(river-.12)*.28);
+// The climate axis puts the practice pad in the temperate belt. The
+// height field supplies both ocean coasts and enclosed lake shores.
+vec3 landscape(vec3 hit,vec3 d,float fine,float rock,float grain,float distance) {
+    vec3 vertical=normalize(hit);
+    vec3 p=vertical*(viewZ.w*.001);
+    float fromPad=length(p-vec3(0,viewZ.w*.001,0));
+    float coast=continent(p);
+    float h=max(0.,(length(hit)-viewZ.w)*.001);
+    float latitude=abs(dot(vertical,vec3(0,.6,-.8)));
+    float temperature=1.-latitude*latitude-.29*h+.14*(terrainNoise(p*.073)-.5);
     if(coast<0.) {
-        float gloss=pow(max(0.,dot(reflect(d,normalize(hit)),sun)),88.);
-        return mix(vec3(.036,.18,.29),vec3(.08,.44,.48),exp(coast*34.))+
+        float gloss=pow(max(0.,dot(reflect(d,vertical),sun)),88.);
+        vec3 water=mix(vec3(.026,.125,.245),vec3(.075,.48,.53),exp(coast*45.));
+        return mix(vec3(.76,.86,.89),water,smoothstep(.015,.13,temperature))+
                vec3(1.,.86,.6)*gloss*(.72+.24*fine);
     }
+    vec2 km=p.xz+.36*(p.y-viewZ.w*.001);
     vec2 field=mat2(.93,.37,-.37,.93)*km*vec2(2.9,4.9)+noise(km*.23);
     float crop=hash(floor(field));
     vec3 grass=mix(vec3(.16,.31,.11),vec3(.55,.56,.23),crop);
@@ -144,11 +148,20 @@ vec3 lowlands(vec3 hit,vec3 d,float fine,float rock,float grain,float distance) 
     vec2 edge=abs(fract(field)-.5);
     grass*=1.-.32*smoothstep(.486,.5,max(edge.x,edge.y))*(1.-smoothstep(2.e3,10.e3,distance));
     float wood=noise(km*.42)+.6*rock+.23*fine;
-    vec3 forest=vec3(.075,.21,.115)*(.63+rock);
-    vec3 turf=mix(grass,forest,smoothstep(.91,1.08,wood));
+    float moisture=terrainNoise(p*.019+vec3(4,6,9))+.26*(wood-.86);
+    vec3 forest=mix(vec3(.06,.18,.16),vec3(.13,.32,.09),smoothstep(.38,.87,temperature));
+    forest*=.64+.44*rock+.3*noise(km*2.3);
+    vec3 scrub=mix(vec3(.63,.48,.27),vec3(.36,.46,.19),smoothstep(.18,.54,moisture));
+    float farms=(1.-smoothstep(6.,18.,fromPad))*(1.-smoothstep(.13,.53,h));
+    vec3 turf=mix(scrub,grass,farms);
+    float trees=mix(smoothstep(.39,.63,moisture),smoothstep(.88,1.16,wood),farms);
+    turf=mix(turf,forest,trees);
     turf=mix(vec3(.24,.39,.135)*(.45+fine+grain*.18),turf,smoothstep(70.,240.,length(km)*1000.));
-    turf=mix(turf,mix(forest,vec3(.4,.48,.19),noise(km*.06)),smoothstep(16.e3,105.e3,distance));
-    return mix(vec3(.76,.68,.45),turf,smoothstep(0.,.012,coast));
+    turf=mix(vec3(.76,.68,.45),turf,smoothstep(0.,.005,coast));
+    vec3 stone=vec3(.39,.355,.33)*(.53+.7*rock+.25*fine);
+    turf=mix(turf,stone,1.-smoothstep(.17,.35,temperature));
+    float snow=1.-smoothstep(.08,.19,temperature+.13*(rock-.5)+.09*(noise(km*3.5)-.5));
+    return mix(turf,vec3(.85,.9,.96)*(.89+.18*rock),snow);
 }
 
 vec3 ground(vec3 d,float t) {
@@ -164,7 +177,7 @@ vec3 ground(vec3 d,float t) {
     vec3 c=mix(vec3(.25,.238,.236),vec3(.56,.54,.51),rock);
     c+=.16*(fine-.5)+.08*(grain-.5);
     c+=vec3(.115,.13,.145)*(grid(p,10.,.035,aa)+grid(p,100.,.13,aa)+grid(p,1000.,1.,aa));
-    if(practiceWorld) c=lowlands(hit,d,fine,rock,grain,t);
+    if(practiceWorld) c=landscape(hit,d,fine,rock,grain,t);
     if(local.y>0. && r<site.w) c=deck(p,aa,grain,second);
     if(local.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<450.) {
         float lane=stripe(abs(p.x)-3.,.09,aa.x);
@@ -201,7 +214,11 @@ vec3 ground(vec3 d,float t) {
     if(practiceWorld) {
         vec3 tint=mix(vec3(1.,.47,.23),vec3(1.,.99,.95),smoothstep(0.,.36,elevation));
         float daylight=smoothstep(-.14,.24,elevation);
-        lit=c*(vec3(.036,.055,.09)+daylight*vec3(.26,.34,.45)+tint*shade*day*.72);
+        vec3 slope=cross(dFdx(hit),dFdy(hit));
+        if(dot(slope,hit)<0.) slope=-slope;
+        float facing=dot(slope,sun)/max(.000001,length(slope));
+        float direct=day*clamp(.38+.99*facing,0.,1.3);
+        lit=c*(vec3(.036,.055,.09)+daylight*vec3(.26,.34,.45)+tint*shade*direct*.72);
         float weight=padWeight(hit);
         if(weight>0.) {
             vec3 pad=texelFetch(atmosphere,ivec2(1,int(layer.w)),0).rgb;
@@ -644,6 +661,10 @@ void main() {
     float disc=b*b-k;
     bool visible=b<0. && disc>=0.;
     float t=visible ? k/(-b+sqrt(max(0.,disc))) : 1.e15;
+    if(practiceWorld) {
+        t=terrainHit(d,t);
+        visible=t<1.e15;
+    }
     vec3 c=visible ? ground(d,t) : sky(d);
     if(practiceWorld) {
         vec2 pixel=gl_FragCoord.xy/vec2(viewX.w,viewY.w)*layer.zw;
