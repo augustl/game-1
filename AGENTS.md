@@ -16,6 +16,16 @@ Use the inverted pyramid for documentation, commit messages, review notes and st
 
 Use the [commit skill](.agents/skills/commit/SKILL.md) for commit messages and requested commits. Check local Markdown links when editing documentation.
 
+## Let the machine behave like the machine
+
+**A control does what its label says, even when the player uses it at the wrong time.** Never steer the player toward the expected sequence by ignoring an input, correcting a mistake, or doing another step for them. Let the player discover the consequences and operate the controls to recover.
+
+Base each restriction on a specific physical limit, a safety interlock the equipment actually has, or a real access control. Keep work orders and job completion separate from equipment operation. Show actual equipment state on the instruments. Avoid generic readiness lamps that tell the player whether they followed the planned sequence. Test what happens when the player skips a step, reverses it or acts out of order.
+
+Keep the phone independent of ship and depot systems. The handset displays its own assignment and user input. Put live readings on the equipment that measures them.
+
+For example, SHUT closes a clear cargo hatch whether the bay is empty or the pallet is loose. Forks in the opening can block the shutter. Closing it leaves the locks alone.
+
 ## Keep the game easy to follow
 
 Use plain data and functions. Keep one owner for game state. Test simulation rules in `update` and display decisions in `prepare` without a window. Keep platform calls and GPU resources outside both functions. See the [engine design](docs/architecture.md) for the snapshot contract.
