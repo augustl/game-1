@@ -126,7 +126,7 @@ Bank sampleBank(vec3 p,float h) {
 }
 
 // Extinction per kilometre in coordinates moving with the low banks.
-float cloud(vec3 pos,float h,Bank region,bool detail) {
+float cloud(vec3 pos,float h,Bank region,float detail) {
     if(h<.25 || h>12.5 || forceFog) return 0.;
     float strength=region.strength;
     float density=0.;
@@ -146,7 +146,7 @@ float cloud(vec3 pos,float h,Bank region,bool detail) {
             float q=(h-layer.x*.001)/((layer.y-layer.x)*.001);
             float shape=.58*field(cell)+.29*field(cell*2.09)+.13*field(cell*4.25)
                        +.56*(cover-.5)+.57*(humid-.78)-.50-.45*q*q-.19*(1.-smoothstep(0.,.17,q));
-            if(detail && shape>-.08) shape+=.18*(field(cell*8.51)-.56)+.09*(field(cell*17.26)-.5);
+            if(detail>0. && shape>-.08) shape+=detail*(.18*(field(cell*8.51)-.56)+.09*(field(cell*17.26)-.5));
             density+=6.5*smoothstep(0.,.3,shape)*smoothstep(0.,.08,q)*(1.-smoothstep(.88,1.,q));
         }
     }
@@ -159,8 +159,8 @@ float cloud(vec3 pos,float h,Bank region,bool detail) {
         float mass=field(pos*.38)+.46*field(pos*.81);
         float shape=(strength-.64)*3.4+.46*(mass-.73)-.047*h
                    +anvil*.39-.64*smoothstep(10.9,12.5,h);
-        if(detail && shape>-.24 && shape<.56)
-            shape+=.24*(billows(pos*.75)-.42)+.20*(field(pos*2.2)-.52)+.10*(field(pos*6.)-.5);
+        if(detail>0. && shape>-.24 && shape<.56)
+            shape+=detail*(.24*(billows(pos*.75)-.42)+.20*(field(pos*2.2)-.52)+.10*(field(pos*6.)-.5));
         density+=5.8*smoothstep(0.,.31,shape)*smoothstep(.52,.63,strength)
                 *smoothstep(.88,1.21,h+.19*(mass-.73));
     }
@@ -226,7 +226,7 @@ vec2 illumination(vec3 p) {
         vec3 probe=p+sun*(.5*(distance+next));
         float altitude=length(probe)-radius;
         Bank region=sampleBank(probe,altitude);
-        float k=cloud(windPosition(probe,weather.x),altitude,region,false);
+        float k=cloud(windPosition(probe,weather.x),altitude,region,0.);
         k+=highCloud(probe,altitude)*(1.-smoothstep(.61,.81,region.strength));
         if(i==0) k+=precipitation(probe,altitude).x;
         depth+=k*(next-distance);
@@ -246,7 +246,7 @@ float selfShadow(vec3 pos,vec3 light,Bank region,float distance) {
     float depth=0.,start=0.;
     for(int j=0;j<3;j++) {
         vec3 probe=pos+light*(start+.5*ds);
-        depth+=ds*cloud(probe,length(probe)-radius,region,false);
+        depth+=ds*cloud(probe,length(probe)-radius,region,0.);
         if(depth>6.) break;
         start+=ds;
         ds*=3.;
@@ -258,8 +258,10 @@ void clouds(vec2 span,bool lower,inout vec3 radiance,inout float through) {
     float len=span.y-span.x;
     if(len<=0. || through<.012) return;
     float farView=smoothstep(18.,85.,span.x);
-    float n=ceil(lower?clamp(len*mix(10.,5.,farView),2.,mix(64.,34.,farView)):
-                  clamp(len*mix(2.7,1.6,farView),4.,mix(52.,32.,farView)));
+    // Shorten the last step instead of moving all the samples when
+    // the path grows long enough to include another step.
+    float n=lower?clamp(len*mix(10.,5.,farView),2.,mix(64.,34.,farView)):
+                  clamp(len*mix(2.7,1.6,farView),4.,mix(52.,32.,farView));
     float bias=.93*smoothstep(6.,32.,len);
     // Spread neighbouring rays across each step, then break up the regular
     // pattern that would otherwise show through thin clouds.
@@ -270,15 +272,17 @@ void clouds(vec2 span,bool lower,inout vec3 radiance,inout float through) {
     float forwardLight=.22*pow(mu,8.)+1.8*pow(mu,80.);
     for(float i=0.;i<n;i++) {
         float u=i/n;
-        float ds=len/n*(1.-bias+bias*(2.*u+1./n));
-        float sampleOffset=fract(jitter+.618*i);
+        float next=min((i+1.)/n,1.);
+        float ds=len*(next-u)*(1.-bias+bias*(u+next));
+        float sampleOffset=.5+mix(.18,1.,smoothstep(.09,.32,ds))*(fract(jitter+.618*i)-.5);
         float t=span.x+len*mix(u,u*u,bias)+ds*sampleOffset;
         vec3 p=camera+ray*t;
         float h=max(0.,length(p)-radius);
         Bank region=sampleBank(p,h);
         float tower=smoothstep(.61,.81,region.strength);
         vec3 pos=windPosition(p,weather.x);
-        float dense=cloud(pos,h,region,t<55.);
+        float detail=1.-smoothstep(.24,1.12,max(ds,t*.02));
+        float dense=cloud(pos,h,region,detail);
         float high=0.;
         if(!lower) {
             // Resolve thin decks along grazing rays even when a tower step
@@ -336,7 +340,10 @@ void main() {
     b=dot(camera,ray);
     vec2 ground=shell(0.);
     if(b>=0.) ground.x=1.e8;
-    ground.x=terrainHit(ray,ground.x*1000.)*.001;
+    // Test the miss sentinel in metres before converting back to km.
+    float hit=terrainHit(ray,ground.x*1000.);
+    bool surface=hit<1.e11;
+    ground.x=hit*.001;
     vec2 span=shell(52.);
     span.x=max(0.,span.x);
     span.y=min(ground.x,span.y);
@@ -346,10 +353,16 @@ void main() {
     }
     vec3 scatter,transmission;
     air(span,scatter,transmission);
-    bool surface=ground.x<1.e8;
     float visibility=transmission.g;
     if(surface) {
-        scatter*=mix(.30,.91,smoothstep(.08,.90,1.-transmission.g));
+        // Low paths pick up more blue skylight. Use the integrated air
+        // column so distant layers separate even on a clear day.
+        float depth=1.-transmission.g;
+        float day=smoothstep(-.06,.24,dot(normalize(camera+ray*ground.x),sun));
+        float veil=smoothstep(.02,.85,depth);
+        scatter*=mix(.30,.91,smoothstep(.08,.90,depth));
+        scatter+=vec3(.13,.19,.25)*day*veil*(1.-.55*veil);
+        visibility*=1.-.19*veil;
         visibility*=.62+.38*transmission.g;
     } else {
         scatter+=sunDisc(transmission);
@@ -377,5 +390,7 @@ void main() {
             if(weight<1.) visibility*=pow(groundLight(illumination(point),dot(normalize(point),sun)),1.-weight);
         }
     }
-    color=vec4(scatter*through+cloud,through*visibility);
+    // The top alpha bit distinguishes open sky from a terrain hit.
+    float alpha=(surface?0.:128.)+round(127.*through*visibility);
+    color=vec4(scatter*through+cloud,alpha/255.);
 }

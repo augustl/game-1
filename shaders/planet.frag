@@ -164,8 +164,8 @@ vec3 landscape(vec3 hit,vec3 d,float fine,float rock,float grain,float distance)
     return mix(turf,vec3(.85,.9,.96)*(.89+.18*rock),snow);
 }
 
-// Screen derivatives resolve the quantisation of filtered heights up
-// close. Use slopes from the maps to keep smooth hills evenly lit.
+// Map slopes keep lighting independent of the view. Screen derivatives
+// can span a cliff or even cross into the sky at a ridge.
 vec3 terrainNormal(vec3 vertical,float t) {
     vec3 p=vertical*(viewZ.w*.001);
     vec2 gradient=vec2(0);
@@ -184,6 +184,14 @@ vec3 terrainNormal(vec3 vertical,float t) {
     return normalize(vertical-gradient.x*mapX-gradient.y*mapY);
 }
 
+// Fade each octave towards its mean as its features get smaller
+// than a pixel. Distant rays can skip the noise lookup entirely.
+float filteredNoise(vec2 p,float frequency,float footprint) {
+    float span=footprint*frequency;
+    if(span>=1.) return .5;
+    return mix(noise(p*frequency),.5,smoothstep(.35,1.,span));
+}
+
 vec3 ground(vec3 d,float t) {
     vec3 hit=eye.xyz+d*t;
     bool second = route.w>0. && hit.z < -.5*route.w;
@@ -191,9 +199,12 @@ vec3 ground(vec3 d,float t) {
     vec2 p=local.xz;
     vec2 aa=max(vec2(.0001),fwidth(p)*.65);
     float r=length(p);
-    float grain=hash(floor(p*140.));
-    float fine=noise(p*4.)*.27 + noise(p*.93)*.33 + noise(p*.16)*.4;
-    float rock=noise(p*.033)*.4+noise(p*.01)*.35+noise(p*.002)*.25;
+    float footprint=practiceWorld?t*.68/(360.*console.x):0.;
+    float grain=mix(hash(floor(p*140.)),.5,smoothstep(.01,.10,footprint));
+    float fine=filteredNoise(p,4.,footprint)*.27+filteredNoise(p,.93,footprint)*.33
+              +filteredNoise(p,.16,footprint)*.4;
+    float rock=filteredNoise(p,.033,footprint)*.4+filteredNoise(p,.01,footprint)*.35
+              +filteredNoise(p,.002,footprint)*.25;
     vec3 c=mix(vec3(.25,.238,.236),vec3(.56,.54,.51),rock);
     c+=.16*(fine-.5)+.08*(grain-.5);
     c+=vec3(.115,.13,.145)*(grid(p,10.,.035,aa)+grid(p,100.,.13,aa)+grid(p,1000.,1.,aa));
@@ -234,11 +245,9 @@ vec3 ground(vec3 d,float t) {
     if(practiceWorld) {
         vec3 tint=mix(vec3(1.,.47,.23),vec3(1.,.99,.95),smoothstep(0.,.36,elevation));
         float daylight=smoothstep(-.14,.24,elevation);
-        vec3 slope=cross(dFdx(d*t),dFdy(d*t));
-        if(dot(slope,hit)<0.) slope=-slope;
-        float facing=dot(slope,sun)/max(.000001,length(slope));
-        if(t<4000. && length(hit-vec3(0,viewZ.w,0))>3900.)
-            facing=mix(dot(terrainNormal(normalize(hit),t),sun),facing,smoothstep(2500.,4000.,t));
+        float facing=elevation;
+        if(t<55000. && length(hit-vec3(0,viewZ.w,0))>3900.)
+            facing=mix(dot(terrainNormal(normalize(hit),t),sun),elevation,smoothstep(24000.,55000.,t));
         float direct=day*clamp(.38+.99*facing,0.,1.3);
         lit=c*(vec3(.036,.055,.09)+daylight*vec3(.26,.34,.45)+tint*shade*direct*.72);
         float weight=padWeight(hit);
@@ -653,11 +662,53 @@ vec3 fallingRain(vec3 c,vec3 d) {
     return c+vec3(.64,.76,.85)*weather.z*streak*(.22+.23*localUp.w);
 }
 
-// Average neighbouring stochastic samples when enlarging the weather pass.
-// Clamp before the extra row containing the ship lighting.
-vec4 airSample(vec2 pixel) {
-    pixel.y=min(pixel.y,layer.w-.5);
-    return textureLod(atmosphere,pixel/(layer.zw+vec2(0,1)),0.);
+// Reconstruct the weather on each side of a skyline independently.
+// A quadratic kernel keeps the weights continuous as the view moves.
+void sampleAir(vec2 pixel,out vec4 land,out vec4 skyAir,out float coverage) {
+    ivec2 centre=ivec2(pixel);
+    vec2 f=fract(pixel)-.5;
+    vec2 w[3]=vec2[](.5*(.5-f)*(.5-f),.75-f*f,.5*(.5+f)*(.5+f));
+    land=skyAir=vec4(0);
+    coverage=0.;
+    for(int y=0;y<3;y++) for(int x=0;x<3;x++) {
+        ivec2 index=clamp(centre+ivec2(x,y)-1,ivec2(0),ivec2(layer.zw)-1);
+        vec4 a=texelFetch(atmosphere,index,0);
+        float weight=w[x].x*w[y].y;
+        float skyBit=step(.5,a.a);
+        a.a=(round(a.a*255.)-skyBit*128.)/127.;
+        float terrain=weight*(1.-skyBit);
+        land+=a*terrain;
+        skyAir+=a*(weight-terrain);
+        coverage+=terrain;
+    }
+    coverage=clamp(coverage,0.,1.);
+    land/=max(.00001,coverage);
+    skyAir/=max(.00001,1.-coverage);
+}
+
+float surfaceDistance(vec3 d) {
+    // Factoring |eye|^2-R^2 preserves centimetres at pad level.
+    float b=dot(eye.xyz,d),k=eye.w*(2.*viewZ.w+eye.w);
+    float disc=b*b-k;
+    return b<0. && disc>=0. ? k/(-b+sqrt(max(0.,disc))) : 1.e15;
+}
+
+// Limit subpixel tracing to the narrow strip where the weather rays
+// disagree. Shade the nearest hit once and mix the sky by coverage.
+float traceSurface(vec3 direction,bool edge,out float coverage) {
+    const vec2 offsets[4]=vec2[](
+        vec2(-.375,-.125),vec2(.125,-.375),vec2(.375,.125),vec2(-.125,.375));
+    int count=edge?4:1;
+    float closest=1.e15;
+    coverage=0.;
+    for(int i=0;i<count;i++) {
+        vec2 off=edge?offsets[i]*(.68/(360.*console.x)):vec2(0);
+        vec3 r=normalize(direction+off.x*viewX.xyz+off.y*viewY.xyz);
+        float t=terrainHit(r,surfaceDistance(r));
+        if(t<1.e15) coverage+=1./float(count);
+        closest=min(t,closest);
+    }
+    return closest;
 }
 
 void main() {
@@ -677,26 +728,30 @@ void main() {
         return;
     }
 #endif
-    vec3 d=normalize(viewZ.xyz+.68*(uv.x*viewX.xyz-uv.y*viewY.xyz));
-    // Factoring |eye|^2-R^2 preserves centimetres at pad level.
-    float b=dot(eye.xyz,d), k=eye.w*(2.*viewZ.w+eye.w);
-    float disc=b*b-k;
-    bool visible=b<0. && disc>=0.;
-    float t=visible ? k/(-b+sqrt(max(0.,disc))) : 1.e15;
-    vec4 air=vec4(0,0,0,1);
+    vec3 direction=viewZ.xyz+.68*(uv.x*viewX.xyz-uv.y*viewY.xyz);
+    vec3 d=normalize(direction);
+    float t=surfaceDistance(d);
+    vec3 c=vec3(0);
+    float landLight=t<1.e15?1.:0.,skyLight=1.-landLight;
     if(practiceWorld) {
         vec2 pixel=gl_FragCoord.xy/vec2(viewX.w,viewY.w)*layer.zw;
-        vec2 off=vec2(.62,.38);
-        air=.25*(airSample(pixel+off)+airSample(pixel-off)
-                 +airSample(pixel+vec2(off.y,-off.x))+airSample(pixel-vec2(off.y,-off.x)));
-        // A fully opaque sky hides the landscape. Still trace close
-        // surfaces that can occlude the ship or receive its lights.
-        if(air.a>0. || (eye.w<4200. && length(eye.xyz-vec3(0,viewZ.w,0))>3500.))
-            t=terrainHit(d,t);
-        visible=t<1.e15;
+        vec4 land,skyAir;
+        float fraction;
+        sampleAir(pixel,land,skyAir,fraction);
+        // Even a fully obscured hill can block the ship or its lights.
+        bool close=eye.w<4200. && length(eye.xyz-vec3(0,viewZ.w,0))>3500.;
+        bool mixed=fraction>.08 && fraction<.92;
+        bool edge=mixed && max(land.a,skyAir.a)>.01;
+        float coverage=fraction;
+        if(edge || (fraction>.08 && land.a>0.) || close)
+            t=traceSurface(direction,edge,coverage);
+        if(!edge) coverage=mixed?fraction:step(.5,fraction);
+        c=mix(skyAir.rgb,land.rgb,coverage);
+        landLight=land.a*coverage;
+        skyLight=skyAir.a*(1.-coverage);
     }
-    vec3 c=air.rgb;
-    if(air.a>0.) c+=air.a*(visible ? ground(d,t) : sky(d));
+    if(landLight>0. && t<1.e15) c+=landLight*ground(d,t);
+    if(skyLight>0.) c+=skyLight*sky(d);
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {
         bool nearB=route.w>0. && eye.z<-.5*route.w;
         // Draw the farther depot first so the view through a window

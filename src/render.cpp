@@ -142,9 +142,8 @@ struct Float4 {
 // Limit the number of rays on high-density displays. The HUD and input
 // still use the window dimensions. Smaller windows render directly.
 static SDL_Texture *practiceTarget(Display &d, int w, int h) {
-    constexpr double budget = 1600 * 900;
-    if (double(w) * h <= budget) return nullptr;
-    double scale = std::sqrt(budget / (double(w) * h));
+    if (double(w) * h <= practicePixels) return nullptr;
+    double scale = std::sqrt(practicePixels / (double(w) * h));
     int width = std::max(1, int(std::lround(w * scale)));
     int height = std::max(1, int(std::lround(h * scale)));
     if (!d.scene || d.scene->w != width || d.scene->h != height) {

@@ -3,6 +3,8 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 
+constexpr int practicePixels = 1600 * 900;
+
 inline float panelScale(int w, int h) {
     return std::min(w / 1180.f, h / 720.f);
 }

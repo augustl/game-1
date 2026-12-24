@@ -67,6 +67,8 @@ The ship chase view and warehouse use the same MF-10 geometry. The cargo door cl
 
 Practice flights draw air, clouds, fog and rain at 576 × 324. The renderer limits the ground, ship and cockpit to the pixel count of a 1600 × 900 frame, preserving the window aspect ratio. It draws the HUD at the display resolution.
 
+The ground shader filters sky and terrain samples separately. The high bit of the weather texture’s alpha channel records which rays hit terrain. The other seven bits carry the fraction of background light that reaches the camera. Where nearby samples disagree and the skyline is visible, four subpixel rays measure how much ground covers the pixel. The shader lights the ground once using the nearest hit.
+
 The shader integrates cloud density along the view and towards the sun. Short shadow rays take three samples that share the local weather. Sunlight reaching the ground can cross several weather regions. Two samples in an extra texture row carry the light at the ship and pad. The ground pass adds the electric lamps after applying the cloud shadow.
 
 Weather uses the direction from the planet centre to sample 3D noise on a sphere. Rotating the sampling point moves each layer without a longitude seam. The simulation and shader share the shower calculation and noise lattice. The simulation samples rain at the ship once per tick and stores water along the wiper arc. Skipping a frame cannot undo a sweep.
@@ -74,6 +76,8 @@ Weather uses the direction from the planet centre to sample 3D noise on a sphere
 The practice landscape uses a fixed seed. [Terrain functions](../shaders/terrain.glsl) give the simulation the elevation for a direction from the planet centre. Both view passes search for the first surface crossing between the highest possible peak and sea level. Gravity and cloud layers still use the reference sphere.
 
 The GPU [bakes terrain](../shaders/height.frag) into one 2048 × 2048 texture when practice starts and after each 32 km of travel from the map centre. The texture stores heights over a 128 km square and a coarser 640 km square, plus the mountain belts that affect cloud formation. A separate 512 × 512 texture covers the nearest 2 km square and stores slopes for lighting. It follows the camera in steps of 256 m. The [surface search](../shaders/surface.glsl) blends between scales and evaluates the original terrain within 10 m of the camera and beyond the maps. Collision checks always use the original terrain.
+
+The height maps supply slopes for lighting. The renderer fades fine surface texture as the view widens or the ground recedes. Blue haze increases with the amount of sunlit air along the path. Thin air at high altitude has less effect.
 
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 
