@@ -4,11 +4,18 @@
 // Bay coordinates have their origin on the loading lane, 78 m aft of the pad.
 // The gear midpoint is the reference for both rolling and flight.
 constexpr double padOffset = 78, tailArm = 4.9, berth = hatch - tailArm;
-constexpr double innerGate = 57, outerGate = 34, stairX = -2.15;
-constexpr double lockCentre = (innerGate + outerGate) / 2;
-inline bool insideAirlock(Vec point) {
-    return std::abs(point.x) < 3 && point.z > outerGate + 7 && point.z < innerGate - 7;
-}
+constexpr double stairX = -2.15;
+constexpr double dockStop = padOffset + hatch, depotFace = padOffset + bayDoor;
+constexpr double contactTravel = .12, lateralTolerance = .16, angleTolerance = 2 * rad;
+// The same actuator sequence runs backwards on release. Times are cumulative ticks.
+constexpr int extended = 360, clamped = extended + 120, pressurized = clamped + 480;
+constexpr int bridgeOpen = pressurized + 240;
+struct Approach {
+    double gap{}, offset{}, yaw{};
+    bool contact{};
+    bool operator==(const Approach &) const = default;
+};
+Approach approach(const State &s);
 constexpr Vec pilotSeat{0, deck, hatch - 9.0};
 // The 2.05 m door swings past horizontal before the tip reaches the floor.
 constexpr double stepRun = 1.76, swingReach = 2.05;
@@ -33,7 +40,6 @@ constexpr VehicleSpec undercarriage{
 State opening(Job job = Job::Dispatch);
 Rotation terminalFrame(bool ridge);
 Vec terminalPoint(Vec p, bool ridge);
-bool inTerminal(const State &s);
 bool atBerth(const State &s);
 bool onFlightPad(const State &s);
 bool forksClear(const Warehouse &w);

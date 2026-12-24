@@ -37,6 +37,7 @@ struct ShipClass {
     double mainN, reverseN, liftN, jetN;
     double angularAccel;
     double gearHalfWidth, gearHalfLength; // metres from the ship centre
+    PortSize port{freightPort};
     bool operator==(const ShipClass &) const = default;
 };
 
@@ -70,7 +71,7 @@ enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
     Taxi, Rcs, Gimbal,
-    Restraints, Shutter, Parking, Cycle, Engines,
+    Restraints, Shutter, Parking, Dock, Engines,
     Lock, Unlock, OpenHatch, CloseHatch, OpenStair, CloseStair, None
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
@@ -200,11 +201,10 @@ struct Actuator {
     int travel{};
     bool operator==(const Actuator &) const = default;
 };
-struct Airlock {
-    // 0 = inner door open, 1200 = outer door open.
-    int stroke{};
-    bool outbound{};
-    bool operator==(const Airlock &) const = default;
+struct Bridge {
+    int stroke{}; // Timed depot sequence, from stowed to fully open.
+    bool connecting{};
+    bool operator==(const Bridge &) const = default;
 };
 struct Stick {
     double x{}, y{};
@@ -220,7 +220,7 @@ struct Ground {
     bool parking{}, engines{true}, serviceBrake{};
     Stick taxiStick{};
     Vehicle gear{};
-    Airlock locks[2]{};
+    Bridge bridges[2]{};
     bool operator==(const Ground &) const = default;
 };
 

@@ -62,18 +62,42 @@ void room(vec3 d) {
         c=steel*(.56+.12*step(.25,fract(u*3.)));
         if(p.y<3.) c*=.5;
         if(abs(p.y-3.)<.22) c=orange;
-        if(p.y>6. && p.y<8.5) {
-            c=vec3(.045,.095,.14);
-            if(fract(u*.34)<.82 && fract(p.y*1.3)>.24) c=vec3(.82,.71,.49)*hash(floor(vec2(u*.34,p.y*1.3)));
-        }
+        if(abs(mod(p.y,2.94)-.04)<.04) c*=.52;
         if(abs(p.y-9.7)<.13) c=light;
         if(abs(fract(u*.2)-.5)<.046) c=dark;
     }
     scene=Hit(t,c,-sign(d)*step(farSide,vec3(t)));
 }
 
-// A pair of suspended high bays every eight metres along the aisle.
 const float lampX=3.6,lampY=10.6;
+void loadingBridge() {
+    float w=portSize.x,h=portSize.y,halfZ=bridgeSpan()*.5;
+    float wall=equipment.z+portSize.z,z=wall-halfZ;
+    // Concrete pressure wall, recessed shutter lintel and a flush steel deck.
+    box(vec3(0.,6.+h*.5,wall-.18),vec3(16.,6.-h*.5,.18),steel,3);
+    box(vec3(0.,h+.24,wall+.10),vec3(w+.45,.24,.17),gold,2);
+    box(vec3(0.,h+.038,z),vec3(w,.038,halfZ),dark,0);
+    box(vec3(0.,.008,wall),vec3(w,.008,.105),gold,2);
+    for(int k=-1;k<=1;k+=2) {
+        float side=float(k);
+        box(vec3(side*(8.+w*.5),h*.5,wall-.18),vec3(8.-w*.5,h*.5,.18),steel,3);
+        box(vec3(side*(w+.21),h*.5,wall+.082),vec3(.21,h*.5,.13),dark,0);
+        box(vec3(side*(w+.21),1.15,wall+.16),vec3(.22,1.15,.11),gold,2);
+        box(vec3(side*(w+.21),3.22,wall+.21),vec3(.064,.74,.02),green,0);
+        box(vec3(side*(w+.05),h*.5,z),vec3(.05,h*.5,halfZ),dark,0);
+        box(vec3(side*(w-.07),.14,z),vec3(.07,.14,halfZ),gold,0);
+        box(vec3(side*(w-.06),1.04,z),vec3(.06,.065,halfZ),steel,0);
+        box(vec3(side*1.94,h-.105,z),vec3(.14,.04,halfZ-.14),light,0);
+    }
+    for(int j=0;j<=bridgeSections;j++) {
+        float t=wall-float(j)*bridgeSpan()/float(bridgeSections);
+        box(vec3(0,h-.04,t),vec3(w,.04,.045),steel,0);
+        for(int k=-1;k<=1;k+=2)
+            box(vec3(k*(w-.04),h*.5,t),vec3(.04,h*.5,.045),steel,0);
+    }
+}
+
+// A pair of suspended high bays every eight metres along the aisle.
 void hangar() {
     for(int k=-1;k<=1;k+=2) {
         float x=float(k)*lampX;
@@ -102,11 +126,8 @@ void hangar() {
         }
         box(vec3(k*8.3,7.38,0.),vec3(.08,.19,20.),dark,0);
         box(vec3(k*9.5,.27,2.5),vec3(.085,.27,14.6),gold,0);
-        box(vec3(k*7.,.47,-6.6),vec3(.13,.47,.13),gold,2);
-        box(vec3(k*7.,.96,-6.6),vec3(.13,.04,.13),light,0);
     }
-    box(vec3(0,7.55,-10.),vec3(15.,.38,.45),gold,0);
-    box(vec3(0,7.14,-9.8),vec3(4.,.08,.08),light,0);
+    loadingBridge();
 }
 
 void pallet() {
@@ -402,9 +423,8 @@ vec3 illuminate(vec3 origin,vec3 d) {
         vec3 sideLamp=vec3(8.*side,6.59,clamp(round(p.z/5.),-2.,3.)*5.)-p;
         float falloff=1./(1.+dot(sideLamp,sideLamp)*.087);
         c+=warm*pool(sideLamp,n,-d,paint,polish)*falloff*1.8;
-        // The red and green position lamps reflect on the deck.
-        vec3 tip=vec3(6.25*side,2.91,equipment.z-2.57)-p;
-        c+=(side<0.?red:green)*pool(tip,n,-d,paint,polish)*1.3/(1.+dot(tip,tip)*.4);
+        vec3 strip=vec3(1.94*side,portSize.y-.11,equipment.z+portSize.z*.5)-p;
+        if(strip.y>0.) c+=cool*pool(strip,n,-d,paint,polish)*1.4/(1.+dot(strip,strip)*.23);
     }
     if(p.z<equipment.z && p.z>equipment.z-10.4 && abs(p.x)<2.83 && p.y>1.) {
         float z=clamp(round((equipment.z-p.z-1.23)/1.53),0.,4.);
@@ -468,7 +488,11 @@ bool throughCab(vec3 ray,float limit,out vec3 result) {
     vec3 q=-worldToShip.xyz;
     vec3 d=ray+2.*cross(q,cross(q,ray)+worldToShip.w*ray);
     float t=1.e6;
-    vec3 outside=vec3(.08,.12,.15);
+    vec3 outside=vec3(.004,.006,.012);
+    if(d.y<-.002) {
+        t=-terminal.y/d.y;
+        outside=vec3(.22,.21,.20)*(.31+.69*max(0.,sun.y)*localUp.w);
+    }
     freightDepot(d,t,outside);
     outside+=exteriorLights(ray*t+o)*(.3+min(outside,vec3(.7)))*(1.-smoothstep(360.,500.,t));
     Panel shell=cabinShell(outside,v);

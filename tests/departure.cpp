@@ -38,6 +38,25 @@ static void click(State &s, Switch sw) {
     press(s,sw);
 }
 
+static void bridgeWalls() {
+    auto s = opening();
+    s.bay.truck.position = {5,0,0};
+    run(s, 450, forward);
+    CHECK(s.bay.truck.position.z - forkReach - 1 > bayDoor);
+    s.ground.place = Place::Foot;
+    s.ground.feet = {-4,0,0};
+    run(s, 400, forward);
+    CHECK(s.ground.feet.z > bayDoor);
+    s.ground.feet = {0,0,hatch+2};
+    run(s, 400, right);
+    CHECK(s.ground.feet.x < freightPort.width/2);
+    s = opening();
+    s.bay.truck.position.z = hatch + 1.2;
+    s.orbit.x = 47*rad;
+    Vec eye = prepare(s, View::Chase).eye;
+    CHECK(std::abs(eye.x) < freightPort.width/2 && eye.y < freightPort.height);
+}
+
 static void emptyHatch() {
     for (auto job : {Job::Dispatch, Job::Warehouse}) {
         auto s = opening(job);
@@ -69,7 +88,29 @@ static void emptyHatch() {
     click(s, Switch::Shutter);
     run(s, doorTime);
     CHECK(s.ground.shutter.travel == doorTime);
+    click(s, Switch::Dock);
+    CHECK(atBerth(s)); // An open hatch would vent the ship.
+    click(s, Switch::Shutter);
+    run(s, doorTime);
+    auto blocked = s;
+    blocked.bay.truck.position.z = bayDoor + forkReach;
+    CHECK(hatchClear(blocked.bay) && prepare(blocked).dock.status == "BLOCKED");
+    click(blocked, Switch::Dock);
+    CHECK(atBerth(blocked));
+    blocked = s;
+    blocked.bay.pallet.z = bayDoor - 1;
+    click(blocked, Switch::Dock);
+    CHECK(atBerth(blocked));
+    click(s, Switch::Dock);
+    run(s, bridgeOpen);
+    CHECK(!atBerth(s) && !s.ground.bridges[0].stroke);
+    click(s, Switch::Shutter);
+    CHECK(!s.ground.shutter.open);
     click(s, Switch::Parking);
+    run(s, 60, forward * -1);
+    CHECK(!s.ground.gear.speed); // On the buffers.
+    run(s, 160, forward);
+    run(s, 320, up);
     auto before = s.position;
     run(s, 600);
     CHECK(!s.ground.parking && !s.ground.gear.speed && length(s.position - before) < 1e-6);
@@ -100,7 +141,7 @@ static void emptyHatch() {
     }
     run(s, 300, forward);
     CHECK(!atBerth(s) && s.ground.gear.speed > 0 && s.fuelKg == dispatchFuelKg);
-    CHECK(s.ground.shutter.open && !s.ground.secured && !s.ground.stairDragMetres);
+    CHECK(!s.ground.shutter.open && !s.ground.secured && !s.ground.stairDragMetres);
     click(s, Switch::Parking);
     run(s, 400, forward);
     CHECK(s.ground.parking && !s.ground.gear.speed);
@@ -229,42 +270,45 @@ static void depart() {
     auto loose = s;
     loose.ground.airstair = {true, doorTime};
     click(loose, Switch::Restraints);
-    click(loose, Switch::Shutter);
-    run(loose, doorTime);
-    CHECK(!loose.ground.stairDragMetres);
+    click(loose, Switch::Dock);
+    CHECK(atBerth(loose) && !loose.ground.secured);
     click(loose, Switch::Parking);
+    auto start = loose.position;
     run(loose, 300, forward);
-    CHECK(!atBerth(loose) && loose.ground.stairDragMetres > 1);
-    CHECK(loose.ground.airstair.open && loose.ground.shutter.open && !loose.ground.secured);
+    CHECK(atBerth(loose) && loose.position == start && !loose.ground.gear.speed);
     press(s,Switch::OpenStair);
     CHECK(!s.ground.airstair.open);
     click(s,Switch::Engines);
     CHECK(!s.ground.engines);
-    run(s,180,forward);
-    CHECK(atBerth(s) && !s.ground.gear.speed);
+    CHECK(prepare(s).dock == prepare(s, View::Chase).dock);
+    CHECK(prepare(s).dock.pressureKPa == 101 && prepare(s).dock.door == 1);
+    CHECK(prepare(s).dock.status == "OPEN" && !prepare(s).lookingIntoBay);
+    auto aft = s;
+    aft.cabLook = {2.8, .1};
+    CHECK(prepare(aft).lookingIntoBay);
+    auto unsecured = s;
+    click(unsecured, Switch::Restraints);
+    click(unsecured, Switch::Dock);
+    CHECK(!unsecured.ground.secured && prepare(unsecured).dock.status == "CLOSING");
+    CHECK(bridgeClear(s.bay));
+    click(s,Switch::Dock);
+    CHECK(!s.ground.bridges[0].connecting);
+    run(s,bridgeOpen-pressurized-1);
+    CHECK(!prepare(s).dock.door && prepare(s).dock.pressureKPa == 101);
+    click(s,Switch::Shutter);
+    CHECK(!s.ground.shutter.open);
+    run(s,(pressurized-clamped)/2-1);
+    CHECK(prepare(s).dock.status == "VENT");
+    CHECK(prepare(s).dock.pressureKPa == 50.5 && prepare(s).dock.clamps == 1);
+    run(s,(pressurized-clamped)/2);
+    CHECK(!prepare(s).dock.pressureKPa && prepare(s).dock.clamps == 1);
+    run(s,clamped-extended);
+    CHECK(!prepare(s).dock.clamps && prepare(s).dock.extension == 1);
+    run(s,extended);
+    CHECK(!prepare(s).dock.extension && prepare(s).dock.approach.contact);
+    CHECK(prepare(s).dock.status == "STOWED");
     click(s,Switch::Parking);
-    auto blocked = s;
-    run(blocked,1600,forward);
-    CHECK(prepare(blocked).terminal.z > outerGate+6 && !blocked.ground.gear.speed);
-    // Push the stick forward, hold, then let it centre and use the service brake.
-    s=update(s,{.mouseY=-150});
-    run(s,559);
-    s=update(s,{.center=true});
-    click(s,Switch::Cycle);
-    CHECK(!s.ground.locks[0].outbound);
-    run(s,560,up);
-    click(s,Switch::Parking);
-    CHECK(!s.ground.gear.speed && prepare(s).inAirlock);
-    CHECK(prepare(s).lockDistance == prepare(s, View::Chase).lockDistance);
-    CHECK(!prepare(blocked).inAirlock && prepare(blocked).lockDistance < 0);
-    click(s,Switch::Cycle);
-    CHECK(s.ground.locks[0].outbound);
-    run(s,599);
-    CHECK(std::abs(prepare(s).bayPressure-50.5)<.1);
-    run(s,600);
-    CHECK(prepare(s).bayPressure == 0);
-    click(s,Switch::Parking);
-    run(s,1010,forward);
+    run(s,1400,forward);
     CHECK(s.computer.active.count == 2);
     run(s,720,up);
     CHECK(onFlightPad(s) && s.fuelKg==dispatchFuelKg && !s.ground.gear.speed);
@@ -291,22 +335,46 @@ static void receivingBay() {
     press(s, Switch::Engines);
     press(s, Switch::Parking);
     press(s, Switch::Taxi);
-    press(s, Switch::Cycle);
-    run(s,1200);
-    CHECK(s.ground.locks[1].stroke == 1200 && !s.ground.locks[0].stroke);
+    press(s, Switch::Dock);
+    CHECK(!s.ground.bridges[1].stroke);
     press(s,Switch::Parking);
-    run(s,1010,forward*-1);
-    run(s,720,up);
-    auto scene = prepare(s);
-    CHECK(scene.ridge && scene.terminal.z > outerGate+7 && scene.terminal.z < innerGate-7);
+    run(s,2000,forward*-1);
+    CHECK(!s.ground.gear.speed && prepare(s).ridge && approach(s).contact);
+    CHECK(prepare(s).dock.showAlignment);
+    press(s,Switch::Dock);
+    CHECK(!s.ground.bridges[1].stroke); // PARK off.
     press(s,Switch::Parking);
-    press(s,Switch::Cycle);
-    run(s,1200);
-    CHECK(prepare(s).bayPressure == 101 && !s.ground.locks[1].stroke);
-    press(s,Switch::Parking);
-    run(s,560,forward*-1);
-    run(s,560,up);
-    CHECK(prepare(s).terminal.z > innerGate+6 && s.job == Job::Delivered);
+    for (int i=0; i<4; ++i) {
+        auto miss = s;
+        if (i==0) miss.position = miss.position + terminalFrame(true).apply(right);
+        if (i==1) miss.position = miss.position + terminalFrame(true).apply(forward);
+        if (i==2) miss.attitude = miss.attitude * turn(up * (.05));
+        if (i==3) miss.ship.type.port.width += .2;
+        press(miss, Switch::Dock);
+        CHECK(!approach(miss).contact && !miss.ground.bridges[1].stroke);
+    }
+    auto position = s.position;
+    press(s,Switch::Dock);
+    run(s,extended/2-1);
+    CHECK(prepare(s).dock.extension == .5 && !prepare(s).dock.clamps);
+    auto abort = s;
+    press(abort,Switch::Parking);
+    run(abort,extended,forward);
+    CHECK(!abort.ground.bridges[1].stroke && !atBerth(abort));
+    run(s,clamped-extended/2);
+    CHECK(prepare(s).dock.clamps == 1 && !prepare(s).dock.pressureKPa);
+    run(s,pressurized-clamped);
+    CHECK(prepare(s).dock.pressureKPa == 101 && !prepare(s).dock.door);
+    run(s,bridgeOpen-pressurized);
+    CHECK(atBerth(s) && !s.ground.bridges[0].stroke && s.job == Job::Delivered);
+    CHECK(length(s.position-position)<1.e-6);
+    press(s,Switch::Shutter);
+    CHECK(s.ground.shutter.open);
+    press(s,Switch::Shutter);
+    CHECK(!s.ground.shutter.travel);
+    press(s,Switch::Dock);
+    run(s,bridgeOpen);
+    CHECK(!s.ground.bridges[1].stroke);
 }
 
 static void touchdown() {
@@ -338,6 +406,7 @@ static void touchdown() {
 }
 
 int main() {
+    bridgeWalls();
     emptyHatch();
     depart();
     touchdown();

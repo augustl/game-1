@@ -161,8 +161,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     int w, h;
     check(SDL_GetRenderOutputSize(r, &w, &h));
     if (!w || !h) return;
-    const bool seatedAtBerth = !s.warehouseView && s.atDock && s.camera == View::Cab;
-    const bool bay = s.warehouseView || seatedAtBerth;
+    const bool bay = s.warehouseView || s.lookingIntoBay;
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
     auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080)
                        : s.job == Job::Practice ? sceneTarget(d, w, h, practicePixels) : nullptr;
@@ -171,7 +170,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
                    double(s.job == Job::Dispatch)}, double(s.ground.secured)};
-    Vec berthView = seatedAtBerth ? pilotEye + cockpitRest.apply(s.cabinEye) : s.eye;
+    Vec berthView = s.lookingIntoBay ? pilotEye + cockpitRest.apply(s.cabinEye) : s.eye;
     constexpr int warehouseSlots = 18;
     Float4 camera[] = {
         {s.eye, s.warehouseView ? eyeHeight : length(s.eye) - s.body.radius},
@@ -222,10 +221,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.corridor.gates[2], 0}, {s.corridor.gates[3], 0},
         {{cloudBase, cloudTop, skyWidth}, skyHeight},
         {{double(s.ground.secured),double(s.ground.shutter.open),double(s.ground.airstair.open)},s.ground.stairDragMetres},
-        {{0,double(s.ground.parking),double(s.ground.locks[s.ridge].outbound)},double(s.ground.engines)},
+        {{0,double(s.ground.parking),double(s.dock.clamps > 0)},double(s.ground.engines)},
         access,
-        {s.terminal, double(s.ground.locks[s.ridge].stroke)},
-        {s.terminalX, double(innerGate)}, {s.terminalZ, double(outerGate)},
+        {s.terminal, s.dock.extension},
+        {s.terminalX, dockStop}, {s.terminalZ, depotFace},
+        {{s.dock.clamps, s.dock.pressureKPa / 101, s.dock.door}, double(s.dock.approach.contact)},
+        {{freightPort.width / 2, freightPort.height, bridgeLength}, tailArm},
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
@@ -243,7 +244,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {}, {}, {}, {}, {}, // forklift hubs and spin
         {servicePanel, servicePitch},
         {{stairX, stepRun, buttonOffset}, capRadius},
-        {berthView, double(seatedAtBerth)},
+        {berthView, double(s.lookingIntoBay)},
         {stairPanel, 0}};
     constexpr auto flightSlots = std::size(camera) - warehouseSlots;
     if (!bay) {
@@ -307,7 +308,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         // The warehouse uses the slots after driverLean for running gear.
         const auto &truck = s.bay.truck;
         camera[4].w = float(truck.braking);
-        if (seatedAtBerth) {
+        if (s.lookingIntoBay) {
             camera[1] = {s.worldToShip.apply(s.viewRight), double(width)};
             camera[2] = {s.worldToShip.apply(s.viewUp), double(height)};
             camera[3] = {s.worldToShip.apply(s.viewForward), s.body.radius};
@@ -323,7 +324,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         const auto &[fl, fr, rl, rr] = truck.wheels;
         warehouse[13] = {{fl.spin, fr.spin, rl.spin}, rr.spin};
     }
-    // Chase views near the depot need only the gate sign on the instrument sheet.
+    // Chase views near the depot need only the dock sign on the instrument sheet.
     if (bay || s.camera == View::Cab || (s.job != Job::Practice && length(s.terminal) <= 800)) {
         auto faces = instrumentFaces(s);
         check(SDL_SetRenderTarget(r, d.faces));

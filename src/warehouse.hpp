@@ -2,6 +2,13 @@
 #include "vehicle.hpp"
 
 constexpr double forkReach = 2.1, slot = .18, deck = 1.05, hatch = -8;
+// Clear opening shared by the crew steps and pallet lane. Distances in metres.
+struct PortSize {
+    double width, height;
+    bool operator==(const PortSize &) const = default;
+};
+constexpr PortSize freightPort{5.9, 4.35};
+constexpr double bridgeLength = 3.6, bayDoor = hatch + bridgeLength;
 enum class Support { Floor, Forks, Ship };
 
 constexpr VehicleSpec forklift{
@@ -25,5 +32,6 @@ struct Warehouse {
 
 enum class LoadStatus { Waiting, Aligned, Carrying, AtHatch, OnDeck, Secured };
 LoadStatus loadStatus(const Warehouse &w);
+bool bridgeClear(const Warehouse &w);
 bool palletOutside(const Warehouse &w);
 Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brake, double gravity, double seconds);

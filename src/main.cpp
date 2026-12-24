@@ -648,11 +648,24 @@ static void departureViews(Display &d) {
     auto planned = update(s, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::East)}}});
     planned.cabLook = {1.375, .202, 3};
     render(d, prepare(planned), {}, "bay-flight-computer.png");
+    s.orbit = {1.07,.12,1.24};
+    render(d,prepare(s,View::Chase),{},"bay-connected.png");
+    Controls release;
+    release.clicks.set(size_t(Switch::Dock));
+    s = update(s,release);
+    if (s.ground.bridges[0].connecting) throw std::runtime_error("Bridge failed to release");
+    while (s.ground.bridges[0].stroke > (clamped+pressurized)/2) s = update(s,{});
+    s.cabLook = {0,-1.03};
+    render(d,prepare(s),{},"bay-vent.png");
+    s.cabLook = {};
+    while (s.ground.bridges[0].stroke > extended/2) s = update(s,{});
+    render(d,prepare(s,View::Chase),{},"bay-retract.png");
+    while (s.ground.bridges[0].stroke) s = update(s,{});
+    s.orbit = {};
     s.position = terminalFrame(false).apply({0,moon.radius+eyeHeight,45});
-    render(d,prepare(s),{},"bay-lock.png");
-    s.ground.locks[0] = {600,true};
-    render(d,prepare(s),{},"bay-cycling.png");
-    s.ground.locks[0] = {1200,true};
+    render(d,prepare(s,View::Chase),{},"bay-apron.png");
+    s.orbit = {2.77,.03,1.4};
+    render(d,prepare(s,View::Chase),{},"bay-dock.png");
     render(d,prepare(s),{},"bay-exit.png");
     s.cabLook = {0,.86};
     render(d,prepare(s),{},"bay-pedals.png");
@@ -790,7 +803,9 @@ static void smoke(Display &d) {
         scroll.wheel.y = amount;
         check(SDL_PushEvent(&scroll));
         if (!poll(d, wheel, controls, s) || wheel.pending.wheel != expected)
-            throw std::runtime_error("Unexpected throttle wheel step");
+            throw std::runtime_error("Throttle wheel expected " + std::to_string(expected) +
+                                     ", got " + std::to_string(wheel.pending.wheel) +
+                                     (controls.paused ? " while paused" : ""));
     }
     render(d, prepare(update(s, {.thrustAxes = up})), {}, "throttle.png");
     render(d, prepare(update(s, {.panX = 180, .panY = 45})), {}, "side.png");

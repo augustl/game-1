@@ -18,7 +18,7 @@ Use contiguous arrays for data processed together. Use C++ resource ownership to
 
 [Ground operations](../src/ground.cpp) use metres in the loading bay. The centre of the gear starts 65.1 m behind Pad 01, with the sill 4.9 m aft of the centre. Taxi motion advances the ship in the local tangent plane and projects it back onto the body. The flight state retains position, orientation and velocity throughout. The receiving bay faces west so it clears the inbound flight path.
 
-**Render one live cockpit at the berth.** The [warehouse](../shaders/warehouse.frag) traces the [same cockpit](../shaders/cockpit.glsl) from the aisle and the pilot seat. The view through the windows includes the airlock. On foot the seat can block part of the instrument bank. The wipers, lights and glovebox keep operating when the pilot stands up.
+**Render one live cockpit at the berth.** The [warehouse](../shaders/warehouse.frag) and [planet](../shaders/planet.frag) passes trace the [same cockpit](../shaders/cockpit.glsl). At Central the seated forward view shows the lunar apron. Looking aft while connected shows the live cargo aisle. On foot the seat can block part of the instrument bank. The wipers, lights and glovebox keep operating when the pilot stands up.
 
 The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The buttons on both sides of the jamb request a direction. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
 
@@ -48,7 +48,7 @@ The worker runs physics in fixed steps of 1/120 second. If a frame takes several
 
 At the start of each frame, the display takes one snapshot of the game state itself. Every instrument, the camera and the view outside use that version. The simulation never has to prepare a scene that nobody will see.
 
-**Keep the phone independent.** Its drawing function takes only the phone record. Dispatch issues an assignment at the start of a shift. The phone keeps the assignment and selected tab through loading, taxi and flight. The cockpit owns navigation. The depot uses vehicle position for both the stop sign and the airlock clearance check.
+**Keep the phone independent.** Its drawing function takes only the phone record. Dispatch issues an assignment at the start of a shift. The phone keeps the assignment and selected tab through loading, taxi and flight. The cockpit owns navigation. The depot measures alignment at the rear sill, independent of the camera. Each depot owns a separate bridge stroke. The [ground simulation](../src/ground.cpp) advances the sequence and restrains the wheels while the clamps engage. The [display](../src/prepare.cpp) derives extension, clamp travel, pressure and shutter position from that same stroke.
 
 Test `prepare` with small states. Picking up the phone frees the pointer and leaves the mount empty. SDL translates window coordinates into phone coordinates and sends the selected action to the simulation.
 
@@ -73,7 +73,7 @@ Each prepared scene describes the whole frame. The renderer must be able to jump
 
 The renderer draws live instrument faces into one texture when the view includes instruments. Both vehicles use the same shader code to place those faces on solid housings. A ray that hits the forklift monitor samples the mast or fork camera from the same snapshot. Moving the driver's head changes the angle of the monitor while the lenses stay on the truck. The small monochrome feeds use one light and skip the warehouse shadows, reflections and haze.
 
-The ship chase view and warehouse use the same MF-10 geometry. The shutter and airstair keep their positions through takeoff. In chase view, only rays through the cab windows test the simplified seat, dashboard and bulkhead. A ray that crosses two windows can reach the scenery beyond the ship. The glass responds to the tint control. Near the depot the chase view draws just the gate sign on the instrument sheet. It skips the detailed cockpit interior. The cockpit and chase views use separate builds of the planet shader.
+The ship chase view and warehouse use the same MF-10 geometry. The shutter and airstair keep their positions through takeoff. In chase view, only rays through the cab windows test the simplified seat, dashboard and bulkhead. A ray that crosses two windows can reach the scenery beyond the ship. The glass responds to the tint control. Near the depot the chase view draws just the dock sign on the instrument sheet. It skips the detailed cockpit interior. The cockpit and chase views use separate builds of the planet shader.
 
 In the loading bay, forward views from the flight deck skip the warehouse and the outside of the ship. From the aisle, the renderer tests the hold first so the door frame can hide the cockpit. It checks whether a ray can reach each group of fittings before testing individual parts. On high-density displays the bay uses up to 1920 × 1080 pixels at the window aspect ratio. The help panel and handheld phone stay at display resolution.
 

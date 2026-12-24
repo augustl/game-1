@@ -12,7 +12,7 @@ The app accepts taps on **Work Order** and **Waybill**. It has no text entry. Th
 
 A small T and phone icon stay in the bottom left when the phone is out of your hands. H opens an optional control reference. The player can read every job without sound.
 
-**The phone has no data connection to the ship or the airlock.** Dispatch issues a work order. The app shows the assigned quantity, even if a pallet stays behind. The operator checks the load, doors and locks in person. Job completion stays in the simulation until a future receipt reaches the phone.
+**The phone has no data connection to the ship or the loading bridge.** Dispatch issues a work order. The app shows the assigned quantity, even if a pallet stays behind. The operator checks the load, doors and locks in person. Job completion stays in the simulation until a future receipt reaches the phone.
 
 The current warehouse management system (WMS) has one job at a time. Later, try scanning labels with the phone and signing up with several dispatch services. Each service could offer different jobs.
 
@@ -44,7 +44,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | H / P | Show controls / pause |
 | R / F5 | Reset the bay / restart the lunar flight |
 
-Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Leave several metres between the fork tips and the ship. Lower the forks and brake to a stop.
+Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Back up until both fork tips clear the striped threshold at the warehouse end of the bridge. Lower the forks and brake to a stop.
 
 **Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats.
 
@@ -60,25 +60,39 @@ Find the yellow pushbuttons on the left pillar of the cargo opening. Release the
 
 The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
 
-Stand beside the pilot seat and press **F**. To get back up, stop at the original berth, set **PARK** and isolate **THRUST**. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
+Stand beside the pilot seat and press **F**. To get back up, connect the bridge at Central with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
 
-## Taxi through the airlock
+## Disconnect and taxi
 
-**Look up at the sectioned overhead.** Right-drag, release and click each rocker. The plate above the switches lists the departure sequence. The shutter and airstair each take 1.5 seconds to travel.
+**The ship is already outside in vacuum.** The loading bridge seals around both rear doors. The warehouse and the ship stay at 101 kPa, about one bar. Only the short passage between them changes pressure.
 
-1. Check the **AIRSTAIR** indicator. If you left the steps down, return to the door to stow them.
-2. Select **TAXI** beside the stick and release **PARK** overhead. Hold the left mouse button away from the switches. Push forward to drive, pull back to reverse and move sideways to steer. WASD and the arrows move the same stick. Release it for regenerative braking. Hold Space for the service brake.
-3. Follow the yellow line through the open inner gate. The outer gate shows the distance to the stop line, about 20 m from the berth. The centre instrument shows ground speed and distance along the lane to Pad 01. At 20 km/h allow at least 15 m to brake on the moon. Stop when the gate reads **IN ZONE**. A negative distance means you need to reverse.
-4. Set **PARK** and click **CYCLE** on the overhead. **HATCH** operates the ship’s cargo shutter. The inner gate closes, the gauge drops from 101 to 0 kPa, then the outer gate opens. The cycle takes ten seconds. Wait for green lights.
-5. Release **PARK**. Drive to Pad 01 and brake near the centre. Set **PARK**, select **RCS** beside the stick and arm **THRUST** overhead. Space now commands lift. Check the [flight controls](flight.md#controls) before departure.
+1. Look up at the overhead. Check **HATCH** and **AIRSTAIR**. Both must read **SHUT** before the bridge can vent. Use the **HATCH** rocker for the cargo shutter. Walk back to the stair controls if the steps are down.
+2. Leave **PARK** set and click **DOCK** once. If it reads **BLOCKED**, return to the warehouse and move the forklift or pallet off the bridge. The cargo restraints are independent. An empty ship can leave.
+3. Watch the warehouse shutter close. The pressure falls to 0 kPa, the clamps release and the bridge retracts. The whole sequence takes ten seconds. **V** shows the exterior. Right-drag to look along the side of the ship.
+4. When **DOCK** reads **STOWED**, select **TAXI** beside the stick and release **PARK**. Hold the left mouse button away from the switches. Push forward to drive, pull back to reverse and move sideways to steer. WASD and the arrows move the same stick. Release it for regenerative braking. Hold Space for the service brake.
+5. Follow the yellow line to Pad 01. The centre instrument shows ground speed and distance along the lane. At 20 km/h allow at least 15 m to brake. Stop near the centre, set **PARK**, select **RCS** and arm **THRUST**. Space now commands lift. Check the [flight controls](flight.md#controls) before departure.
 
-**You can drive and fly with the last pallet missing, the restraints open or either door open.** Dragging the extended steps scuffs the skid shoes. The prototype does not yet model broken steps or cargo shifting in transit. To complete Dispatch 17, land safely on Pad 02 with pallet 17 aboard.
+**The clamps hold the ship even with the wheel motors running.** Once the clamps release, the ship can move while the bridge is still retracting. The prototype uses a timed pressure sequence and rigid stops. It does not simulate seal leaks, damaged clamps or impact damage from reversing into the buffers.
 
-The wheel motors taper off at 20 km/h. Four dual-wheel assemblies carry the load. The model shares steering, tyre grip, braking and suspension with the forklift. The ship uses a simple clearance envelope for the gates. Pressure follows a timed cycle. The prototype does not simulate leaking seals, air consumption or injury.
+## Back into a dock
 
-**At North Ridge, the receiving bay is east of the pad.** To back in, point the nose west. Stop, isolate **THRUST**, set **PARK**, select **TAXI** and click **CYCLE** to call the outer gate. Reverse into the chamber, stop, set **PARK** and cycle again. After the inner gate opens, release the brake and reverse into the bay. Leaving the ship and unloading at North Ridge are future work.
+**At North Ridge the warehouse stands east of Pad 02.** Point the nose west, stop, isolate **THRUST** and select **TAXI**. Release **PARK** and reverse along the yellow line. Slow down before the last few metres.
+
+Near the dock the taxi instrument shows the gap to the buffers, the sideways offset of the sill in centimetres and the heading error in degrees. Aim for zero on all three. The bridge can take up 12 cm of gap, 16 cm of lateral offset and 2 degrees of yaw. The ship stays where you park it. If the contacts miss, pull forward and try again.
+
+Once **LINK** appears, stop, set **PARK** and click **DOCK**. The bridge extends, clamps on and fills to 101 kPa. The warehouse shutter opens last. The ship's own hatch stays shut until you operate it. **NO LINK** means there is no wired connection to the depot.
+
+Landing on Pad 02 with the fourth pallet aboard still completes Dispatch 17. Leaving the seat and unloading at North Ridge are future work.
+
+## Standard docking ports
+
+**The first port fits the MF-10 at both depots.** Its clear opening is 5.9 m wide and 4.35 m high. The 3.6 m bridge carries the forklift at warehouse floor level and leaves room for the airstair to unfold beside the load. The cargo deck remains 1.05 m above the floor.
+
+Later, offer several standard port sizes across manufacturers. Match the flange, seals, clamp locations and electrical contacts for each size. A small courier and a large truck can carry the same pallet even if they need different berths. The current compatibility check compares the opening dimensions.
 
 ## Ground vehicles
+
+The MF-10 uses four dual-wheel assemblies. The electric wheel motors taper off at 20 km/h. Steering, grip, braking and suspension use the same model as the forklift.
 
 The forklift uses a four-wheel model with rear steering. The drive and suspension functions also accept a front-steering layout. Each tyre follows its own path. Four springs and dampers let the cab settle after braking or rolling over a joint. Raising the load increases the weight transfer in a turn.
 

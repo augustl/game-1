@@ -23,7 +23,7 @@ The ship starts ready to fly. A later experiment can add a separate [cold and da
 
 ## 2. Walk between vehicles
 
-**Playable in Bay 04.** Load the last pallet, withdraw the forks, walk to the rear switch box and secure the cargo. Lower the airstair and inspect the cargo from either aisle. The pilot can return to the forklift before departure without changing jobs. The [ground controls](freight.md#taxi-through-the-airlock) take the ship through the vehicle airlock and onto Pad 01.
+**Playable in Bay 04.** Load the last pallet, withdraw the forks, walk to the rear switch box and secure the cargo. Lower the airstair and inspect the cargo from either aisle. The pilot can return to the forklift before departure without changing jobs. The [ground controls](freight.md#disconnect-and-taxi) release the sealed bridge for taxi to Pad 01. Both depots accept the first [standard docking port](freight.md#standard-docking-ports).
 
 The first MF-10 is a local day cab. Keep the service controls within reach and leave the centreline for standard freight. Try a bunk, compact washroom and galley on a future long-haul variant.
 
@@ -35,7 +35,7 @@ For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) b
 
 1. Match the pallet to the waybill. Load the MF-10, secure the pallet and park the forklift.
 2. Board the ship. Check the change in loaded mass on the hover gauge and allow for it when braking.
-3. Land at North Ridge. The work order stays open while the pallet is aboard.
+3. Land at North Ridge, reverse to the buffers and connect the bridge. The work order stays open while the pallet is aboard.
 4. Release the restraints. Use the receiving depot's forklift to unload the same pallet. Find the recipient, get a signature and check the payment on the phone.
 
 Verify that the wrong pallet cannot complete the job and that the same receipt cannot pay twice. Save and resume with the pallet on the forks and again with it secured. Try [other freight procedures](freight.md#a-complete-lunar-delivery) after the routine job works.

@@ -433,7 +433,7 @@ vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
     }
     vec3 result=c*(ambient+direct*key)+reflected*vec3(.33,.29,.24);
     for(int i=0;i<4;i++) {
-        vec3 delta=padLamps[i].xyz-(p-vec3(0,gear.z,-4.9));
+        vec3 delta=padLamps[i].xyz-(p-vec3(0,gear.z,-portSize.w));
         if(dot(padLamps[i].xyz,padLamps[i].xyz)>0.)
             result+=c*lamp*max(0.,dot(n,normalize(delta)))*32./(18.+dot(delta,delta));
     }
@@ -451,7 +451,7 @@ vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
 
 vec3 chaseView(vec3 background,vec3 ray,float distance) {
     // Align the four landing feet with the contact points in the simulation.
-    vec3 camera=chase.xyz+vec3(0,gear.z,-4.9);
+    vec3 camera=chase.xyz+vec3(0,gear.z,-portSize.w);
     frame(camera,ray);
     scene=Hit(distance,background,vec3(0));
     pane=scene;

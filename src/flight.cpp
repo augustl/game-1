@@ -307,10 +307,10 @@ static Cockpit operate(const State &s, const Controls &input) {
     // Outside is the roof skin in vacuum. Approximate radiative equilibrium
     // with a 200 K shaded floor and a 390 K sun-facing surface.
     const Vec sun = sunDirection(s.solar);
-    double exposure = !inTerminal(s) && seesSun(s.position, s.body, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
+    double exposure = seesSun(s.position, s.body, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
     constexpr double shaded = 200., sunlit = 390.;
     double radiation = std::lerp(std::pow(shaded, 4), std::pow(sunlit, 4), exposure);
-    double skin = inTerminal(s) ? 18. : std::sqrt(std::sqrt(radiation)) - 273.15;
+    double skin = std::sqrt(std::sqrt(radiation)) - 273.15;
     cab.outsideC += (skin - cab.outsideC) * dt / 45;
 
     if (clicks[size_t(Switch::Head)]) cab.headlights = !cab.headlights;

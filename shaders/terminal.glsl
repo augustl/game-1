@@ -1,5 +1,8 @@
 // The gear, pressure sensors and walls use the same pad-local frame.
-// An open gate leaves a real opening all the way to the lunar landscape.
+// Only the volume between the two shutters changes pressure.
+const int bridgeSections=6;
+float bridgeSpan() { return mix(.60,portSize.z,terminal.w); }
+
 void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int material,
                inout float best,inout vec3 colour) {
     vec3 m=(centre-o)*reciprocal,r=extent*abs(reciprocal),a=m-r,b=m+r;
@@ -12,31 +15,25 @@ void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int mat
     vec3 ink=vec3(.041,.065,.091),yellow=vec3(1.,.61,.07);
     vec3 c=paint;
     if(material==1) {
-        // Ribbed steel, impact rail, illuminated service boxes.
-        c*=.76+.21*smoothstep(.0,.1,fract(u*2.));
+        // Opaque corrugated cladding with bolted horizontal lap seams.
+        float rib=abs(fract(u*2.)-.5);
+        c*=.74+.22*smoothstep(.02,.13,rib);
+        float seam=fract(p.y/2.94);
+        if(seam<.025) c*=.46;
+        if(seam>.975) c*=1.18;
         if(p.y<1.5) c=ink*1.9;
         if(abs(p.y-1.5)<.10 || abs(p.y-6.7)<.09) c=yellow;
-        if(abs(p.y-3.)<.24 && fract(u*.23)<.18) c=vec3(1.1,1.24,1.4);
-        if(abs(p.y-4.85)<.59 && fract(u*.13)<.72) c=ink;
-        if(abs(p.y-4.85)<.47 && fract(u*.13)<.69 && fract(u*.92)>.095)
-            c=vec3(.54,.74,.82);
+        c*=.61+.39*smoothstep(0.,.74,min(p.y,12.-p.y));
     }
     if(material==2) {
         vec2 uv=p.xy-centre.xy;
-        // A recessed sign travels with the lower door section. Read it from either side.
-        vec2 board=vec2(n.z*uv.x, p.y-(centre.y-extent.y)-4.35);
-        if(abs(n.z)>.5 && abs(board.x)<5. && abs(board.y)<1.38) {
-            vec2 pixel=vec2(1122,1034)+board*vec2(30.4,-30.4);
-            colour=textureLod(faces,pixel/sheetSize,0.).rgb;
-            return;
-        }
         if(abs(uv.y)>extent.y-.57 || abs(uv.x)>extent.x-.48)
             c=mix(ink,yellow,step(.5,fract(.48*(uv.x+uv.y))));
         else {
             vec2 seam=abs(fract(uv/vec2(4.,.59))-.5);
             c*=.61+.34*smoothstep(.0,.085,min(seam.x,seam.y));
-            if(abs(uv.x)<.095 || abs(abs(uv.x)-5.5)<.1) c=ink;
-            if(abs(abs(uv.x)-3.)<1.66 && abs(uv.y)<.43)
+            if(abs(uv.x)<.095 || abs(abs(uv.x)-2.5)<.1) c=ink;
+            if(abs(abs(uv.x)-1.4)<.86 && abs(uv.y)<.43)
                 c=abs(uv.y)<.27?vec3(.98,.17,.045):ink;
         }
     }
@@ -47,9 +44,24 @@ void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int mat
         if(abs(x-6.9)<.064 || (abs(x-4.34)<.083 && fract(p.z*.33)<.54)) c=vec3(.88,.88,.77);
         if(abs(fract(p.z/5.)-.5)<.079 && abs(x-7.65)<.076) c=vec3(.16,.81,1.8);
         if(x<3. && abs(mod(p.z,7.)-2.-x*.56)<.24) c=yellow;
-        if(abs(p.z-40.)<.23 || abs(p.z-61.)<.23)
-            c=mix(ink,yellow,step(.5,fract(p.x*.7)));
-        if(p.z>terminalZ.w) c+=vec3(.12,.16,.18)*pow(.5+.5*cos(p.z*1.23),4.);
+        if(abs(p.z-terminalX.w+portSize.w)<.15 && x>3.6)
+            c=mix(ink,yellow,step(.5,fract(p.x*1.7)));
+        if(x>2. && x<6. && abs(p.z-terminalX.w)<.16) c=yellow;
+        if(p.z>terminalX.w-16. && x>3.6 && x<4.9 && fract(p.z)<.075) c=vec3(.88);
+        c*=.55+.45*smoothstep(0.,5.,terminalZ.w-p.z);
+    }
+    if(material==5 && abs(n.z)>.5) {
+        vec2 uv=vec2(n.z,-1.)*(p.xy-centre.xy)/extent.xy;
+        colour=textureLod(faces,(vec2(1122,1034)+uv*vec2(152,42))/sheetSize,0.).rgb;
+        return;
+    }
+    if(material==6) {
+        // Rubber bellows compress into the collar as the deck retracts.
+        float pitch=2.*extent.z/float(bridgeSections);
+        float rib=abs(fract((p.z-centre.z+extent.z)/pitch+.5)-.5);
+        c*=.42+.58*smoothstep(.02,.42,rib);
+        if(rib*pitch<.045) c=vec3(.52,.58,.61);
+        if(abs(p.y-1.26)<.08) c=yellow;
     }
     if(material==4) {
         colour=paint;
@@ -57,10 +69,15 @@ void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int mat
     }
     vec3 localSun=vec3(dot(sun,terminalX.xyz),sun.y,dot(sun,terminalZ.xyz));
     float sunlit=max(0.,dot(localSun,n))*localUp.w;
-    float indoor=step(terminalZ.w+.21,p.z)*step(p.y,9.99)*step(abs(p.x),9.49);
-    float lamp=.75+.16*cos(p.z*1.23);
-    colour=c*mix(vec3(.23,.27,.35)+vec3(.81,.77,.64)*sunlit,
-                 vec3(.81,.91,1.)*lamp,indoor);
+    colour=c*(vec3(.25,.29,.36)+vec3(.81,.77,.64)*sunlit);
+    // Paired floodlights illuminate the bellows, rails and reversing marks.
+    if(p.z>terminalZ.w-18. && p.y<8.) {
+        float lampX=4.37+5.53*clamp(round((abs(p.x)-4.37)/5.53),0.,2.);
+        vec3 light=vec3(sign(p.x)*lampX,8.02,terminalZ.w-.96)-p;
+        float spot=max(0.,dot(normalize(light),vec3(0,.84,.54)));
+        colour+=c*vec3(.79,.91,1.)*(.24+max(0.,dot(n,normalize(light))))*
+                pow(spot,5.)*1.52/(1.+.019*dot(light,light));
+    }
     if(max(c.r,max(c.g,c.b))>1.) colour=c;
 }
 
@@ -69,43 +86,72 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
     if(length(o)>800.) return;
     vec3 r=vec3(dot(d,terminalX.xyz),dot(d,cross(terminalZ.xyz,terminalX.xyz)),dot(d,terminalZ.xyz));
     vec3 v=1./(r+1.e-8);
-    float inner=terminalX.w,outer=terminalZ.w;
-    vec3 shell=vec3(.59,.63,.61),rail=vec3(.97,.47,.035),steelGrey=vec3(.22,.27,.30);
     vec3 mid=(vec3(0,5,55)-o)*v,span=abs(v)*vec3(16.5,8.,45.);
     vec3 near=mid-span,far=mid+span;
     if(max(0.,max(near.x,max(near.y,near.z)))>min(distance,min(far.x,min(far.y,far.z)))) return;
-    structure(o,v,vec3(0,.003,55.),vec3(9.44,.025,44.),steelGrey,3,distance,c);
-    structure(o,v,vec3(0,10.28,66.5),vec3(9.65,.28,32.5),steelGrey,0,distance,c);
-    structure(o,v,vec3(0,5.,99.),vec3(9.59,5.,.24),shell,1,distance,c);
-    for(int i=0;i<2;i++) {
-        float side=i==0?-1.:1.;
-        structure(o,v,vec3(side*9.68,5.,66.5),vec3(.23,5.,32.5),shell,1,distance,c);
-        structure(o,v,vec3(side*12.64,5.8,78.),vec3(3.36,5.8,21.),steelGrey,1,distance,c);
-        structure(o,v,vec3(side*7.98,.25,22.),vec3(.084,.26,12.),rail,0,distance,c);
-        for(int k=0;k<5;k++) {
-            float z=36.+5.2*float(k);
-            structure(o,v,vec3(side*9.32,4.93,z),vec3(.14,4.93,.18),steelGrey,0,distance,c);
-            structure(o,v,vec3(side*7.7,8.7,z),vec3(1.66,.12,.14),vec3(1.7,1.8,2.),4,distance,c);
+    float stop=terminalX.w,wall=terminalZ.w,w=portSize.x,h=portSize.y;
+    vec3 shell=vec3(.59,.63,.61),rail=vec3(.97,.47,.035),steelGrey=vec3(.22,.27,.30);
+    vec3 rubber=vec3(.065,.083,.099),lamp=vec3(1.7,1.88,2.);
+    structure(o,v,vec3(0,.003,42.),vec3(9.44,.025,31.),steelGrey,3,distance,c);
+    float depth=(99.-wall)*.5;
+    structure(o,v,vec3(0,12.,wall+depth),vec3(16.,.27,depth),steelGrey,0,distance,c);
+    structure(o,v,vec3(0,6.,99.),vec3(16.,6.,.24),shell,1,distance,c);
+    structure(o,v,vec3(0,6.+h*.5,wall+.2),vec3(w,6.-h*.5,.2),shell,1,distance,c);
+    float shutter=.5*h*(1.-bridge.z);
+    if(shutter>.001) structure(o,v,vec3(0,h-shutter,wall),vec3(w,shutter,.11),shell,2,distance,c);
+    structure(o,v,vec3(0,h+2.04,wall-.29),vec3(3.52,1.08,.36),rubber,0,distance,c);
+    structure(o,v,vec3(0,h+2.04,wall-.67),vec3(3.31,.91,.03),rubber,5,distance,c);
+    structure(o,v,vec3(0,h+3.25,wall-.44),vec3(3.83,.10,.69),rail,0,distance,c);
+    // The fixed contact shoes project below the retractable floor.
+    float lengthZ=.5*bridgeSpan();
+    float face=wall-2.*lengthZ;
+    float collar=face+.17;
+    float z=wall-lengthZ;
+    vec3 signalColor=bridge.z==1.?vec3(.08,1.5,.62):
+        terminal.w>0.?vec3(1.8,.69,.035)*(.42+.58*step(.5,fract(weather.x*2.))):
+        bridge.w>.5?vec3(.22,1.37,1.56):vec3(1.44,.14,.04);
+    structure(o,v,vec3(0,h+.10,z),vec3(w+.18,.10,lengthZ),steelGrey,6,distance,c);
+    structure(o,v,vec3(0,.04,z),vec3(w,.04,lengthZ),steelGrey,0,distance,c);
+    structure(o,v,vec3(0,h+.13,collar),vec3(w+.26,.13,.12),rail,0,distance,c);
+    structure(o,v,vec3(0,h+.08,face+.05),vec3(w+.15,.08,.045),rubber,0,distance,c);
+    for(int k=-1;k<=1;k+=2) {
+        float side=float(k);
+        structure(o,v,vec3(side*15.79,6.,wall+depth),vec3(.21,6.,depth),shell,1,distance,c);
+        structure(o,v,vec3(side*(8.+w*.5),6.,wall+.19),vec3(8.-w*.5,6.,.19),shell,1,distance,c);
+        structure(o,v,vec3(side*7.98,.25,38.),vec3(.084,.26,27.),rail,0,distance,c);
+        // A pair of supply and return lines lead to a valve cabinet on each side.
+        structure(o,v,vec3(side*8.1,3.28,wall-.26),vec3(.67,.92,.29),steelGrey,0,distance,c);
+        structure(o,v,vec3(side*8.1,3.28,wall-.56),vec3(.56,.80,.032),shell,0,distance,c);
+        structure(o,v,vec3(side*8.48,3.28,wall-.61),vec3(.04,.18,.04),rubber,0,distance,c);
+        for(int j=0;j<2;j++) {
+            float y=3.14+.35*j;
+            structure(o,v,vec3(side*5.64,y,wall-.22),vec3(1.92,.106,.11),j==0?rail:steelGrey,0,distance,c);
+            structure(o,v,vec3(side*(7.9+.35*j),1.2,wall-.24),vec3(.106,1.2,.11),steelGrey,0,distance,c);
         }
-    }
-    for(int i=0;i<2;i++) {
-        float z=i==0?outer:inner;
-        float open=i==0?clamp((terminal.w-960.)/240.,0.,1.):clamp(1.-terminal.w/240.,0.,1.);
-        float halfH=4.35*(1.-open);
-        structure(o,v,vec3(0,9.36,z),vec3(9.7,.66,.46),rail,0,distance,c);
-        if(halfH>.001)
-            structure(o,v,vec3(0,8.7-halfH,z),vec3(9.48,halfH,.18),shell,2,distance,c);
-        bool running=terminal.w>0. && terminal.w<1200.;
-        vec3 signalColor=open>=1.?vec3(.08,1.5,.62):running?
-            vec3(1.65,.71,.04)*(.32+.68*step(.48,fract(terminal.w/70.))):vec3(1.52,.08,.024);
-        for(int k=-1;k<=1;k+=2) {
-            structure(o,v,vec3(k*8.94,4.3,z),vec3(.38,4.3,.53),steelGrey,0,distance,c);
-            structure(o,v,vec3(k*8.93,4.,z),vec3(.15,2.6,.58),signalColor,4,distance,c);
-            structure(o,v,vec3(k*2.47,9.29,z),vec3(1.78,.11,.51),signalColor,4,distance,c);
-            // Graduated pressure strips on the jambs.
-            float fill=clamp((960.-terminal.w)/720.,0.,1.);
-            structure(o,v,vec3(k*8.61,1.55+2.4*fill,z),vec3(.055,.035+2.4*fill,.59),
-                      vec3(.24,1.,1.25),4,distance,c);
+        for(int j=0;j<3;j++) {
+            float x=side*(4.37+5.53*j);
+            structure(o,v,vec3(x,6.,wall-.16),vec3(.27,6.,.35),steelGrey,0,distance,c);
+            structure(o,v,vec3(x,1.22,wall-.39),vec3(.32,1.22,.27),rail,0,distance,c);
+            structure(o,v,vec3(x,8.11,wall-.47),vec3(1.11,.21,.51),rubber,0,distance,c);
+            structure(o,v,vec3(x,8.02,wall-.96),vec3(.94,.095,.04),lamp,4,distance,c);
+        }
+        structure(o,v,vec3(side*(w-.52),.21,stop+portSize.z*.5),vec3(.24,.21,portSize.z*.5),steelGrey,0,distance,c);
+        structure(o,v,vec3(side*(w-.52),.29,stop+.19),vec3(.31,.27,.19),rubber,0,distance,c);
+        structure(o,v,vec3(side*(w-.52),.33,stop),vec3(.17,.06,.02),rail,0,distance,c);
+        structure(o,v,vec3(side*(w+.10),h*.5,z),vec3(.1,h*.5,lengthZ),steelGrey,6,distance,c);
+        structure(o,v,vec3(side*(w+.13),h*.5,collar),vec3(.13,h*.5,.12),rail,0,distance,c);
+        structure(o,v,vec3(side*(w+.08),h*.5,face+.05),vec3(.08,h*.5,.045),rubber,0,distance,c);
+        structure(o,v,vec3(side*(w+.39),h*.5,wall-.27),vec3(.13,h*.5,.32),steelGrey,0,distance,c);
+        structure(o,v,vec3(side*(w+.39),h*.5,wall-.60),vec3(.079,h*.42,.024),signalColor,4,distance,c);
+        structure(o,v,vec3(side*(w+.248),h+.18,collar),vec3(.12,.057,.14),signalColor,4,distance,c);
+        // The pressure strips on the fixed jambs fill from the deck up.
+        if(bridge.y>0.) structure(o,v,vec3(side*(w+.68),.4+1.78*bridge.y,wall-.08),
+            vec3(.04,1.78*bridge.y,.06),vec3(.31,1.3,1.62),4,distance,c);
+        for(int j=0;j<2;j++) {
+            float y=.83+2.86*j;
+            structure(o,v,vec3(side*(w+.27),y,z),vec3(.095,.1,lengthZ),shell,0,distance,c);
+            structure(o,v,vec3(side*(w+.28),y,collar),vec3(.12,.19,.23),rubber,0,distance,c);
+            structure(o,v,vec3(side*(w+.33-.22*bridge.x),y,collar-.22),vec3(.18,.125,.068),rail,0,distance,c);
         }
     }
 }

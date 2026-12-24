@@ -110,6 +110,14 @@ struct TowerShift {
     bool operator==(const TowerShift &) const = default;
 };
 
+struct DockView {
+    Approach approach{};
+    double extension{}, clamps{}, pressureKPa{}, door{};
+    std::string_view status{};
+    bool showAlignment{};
+    bool operator==(const DockView &) const = default;
+};
+
 struct Scene {
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
@@ -158,13 +166,13 @@ struct Scene {
     TowerShift towers[2]{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
-    bool rescued{}, warehouseView{};
+    bool rescued{}, warehouseView{}, lookingIntoBay{};
     Ground ground{};
     bool atPad{}, atDock{}, clearForks{}, ridge{};
     Vec terminal{};
     Vec terminalX{}, terminalZ{};
-    double bayPressure{101}, lockDistance{}, padRange{};
-    bool inAirlock{};
+    DockView dock{};
+    double padRange{};
     Warehouse bay{};
     double baySeconds{};
     std::optional<LiftCameras> liftCameras;

@@ -27,7 +27,7 @@ static void phone() {
     other.ground.engines = false;
     other.ground.shutter = {true, doorTime};
     other.ground.airstair = {true, doorTime};
-    other.ground.locks[1] = {1200, true};
+    other.ground.bridges[1] = {bridgeOpen, true};
     REQUIRE(prepare(update(other, {})).phone == prepare(start).phone);
     REQUIRE(opening().phone.assignment == Assignment::Delivery);
     REQUIRE(opening(Job::Warehouse).phone.assignment == Assignment::Loading);

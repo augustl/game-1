@@ -190,6 +190,23 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
             arm.z *= reach;
             arm.y = std::sqrt(distance * distance - arm.x * arm.x - arm.z * arm.z);
         }
+        // The chase camera can pass through the bridge mouth, but not the
+        // lintel or the side walls. Keep it on the truck's side of each face.
+        double limit = 1;
+        const double mouth = bayDoor + .4;
+        if (std::min(pivot.z, pivot.z + arm.z) < mouth) {
+            double end = arm.z > 0 ? std::clamp((mouth - pivot.z) / arm.z, 0., 1.) : 1.;
+            auto bound = [&](double coordinate, double delta, double extent) {
+                if (delta > 0 && coordinate + delta * end > extent)
+                    limit = std::min(limit, (extent - coordinate) / delta);
+            };
+            bound(pivot.x, arm.x, freightPort.width / 2 - .25);
+            bound(-pivot.x, -arm.x, freightPort.width / 2 - .25);
+            bound(pivot.y, arm.y, freightPort.height - .25);
+            if (pivot.z >= mouth && arm.z < 0 && limit < 1)
+                limit = std::max(limit, (mouth - pivot.z) / arm.z);
+        }
+        arm = arm * std::clamp(limit, .01, 1.);
     } else {
         const Vec vertical = unit(pivot);
         // Raising the arm moves its tip sideways too. Recheck clearance
@@ -213,20 +230,15 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
                 } else low = h;
             }
         }
-        // Keep the external camera on the same side of each closed gate.
-        if (inTerminal(s)) {
+        // Swing above the apron as the tail approaches the warehouse.
+        if (s.job != Job::Practice) {
             Vec local = terminalPoint(pivot, scene.ridge);
-            Vec delta = terminalPoint(pivot + arm, scene.ridge) - local;
-            double reach = 1;
-            if (delta.x) reach = std::min(reach, (std::copysign(8.95,delta.x) - local.x) / delta.x);
-            if (delta.y > 0) reach = std::min(reach, (9.6 - local.y) / delta.y);
-            int stroke = s.ground.locks[scene.ridge].stroke;
-            for (double wall : {outerGate, innerGate, 99.}) {
-                if ((wall == outerGate && stroke == 1200) || (wall == innerGate && !stroke)) continue;
-                if ((wall-local.z)*delta.z > 0)
-                    reach = std::min(reach, (std::abs(wall-local.z)-.64)/std::abs(delta.z));
+            double aft = dot(arm, scene.terminalZ);
+            double room = depotFace - .8 - local.z;
+            if (room > 0 && aft > room && std::abs(local.x) < 16 && local.y < 13) {
+                Vec horizontal = (arm - vertical * dot(arm, vertical)) * (room / aft);
+                arm = horizontal + vertical * std::sqrt(std::max(0., distance*distance - dot(horizontal,horizontal)));
             }
-            arm = arm * std::clamp(reach, .25, 1.);
         }
         scene.chaseOffset = scene.worldToShip.apply(arm);
     }
@@ -318,6 +330,26 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
         ar.gates[ar.count++] = point(m) * (radius + eyeHeight + pathHeight(m, pad)) - scene.eye;
 }
 
+static DockView dockView(const State &s, bool ridge) {
+    const auto &b = s.ground.bridges[ridge];
+    const int stroke = b.stroke;
+    const auto a = approach(s);
+    std::string_view status = a.contact ? "STOWED" : "NO LINK";
+    if (stroke == bridgeOpen) status = !ridge && !bridgeClear(s.bay) ? "BLOCKED" : "OPEN";
+    else if (stroke > pressurized) status = b.connecting ? "OPENING" : "CLOSING";
+    else if (stroke > clamped) status = b.connecting ? "FILL" : "VENT";
+    else if (stroke > extended) status = b.connecting ? "CLAMP" : "RELEASE";
+    else if (stroke) status = b.connecting ? "EXTEND" : "RETRACT";
+    bool showAlignment = s.job != Job::Practice && a.gap < 25 && a.gap > -1 &&
+                         std::abs(a.offset) < 10 && s.ground.gear.speed <= 0;
+    auto fraction = [stroke](int a, int b) {
+        return std::clamp(double(stroke - a) / (b - a), 0., 1.);
+    };
+    return {a, fraction(0, extended), fraction(extended, clamped),
+            101 * fraction(clamped, pressurized), fraction(pressurized, bridgeOpen),
+            status, showAlignment};
+}
+
 Scene prepare(const State &s, View camera) {
     // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
     Rotation torso = turn(s.rider.lean);
@@ -329,6 +361,7 @@ Scene prepare(const State &s, View camera) {
         Scene bay{};
         bay.warehouseView = true;
         bay.ground = s.ground;
+        bay.dock = dockView(s, false);
         bay.clearForks = forksClear(s.bay);
         bay.camera = camera;
         bay.job = s.job;
@@ -496,7 +529,7 @@ Scene prepare(const State &s, View camera) {
             .rain = rainfall(s),
             .glass = cab.glass,
             .sunlight = sunlight,
-            .sunVisible = !inTerminal(s) && seesSun(s.position, s.body, sunlight),
+            .sunVisible = seesSun(s.position, s.body, sunlight),
             .towerFlash = s.tick % 180 < 34,
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
@@ -509,13 +542,8 @@ Scene prepare(const State &s, View camera) {
     auto frame = terminalFrame(scene.ridge);
     scene.terminalX = frame.apply(right);
     scene.terminalZ = frame.apply(forward * -1);
-    // Door sensors measure the vehicle, independent of camera position and seat motion.
-    Vec vehicle = terminalPoint(s.position, scene.ridge);
-    scene.inAirlock = insideAirlock(vehicle);
-    scene.lockDistance = vehicle.z - lockCentre;
-    scene.padRange = vehicle.z;
-    int cycle = s.ground.locks[scene.ridge].stroke;
-    scene.bayPressure = 101 * std::clamp((960 - cycle) / 720., 0., 1.);
+    scene.dock = dockView(s, scene.ridge);
+    scene.padRange = terminalPoint(s.position, scene.ridge).z;
     guidance(scene, s, across, ahead);
     if (camera == View::Chase) {
         chaseView(scene, s, s.attitude);
@@ -562,7 +590,11 @@ Scene prepare(const State &s, View camera) {
         scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay);
         scene.orderClosed = s.job == Job::Warehouse && s.ground.secured && !s.ground.shutter.travel;
     }
-    if (walking || (scene.atDock && camera == View::Cab)) {
+    // Aft views at Central can see into the live cargo aisle. The forward
+    // view uses the lunar pass for the actual sky, pad and towers.
+    scene.lookingIntoBay = !walking && scene.atDock && !scene.ridge && camera == View::Cab &&
+                           scene.worldToShip.apply(scene.viewForward).z > .25;
+    if (walking || scene.lookingIntoBay) {
         scene.chassis = ride(s.bay.truck, forklift);
         scene.baySeconds = s.tick * dt;
     }

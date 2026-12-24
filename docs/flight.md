@@ -6,7 +6,7 @@ The pilot has to allow time to brake, and a hard landing can destroy the ship. I
 
 ## The company freighter
 
-**The MF-10 starts at 0% throttle on both worlds.** On Dispatch 17, [taxi to the pad](freight.md#taxi-through-the-airlock) and arm the engines first. Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.
+**The MF-10 starts at 0% throttle on both worlds.** On Dispatch 17, [taxi to the pad](freight.md#disconnect-and-taxi) and arm the engines first. Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.
 
 Central Freight assigns the pilot the same 10 tonne multi-planet freighter for Dispatch 17 on the moon and the practice flight at Earth gravity. The work order on the phone identifies the model and owner.
 
@@ -210,7 +210,7 @@ The [28 V meter](ship-systems.md#accessory-power) shows how much current the equ
 
 **Dispatch 17 starts with North Ridge 02 active.** To change the route, right-drag until you see the screen beside the right armrest. Scroll up while holding the right button to zoom. Release it and click the screen. Flight continues while you work. Tap the right button to look forward again.
 
-During taxi, the centre display keeps showing ground speed and distance along the lane. Arm **THRUST** to see the flight director and the range and bearing to the active waypoint. The scope shows pads in amber and intermediate waypoints in magenta. The work phone keeps the original assignment.
+During taxi, the centre display shows ground speed and distance along the lane. When reversing near the [dock](freight.md#back-into-a-dock), it shows alignment instead of pad distance. Arm **THRUST** to see the flight director and the range and bearing to the active waypoint. The scope shows pads in amber and intermediate waypoints in magenta. The work phone keeps the original assignment.
 
 Try adding a waypoint before North Ridge while parked at Central.
 

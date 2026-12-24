@@ -229,8 +229,16 @@ void navUnit(Canvas &p, const Scene &s) {
         p.text(966, 334, fmt("%.1f", 3.6 * std::abs(s.ground.gear.speed)), 21, mint);
         p.text(1066, 341, "KM/H", 12, dim);
         p.text(1173, 339, s.ground.gear.speed < 0 ? "REV" : s.ground.gear.speed > 0 ? "FWD" : "---", 12, paper, 1);
-        p.text(966, 370, s.ridge ? "PAD 02" : "PAD 01", 12, dim);
-        p.text(1173, 369, fmt("%+.1f M", s.padRange), 13, paper, 1);
+        const auto &a = s.dock.approach;
+        if (s.dock.showAlignment) {
+            // Local navigation relative to the surveyed berth, independent of dock power.
+            p.text(966, 369, a.contact ? "LINK" : fmt("%.1f M", a.gap), 12, mint);
+            p.text(1070, 369, fmt("%+.0f CM", a.offset*100), 12, paper, .5);
+            p.text(1173, 369, fmt("%+.1f DEG", a.yaw/rad), 12, paper, 1);
+        } else {
+            p.text(966, 370, s.ridge ? "PAD 02" : "PAD 01", 12, dim);
+            p.text(1173, 369, fmt("%+.1f M", s.padRange), 13, paper, 1);
+        }
     } else {
         radar(p, 1007, 344, a);
         const auto &d = a.director;
@@ -1003,40 +1011,36 @@ void developerMenu(Canvas &p, const Scene &s, double width) {
     }
 }
 
-// The depot measures the ship against the stop line. Each gate carries the same sign.
-static void gateSign(Canvas &p, const Scene &s) {
-    const auto &lock = s.ground.locks[s.ridge];
-    const bool cycling = lock.stroke > 0 && lock.stroke < 1200;
+// The warehouse sign uses its own sensors even with the cable disconnected.
+static void dockSign(Canvas &p, const Scene &s) {
+    const auto &a = s.dock.approach;
     p.box(970, 992, 304, 84, black);
     p.box(975, 997, 294, 74, lcd);
-    if (cycling) {
-        p.text(1122, 1004, "CYCLING", 23, amber, .5);
-        p.text(1122, 1043, fmt("%.0f KPA", s.bayPressure), 19, paper, .5);
-    } else if (s.inAirlock) {
-        p.text(1122, 1004, "IN ZONE", 23, mint, .5);
-        p.text(1122, 1043, "PARK / CYCLE", 19, paper, .5);
-    } else if (std::abs(s.lockDistance) < 35) {
-        p.text(1122, 1004, fmt("%+.1f M", s.lockDistance), 23, amber, .5);
-        p.text(1122, 1043, "STOP LINE", 19, paper, .5);
+    if (s.ground.bridges[s.ridge].stroke) {
+        p.text(1122, 1004, s.dock.status, 23, mint, .5);
+        p.text(1122, 1043, fmt("%.0f KPA", s.dock.pressureKPa), 19, paper, .5);
+    } else if (a.contact) {
+        p.text(1122, 1004, "CONTACT", 23, mint, .5);
+        p.text(1122, 1043, "BRIDGE STOWED", 16, paper, .5);
     } else {
-        p.text(1122, 1004, "AIRLOCK", 23, paper, .5);
-        p.text(1122, 1043, "PARK / CYCLE", 19, amber, .5);
+        p.text(1122, 1004, s.ridge ? "NORTH RIDGE" : "CENTRAL  04", 20, paper, .5);
+        p.text(1122, 1043, fmt("GAP %+.1f M", a.gap), 18, amber, .5);
     }
 }
 
 // Artwork for the inclined overhead and the weatherproof switches by the sill.
 static void departurePanels(Canvas &p, const Scene &s) {
     const auto &g = s.ground;
-    const auto &lock = g.locks[s.ridge];
-    const char *names[] = {"LOCKS","HATCH","AIRSTAIR","PARK","CYCLE","THRUST"};
+    const auto &dock = s.dock;
+    const char *names[] = {"LOCKS","HATCH","AIRSTAIR","PARK","DOCK","THRUST"};
     auto travel = [](Actuator a, const char *closed) {
         if (a.travel && a.travel < doorTime) return "MOVING";
         return a.travel ? "OPEN" : closed;
     };
-    const char *states[] = {g.secured ? "LOCKED" : s.clearForks ? "FREE" : "FORKS",
+    const std::string_view states[] = {g.secured ? "LOCKED" : s.clearForks ? "FREE" : "FORKS",
         travel(g.shutter,"SHUT"), travel(g.airstair,"SHUT"),
         g.parking ? "SET" : "FREE",
-        lock.stroke == 0 ? "BAY" : lock.stroke == 1200 ? "PAD" : "WAIT",
+        dock.approach.contact ? s.dock.status : "NO LINK",
         g.engines ? "ARMED" : "SAFE"};
     p.oy = 720;
     p.box(0,0,960,210,rubber);
@@ -1044,7 +1048,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
         double x = 240 * j;
         p.plate(x+2,3,236,204,8,metal);
         p.line(x+24,36,x+216,36,paper,1.4);
-        const char *group[] = {"01   CARGO", "02   ACCESS", "03   TAXI", "04   DISPATCH"};
+        const char *group[] = {"01   CARGO", "02   ACCESS", "03   TAXI", "04   SERVICES"};
         p.text(x+120,14,group[j],13,paper,.5);
         for (double dx : {14.,226.}) screw(p,x+dx,18);
     }
@@ -1074,11 +1078,13 @@ static void departurePanels(Canvas &p, const Scene &s) {
             p.text(1025+90*j,y+47,actions[i*2+j],19,paper,.5);
     }
     char line[48];
-    std::snprintf(line,sizeof line,"LOCK  %03.0F KPA",s.bayPressure);
-    p.text(840,179,s.job == Job::Practice ? "TEST STAND" : line,13,amber,.5);
+    if (dock.approach.contact) {
+        std::snprintf(line,sizeof line,"%s  %03.0F KPA", dock.clamps == 1 ? "CLAMPED" : "BRIDGE",dock.pressureKPa);
+        p.text(840,179,line,13,amber,.5);
+    }
     std::snprintf(line,sizeof line,"%04.1F KM/H",3.6*std::abs(g.gear.speed));
     p.text(600,179,line,13,mint,.5);
-    p.text(360,179,s.atPad ? "ON PAD" : s.atDock ? "BAY 04" : "MF-10",13,paper,.5);
+    p.text(360,179,s.atPad ? "ON PAD" : s.atDock ? (s.ridge ? "RIDGE" : "BAY 04") : "MF-10",13,paper,.5);
     p.oy = 935;
     p.plate(0,0,760,142,8,black);
     for (int side : {0,1}) {
@@ -1086,8 +1092,8 @@ static void departurePanels(Canvas &p, const Scene &s) {
         p.text(x,15,side ? "02   PAD DEPARTURE" : "01   BAY DEPARTURE",14,amber);
         p.line(x,38,x+325,38,dim);
         const char *bay[] = {"LOAD LOCKED     HATCH SHUT", "AIRSTAIR SHUT   PARK SET",
-                             "STICK TAXI      PARK FREE", "AIRLOCK STOP    PARK / CYCLE"};
-        const char *pad[] = {"OUTER GREEN     PARK FREE", "PAD CENTRE      STOP / PARK",
+                             "DOCK            RELEASE", "BRIDGE          STOWED"};
+        const char *pad[] = {"STICK TAXI      PARK FREE", "PAD CENTRE      STOP / PARK",
                              "STICK RCS       THRUST ARMED", "LIFT CLEAR      GEAR UP"};
         for (int i=0; i<4; ++i) p.text(x,50+21*i,side ? pad[i] : bay[i],12,paper);
         for (double y : {14.,128.}) screw(p,side ? 744 : 16,y);
@@ -1148,7 +1154,7 @@ void groundHelp(Canvas &p, const Scene &s) {
         helpColumn(p, 667, "OVERHEAD SWITCHES", {
             {"LOCKS", "SECURE / RELEASE LOAD"}, {"HATCH", "CARGO SHUTTER"},
             {"AIRSTAIR", "POSITION ONLY"}, {"STICK", "MODE INDICATOR"},
-            {"PARK", "PARKING BRAKE"}, {"CYCLE", "CYCLE AIRLOCK IN PARK"}, {"THRUST", "ARM / ISOLATE ENGINES"}});
+            {"PARK", "PARKING BRAKE"}, {"DOCK", "CONNECT / RELEASE IN PARK"}, {"THRUST", "ARM / ISOLATE ENGINES"}});
     }
     p.box(134, 554, 1012, 75, rubber);
     int x = 174;
@@ -1169,7 +1175,7 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     else if (s.camera == View::Cab)
         flightDeck(p, s);
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
-    if (s.job != Job::Practice) gateSign(p, s);
+    if (s.job != Job::Practice) dockSign(p, s);
     return std::move(p.v);
 }
 

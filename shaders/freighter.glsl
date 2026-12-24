@@ -474,6 +474,16 @@ void truckCab(float h,float headlights,float hazard) {
 #include "airstair.glsl"
 void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
     if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.8))) return;
+    // Continuous landing face for the bridge gasket, outside both rear doors.
+    float w=portSize.x,top=portSize.y;
+    box(vec3(0,top+.09,h+.05),vec3(w+.13,.09,.05),steel,0);
+    box(vec3(0,.36,h-.07),vec3(w,.36,.07),dark,3);
+    for(int k=-1;k<=1;k+=2) {
+        box(vec3(k*(w+.064),top*.5,h+.05),vec3(.064,top*.5,.05),steel,0);
+        box(vec3(k*(w-.52),.34,h),vec3(.23,.095,.02),gold,0);
+        for(int j=0;j<2;j++)
+            box(vec3(k*(w+.083),.83+2.86*j,h),vec3(.083,.18,.085),orange,0);
+    }
     // The cargo deck projects from the open rear hatch between two engine pods.
     vec3 latchLight=locked?green:vec3(1.35,.64,.06);
     vec3 workLight=loading?light:mix(steel,light,lamps.w);

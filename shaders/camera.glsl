@@ -28,7 +28,10 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 alongLeg, legUp, padRing, gates[4]; // Eye-relative AR, count and ring flag in w.
     vec4 layer;   // cumulus base and top in metres, weather buffer size
     vec4 rockers[2]; // Unused fourth slot in the first row carries stair skid travel (m).
-    vec4 accessState, terminal, terminalX, terminalZ, overhead, tyres, axleSpin;
+    vec4 accessState, terminal, terminalX, terminalZ;
+    vec4 bridge; // clamp stroke, pressure fraction, depot shutter, electrical contact
+    vec4 portSize; // clear half width, height, bridge length and sill offset
+    vec4 overhead, tyres, axleSpin;
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
 #ifdef VIEW_WAREHOUSE

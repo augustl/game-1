@@ -1,14 +1,14 @@
 # Dock & Stock
 
-**Run `./run` to start Dispatch 17 in the forklift at Central.** Put the last pallet aboard the MF-10, walk to the cockpit and taxi through the airlock. Fly 2 km to North Ridge and land on Pad 02. You have 18% fuel and a blast wall behind the pad. A crash before delivery puts you on the ground crew in Bay 04.
+**Run `./run` to start Dispatch 17 in the forklift at Central.** Put the last pallet aboard the MF-10, board through the sealed loading bridge and disconnect before taxiing. Fly 2 km to North Ridge and land on Pad 02. You have 18% fuel and a blast wall behind the pad. A crash before delivery puts you on the ground crew in Bay 04.
 
 ## From Bay 04 to Pad 01
 
-1. Press **T** to check your work phone. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load pallet 17](docs/freight.md#bay-04), back clear, lower the forks and stop. Press **F** in the cab to get out.
+1. Press **T** to check your work phone. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load pallet 17](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
 2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. Press **LOCK** under **LOCKS** and **SHUT** under **HATCH**. Stand clear of the yellow stripes and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
-3. Walk a metre past the top step. Turn back and press **SHUT** on the inside door frame. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Right-drag up to the overhead and release **PARK**.
-4. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**. Stop with **IN ZONE** on the gate ahead, set **PARK** and click **CYCLE** overhead. Wait for the green lights.
-5. Release **PARK** and taxi to the centre of Pad 01. Stop and set **PARK**. Select **RCS** beside the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#taxi-through-the-airlock) for interlocks and the return trip.
+3. Walk a metre past the top step. Turn back and press **SHUT** on the inside door frame. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Right-drag up to the overhead. Leave **PARK** set and click **DOCK**.
+4. Wait for **STOWED**, then release **PARK**. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
+5. Stop near the centre of Pad 01 and set **PARK**. Select **RCS** beside the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#disconnect-and-taxi) for the bridge controls and how to back in at North Ridge.
 
 ## First flight
 
@@ -60,7 +60,7 @@ Run the `playground` executable in the build directory or its `Release` subdirec
 
 ## Where this is going
 
-**Next, unload at North Ridge and collect a signed receipt.** Today landing on Pad 02 completes Dispatch 17. You can taxi into the receiving bay. Unloading, payment and saving between sessions are still planned.
+**Next, unload at North Ridge and collect a signed receipt.** Today landing on Pad 02 completes Dispatch 17. You can reverse up to the receiving dock and connect the bridge. Unloading, payment and saving between sessions are still planned.
 
 ## Design notes
 

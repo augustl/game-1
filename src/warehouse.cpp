@@ -24,6 +24,14 @@ bool palletOutside(const Warehouse &w) {
     return w.pallet.z - halfDepth(w) > hatch + .1;
 }
 
+bool bridgeClear(const Warehouse &w) {
+    // The whole retracting floor must be empty, including the tips of the forks.
+    Vec f = facing(w.truck.heading);
+    Vec tip = tines(w) + f * 1.1;
+    return w.truck.position.z - 1.45 > bayDoor && tip.z - .7 * std::abs(f.x) > bayDoor &&
+           (w.support == Support::Ship || w.pallet.z - halfDepth(w) > bayDoor);
+}
+
 static bool inHold(const Warehouse &w) {
     return w.pallet.z + halfDepth(w) < hatch && std::abs(w.pallet.x) < .8 &&
            std::abs(std::sin(w.palletAngle)) < .23;
@@ -45,6 +53,7 @@ LoadStatus loadStatus(const Warehouse &w) {
 }
 
 static bool entersWall(Vec p, double margin) {
+    if (p.z - margin < bayDoor && std::abs(p.x) + margin > freightPort.width / 2) return true;
     return std::abs(p.x) + margin > 9.5 || p.z + margin > 15;
 }
 
