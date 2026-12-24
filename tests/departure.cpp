@@ -1,0 +1,335 @@
+#include "prepare.hpp"
+#include <cstdio>
+#include <cstdlib>
+
+#define CHECK(test) do { if (!(test)) { std::fprintf(stderr,"Departure line %d: %s\n",__LINE__,#test); std::exit(1); } } while (false)
+
+static void run(State &s, int ticks, Vec motion = {}, double lever = 0) {
+    for (int i = 0; i < ticks; ++i)
+        s = update(s, {.thrustAxes = motion, .rotation = up * lever});
+}
+
+static void press(State &s, Switch sw) {
+    Controls c;
+    c.clicks.set(size_t(sw));
+    s = update(s,c);
+}
+
+// Project the real switches into the cab or the walking view, then click.
+static void click(State &s, Switch sw) {
+    auto scene = prepare(s);
+    int i = int(sw) - int(Switch::Restraints);
+    Vec point;
+    double focal;
+    if (scene.warehouseView) {
+        Vec cap = scene.eye.z < hatch ? stairButton(sw == Switch::CloseStair)
+                                      : serviceButton(int(sw) - int(Switch::Lock));
+        point = cap - scene.eye;
+        focal = 360 / .62;
+    } else {
+        Vec local = overheadCentre + right * ((overheadX(i)-480)*overheadScale) + unit({0,-1,1})*.030;
+        point = s.attitude.apply(local);
+        focal = focalLength * cockpitScale;
+    }
+    double k = focal * scene.zoom / dot(point,scene.viewForward);
+    double x = dot(point,scene.viewRight)*k, y = -dot(point,scene.viewUp)*k;
+    CHECK(k>0 && std::abs(x)<640 && std::abs(y)<360);
+    CHECK(cockpitHit(scene,x,y)==sw);
+    press(s,sw);
+}
+
+static void emptyHatch() {
+    for (auto job : {Job::Dispatch, Job::Warehouse}) {
+        auto s = opening(job);
+        s.ground.place = Place::Foot;
+        s.ground.feet = {-1.45, 0, hatch + 1.4};
+        click(s, Switch::CloseHatch);
+        run(s, doorTime);
+        CHECK(!s.ground.shutter.travel && !s.ground.secured);
+        CHECK(!prepare(s).orderClosed);
+        click(s, Switch::OpenHatch);
+        run(s, doorTime);
+        CHECK(s.ground.shutter.travel == doorTime);
+        auto obstructed = s;
+        obstructed.bay.truck.position.z = hatch + forkReach + 1;
+        click(obstructed, Switch::CloseHatch);
+        CHECK(obstructed.ground.shutter.open);
+        obstructed = s;
+        obstructed.bay.pallet.z = hatch + .5;
+        click(obstructed, Switch::CloseHatch);
+        CHECK(obstructed.ground.shutter.open);
+    }
+    auto s = opening();
+    s.ground.place = Place::Pilot;
+    s.cabLook.y = -1.03;
+    click(s, Switch::Shutter);
+    run(s, doorTime);
+    CHECK(!s.ground.shutter.travel);
+    CHECK(s.ground.parking);
+    click(s, Switch::Shutter);
+    run(s, doorTime);
+    CHECK(s.ground.shutter.travel == doorTime);
+    click(s, Switch::Parking);
+    auto before = s.position;
+    run(s, 600);
+    CHECK(!s.ground.parking && !s.ground.gear.speed && length(s.position - before) < 1e-6);
+    CHECK(s.cockpit.steering == Steering::Taxi);
+    auto steer = update(s, {.mouseX = 150});
+    CHECK(steer.ground.gear.steering > 0 && prepare(steer).stickX == 1);
+    CHECK(update(steer, {.center = true}).ground.gear.steering == 0);
+    CHECK(update(s, {.rotation = forward}).ground.gear.steering > 0);
+    auto ahead = update(s, {.mouseY = -150});
+    CHECK(ahead.ground.gear.speed > 0 && prepare(ahead).stickY == -1);
+    CHECK(update(s, {.rotation = right}).ground.gear == ahead.ground.gear);
+    CHECK(update(s, {.thrustAxes = forward}).ground.gear == ahead.ground.gear);
+    CHECK(update(s, {.mouseY = 150}).ground.gear.speed < 0);
+    CHECK(update(s, {.mouseY = -75}).ground.gear.speed < ahead.ground.gear.speed);
+    run(ahead, 150);
+    ahead = update(ahead, {.center = true});
+    CHECK(prepare(ahead).stickY == 0 && ahead.ground.gear.speed > 0);
+    run(ahead, 650);
+    CHECK(!ahead.ground.gear.speed && ahead.fuelKg == s.fuelKg);
+    for (auto mode : {Switch::Rcs, Switch::Gimbal}) {
+        auto taxi = s;
+        press(taxi, mode);
+        CHECK(!taxi.ground.engines && !taxi.ground.parking);
+        taxi = update(taxi, {.mouseX = 150, .mouseY = -150});
+        CHECK(!taxi.ground.gear.steering && taxi.nozzles == s.nozzles);
+        taxi = update(taxi, {.thrustAxes = forward + right});
+        CHECK(!taxi.ground.gear.steering && !taxi.ground.gear.speed);
+    }
+    run(s, 300, forward);
+    CHECK(!atBerth(s) && s.ground.gear.speed > 0 && s.fuelKg == dispatchFuelKg);
+    CHECK(s.ground.shutter.open && !s.ground.secured && !s.ground.stairDragMetres);
+    click(s, Switch::Parking);
+    run(s, 400, forward);
+    CHECK(s.ground.parking && !s.ground.gear.speed);
+}
+
+static State board() {
+    auto s = opening();
+    CHECK(driving(s) && prepare(s).warehouseView && s.job == Job::Dispatch);
+    CHECK(!prepare(s).orderClosed && s.ship.massKg == freighter.referenceKg - palletKg);
+    s = update(s,{.phone=PhoneAction::Toggle});
+    s = update(s,{.phone=PhoneAction::Waybill});
+    s = update(s,{.phone=PhoneAction::Toggle});
+    run(s,400,forward);
+    CHECK(prepare(s).loadStatus == LoadStatus::Aligned);
+    run(s,70,{},-1);
+    run(s,1400,forward);
+    run(s,200,{},-1);
+    run(s,350,forward);
+    run(s,300,{},1);
+    CHECK(s.bay.support == Support::Ship && s.ship.massKg == freighter.referenceKg);
+    CHECK(!s.ground.secured && !prepare(s).orderClosed);
+    press(s,Switch::Restraints);
+    CHECK(!s.ground.secured);
+    run(s,300,forward*-1);
+    CHECK(driving(update(s,{.seat=true})));
+    run(s,360,up);
+    run(s,300,{},1);
+    run(s,130);
+    CHECK(forksClear(s.bay));
+    auto truck = s.bay.truck;
+    s = update(s,{.seat=true});
+    CHECK(s.ground.place == Place::Foot && s.phone.waybill);
+    CHECK(driving(update(s,{.seat=true})));
+    for(int i=0;i<1000 && s.ground.feet.z > -5.64;++i) run(s,1,forward);
+    click(s,Switch::CloseHatch);
+    run(s,doorTime);
+    CHECK(!s.ground.shutter.travel && !s.ground.secured);
+    click(s,Switch::Lock);
+    click(s,Switch::Lock);
+    CHECK(s.ground.secured);
+    click(s,Switch::Unlock);
+    CHECK(!s.ground.secured && !s.ground.shutter.travel);
+    click(s,Switch::Lock);
+    click(s,Switch::OpenHatch);
+    run(s,doorTime/2);
+    CHECK(s.ground.shutter.open && s.ground.secured);
+    click(s,Switch::CloseHatch);
+    click(s,Switch::OpenStair);
+    run(s,doorTime/2);
+    click(s,Switch::CloseStair);
+    run(s,doorTime);
+    CHECK(!s.ground.airstair.travel && !s.ground.shutter.travel);
+    click(s,Switch::OpenStair);
+    click(s,Switch::OpenStair);
+    run(s,doorTime);
+    CHECK(s.ground.airstair.travel == doorTime);
+    auto blocked = s;
+    blocked.ground.feet = {stairX,0,hatch+2};
+    press(blocked, Switch::CloseStair);
+    CHECK(blocked.ground.airstair.open);
+    auto spot = servicePanel - prepare(s).eye;
+    CHECK(cockpitHit(prepare(s), spot.x * (360/.62) / -spot.z, 0) == Switch::None);
+    run(s,41,right*-1);
+    run(s,100,forward);
+    CHECK(s.ground.feet.y > 0 && s.ground.feet.y < deck);
+    run(s,95,forward);
+    s.cabLook = {2.61,.21,1.45};
+    click(s, Switch::CloseStair);
+    run(s, doorTime);
+    CHECK(!s.ground.airstair.travel);
+    click(s, Switch::OpenStair);
+    run(s, doorTime);
+    CHECK(s.ground.airstair.travel == doorTime);
+    click(s, Switch::CloseStair);
+    s.cabLook = {};
+    run(s,300,forward);
+    CHECK(!s.ground.airstair.travel);
+    CHECK(s.ground.feet.y == deck);
+    // Walk around the front of the load to the other aisle and back.
+    auto inspection = s;
+    run(inspection,230,right);
+    run(inspection,355,forward*-1);
+    CHECK(inspection.ground.feet.x > 2 && inspection.ground.feet.z > -9.2);
+    CHECK(inspection.ground.feet.y == deck);
+    run(s,29,forward);
+    run(s,62,right);
+    run(s,43,forward);
+    s = update(s,{.seat=true});
+    CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.waybill && s.bay.truck == truck);
+    CHECK(s.fuelKg == dispatchFuelKg && s.ground.parking);
+    auto visit = s;
+    press(visit,Switch::Cabin);
+    press(visit,Switch::Wipe);
+    press(visit,Switch::Glovebox);
+    visit = update(visit,{.tintDelta=.74});
+    auto seated = prepare(visit);
+    visit = update(visit,{.seat=true});
+    CHECK(visit.ground.place == Place::Foot);
+    run(visit,12);
+    auto standing = prepare(visit);
+    CHECK(standing.tint == .74 && standing.cabinLight == seated.cabinLight);
+    CHECK(standing.cover > seated.cover && standing.blade != seated.blade);
+    CHECK(standing.hud.fuelFraction == seated.hud.fuelFraction && standing.phoneDocked);
+    CHECK(length(standing.eye - pilotEye - cockpitRest.apply(standing.cabinEye)) < 1e-8);
+    CHECK(update(visit,{.seat=true}).ground.place == Place::Pilot);
+    return s;
+}
+
+static void depart() {
+    auto s=board();
+    s=update(s,{.panY=-345});
+    // The overhead window shows the door position and has no switch behind it.
+    auto cab = prepare(s);
+    Vec indicator = s.attitude.apply(overheadCentre - right * (120 * overheadScale));
+    double scale = focalLength * cockpitScale / dot(indicator, cab.viewForward);
+    CHECK(cockpitHit(cab, scale * dot(indicator, cab.viewRight),
+                     -scale * dot(indicator, cab.viewUp)) == Switch::None);
+    auto loose = s;
+    loose.ground.airstair = {true, doorTime};
+    click(loose, Switch::Restraints);
+    click(loose, Switch::Shutter);
+    run(loose, doorTime);
+    CHECK(!loose.ground.stairDragMetres);
+    click(loose, Switch::Parking);
+    run(loose, 300, forward);
+    CHECK(!atBerth(loose) && loose.ground.stairDragMetres > 1);
+    CHECK(loose.ground.airstair.open && loose.ground.shutter.open && !loose.ground.secured);
+    press(s,Switch::OpenStair);
+    CHECK(!s.ground.airstair.open);
+    click(s,Switch::Engines);
+    CHECK(!s.ground.engines);
+    run(s,180,forward);
+    CHECK(atBerth(s) && !s.ground.gear.speed);
+    click(s,Switch::Parking);
+    auto blocked = s;
+    run(blocked,1600,forward);
+    CHECK(prepare(blocked).terminal.z > outerGate+6 && !blocked.ground.gear.speed);
+    // Push the stick forward, hold, then let it centre and use the service brake.
+    s=update(s,{.mouseY=-150});
+    run(s,559);
+    s=update(s,{.center=true});
+    click(s,Switch::Cycle);
+    CHECK(!s.ground.locks[0].outbound);
+    run(s,560,up);
+    click(s,Switch::Parking);
+    CHECK(!s.ground.gear.speed && prepare(s).inAirlock);
+    CHECK(prepare(s).lockDistance == prepare(s, View::Chase).lockDistance);
+    CHECK(!prepare(blocked).inAirlock && prepare(blocked).lockDistance < 0);
+    click(s,Switch::Cycle);
+    CHECK(s.ground.locks[0].outbound);
+    run(s,599);
+    CHECK(std::abs(prepare(s).bayPressure-50.5)<.1);
+    run(s,600);
+    CHECK(prepare(s).bayPressure == 0);
+    click(s,Switch::Parking);
+    run(s,1010,forward);
+    run(s,720,up);
+    CHECK(onFlightPad(s) && s.fuelKg==dispatchFuelKg && !s.ground.gear.speed);
+    click(s,Switch::Parking);
+    click(s,Switch::Engines);
+    CHECK(s.ground.engines && s.cockpit.steering == Steering::Taxi);
+    CHECK(!s.ground.stairDragMetres);
+    press(s, Switch::Rcs);
+    s=update(s,{.wheel=3});
+    run(s,480,up);
+    CHECK(s.phase==Phase::Flying && s.fuelKg<dispatchFuelKg);
+    CHECK(s.cockpit.steering == Steering::Rcs);
+    CHECK(update(s, {.mouseX = 150}).rate.z < 0);
+    CHECK(update(s,{.restart=true}).ground==opening().ground);
+}
+
+static void receivingBay() {
+    State s = dispatch();
+    s.position = destination() * (moon.radius + eyeHeight);
+    s.attitude = terminalFrame(true);
+    s.job = Job::Delivered;
+    press(s, Switch::Engines);
+    press(s, Switch::Parking);
+    press(s, Switch::Taxi);
+    press(s, Switch::Cycle);
+    run(s,1200);
+    CHECK(s.ground.locks[1].stroke == 1200 && !s.ground.locks[0].stroke);
+    press(s,Switch::Parking);
+    run(s,1010,forward*-1);
+    run(s,720,up);
+    auto scene = prepare(s);
+    CHECK(scene.ridge && scene.terminal.z > outerGate+7 && scene.terminal.z < innerGate-7);
+    press(s,Switch::Parking);
+    press(s,Switch::Cycle);
+    run(s,1200);
+    CHECK(prepare(s).bayPressure == 101 && !s.ground.locks[1].stroke);
+    press(s,Switch::Parking);
+    run(s,560,forward*-1);
+    run(s,560,up);
+    CHECK(prepare(s).terminal.z > innerGate+6 && s.job == Job::Delivered);
+}
+
+static void touchdown() {
+    auto s = dispatch();
+    s.phase=Phase::Flying;
+    s.position.y+=.003;
+    s.velocity=s.attitude.apply(forward*5)-up;
+    auto landed=update(s,{});
+    CHECK(landed.phase==Phase::Parked && landed.ground.gear.speed>4.9);
+    run(landed,60);
+    CHECK(length(landed.position-s.position)>2);
+    s.velocity=s.attitude.apply(right*5)-up;
+    CHECK(update(s,{}).phase==Phase::Crashed);
+
+    auto empty = opening();
+    empty.ground.place = Place::Pilot;
+    empty.position = up * (moon.radius + eyeHeight);
+    press(empty, Switch::Engines);
+    CHECK(empty.ground.engines && empty.ground.shutter.open);
+    empty.position = destination() * (moon.radius + eyeHeight + .003);
+    empty.attitude = terminalFrame(true);
+    empty.phase = Phase::Flying;
+    empty.velocity = destination() * -1;
+    auto arrived = update(empty, {});
+    CHECK(arrived.phase == Phase::Parked && arrived.job == Job::Dispatch);
+    CHECK(!prepare(arrived).orderClosed);
+    empty.bay.support = Support::Ship;
+    CHECK(update(empty, {}).job == Job::Delivered);
+}
+
+int main() {
+    emptyHatch();
+    depart();
+    touchdown();
+    receivingBay();
+    std::puts("Bay 04 departure checks passed");
+}

@@ -567,7 +567,97 @@ static void checkWeatherViews(Display &d) {
     flyOver(right, 34000, 1200, "practice-lake.png");
 }
 
+static void timeView(Display &d, const char *label, const Scene &frame) {
+    for (int i = 0; i < 6; ++i) render(d, frame, {});
+    auto start = Clock::now();
+    for (int i = 0; i < 30; ++i) render(d, frame, {});
+    std::printf("%s: %.1f ms/frame\n", label,
+                std::chrono::duration<double, std::milli>(Clock::now() - start).count() / 30);
+}
+
+static void departureViews(Display &d) {
+    auto s = opening();
+    render(d,prepare(s),{},"bay-start.png");
+    render(d, prepare(s), {.help = true}, "bay-start-help.png");
+    s.ground.place = Place::Foot;
+    s.ground.feet = {-2.18,0,-4.6};
+    s.cabLook.y = .07;
+    s.bay.truck.position.z = 1;
+    s.bay.support = Support::Ship;
+    s.bay.pallet = {0,deck,hatch-1};
+    s.ground.secured = true;
+    render(d,prepare(s),{},"bay-controls.png");
+    s.ground.feet = {-1.14,0,hatch+1.10};
+    s.cabLook = {-.34,.24};
+    render(d,prepare(s),{},"bay-buttons.png");
+    render(d, prepare(s), {.help = true}, "bay-buttons-help.png");
+    timeView(d, "Exterior buttons", prepare(s));
+    s.ground.feet = {-2.18,0,-4.6};
+    s.cabLook = {0,.17};
+    s.ground.airstair = {true,doorTime/2};
+    render(d,prepare(s),{},"bay-fold.png");
+    s.ground.airstair = {true,doorTime};
+    s.ground.shutter = {};
+    render(d,prepare(s),{},"bay-stairs.png");
+    s.ground.feet = {stairX,deck,hatch-.5};
+    render(d,prepare(s),{},"bay-aisle.png");
+    s.ground.feet = {stairX,deck,hatch-1.32};
+    s.cabLook = {2.61,.21,1.45};
+    render(d,prepare(s),{},"bay-stair-panel.png");
+    s.cabLook = {0,.17};
+    s.ground.feet = {-1.52,deck,hatch-7.15};
+    s.cabLook.x = .63;
+    render(d,prepare(s),{},"bay-seat.png");
+    timeView(d, "From aisle", prepare(s));
+    s.ground.feet = {-1.,deck,pilotSeat.z+.38};
+    s.cabLook = {.61,.42};
+    render(d,prepare(s),{},"bay-stand.png");
+    timeView(d, "Standing at dash", prepare(s));
+    auto dimmed = s;
+    dimmed.cockpit.tint = .9;
+    dimmed.cockpit.cabinLight = false;
+    dimmed.ground.airstair = {};
+    render(d,prepare(dimmed),{},"bay-stand-dark.png");
+    s.ground.feet = {1.,deck,pilotSeat.z+.36};
+    s.cabLook = {-.77,.38};
+    render(d,prepare(s),{},"bay-starboard.png");
+    s.ground.feet = {-2.13,deck,hatch-2.8};
+    s.cabLook = {1.37,.18};
+    render(d,prepare(s),{},"bay-inspect.png");
+    s.ground.place = Place::Pilot;
+    s.cabLook = {2.64,.18};
+    render(d,prepare(s),{},"bay-aft.png");
+    s.cabLook = {0,-1.03};
+    render(d,prepare(s),{},"bay-overhead.png");
+    s.cabLook = {.21,-1.44};
+    render(d,prepare(s),{},"bay-roof.png");
+    s.cabLook = {};
+    s.ground.airstair = {};
+    render(d,prepare(s),{},"bay-windshield.png");
+    render(d, prepare(s), {.help = true}, "bay-windshield-help.png");
+    timeView(d, "Seated at berth", prepare(s));
+    s.position = terminalFrame(false).apply({0,moon.radius+eyeHeight,45});
+    render(d,prepare(s),{},"bay-lock.png");
+    s.ground.locks[0] = {600,true};
+    render(d,prepare(s),{},"bay-cycling.png");
+    s.ground.locks[0] = {1200,true};
+    render(d,prepare(s),{},"bay-exit.png");
+    s.cabLook = {0,.86};
+    render(d,prepare(s),{},"bay-pedals.png");
+    s.cabLook = {1.21,.51,2};
+    render(d,prepare(s),{},"bay-selector.png");
+    auto driving = s;
+    driving.ground.parking = false;
+    render(d,prepare(update(driving,{.mouseY=-150})),{},"bay-drive.png");
+    s.cabLook = {-1.37,.55,1.6};
+    render(d,prepare(s),{},"bay-coffee.png");
+    s.position = up*(moon.radius+eyeHeight);
+    s.orbit = {1.03,-.24,1.8};
+    render(d,prepare(s,View::Chase),{},"bay-wheel.png");
+}
+
 static void smoke(Display &d) {
+    departureViews(d);
     State s = dispatch();
     render(d, prepare(s), {}, "pad.png");
     render(d, prepare(State{}), {}, "practice.png");
@@ -795,13 +885,8 @@ static void smoke(Display &d) {
     for (auto mode : {0, 1, 2}) {
         State vehicle = dispatch();
         if (mode) vehicle.job = Job::Warehouse;
-        auto frame = prepare(vehicle, mode == 2 ? View::Cab : View::Chase);
-        for (int i = 0; i < 6; ++i) render(d, frame, {});
-        auto start = Clock::now();
-        for (int i = 0; i < 30; ++i) render(d, frame, {});
         const char *label = mode == 0 ? "Ship chase" : mode == 1 ? "Forklift chase" : "Forklift cab";
-        std::printf("%s: %.1f ms/frame\n", label,
-                    std::chrono::duration<double, std::milli>(Clock::now() - start).count() / 30);
+        timeView(d, label, prepare(vehicle, mode == 2 ? View::Cab : View::Chase));
     }
 
     // Warm up after the synchronous screenshot readbacks.
@@ -859,6 +944,12 @@ static void run(std::string_view option) {
     Display d;
     open(d);
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--departure-smoke") {
+        int w, h;
+        check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
+        std::printf("Output %d x %d\n", w, h);
+        return departureViews(d);
+    }
     if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
