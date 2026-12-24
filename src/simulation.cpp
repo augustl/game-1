@@ -33,8 +33,9 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     p.center |= c.center;
 }
 
-std::shared_ptr<const Snapshot> readSnapshot(Exchange &e) {
+std::shared_ptr<const Snapshot> readSnapshot(Exchange &e, Cues *sounds) {
     std::lock_guard guard(e.mutex);
+    if (sounds) *sounds = std::exchange(e.sounds, Cues{});
     return e.latest;
 }
 
@@ -68,10 +69,13 @@ void simulate(std::stop_token stop, Exchange &e) {
             e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
             e.pending.swapMode = e.pending.center = e.pending.reset = e.pending.restart = false;
         }
-        state = update(state, c);
+        auto next = update(state, c);
+        auto sounds = soundCues(state, next, c);
+        state = next;
         auto frame = std::make_shared<const Snapshot>(Snapshot{state, Clock::now(), stamp, late});
         {
             std::lock_guard guard(e.mutex);
+            collect(e.sounds, sounds);
             frame.swap(e.latest);
         }
     }

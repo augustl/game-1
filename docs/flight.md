@@ -31,13 +31,14 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 | S, A, D or Left Ctrl | Manoeuvring jet | 9.81 kN per axis | 0.1g |
 | Shift and W, A, S or D | Pulsed jet | 1.962 kN average per axis | 0.02g average |
 
-**The wheel sets the throttle for both main and lift engines.** The amber **SET** row follows the wheel immediately. The green **ACT** row shows the throttle mechanism catching up, even with both engines idle. Moving the throttle alone uses no fuel.
+**The wheel sets the throttle for both main and lift engines.** The amber **SET** row follows the wheel immediately. The green **ACT** row shows the throttle mechanism catching up. In the cab, the compressor whirr rises with **ACT** even before you fire an engine. Listen for a second rise in pitch as thrust builds. Moving the throttle alone uses no fuel.
 
 **Allow time for thrust to build and fade.** With the throttle settled, hold W or Space and watch **MAIN**, **REV** or **LIFT**. The engine keeps pushing briefly after release. Scrolling down with the key held takes longer because the throttle also has to move.
 
 | Action | Time to complete 90% of the change |
 | --- | ---: |
-| Turn the throttle up or down | 0.42 s |
+| Turn the throttle up | 0.74 s |
+| Turn the throttle down | 0.42 s |
 | Press W in forward or reverse | 0.56 s |
 | Press Space | 0.23 s |
 | Release W | 0.12 s |
@@ -86,7 +87,7 @@ Hold Shift and scroll to set 13% for a slight upward acceleration with Space hel
 
 **Pad 02 starts 7.2 degrees to the right of the nose.** Use E to start turning right and Q to stop the turn. A 120 m blast wall stands 90 m beyond the pad centre. Its painted 02 marks the approach. The wall spans 600 m, so flying straight ahead can still put you into it.
 
-Set 100% at launch, hold Space immediately for one second and then hold W for five seconds. The ship reaches about 927 km/h and uses about half the starting fuel. If you coast, you hit the wall about 12 seconds after the lift command.
+Set 100% at launch, hold Space immediately for 1.2 seconds and then hold W for five seconds. The ship reaches about 925 km/h and uses about half the starting fuel. If you coast, you hit the wall about 12 seconds after the lift command.
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 

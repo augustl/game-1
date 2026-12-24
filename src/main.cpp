@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "playback.hpp"
 #include "simulation.hpp"
 #include <SDL3/SDL_main.h>
 #include <algorithm>
@@ -633,7 +634,8 @@ static void smoke(Display &d) {
     s.velocity.x = std::sqrt(g * practice.radius * practice.radius / s.position.y);
     s.attitude = turn(right * (-20 * rad));
     render(d, prepare(s), {}, "orbit.png");
-    for (int i = 0; i < 17 * 120 && !s.pilot.unconsciousTicks; ++i) {
+    // Allow for the throttle and main engine to spool up before the 16 s at full load.
+    for (int i = 0; i < 18 * 120 && !s.pilot.unconsciousTicks; ++i) {
         s = update(s, {.thrustAxes = forward});
         if (i == 13 * 120 - 1) render(d, prepare(s), {}, "tunnel.png");
     }
@@ -714,18 +716,25 @@ static void run(std::string_view option) {
     if (option == "--forklift") start.job = Job::Warehouse;
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
     Overlay ui;
+    Playback audio;
+    open(audio);
     std::jthread physics(simulate, std::ref(e));
     auto lastInput = Clock::time_point{};
     auto shown = readSnapshot(e);
     while (poll(d, e, ui, shown->state)) {
         capturePointer(d, ui);
-        auto snapshot = readSnapshot(e);
+        Cues sounds;
+        auto snapshot = readSnapshot(e, &sounds);
         if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse) {
             ui.camera = View::Cab;
             ui.dev = ui.scrubbing = false;
         }
         shown = snapshot;
-        render(d, prepare(snapshot->state, ui.camera), ui);
+        auto scene = prepare(snapshot->state, ui.camera);
+        auto listener = prepareAudio(snapshot->state, scene);
+        if (ui.paused || ui.help) listener.volume = 0;
+        play(audio, listener, sounds);
+        render(d, scene, ui);
         if (snapshot->lastInput > lastInput) {
             lastInput = snapshot->lastInput;
             double ms = std::chrono::duration<double, std::milli>(Clock::now() - lastInput).count();

@@ -107,7 +107,7 @@ static void liftSettings() {
     REQUIRE(!prepare(heavy).hud.canLift);
     REQUIRE(fly(heavy, 240, {up}).phase == Phase::Parked);
     heavy.throttle = planet.throttle = 1;
-    REQUIRE(std::abs(fly(heavy, 240, {up}).load - 1.25 / 1.1) < 1e-6);
+    REQUIRE(std::abs(fly(heavy, 300, {up}).load - 1.25 / 1.1) < 1e-6);
     heavy.phase = planet.phase = Phase::Flying;
     heavy.velocity = planet.velocity = up * -4;
     REQUIRE(prepare(heavy).hud.stop.value() > prepare(planet).hud.stop.value());
@@ -115,11 +115,11 @@ static void liftSettings() {
 
 static void fullPowerApproach() {
     // Even flying straight off the stand puts the blast wall in the way.
-    auto s = fly(update(dispatch(), {.wheel = 20}), 120, {.thrustAxes = up});
+    auto s = fly(update(dispatch(), {.wheel = 20}), 144, {.thrustAxes = up});
     s = fly(s, 600, {.thrustAxes = forward});
     const auto h = prepare(s).hud;
     REQUIRE(s.phase == Phase::Flying && s.throttle == 1);
-    REQUIRE(std::abs(h.speed - 257.38) < .1);
+    REQUIRE(std::abs(h.speed - 257.03) < .1);
     REQUIRE(h.padDistance / h.speed < 5.5);
     s = fly(s, 660);
     REQUIRE(prepare(s).hud.padAhead < 0 && s.job == Job::Dispatch);
@@ -258,7 +258,7 @@ static void firstRun() {
     auto hop = fly(fly(s, 15, {.thrustAxes = up}), 300);
     REQUIRE(hop.job == Job::Dispatch && hop.phase == Phase::Parked);
     REQUIRE(hop.throttle == 1);
-    s = fly(s, 150, {.thrustAxes = up});
+    s = fly(s, 168, {.thrustAxes = up});
     // Turn right and cancel the yaw during the climb.
     s = fly(s, 120, {.rotation = up * -1});
     s = fly(s, 120, {.rotation = up});

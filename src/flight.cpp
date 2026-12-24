@@ -149,7 +149,7 @@ static double follow(double value, double target, double seconds) {
 }
 
 double nextThrottle(double position, double setting) {
-    return follow(position, setting, .18);
+    return follow(position, setting, setting > position ? .32 : .18);
 }
 
 double nextLift(double output, double throttle, bool firing) {

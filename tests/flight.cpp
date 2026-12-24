@@ -107,7 +107,9 @@ void engineResponse() {
     auto panel = prepare(set);
     CHECK(panel.throttle == 1 && panel.actualThrottle > 0 && panel.actualThrottle < .05);
     CHECK(set.output == EngineOutput{} && set.load == 0);
-    auto ready = burn(set, {}, 180);
+    CHECK(burn(set, {}, 87).actualThrottle < .9);
+    CHECK(burn(set, {}, 88).actualThrottle >= .9);
+    auto ready = burn(set, {}, 270);
     CHECK(ready.actualThrottle == 1 && ready.output == EngineOutput{});
 
     auto start = update(ready, {forward + up + right});
@@ -122,6 +124,8 @@ void engineResponse() {
     auto reduced = update(full, {.thrustAxes = forward + up, .wheel = -16});
     CHECK(near(reduced.throttle, .2) && reduced.actualThrottle > .9 && reduced.actualThrottle < 1);
     CHECK(reduced.output.main < 1 && reduced.output.main > reduced.actualThrottle);
+    CHECK(burn(reduced, {}, 48).actualThrottle > .28);
+    CHECK(burn(reduced, {}, 49).actualThrottle <= .28);
     auto steady = burn(reduced, forward + up, 240);
     CHECK(near(steady.output.main, .2) && near(steady.output.lift, .2));
     auto closing = update(steady, {.thrustAxes = forward + up, .wheel = -20});
@@ -636,7 +640,7 @@ void replay() {
         int display = 0;
         for (int i = 0; i < 720; ++i) {
             Controls c;
-            if (i < 240 || (i >= 320 && i < 500)) c.thrustAxes = up;
+            if (i < 285 || (i >= 365 && i < 545)) c.thrustAxes = up;
             s = update(s, c);
             display += hz;
             while (display >= 120) {
