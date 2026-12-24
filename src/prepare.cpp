@@ -77,6 +77,7 @@ static EnginePanel enginePanel(const State &s) {
         panel.mode = r.reverseSelected ? "DEPLOYING" : "RETRACTING";
     else
         panel.mode = r.reverseSelected ? "REV DEPLOYED" : "MAIN FWD";
+    if (!s.ground.engines) panel.mode = s.cockpit.steering == Steering::Taxi ? "TAXI" : "ISOLATED";
     panel.output = s.output;
     const Vec jet = s.output.jets;
     panel.jetLevel = std::max({std::abs(jet.x), std::abs(jet.y), std::abs(jet.z)});
@@ -90,10 +91,46 @@ static EnginePanel enginePanel(const State &s) {
 }
 
 Switch cockpitHit(const Scene &s, double x, double y) {
-    if (s.camera == View::Chase || s.job == Job::Warehouse || s.phone.held || s.phase == Phase::Crashed)
+    if (s.camera == View::Chase || s.phone.held || s.phase == Phase::Crashed)
         return Switch::None;
+    if (s.warehouseView) {
+        if (s.ground.place != Place::Foot) return Switch::None;
+        Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (.62 / (360 * s.zoom)));
+        if (ray.z > 0 && s.eye.z < stairPanel.z && s.eye.x < -1.5 && s.eye.x > -2.7 &&
+            s.ground.feet.y == deck && s.job == Job::Dispatch) {
+            double t = (stairPanel.z - s.eye.z) / ray.z;
+            Vec point = s.eye + ray * t;
+            if (t <= 2.65) {
+                if (length(point - stairButton(false)) <= capRadius) return Switch::OpenStair;
+                if (length(point - stairButton(true)) <= capRadius) return Switch::CloseStair;
+            }
+        }
+        if (ray.z >= 0 || s.eye.z <= servicePanel.z) return Switch::None;
+        double t = (servicePanel.z - s.eye.z) / ray.z;
+        if (t > 2.65) return Switch::None;
+        Vec point = s.eye + ray * t;
+        for (int i = 0; i < (s.job == Job::Warehouse ? 4 : 6); ++i)
+            if (length(point - serviceButton(i)) <= capRadius)
+                return Switch(int(Switch::Lock) + i);
+        return Switch::None;
+    }
     const auto q = s.cabinToView;
     const Vec ray = Rotation{q.w, q.v * (-1)}.apply({x, -y, -focalLength * cockpitScale * s.zoom});
+    Vec origin = cockpitRest.apply(s.cabinEye), direction = cockpitRest.apply(ray);
+    if (direction.y < 0) {
+        Vec p = origin - selectorCentre;
+        p = p - direction * (p.y / direction.y);
+        if (std::abs(p.x) <= selectorWidth / 2 && std::abs(p.z) < 1.5 * selectorPitch)
+            return Switch(int(Switch::Taxi) + int(1.5 + p.z / selectorPitch));
+    }
+    Vec n = unit({0,-1,1}), axis = unit({0,1,1});
+    if (dot(direction,n) < 0) {
+        Vec h = origin - overheadCentre - n * .030;
+        Vec point = h - direction * (dot(h,n) / dot(direction,n));
+        for (int i = 0; i < 5; ++i)
+            if (overheadKey(i).contains(480 + point.x / overheadScale, 105 - dot(point,axis) / overheadScale))
+                return Switch(int(Switch::Restraints) + i);
+    }
     if (ray.z >= 0) return Switch::None;
     auto relativeHit = [&](Vec centre) {
         return s.cabinEye + ray * ((centre.z - s.cabinEye.z) / ray.z) - centre;
@@ -105,9 +142,6 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     if (hits(gloveButton)) return Switch::Glovebox;
     for (int i = 0; i < int(Switch::Glovebox); ++i)
         if (hits(firstButton - up * (i * buttonStep))) return Switch(i);
-    Vec lever = relativeHit(selectorCentre);
-    if (std::abs(lever.x) <= selector.w * stripScale / 2 &&
-        std::abs(lever.y) <= selector.h * stripScale / 2) return Switch::Gimbal;
     Vec p = relativeHit(stripCentre);
     double u = strip.w / 2 + p.x / stripScale, v = strip.h / 2 - p.y / stripScale;
     for (int i = 0; i < 5; ++i)
@@ -137,11 +171,11 @@ static double busAmps(const Cockpit &c, Gear gear, bool amber, bool red, bool wh
 // Orbit in vehicle coordinates. Keep the vehicle centred even when
 // a wall or the ground forces the camera to move.
 static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
-    const bool bay = s.job == Job::Warehouse;
+    const bool bay = driving(s);
     const double distance = bay ? 7.8 : 21.;
     const Vec pivot = bay ? s.bay.truck.position + up * 1.45 : s.position;
     const double azimuth = (bay ? 43 : 21.5) * rad + s.orbit.x;
-    const double elevation = chaseElevation(s.job) + s.orbit.y;
+    const double elevation = chaseElevation(bay ? Job::Warehouse : s.job) + s.orbit.y;
     const Rotation heading = vehicle * turn(up * -azimuth);
     Vec arm = heading.apply({0, distance * std::sin(elevation), distance * std::cos(elevation)});
     if (bay) {
@@ -179,6 +213,21 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
                 } else low = h;
             }
         }
+        // Keep the external camera on the same side of each closed gate.
+        if (inTerminal(s)) {
+            Vec local = terminalPoint(pivot, scene.ridge);
+            Vec delta = terminalPoint(pivot + arm, scene.ridge) - local;
+            double reach = 1;
+            if (delta.x) reach = std::min(reach, (std::copysign(8.95,delta.x) - local.x) / delta.x);
+            if (delta.y > 0) reach = std::min(reach, (9.6 - local.y) / delta.y);
+            int stroke = s.ground.locks[scene.ridge].stroke;
+            for (double wall : {outerGate, innerGate, 99.}) {
+                if ((wall == outerGate && stroke == 1200) || (wall == innerGate && !stroke)) continue;
+                if ((wall-local.z)*delta.z > 0)
+                    reach = std::min(reach, (std::abs(wall-local.z)-.64)/std::abs(delta.z));
+            }
+            arm = arm * std::clamp(reach, .25, 1.);
+        }
         scene.chaseOffset = scene.worldToShip.apply(arm);
     }
     scene.eye = pivot + arm;
@@ -209,20 +258,25 @@ Scene prepare(const State &s, View camera) {
     Rotation look = turn(up * (-s.cabLook.x)) * turn(right * (-s.cabLook.y));
     Vec offset = (torso.apply(up) - up) * .58 + (head.apply(up) - up) * .18 -
                  up * s.rider.compression;
-    if (s.job == Job::Warehouse) {
+    if (driving(s)) {
         Scene bay{};
+        bay.warehouseView = true;
+        bay.ground = s.ground;
+        bay.clearForks = forksClear(s.bay);
         bay.camera = camera;
         bay.job = s.job;
         bay.zoom = s.cabLook.zoom;
         bay.phone = s.phone;
         bay.rescued = s.impactTick != 0;
-        bay.showTip = !s.phone.seen && !bay.rescued;
         bay.bay = s.bay;
         bay.baySeconds = s.tick * dt;
         bay.driverLean = torso;
         bay.chassis = ride(s.bay.truck, forklift);
         bay.loadStatus = loadStatus(s.bay);
-        bay.orderClosed = bay.loadStatus == LoadStatus::Secured;
+        if (bay.loadStatus == LoadStatus::OnDeck && s.ground.secured)
+            bay.loadStatus = LoadStatus::Secured;
+        bay.orderClosed = s.job == Job::Warehouse && bay.loadStatus == LoadStatus::Secured &&
+                          !s.ground.shutter.travel;
         Rotation yaw = turn(up * (-s.bay.truck.heading));
         if (camera == View::Chase) {
             chaseView(bay, s, yaw);
@@ -238,6 +292,11 @@ Scene prepare(const State &s, View camera) {
         bay.viewUp = view.apply(up);
         bay.viewForward = view.apply(forward);
         return bay;
+    }
+    const bool walking = s.ground.place == Place::Foot;
+    if (walking) {
+        camera = View::Cab;
+        offset = s.ground.feet + up * 1.65 - pilotEye;
     }
     const double radius = s.body.radius;
     const Vec vertical = unit(s.position);
@@ -279,7 +338,7 @@ Scene prepare(const State &s, View camera) {
     if (s.job != Job::Practice) h.fuelFraction = s.fuelKg / cellCapacityKg;
     const Vec lift = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
     const double verticalAccel = type.liftN * dot(s.attitude.apply(lift), vertical) / s.ship.massKg;
-    h.canLift = h.fuelFraction != 0 && verticalAccel * s.throttle > localGravity;
+    h.canLift = s.ground.engines && h.fuelFraction != 0 && verticalAccel * s.throttle > localGravity;
     h.stop = liftStop(s, -h.climb, verticalAccel, localGravity);
     if (!h.stop)
         h.warning = Warning::NoBraking;
@@ -288,11 +347,13 @@ Scene prepare(const State &s, View camera) {
 
     // Look down slightly through the windscreen.
     const Rotation rest = cockpitRest;
-    const Rotation gaze = head * look * rest;
-    const Rotation view = s.attitude * gaze;
+    const Rotation gaze = walking ? look : head * look * rest;
+    Ride gearRide = ride(s.ground.gear, undercarriage);
+    const Rotation view = s.attitude * gearRide.tilt * gaze;
     // The panel bank stays in the resting cockpit frame as the pilot looks around.
     const Rotation toView = Rotation{gaze.w, gaze.v * (-1)} * rest;
-    const Stick stick = stickPosition(s);
+    const Stick stick = s.cockpit.steering == Steering::Taxi && s.phase == Phase::Parked
+                            ? s.ground.taxiStick : stickPosition(s);
     const auto &cab = s.cockpit;
     Gear gear = cab.retractionTicks == 0            ? Gear::Down
                 : cab.retractionTicks == gearTravel ? Gear::Up
@@ -305,7 +366,7 @@ Scene prepare(const State &s, View camera) {
     const Vec sunlight = sunDirection(s.solar);
     Scene scene{.camera = camera,
             .hud = h,
-            .eye = s.position + s.attitude.apply(offset),
+            .eye = s.position + s.attitude.apply(offset + up * gearRide.heave),
             .viewRight = view.apply(right),
             .viewUp = view.apply(up),
             .viewForward = view.apply(forward),
@@ -321,14 +382,13 @@ Scene prepare(const State &s, View camera) {
             .drift = s.impactDrift,
             .tiltAtImpact = s.impactTilt / rad,
             .fine = s.fine,
-            .gimbal = cab.gimbal,
+            .steering = cab.steering,
             .nozzles = s.nozzles,
             .job = s.job,
             .body = s.body,
             .ship = s.ship,
             .phone = s.phone,
-            .showTip = !s.phone.seen && s.phase == Phase::Parked && s.job == Job::Dispatch,
-            .showNavigation = !s.phone.held,
+            .phoneDocked = !s.phone.held,
             .orderClosed = s.job == Job::Delivered,
             .zoom = s.cabLook.zoom,
             .cabinToView = toView,
@@ -365,10 +425,26 @@ Scene prepare(const State &s, View camera) {
             .rain = rainfall(s),
             .glass = cab.glass,
             .sunlight = sunlight,
-            .sunVisible = seesSun(s.position, s.body, sunlight),
+            .sunVisible = !inTerminal(s) && seesSun(s.position, s.body, sunlight),
             .towerFlash = s.tick % 180 < 34,
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
+    scene.ground = s.ground;
+    scene.bay = s.bay;
+    scene.clearForks = forksClear(s.bay);
+    scene.atPad = onFlightPad(s);
+    scene.atDock = atBerth(s);
+    scene.ridge = s.position.z < -.5 * routeLength;
+    auto frame = terminalFrame(scene.ridge);
+    scene.terminalX = frame.apply(right);
+    scene.terminalZ = frame.apply(forward * -1);
+    // Door sensors measure the vehicle, independent of camera position and seat motion.
+    Vec vehicle = terminalPoint(s.position, scene.ridge);
+    scene.inAirlock = insideAirlock(vehicle);
+    scene.lockDistance = vehicle.z - lockCentre;
+    scene.padRange = vehicle.z;
+    int cycle = s.ground.locks[scene.ridge].stroke;
+    scene.bayPressure = 101 * std::clamp((960 - cycle) / 720., 0., 1.);
     if (camera == View::Chase) {
         chaseView(scene, s, s.attitude);
         const auto &r = s.reverser;
@@ -384,8 +460,7 @@ Scene prepare(const State &s, View camera) {
                               std::clamp(-jets.y + end * spin.x - side * spin.z, -1., 1.),
                               std::max(0., -end * jets.z)};
         }
-        scene.showNavigation = false;
-        scene.showTip = false;
+        scene.phoneDocked = false;
     }
     if (s.job != Job::Practice) {
         Vec origin = up * (radius + eyeHeight);
@@ -403,6 +478,21 @@ Scene prepare(const State &s, View camera) {
                 scene.padLamps[i++] = scene.worldToShip.apply(lamp - s.position);
             }
         }
+    }
+    scene.terminal = terminalPoint(scene.eye, scene.ridge);
+    if (walking) {
+        scene.warehouseView = true;
+        scene.eye = pilotEye + offset;
+        scene.viewRight = look.apply(right);
+        scene.viewUp = look.apply(up);
+        scene.viewForward = look.apply(forward);
+        scene.rescued = s.impactTick != 0;
+        scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay);
+        scene.orderClosed = s.job == Job::Warehouse && s.ground.secured && !s.ground.shutter.travel;
+    }
+    if (walking || (scene.atDock && camera == View::Cab)) {
+        scene.chassis = ride(s.bay.truck, forklift);
+        scene.baySeconds = s.tick * dt;
     }
     return scene;
 }

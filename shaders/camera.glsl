@@ -7,7 +7,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 route;      // destination normal, arc length (zero in practice)
     vec4 towers[4]; // Pad crews, or wind and terrain maps in practice.
     vec4 nozzles[2]; // port and starboard thrust directions: main xy, lift xz
-    vec4 selector; // rocker centre and tilt
+    vec4 selector; // stick selector centre in ship space and detent index
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
     vec4 cabinEye;   // xyz from the resting eye, w fuel gauge fitted
@@ -25,8 +25,23 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 vents[4]; // x lateral, y vertical, z axial. First two w values are travel and time.
     vec4 weather; // seconds, preset, local rainfall, glass film
     vec4 layer;   // cumulus base and top in metres, weather buffer size
+    vec4 rockers[2]; // Unused fourth slot in the first row carries stair skid travel (m).
+    vec4 accessState, terminal, terminalX, terminalZ, overhead, tyres, axleSpin;
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
+#ifdef VIEW_WAREHOUSE
+    vec4 truck,loadPose;
+    vec4 equipment;      // fork height, deck height, hatch z, reach
+    vec4 mastEye;        // high lens position, cab view enabled
+    vec4 forkEye;        // low lens position, ship restraints engaged
+    vec4 monitor;        // active glass on the instrument sheet
+    vec4 driverLean;     // rotation about the hips
+    vec4 chassisTilt;
+    vec4 running;        // sprung height, tyre radius, steering rack, speed
+    vec4 hubs[4];        // local centre and steering angle
+    vec4 spins;
+    vec4 service,boarding,berthEye,stairPanel;
+#endif
 };
 // Practice uses the other tower slots for the terrain map.
 #define mapNormal towers[1].xyz

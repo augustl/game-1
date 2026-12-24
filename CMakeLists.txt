@@ -10,7 +10,7 @@ else()
 endif()
 
 find_package(Threads REQUIRED)
-add_library(flight src/flight.cpp src/weather.cpp src/terrain.cpp src/warehouse.cpp
+add_library(flight src/ground.cpp src/flight.cpp src/weather.cpp src/terrain.cpp src/warehouse.cpp
                    src/vehicle.cpp src/prepare.cpp src/simulation.cpp src/audio.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC Threads::Threads)
@@ -74,9 +74,10 @@ if(BUILD_PLAYGROUND)
   set(surface_shaders shaders/camera.glsl shaders/surface.glsl shaders/terrain.glsl)
   fragment_shader(height height shaders/terrain.glsl shaders/camera.glsl)
   fragment_shader(weather weather ${surface_shaders} shaders/regions.glsl)
-  fragment_shader(planet planet ${surface_shaders} shaders/cabin-light.glsl shaders/cockpit.glsl shaders/depot.glsl)
-  fragment_shader(chase planet ${surface_shaders} shaders/cabin-light.glsl shaders/freighter.glsl shaders/exhaust.glsl shaders/depot.glsl)
-  fragment_shader(warehouse warehouse shaders/freighter.glsl)
+  fragment_shader(planet planet ${surface_shaders} shaders/cabin-light.glsl shaders/cockpit.glsl shaders/depot.glsl shaders/terminal.glsl)
+  fragment_shader(chase planet ${surface_shaders} shaders/cabin-light.glsl shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl shaders/depot.glsl shaders/terminal.glsl)
+  fragment_shader(warehouse warehouse shaders/freighter.glsl shaders/crew.glsl shaders/airstair.glsl
+                  shaders/camera.glsl shaders/cabin-light.glsl shaders/cockpit.glsl shaders/terminal.glsl)
   target_link_libraries(playground PRIVATE flight SDL3::SDL3)
   if(WIN32 AND TARGET SDL3::SDL3-shared)
     add_custom_command(TARGET playground POST_BUILD

@@ -1,6 +1,6 @@
 // One sheet of live instrument faces, drawn from the same snapshot as the vehicle.
 layout(set=2,binding=0) uniform sampler2D faces;
-const vec2 sheetSize=vec2(1280.,720.);
+const vec2 sheetSize=vec2(1280.,1080.);
 
 struct Panel {
     float t;

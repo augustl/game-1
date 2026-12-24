@@ -31,7 +31,7 @@ void collect(Cues &pending, Cues incoming) {
 }
 
 AudioScene prepareAudio(const State &s, const Scene &scene) {
-    if (s.job == Job::Warehouse) return {};
+    if (inBay(s)) return {};
     const bool cab = scene.camera == View::Cab;
     const float height = float(std::max(0., altitude(s.position, s.body)));
     // Use the sky's 5.3 km scale height. Let the low end carry further than the hiss.

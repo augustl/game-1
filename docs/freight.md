@@ -1,16 +1,18 @@
 # Freight operations
 
-**The first job is to fly a pump assembly from Central to North Ridge.** The ship starts loaded. A safe landing on Pad 02 counts as delivery. If you crash first, a crew rescues you. Dispatch suspends your flight clearance and assigns you to load another ship at Central. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening job.
+**The first job is to fly a pump assembly from Central to North Ridge.** Three pallets are aboard. You start in the forklift facing the fourth. A safe landing on Pad 02 with the fourth pallet aboard counts as delivery. If you crash first, a crew rescues you. Dispatch suspends your flight clearance and assigns you to load another ship at Central. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening job.
 
 ## The work phone
 
 **Give each piece of information a source in the game.** Put assignments, changes of duty and receipts on the phone. Put speed and equipment readings on the vehicle. Use numbers on pallets and cargo doors to identify a load. Keep the windscreen clear of mission text, portraits and route markers.
 
-**The player handles the phone.** In the ship, press T to take the phone off the magnetic dock. Press T again to put it back and restore navigation. In the forklift, T takes the phone out or puts it away.
+**The player handles the phone.** In the ship, press T to take the phone off the magnetic dock. Press T again to put it back. The same tab stays open. In the forklift and on foot, T takes the phone out or puts it away.
 
 The app accepts taps on **Work Order** and **Waybill**. It has no text entry. The pointer controls the phone while you hold it. The vehicle keeps moving and the keyboard still controls it.
 
-The first prompt introduces T. After that, a small T and phone icon stay in the bottom left when the phone is out of your hands. H opens an optional control reference. The player can read every job without sound.
+A small T and phone icon stay in the bottom left when the phone is out of your hands. H opens an optional control reference. The player can read every job without sound.
+
+**The phone has no data connection to the ship or the airlock.** Dispatch issues a work order. The app shows the assigned quantity, even if a pallet stays behind. The operator checks the load, doors and locks in person. Job completion stays in the simulation until a future receipt reaches the phone.
 
 The current warehouse management system (WMS) has one job at a time. Later, try scanning labels with the phone and signing up with several dispatch services. Each service could offer different jobs.
 
@@ -42,9 +44,39 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | H / P | Show controls / pause |
 | R / F5 | Reset the bay / restart the lunar flight |
 
-Slide the forks into the pallet pockets and lift. Raise the pallet clear of the sill before driving into the hatch. Lower the pallet fully onto the deck. The restraints engage automatically. The lights inside the hold and along the hatch turn from amber to green. You can back out and leave the pallet aboard. This is the end of the current shift.
+Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Leave several metres between the fork tips and the ship. Lower the forks and brake to a stop.
 
-The prototype tracks the load on the floor, on the forks or aboard the ship. The forks stay level with the loading deck as the cab pitches and rolls. The pallet cannot tip or slide off the forks yet.
+**Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats.
+
+Find the yellow pushbuttons on the left pillar of the cargo opening. Release the right mouse button to click. Press **LOCK** in the top pair. Look for green restraint flags on the ship. If they stay amber, check that the pallet is on the deck and the forks are clear. Press **SHUT** under **HATCH** and watch the shutter roll down. This completes the ground crew shift. On Dispatch 17 you still have to fly the load.
+
+**The hatch and cargo locks work independently.** SHUT closes a clear hatch even if the last pallet is outside or unsecured. OPEN raises it again. You can operate the restraints with the hatch closed. Keep the forks and pallet clear of the shutter path.
+
+## Board the MF-10
+
+**The crew door folds down to form the airstair.** Stand outside the yellow stripes, just to the right of the buttons. Press **OPEN** under **AIRSTAIR**. The door swings out past horizontal. Wait for the handrails to rise and the six treads to level before walking up. The deck is 1.05 m above the floor.
+
+**Step about a metre into the aisle and look back at the door.** Press **SHUT** on the yellow panel to the left of the opening. The door stays open while someone stands on the steps. The cockpit indicator shows the door position.
+
+The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
+
+Stand beside the pilot seat and press **F**. To get back up, stop at the original berth, set **PARK** and isolate **THRUST**. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
+
+## Taxi through the airlock
+
+**Look up at the sectioned overhead.** Right-drag, release and click each rocker. The plate above the switches lists the departure sequence. The shutter and airstair each take 1.5 seconds to travel.
+
+1. Check the **AIRSTAIR** indicator. If you left the steps down, return to the door to stow them.
+2. Select **TAXI** beside the stick and release **PARK** overhead. Hold the left mouse button away from the switches. Push forward to drive, pull back to reverse and move sideways to steer. WASD and the arrows move the same stick. Release it for regenerative braking. Hold Space for the service brake.
+3. Follow the yellow line through the open inner gate. The outer gate shows the distance to the stop line, about 20 m from the berth. The centre instrument shows ground speed and distance along the lane to Pad 01. At 20 km/h allow at least 15 m to brake on the moon. Stop when the gate reads **IN ZONE**. A negative distance means you need to reverse.
+4. Set **PARK** and click **CYCLE** on the overhead. **HATCH** operates the ship’s cargo shutter. The inner gate closes, the gauge drops from 101 to 0 kPa, then the outer gate opens. The cycle takes ten seconds. Wait for green lights.
+5. Release **PARK**. Drive to Pad 01 and brake near the centre. Set **PARK**, select **RCS** beside the stick and arm **THRUST** overhead. Space now commands lift. Check the [flight controls](flight.md#controls) before departure.
+
+**You can drive and fly with the last pallet missing, the restraints open or either door open.** Dragging the extended steps scuffs the skid shoes. The prototype does not yet model broken steps or cargo shifting in transit. To complete Dispatch 17, land safely on Pad 02 with pallet 17 aboard.
+
+The wheel motors taper off at 20 km/h. Four dual-wheel assemblies carry the load. The model shares steering, tyre grip, braking and suspension with the forklift. The ship uses a simple clearance envelope for the gates. Pressure follows a timed cycle. The prototype does not simulate leaking seals, air consumption or injury.
+
+**At North Ridge, the receiving bay is east of the pad.** To back in, point the nose west. Stop, isolate **THRUST**, set **PARK**, select **TAXI** and click **CYCLE** to call the outer gate. Reverse into the chamber, stop, set **PARK** and cycle again. After the inner gate opens, release the brake and reverse into the bay. Leaving the ship and unloading at North Ridge are future work.
 
 ## Ground vehicles
 

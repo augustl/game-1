@@ -55,15 +55,21 @@ constexpr double safeSink = 3, safeDrift = 2, safeTilt = 12 * rad;
 enum class Phase { Parked, Flying, Crashed };
 enum class Mouse { Stick, Impulse };
 enum class PhoneAction { None, Toggle, Job, Waybill };
+// Dispatch issues a work order at the start of a shift. The handset has no telemetry link.
+enum class Assignment { Practice, Delivery, Loading, GroundCrew };
 struct Phone {
-    bool held{}, seen{}, waybill{};
+    Assignment assignment{Assignment::Practice};
+    bool held{}, waybill{};
     bool operator==(const Phone &) const = default;
 };
 
 // The first six controls form the vertical switch bank on the left.
 enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
-    Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer, Gimbal, None
+    Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
+    Taxi, Rcs, Gimbal,
+    Restraints, Shutter, Parking, Cycle, Engines,
+    Lock, Unlock, OpenHatch, CloseHatch, OpenStair, CloseStair, None
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
 
@@ -91,6 +97,7 @@ struct Controls {
     bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{}, toggleReverser{};
     PhoneAction phone{};
     Clicks clicks{};
+    bool seat{};
     double tintDelta{};
     int wiperSteps{};
     double panX{}, panY{}, zoomWheel{};
@@ -154,6 +161,7 @@ inline bool seesSun(Vec position, Body body, Vec direction) {
     return along >= 0 || length(position - direction * along) >= body.radius;
 }
 
+enum class Steering { Taxi, Rcs, Gimbal };
 enum class Wiper { Off, Interval, Medium, Fast };
 struct Cockpit {
     bool headlights{}, floods{}, gloveboxOpen{};
@@ -163,7 +171,7 @@ struct Cockpit {
     bool cabinLight{true}, hazards{}, nav{}, beacon{}, strobe{};
     int setC{21};
     double insideC{21}, outsideC{12};
-    bool gimbal{};
+    Steering steering{Steering::Rcs};
     bool gearUp{};
     int retractionTicks{}; // Zero when down and locked.
     int coverTicks{}, wipeTicks{}, sweptTicks{};
@@ -182,6 +190,36 @@ struct Nozzles {
     bool operator==(const Nozzles &) const = default;
 };
 
+enum class Place { Pilot, Forklift, Foot };
+struct Actuator {
+    bool open{};
+    int travel{};
+    bool operator==(const Actuator &) const = default;
+};
+struct Airlock {
+    // 0 = inner door open, 1200 = outer door open.
+    int stroke{};
+    bool outbound{};
+    bool operator==(const Airlock &) const = default;
+};
+struct Stick {
+    double x{}, y{};
+    bool operator==(const Stick &) const = default;
+};
+struct Ground {
+    Place place{Place::Pilot};
+    bool shift{}; // The current job started at the loading berth.
+    Vec feet{};
+    bool secured{true};
+    Actuator shutter{}, airstair{};
+    double stairDragMetres{};
+    bool parking{}, engines{true}, serviceBrake{};
+    Stick taxiStick{};
+    Vehicle gear{};
+    Airlock locks[2]{};
+    bool operator==(const Ground &) const = default;
+};
+
 struct State {
     uint64_t tick{};
     Job job{Job::Practice};
@@ -192,6 +230,7 @@ struct State {
     SeatedBody rider{};
     uint64_t impactTick{};
     Warehouse bay{};
+    Ground ground{};
     Phone phone{};
     Cockpit cockpit{};
     SolarClock solar{};
@@ -215,9 +254,13 @@ struct State {
     bool operator==(const State &) const = default;
 };
 
+inline bool driving(const State &s) {
+    return s.ground.place == Place::Forklift || (s.job == Job::Warehouse && s.ground.place != Place::Foot);
+}
+inline bool inBay(const State &s) { return driving(s) || s.ground.place == Place::Foot; }
 inline State dispatch() {
     return {.job = Job::Dispatch, .body = moon, .fuelKg = dispatchFuelKg,
-            .attitude = turn(up * (7.2 * rad))};
+            .phone = {Assignment::Delivery}, .attitude = turn(up * (7.2 * rad))};
 }
 double groundHeight(Vec position, Body body);
 inline double altitude(Vec p, Body body) {
@@ -233,9 +276,6 @@ inline double tilt(const State &s) {
     return std::acos(std::fmin(1., std::fmax(-1., dot(s.attitude.apply(up), unit(s.position)))));
 }
 
-struct Stick {
-    double x, y;
-};
 Stick stickPosition(const State &s);
 double rainfall(const State &s);
 Vec localWind(const State &s);

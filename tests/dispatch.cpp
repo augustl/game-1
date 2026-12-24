@@ -18,21 +18,33 @@ static State fly(State s, int ticks, Controls c = {}) {
 
 static void phone() {
     auto start = dispatch();
-    REQUIRE(prepare(start).showTip && prepare(start).showNavigation);
+    REQUIRE(prepare(start).phoneDocked);
+    // The work order survives changes to the ship, the depot and the delivery state.
+    auto other = start;
+    other.job = Job::Delivered;
+    other.position = destination() * (moon.radius + eyeHeight);
+    other.ground.parking = true;
+    other.ground.engines = false;
+    other.ground.shutter = {true, doorTime};
+    other.ground.airstair = {true, doorTime};
+    other.ground.locks[1] = {1200, true};
+    REQUIRE(prepare(update(other, {})).phone == prepare(start).phone);
+    REQUIRE(opening().phone.assignment == Assignment::Delivery);
+    REQUIRE(opening(Job::Warehouse).phone.assignment == Assignment::Loading);
     auto s = update(start, {.phone = PhoneAction::Toggle});
-    REQUIRE(s.phone.held && !prepare(s).showTip && !prepare(s).showNavigation);
+    REQUIRE(s.phone.held && !prepare(s).phoneDocked);
     REQUIRE(phoneHit(170, 12) == PhoneAction::None);
     REQUIRE(phoneHit(120, 505) == PhoneAction::None);
     s = update(s, {.phone = phoneHit(225, 130)});
     REQUIRE(s.phone.waybill && s.phone.held);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(prepare(s).showNavigation);
+    REQUIRE(prepare(s).phoneDocked);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.waybill && s.phone.held);
     s = update(s, {.phone = phoneHit(65, 130)});
     REQUIRE(!s.phone.waybill);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(prepare(s).showNavigation && !s.phone.held && !prepare(s).showTip);
+    REQUIRE(prepare(s).phoneDocked && !s.phone.held);
     auto look = update(s, {.panX = 60});
     REQUIRE(prepare(look).cabinToView != prepare(s).cabinToView);
     s = update(s, {.wheel = 20});
@@ -41,9 +53,9 @@ static void phone() {
     s = update(s, {.mouseX = 50, .mouseY = 30, .wheel = -6, .phone = PhoneAction::Toggle});
     REQUIRE(s.position == coast.position && s.rate == coast.rate && s.throttle == coast.throttle);
     s = update(s, {.phone = phoneHit(120, 560)});
-    REQUIRE(s.phone.held && !prepare(s).showNavigation);
+    REQUIRE(s.phone.held && !prepare(s).phoneDocked);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(!s.phone.held && prepare(s).showNavigation);
+    REQUIRE(!s.phone.held && prepare(s).phoneDocked);
     REQUIRE(start == dispatch());
 }
 
@@ -252,7 +264,7 @@ static void firstRun() {
     REQUIRE(std::abs(prepare(s).hud.padDistance - 2000) < .001 && !prepare(s).hud.onPad);
     REQUIRE(std::abs(s.load - .16) < 1e-6 && prepare(s).hud.atCentral);
     REQUIRE(prepare(s).hud.padAhead > 1980 && prepare(s).hud.padRight > 240);
-    REQUIRE(prepare(s).showNavigation && !prepare(s).orderClosed);
+    REQUIRE(prepare(s).phoneDocked && !prepare(s).orderClosed);
     // A short hop back to A is neither a delivery nor a crash.
     s = update(s, {.wheel = 20});
     auto hop = fly(fly(s, 15, {.thrustAxes = up}), 300);
@@ -558,11 +570,11 @@ static void warehouse() {
     REQUIRE(s.phase == Phase::Crashed && s.job == Job::Dispatch);
     s = fly(s, 360);
     REQUIRE(s.job == Job::Warehouse && prepare(s).loadStatus == LoadStatus::Waiting);
-    REQUIRE(!prepare(s).showNavigation && !s.phone.held && !prepare(s).orderClosed);
+    REQUIRE(!prepare(s).phoneDocked && !s.phone.held && !prepare(s).orderClosed);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.held);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(!s.phone.held && !prepare(s).showNavigation);
+    REQUIRE(!s.phone.held && !prepare(s).phoneDocked);
     auto home = s;
     auto away = fly(s, 230, {.thrustAxes = forward + right});
     REQUIRE(away.bay.truck.position.x > 0 && away.bay.truck.heading > 0);
@@ -594,11 +606,23 @@ static void warehouse() {
     s = fly(s, 350, {.thrustAxes = forward});
     REQUIRE(prepare(s).loadStatus == LoadStatus::AtHatch);
     s = fly(s, 300, {.rotation = up});
-    REQUIRE(prepare(s).loadStatus == LoadStatus::Secured);
-    REQUIRE(s.bay.pallet.y == deck && prepare(s).orderClosed);
+    REQUIRE(prepare(s).loadStatus == LoadStatus::OnDeck);
+    REQUIRE(s.bay.pallet.y == deck && !prepare(s).orderClosed);
     auto loaded = s.bay.pallet;
     s = fly(s, 300, {.thrustAxes = forward * (-1)});
     REQUIRE(s.bay.truck.position.z > hatch + 4 && s.bay.pallet == loaded);
+    s = fly(s, 400, {.thrustAxes = up});
+    s = update(s, {.seat = true});
+    REQUIRE(s.ground.place == Place::Foot);
+    for (int i = 0; i < 900 && s.ground.feet.z > -5.6; ++i) s = update(s, {.thrustAxes = forward});
+    Controls lock;
+    lock.clicks.set(size_t(Switch::Lock));
+    s = update(s, lock);
+    REQUIRE(prepare(s).loadStatus == LoadStatus::Secured && !prepare(s).orderClosed);
+    Controls shut;
+    shut.clicks.set(size_t(Switch::CloseHatch));
+    s = fly(update(s, shut), doorTime);
+    REQUIRE(prepare(s).orderClosed && s.job == Job::Warehouse);
     auto restarted = update(s, {.restart = true});
     REQUIRE(restarted.job == Job::Dispatch && restarted.tick == s.tick + 1);
 }

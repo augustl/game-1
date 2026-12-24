@@ -1,27 +1,14 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "instruments.glsl"
-layout(set=3,binding=0,std140) uniform Camera {
-    vec4 eye,viewX,viewY,viewZ,site,route; // eye.w is simulation time in seconds
-    vec4 truck,loadPose; // site.w carries the brake light switch in the warehouse // position, yaw
-    vec4 equipment;      // fork height, deck height, hatch z, reach
-    vec4 mastEye;        // high lens position, cab view enabled
-    vec4 forkEye;        // low lens position, ship restraints engaged
-    vec4 monitor;        // active glass on the instrument sheet
-    vec4 driverLean;     // rotation about the hips
-    vec4 chassisTilt;
-    vec4 running;        // sprung height, tyre radius, steering rack, speed
-    vec4 hubs[4];        // local centre and steering angle
-    vec4 spins;
-};
+#include "camera.glsl"
+#include "cabin-light.glsl"
+#include "cockpit.glsl"
+#include "terminal.glsl"
 layout(location=0) out vec4 color;
 
-float hash(vec2 p) {
-    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-}
 #include "freighter.glsl"
+#include "crew.glsl"
 
 void room(vec3 d) {
     // Intersect the enclosing walls, roof and floor once.
@@ -53,6 +40,11 @@ void room(vec3 d) {
             if(abs(p.z-equipment.z)<.23) c=caution(p.x*1.72+p.z);
             if(fract(p.z)>.62 && p.z<1. && p.z>-7.) c=mix(c,white,stripe(x-1.72,.04));
         }
+        // Mark the full swing, including the point where the door is horizontal.
+        vec2 apron=abs(p.xz-vec2(boarding.x,equipment.z+1.15))-vec2(.87,1.15);
+        float outline=max(apron.x,apron.y);
+        if(abs(outline)<.046) c=gold;
+        if(outline<-.046 && fract((p.x+p.z)*2.7)<.41) c=mix(c,gold,.42);
         if(x>8.8 && x<9.4) c=caution(p.z*1.2+x);
         if(abs(p.z-14.8)<.12) c=gold;
         c*=.72+.28*smoothstep(-10.,-6.,p.z);
@@ -414,10 +406,23 @@ vec3 illuminate(vec3 origin,vec3 d) {
         vec3 tip=vec3(6.25*side,2.91,equipment.z-2.57)-p;
         c+=(side<0.?red:green)*pool(tip,n,-d,paint,polish)*1.3/(1.+dot(tip,tip)*.4);
     }
+    if(p.z<equipment.z && p.z>equipment.z-10.4 && abs(p.x)<2.83 && p.y>1.) {
+        float z=clamp(round((equipment.z-p.z-1.23)/1.53),0.,4.);
+        vec3 lamp=vec3(sign(p.x)*2.15,3.64,equipment.z-1.23-z*1.53)-p;
+        c+=cool*pool(lamp,n,-d,paint,polish)*1.7/(1.+dot(lamp,lamp)*.29);
+        c+=paint*vec3(.33,.31,.26);
+    }
     vec3 work=vec3(0,4.87,equipment.z+.13)-p;
     c+=cool*pool(work,n,-d,paint,polish)*2.1/(1.+dot(work,work)*.23);
     vec3 latch=vec3(0,2.85,equipment.z-2.75)-p;
-    c+=(forkEye.w>.5?green:warm)*pool(latch,n,-d,paint,polish)*1.2/(1.+dot(latch,latch)*.45);
+    c+=(accessState.w>.5?green:warm)*pool(latch,n,-d,paint,polish)*1.2/(1.+dot(latch,latch)*.45);
+    // A small shrouded work light illuminates the engraved controls.
+    vec3 station=service.xyz-p;
+    if(abs(station.x)<.2 && abs(station.y-.21)<.39 && abs(station.z)<.125)
+        c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,n.z));
+    station=stairPanel.xyz-p;
+    if(abs(station.x)<.2 && abs(station.y)<.17 && abs(station.z)<.125)
+        c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,-n.z));
     // The work lamps catch the polished patches of floor below the hatch.
     if(floorHit) {
         vec3 mirror=reflect(d,n);
@@ -442,21 +447,53 @@ vec3 illuminate(vec3 origin,vec3 d) {
         float drop=lampY-b.y;
         float width=.72+.205*max(0.,drop);
         float beam=exp(-dot(q,q)/(width*width))*step(0.,drop)/(1.+.07*drop*drop);
-        float dust=softNoise(b.xz*.59+vec2(b.y*.37-eye.w*.12,b.y*.65));
+        float dust=softNoise(b.xz*.59+vec2(b.y*.37-weather.x*.12,b.y*.65));
         float veil=exp(-.32*abs(abs(b.x)-8.)-.68*abs(b.y-6.42));
         fog+=(cool*(.0025+.115*beam)+warm*.025*veil)*(.38+.92*dust)*stepM;
     }
     return c*exp(-.009*scene.t)+fog;
 }
 
+bool throughCab(vec3 ray,float limit,out vec3 result) {
+    vec3 o=toShip(cabinEye.xyz);
+    // Only enter the flight deck through its aft aperture. The door frame,
+    // cargo and walls can occlude it before a ray ever reaches the opening.
+    if(o.z>.71) {
+        if(ray.z>=0.) return false;
+        float t=(.71-o.z)/ray.z;
+        vec3 q=o+ray*t;
+        if(t>limit || abs(q.x)>1.31 || q.y< -1.49 || q.y>.61) return false;
+    }
+    vec3 v=vec3(ray.x,mat2(restUp.y,-restUp.z,restUp.z,restUp.y)*ray.yz);
+    vec3 q=-worldToShip.xyz;
+    vec3 d=ray+2.*cross(q,cross(q,ray)+worldToShip.w*ray);
+    float t=1.e6;
+    vec3 outside=vec3(.08,.12,.15);
+    freightDepot(d,t,outside);
+    outside+=exteriorLights(ray*t+o)*(.3+min(outside,vec3(.7)))*(1.-smoothstep(360.,500.,t));
+    Panel shell=cabinShell(outside,v);
+    vec3 panel;
+    float distance;
+    if(cabinFittings(v,panel,distance) && distance<min(shell.t,limit)) {
+        result=panel;
+        return true;
+    }
+    if(shell.t>=limit) return false;
+    result=shadeCabin(shell,ray);
+    return true;
+}
+
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/min(viewY.w,viewX.w*720./1180.);
     uv/=viewZ.w; // Pilot zoom. The two monitor feeds have fixed lenses.
-    vec3 origin=eye.xyz;
-    vec3 d=normalize(viewZ.xyz+.62*(uv.x*viewX.xyz-uv.y*viewY.xyz));
+    shipLight=vec2(1);
+    bool pilot=berthEye.w>.5;
+    vec3 origin=berthEye.xyz;
+    vec3 d=normalize(viewZ.xyz+(pilot?.68/.90:.62)*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // Each pixel traces one ray, either from the seat, the chase view or one of the two lenses.
     bool cab=mastEye.w>.5;
-    Panel panel=liftCab(origin-truck.xyz,d);
+    Panel panel=noPanel();
+    if(cab || console.y>.5) panel=liftCab(origin-truck.xyz,d);
     vec2 st=(panel.pixel-monitor.xy)/monitor.zw;
     bool feed=cab && all(greaterThanEqual(st,vec2(0))) && all(lessThan(st,vec2(1)));
     if(feed) {
@@ -478,10 +515,27 @@ void main() {
             d=cos(angle)*ahead+sin(angle)*radial/max(radius,1.e-6);
         }
     }
+    // Trace the hold once. Forward rays from the flight deck never
+    // reach it. From the aisle the door frame can occlude the cockpit.
+    bool aboard=!cab && console.y<.5 && origin.z<equipment.z && abs(origin.x)<2.7;
+    bool inside=aboard && toShip(cabinEye.xyz).z<=.71;
     frame(origin,d);
-    room(d);
-    hangar();
-    ship(equipment.z,equipment.y,true,forkEye.w>.5,0.,0.,vec4(1),0.,0.);
+    scene=Hit(1.e6,vec3(0),vec3(0));
+    if(!inside || d.z>0.) {
+        room(d);
+        if(inRay(vec3(0,2.35,equipment.z-4.1),vec3(2.93,2.37,6.5)))
+            crewBay(equipment.z,equipment.y);
+    }
+    vec3 c;
+    if(aboard && throughCab(d,inside?1.e6:scene.t,c)) {
+        color=vec4(c,1.);
+        return;
+    }
+    // The only openings to the loading floor are aft.
+    if(!aboard || d.z>0.) {
+        hangar();
+        ship(equipment.z,equipment.y,true,accessState.w>.5,0.,0.,vec4(1),0.,0.);
+    }
     vec3 offset=origin-loadPose.xyz, ray=d;
     offset.xz=yaw(loadPose.w)*offset.xz;
     ray.xz=yaw(loadPose.w)*ray.xz;
@@ -497,7 +551,6 @@ void main() {
     previous=scene.t;
     if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab);
     if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
-    vec3 c;
     if(feed) {
         // Monochrome work cameras use a fixed exposure and one broad key.
         // Skip per-lamp shadows, reflections and dust on the little LCD.

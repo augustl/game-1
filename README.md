@@ -1,10 +1,18 @@
 # Dock & Stock
 
-**Run `./run` to take Dispatch 17 from Central to North Ridge.** Pad 02 is 2 km away, slightly to your right. You have 18% fuel and a blast wall behind the landing pad. Land safely to keep your pilot clearance. A crash before delivery puts you on the ground crew in Bay 04.
+**Run `./run` to start Dispatch 17 in the forklift at Central.** Put the last pallet aboard the MF-10, walk to the cockpit and taxi through the airlock. Fly 2 km to North Ridge and land on Pad 02. You have 18% fuel and a blast wall behind the pad. A crash before delivery puts you on the ground crew in Bay 04.
+
+## From Bay 04 to Pad 01
+
+1. Press **T** to check your work phone. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load pallet 17](docs/freight.md#bay-04), back clear, lower the forks and stop. Press **F** in the cab to get out.
+2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. Press **LOCK** under **LOCKS** and **SHUT** under **HATCH**. Stand clear of the yellow stripes and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
+3. Walk a metre past the top step. Turn back and press **SHUT** on the inside door frame. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Right-drag up to the overhead and release **PARK**.
+4. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**. Stop with **IN ZONE** on the gate ahead, set **PARK** and click **CYCLE** overhead. Wait for the green lights.
+5. Release **PARK** and taxi to the centre of Pad 01. Stop and set **PARK**. Select **RCS** beside the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#taxi-through-the-airlock) for interlocks and the return trip.
 
 ## First flight
 
-The work phone starts in the magnetic dock with the destination and range in view. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
+**Run `./run --pad` to start at Pad 01 ready for flight.** The centre instrument shows range and bearing. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
 **The MF-10 starts at 0% throttle.** Scroll up to 15% and hold **Space** to lift off from Pad 01. Watch **ACT** catch up to **SET**. The white mark shows how much lift you need to hover. On the practice planet, start at 85% instead. The throttle controls the main and lift engines. Manoeuvring jets work even at zero throttle.
 
@@ -12,13 +20,13 @@ The work phone starts in the magnetic dock with the destination and range in vie
 
 **Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. Tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
 
-Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll in **RCS**. Press **C** or click the [RCS / GIMBAL rocker](docs/flight.md#steering-modes) beside the 28 V meter to steer with the main and lift engines. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
+Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector beside the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
-Press **H** for the controls of the vehicle you are in. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets the flight or the [forklift shift](docs/freight.md#bay-04). After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
+Press **H** for the current controls. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
-To start in the warehouse, run `./run --forklift`. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
+To try the ground crew shift without flight clearance, run `./run --forklift`. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
 
 **Press V during a burn to hear the difference between the cab and chase views.** With the local sound pack installed, the pilot hears the machinery through the hull even in vacuum. The lunar chase view is silent. On the practice planet, exhaust and wind fade as the air thins. Release **W** and press **X** to hear the turbine coast down, the hydraulics move and the reversers lock.
 
@@ -50,7 +58,7 @@ Run the `playground` executable in the build directory or its `Release` subdirec
 
 ## Where this is going
 
-**Next, walk between the parked ship and the forklift.** The goal is to load one pallet, fly it to North Ridge, unload it and collect a signed receipt before taking freight into orbit. Today the flight and loading task are separate. You stay in the vehicle for each job. Progress lasts for one session.
+**Next, unload at North Ridge and collect a signed receipt.** Today landing on Pad 02 completes Dispatch 17. You can taxi into the receiving bay. Unloading, payment and saving between sessions are still planned.
 
 ## Design notes
 

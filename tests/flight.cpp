@@ -83,7 +83,7 @@ void seatedPilot() {
     auto chase = prepare(pushed, View::Chase);
     CHECK(chase.eye.z > pushed.position.z && chase.eye.y > pushed.position.y);
     CHECK(chase.viewForward.z < 0 && chase.viewForward.y < 0);
-    CHECK(chase.hud == seated.hud && !chase.showNavigation);
+    CHECK(chase.hud == seated.hud && !chase.phoneDocked);
     CHECK(cockpitHit(chase, -523 * cockpitScale, 296 * cockpitScale) == Switch::None);
     auto turned = pushed;
     turned.attitude = turn(up * (90 * rad));
@@ -435,10 +435,15 @@ Controls click(Switch button) {
 }
 
 void gimbals() {
-    const auto toggle = click(Switch::Gimbal);
-    auto idle = update(airborne(500), toggle);
-    CHECK(prepare(idle).gimbal && !prepare(update(idle, toggle)).gimbal);
-    CHECK(!update(idle, {.reset = true}).cockpit.gimbal);
+    const auto selectGimbal = click(Switch::Gimbal);
+    auto idle = update(airborne(500), selectGimbal);
+    CHECK(prepare(idle).steering == Steering::Gimbal);
+    CHECK(prepare(update(idle, selectGimbal)).steering == Steering::Gimbal);
+    CHECK(update(idle, {.reset = true}).cockpit.steering == Steering::Rcs);
+    auto wheels = update(airborne(500), click(Switch::Taxi));
+    auto turnStick = update(wheels, {.mouseX = 150, .mouseY = -150});
+    CHECK(turnStick.rate == Vec{} && turnStick.nozzles == wheels.nozzles);
+    CHECK(turnStick.output.steering == Vec{} && turnStick.fuelKg == wheels.fuelKg);
     auto left = update(idle, {.mouseX = -150});
     CHECK(left.stickX == -1 && left.rate == Vec{} && left.output == EngineOutput{});
     CHECK(left.nozzles[0].main.x > 0 && left.nozzles[0].main.x < std::sin(5 * rad));
@@ -461,7 +466,7 @@ void gimbals() {
     hover.nozzles = {};
     CHECK(prepare(hover).hud.canLift && prepare(hover).hud.stop);
     auto chase = prepare(main, View::Chase);
-    CHECK(chase.nozzles == main.nozzles && chase.gimbal);
+    CHECK(chase.nozzles == main.nozzles && chase.steering == Steering::Gimbal);
     for (auto vent : chase.vents) CHECK(vent == Vec{});
     // Centre the stick during a burn. The bells take time to follow, then
     // angular velocity holds even while the engines keep pushing.
@@ -470,7 +475,7 @@ void gimbals() {
     CHECK(release.rate.y > main.rate.y);
     auto centred = burn(release, forward, 20);
     CHECK(centred.nozzles == idle.nozzles && update(centred, {forward}).rate == centred.rate);
-    auto rcs = update(left, toggle);
+    auto rcs = update(left, click(Switch::Rcs));
     CHECK(rcs.rate.z > 0 && rcs.stickX == -1 && rcs.output.steering.z > 0);
     CHECK(burn(rcs, {}, 20).nozzles == idle.nozzles);
 
@@ -500,7 +505,7 @@ void gimbals() {
     CHECK(near(fine.nozzles[0].main.x, left.nozzles[0].main.x * .2));
 
     // Take off on lift alone with the stick already deflected.
-    auto pad = update(dispatch(), toggle);
+    auto pad = update(dispatch(), selectGimbal);
     pad = update(pad, {.mouseX = -150, .wheel = 3});
     CHECK(pad.phase == Phase::Parked && pad.rate == Vec{} && pad.fuelKg == dispatchFuelKg);
     auto climb = burn(pad, up, 180);
@@ -535,9 +540,16 @@ void cockpit() {
     Vec q = zoomed.cabinToView.apply(gloveButton - zoomed.cabinEye);
     CHECK(cockpitHit(zoomed, -q.x * focal * 3 / q.z, q.y * focal * 3 / q.z) ==
           Switch::Glovebox);
-    Vec rocker = zoomed.cabinToView.apply(selectorCentre - zoomed.cabinEye);
-    CHECK(cockpitHit(zoomed, -rocker.x * focal * 3 / rocker.z, rocker.y * focal * 3 / rocker.z) ==
-          Switch::Gimbal);
+    s.cabLook = {1.21, .51, 3};
+    auto armrest = prepare(s);
+    for (int i = 0; i < 3; ++i) {
+        Vec key = selectorCentre + forward * ((1 - i) * selectorPitch);
+        Vec ray = s.attitude.apply(key - cockpitRest.apply(armrest.cabinEye));
+        double k = focal * armrest.zoom / dot(ray, armrest.viewForward);
+        double x = k * dot(ray, armrest.viewRight), y = -k * dot(ray, armrest.viewUp);
+        CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
+        CHECK(cockpitHit(armrest, x, y) == Switch(int(Switch::Taxi) + i));
+    }
     CHECK(cockpitHit(view, -p.x * focal / p.z, p.y * focal / p.z) == Switch::Glovebox);
     CHECK(cockpitHit(prepare({}), 0, 0) == Switch::None);
     CHECK(cockpitHit(prepare({}), -523 * cockpitScale, 296 * cockpitScale) == Switch::Tint);

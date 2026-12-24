@@ -1,5 +1,5 @@
 #include "terrain.glsl"
-#ifdef VIEW_PLANET
+#if defined(VIEW_PLANET) || defined(VIEW_CHASE)
 layout(set=2,binding=2) uniform sampler2D heights;
 layout(set=2,binding=3) uniform sampler2D detailHeights;
 #else

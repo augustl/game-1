@@ -71,7 +71,7 @@ void open(Display &d) {
     SDL_SetRenderVSync(d.renderer, 1);
     check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
     d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
-                                1280 * faceScale, 720 * faceScale);
+                                1280 * faceScale, 1080 * faceScale);
     check(d.faces);
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
@@ -129,7 +129,7 @@ void open(Display &d) {
     load(HEIGHT_SHADER, d.heightShader, d.bake);
     load(WEATHER_SHADER, d.weatherShader, d.weather, 2);
     load(PLANET_SHADER, d.shader, d.world, 3);
-    load(CHASE_SHADER, d.chaseShader, d.chase, 2);
+    load(CHASE_SHADER, d.chaseShader, d.chase, 3);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse);
 }
 
@@ -141,9 +141,9 @@ struct Float4 {
 
 // Limit the number of rays on high-density displays. The HUD and input
 // still use the window dimensions. Smaller windows render directly.
-static SDL_Texture *practiceTarget(Display &d, int w, int h) {
-    if (double(w) * h <= practicePixels) return nullptr;
-    double scale = std::sqrt(practicePixels / (double(w) * h));
+static SDL_Texture *sceneTarget(Display &d, int w, int h, int pixels) {
+    if (double(w) * h <= pixels) return nullptr;
+    double scale = std::sqrt(pixels / (double(w) * h));
     int width = std::max(1, int(std::lround(w * scale)));
     int height = std::max(1, int(std::lround(h * scale)));
     if (!d.scene || d.scene->w != width || d.scene->h != height) {
@@ -161,26 +161,28 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     int w, h;
     check(SDL_GetRenderOutputSize(r, &w, &h));
     if (!w || !h) return;
-    const bool bay = s.job == Job::Warehouse;
+    const bool seatedAtBerth = !s.warehouseView && s.atDock && s.camera == View::Cab;
+    const bool bay = s.warehouseView || seatedAtBerth;
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
-    auto *target = s.job == Job::Practice ? practiceTarget(d, w, h) : nullptr;
+    auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080)
+                       : s.job == Job::Practice ? sceneTarget(d, w, h, practicePixels) : nullptr;
     const int width = target ? target->w : w, height = target ? target->h : h;
     const float scale = panelScale(width, height);
     auto lift = s.liftCameras.value_or(LiftCameras{});
+    Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
+                   double(s.job == Job::Dispatch)}, double(s.ground.secured)};
+    Vec berthView = seatedAtBerth ? pilotEye + cockpitRest.apply(s.cabinEye) : s.eye;
+    constexpr int warehouseSlots = 18;
     Float4 camera[] = {
-        {s.eye, bay ? s.baySeconds : length(s.eye) - s.body.radius},
+        {s.eye, s.warehouseView ? eyeHeight : length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
         {s.viewUp, double(height)},
-        {s.viewForward, bay ? s.zoom : s.body.radius},
+        {s.viewForward, s.body.radius},
         {beacon, padRadius},
         {destination(), s.job == Job::Practice ? 0. : routeLength},
-        {s.bay.truck.position, s.bay.truck.heading},
-        {s.bay.pallet, s.bay.palletAngle},
-        {{s.bay.lift, deck, hatch}, forkReach},
-        {lift.mast, double(s.liftCameras.has_value())},
-        {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
-        {{forkScreen.x, forkScreen.y, forkScreen.w}, forkScreen.h},
-        {s.driverLean.v, s.driverLean.w},
+        {}, {}, {}, {}, // towers
+        {}, {}, // nozzles
+        {selectorCentre, double(s.steering)},
         {buildings[0].centre, 0},
         {buildings[0].halfSize, 0},
         {buildings[1].centre, 0},
@@ -189,7 +191,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[2].halfSize, 0},
         {ridgeWall.centre, 0},
         {ridgeWall.halfSize, 0},
-        {{scale * cockpitScale * s.zoom, double(s.camera == View::Chase), double(s.phase == Phase::Crashed)}, double(s.showNavigation)},
+        {{scale * cockpitScale * s.zoom, double(s.camera == View::Chase), double(s.phase == Phase::Crashed)}, double(s.phoneDocked)},
         {s.cabinToView.v, s.cabinToView.w},
         {s.cabinEye, double(s.hud.fuelFraction.has_value())},
         {cockpitRest.apply(up), buttonStep},
@@ -204,7 +206,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{s.stickX, s.stickY, 0}, 0},
         {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
         {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke},
-        {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
+        {s.warehouseView ? up : s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
         {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
         {s.chaseOffset, double(s.cabinLight)},
         {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)},
@@ -212,10 +214,32 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.vents[2], 0}, {s.vents[3], 0},
         {{s.weatherSeconds, double(s.weather), s.rain}, s.glass.wet},
         {{cloudBase, cloudTop, skyWidth}, skyHeight},
+        {{double(s.ground.secured),double(s.ground.shutter.open),double(s.ground.airstair.open)},s.ground.stairDragMetres},
+        {{0,double(s.ground.parking),double(s.ground.locks[s.ridge].outbound)},double(s.ground.engines)},
+        access,
+        {s.terminal, double(s.ground.locks[s.ridge].stroke)},
+        {s.terminalX, double(innerGate)}, {s.terminalZ, double(outerGate)},
+        {overheadCentre, overheadScale},
+        {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
+        {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
         {}, // detail map
-        {}, {}, {}, {}, {}, {}, {}, {}};
+        {}, {}, {}, {}, {}, {}, {}, {}, // glass
+        {s.bay.truck.position, s.bay.truck.heading},
+        {s.bay.pallet, s.bay.palletAngle},
+        {{s.bay.lift, deck, hatch}, forkReach},
+        {lift.mast, double(s.liftCameras.has_value())},
+        {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
+        {{forkScreen.x, forkScreen.y, forkScreen.w}, forkScreen.h},
+        {s.driverLean.v, s.driverLean.w},
+        {s.chassis.tilt.v, s.chassis.tilt.w},
+        {{s.chassis.heave, forklift.radius, s.bay.truck.steering}, s.bay.truck.speed},
+        {}, {}, {}, {}, {}, // forklift hubs and spin
+        {servicePanel, servicePitch},
+        {{stairX, stepRun, buttonOffset}, capRadius},
+        {berthView, double(seatedAtBerth)},
+        {stairPanel, 0}};
+    constexpr auto flightSlots = std::size(camera) - warehouseSlots;
     if (!bay) {
-        camera[12] = {selectorCentre, s.gimbal ? .10 : -.10};
         for (int i = 0; i < 2; ++i) {
             const auto &bell = s.nozzles[i];
             camera[10 + i] = {{bell.main.x, bell.main.y, bell.lift.x}, bell.lift.z};
@@ -225,7 +249,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         camera[6] = {s.windVelocity, 0};
         for (int i = 0; i < 8; ++i) {
             const double *arc = &s.glass.arc[4 * i];
-            camera[std::size(camera) - 8 + i] = {{arc[0], arc[1], arc[2]}, arc[3]};
+            camera[flightSlots - 8 + i] = {{arc[0], arc[1], arc[2]}, arc[3]};
         }
         // Project a local patch of the planet onto the tangent plane.
         Vec normal = unit(s.eye);
@@ -239,12 +263,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         camera[9] = {y, groundHeight(s.eye, s.body)};
         auto bake = [&](SDL_Texture *target) {
             check(SDL_SetRenderTarget(r, target));
-            check(SDL_SetGPURenderStateFragmentUniforms(d.bake, 0, camera, sizeof camera));
+            check(SDL_SetGPURenderStateFragmentUniforms(d.bake, 0, camera, flightSlots * sizeof(Float4)));
             check(SDL_SetGPURenderState(r, d.bake));
             check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
             check(SDL_SetGPURenderState(r, nullptr));
         };
-        auto &detailMap = camera[std::size(camera) - 9];
+        auto &detailMap = camera[flightSlots - 9];
         if (refresh) bake(d.heights);
         // Keep the fine map on the same texel grid as it moves. The
         // overlap covers every nearby sample up to the 700 m transition.
@@ -259,7 +283,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         detailMap = {{centre(x), centre(y), detailWidth}, double(d.detail->w)};
         if (refreshDetail) bake(d.detail);
         check(SDL_SetRenderTarget(r, d.atmosphere));
-        check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, sizeof camera));
+        check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, flightSlots * sizeof(Float4)));
         check(SDL_SetGPURenderState(r, d.weather));
         check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
         check(SDL_SetGPURenderState(r, nullptr));
@@ -276,18 +300,24 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         // The warehouse uses the slots after driverLean for running gear.
         const auto &truck = s.bay.truck;
         camera[4].w = float(truck.braking);
-        camera[13] = {s.chassis.tilt.v, s.chassis.tilt.w};
-        camera[14] = {{s.chassis.heave, forklift.radius, truck.steering}, truck.speed};
+        if (seatedAtBerth) {
+            camera[1] = {s.worldToShip.apply(s.viewRight), double(width)};
+            camera[2] = {s.worldToShip.apply(s.viewUp), double(height)};
+            camera[3] = {s.worldToShip.apply(s.viewForward), s.body.radius};
+        }
+        camera[0] = {berthView, eyeHeight};
+        camera[3].w = float(s.zoom);
+        camera[5].w = float(routeLength);
+        auto *warehouse = camera + flightSlots;
         for (int i = 0; i < 4; ++i) {
             const auto &wheel = truck.wheels[i];
-            camera[15 + i] = {wheelCentre(forklift, i) + up * wheel.ground, wheel.angle};
+            warehouse[9 + i] = {wheelCentre(forklift, i) + up * wheel.ground, wheel.angle};
         }
         const auto &[fl, fr, rl, rr] = truck.wheels;
-        camera[19] = {{fl.spin, fr.spin, rl.spin}, rr.spin};
+        warehouse[13] = {{fl.spin, fr.spin, rl.spin}, rr.spin};
     }
-    // The freighter exterior never samples the instrument sheet. The
-    // forklift still shows its gauges through the open sides of the cab.
-    if (bay || s.camera == View::Cab) {
+    // Chase views near the depot need only the gate sign on the instrument sheet.
+    if (bay || s.camera == View::Cab || (s.job != Job::Practice && length(s.terminal) <= 800)) {
         auto faces = instrumentFaces(s);
         check(SDL_SetRenderTarget(r, d.faces));
         check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
@@ -297,9 +327,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     }
 
     if (target) check(SDL_SetRenderTarget(r, target));
-    check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, sizeof camera));
+    check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, bay ? sizeof camera : flightSlots * sizeof(Float4)));
     check(SDL_SetGPURenderState(r, pass));
-    check(SDL_RenderTexture(r, pass == d.chase ? d.atmosphere : d.faces, nullptr, nullptr));
+    check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
     check(SDL_SetGPURenderState(r, nullptr));
     if (target) {
         check(SDL_SetRenderTarget(r, nullptr));

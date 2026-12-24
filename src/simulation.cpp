@@ -27,6 +27,7 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     p.restart |= c.restart;
     p.toggleReverser |= c.toggleReverser;
     p.clicks |= c.clicks;
+    p.seat |= c.seat;
     p.tintDelta += c.tintDelta;
     p.wiperSteps += c.wiperSteps;
     if (c.phone != PhoneAction::None) p.phone = c.phone;
@@ -61,6 +62,7 @@ void simulate(std::stop_token stop, Exchange &e) {
             e.pending.phone = PhoneAction::None;
             e.pending.toggleReverser = false;
             e.pending.clicks.reset();
+            e.pending.seat = false;
             e.pending.tintDelta = 0;
             e.pending.wiperSteps = 0;
             e.pending.panX = e.pending.panY = e.pending.zoomWheel = 0;

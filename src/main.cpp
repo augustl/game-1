@@ -72,12 +72,13 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     phoneHit((event.button.x - w * .5) / k + 170, (event.button.y - h * .5) / k + 328);
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
-                if (event.button.button == SDL_BUTTON_LEFT && shown.job != Job::Warehouse) {
+                if (event.button.button == SDL_BUTTON_LEFT && !driving(shown)) {
                     int w, h;
                     check(SDL_GetWindowSize(d.window, &w, &h));
                     const double k = panelScale(w, h);
                     auto hit = cockpitHit(prepare(shown, ui.camera), (event.button.x - w * .5) / k,
                                           (event.button.y - h * .5) / k);
+                    if (hit == Switch::None && inBay(shown)) break;
                     if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode) {
                         ui.drag = SDL_BUTTON_LEFT;
                         ui.knob = hit;
@@ -155,7 +156,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             switch (event.key.scancode) {
             case SDL_SCANCODE_F3:
             case SDL_SCANCODE_GRAVE:
-                if (shown.job != Job::Warehouse && !shown.phone.held && !ui.help && !ui.paused) {
+                if (!inBay(shown) && !shown.phone.held && !ui.help && !ui.paused) {
                     ui.dev = !ui.dev;
                     release();
                 }
@@ -182,7 +183,14 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             case SDL_SCANCODE_H:
                 ui.help = !ui.help;
                 break;
+            case SDL_SCANCODE_F:
+                if (!ui.help && !ui.paused && !shown.phone.held && ui.camera == View::Cab) {
+                    c.seat = true;
+                    release();
+                }
+                break;
             case SDL_SCANCODE_V:
+                if (shown.ground.place == Place::Foot) break;
                 if (ui.drag == SDL_BUTTON_RIGHT || ui.knob != Switch::None) release();
                 if (!shown.pilot.unconsciousTicks)
                     ui.camera = ui.camera == View::Cab ? View::Chase : View::Cab;
@@ -204,7 +212,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 c.toggleReverser = true;
                 break;
             case SDL_SCANCODE_C:
-                c.clicks.set(size_t(Switch::Gimbal));
+                c.clicks.set(size_t(shown.cockpit.steering == Steering::Rcs ? Switch::Gimbal : Switch::Rcs));
                 break;
             case SDL_SCANCODE_KP_PLUS:
             case SDL_SCANCODE_EQUALS:
@@ -316,8 +324,17 @@ static void checkSwitches(Display &d, State s) {
         s = update(s, e.pending);
     };
     click(1187, 510, Switch::Glovebox);
-    click(640, 388, Switch::Gimbal);
-    if (!s.cockpit.gimbal) throw std::runtime_error("Gimbal selector missed");
+    s.cabLook = {1.21, .51, 2};
+    for (int i = 0; i < 3; ++i) {
+        auto scene = prepare(s);
+        Vec label = selectorCentre + forward * ((1-i) * selectorPitch) + right * .03;
+        Vec point = s.attitude.apply(label - cockpitRest.apply(scene.cabinEye));
+        double scale = focalLength * scene.zoom / dot(point, scene.viewForward);
+        click(640 + scale * dot(point, scene.viewRight), 360 - scale * dot(point, scene.viewUp),
+              Switch(int(Switch::Taxi) + i));
+    }
+    s.cabLook = {};
+    if (s.cockpit.steering != Steering::Gimbal) throw std::runtime_error("Gimbal selector missed");
     click(117, 527, Switch::Head);
     click(117, 553, Switch::Flood);
     click(117, 587, Switch::Wipe);
@@ -334,7 +351,7 @@ static void checkSwitches(Display &d, State s) {
     Exchange selectorInput;
     if (!poll(d, selectorInput, ui, s)) throw std::runtime_error("Selector check interrupted");
     s = update(s, selectorInput.pending);
-    if (s.cockpit.gimbal) throw std::runtime_error("C did not return the selector to RCS");
+    if (s.cockpit.steering != Steering::Rcs) throw std::runtime_error("C did not return the selector to RCS");
     click(117, 621, Switch::WipeMode);
     SDL_Event turn{};
     turn.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -560,7 +577,9 @@ static void smoke(Display &d) {
         Overlay ui;
         check(SDL_PushEvent(&event));
         if (!poll(d, input, ui, s) || input.pending.phone != expected)
-            throw std::runtime_error("Phone input missed its control");
+            throw std::runtime_error("Phone input missed its control, expected " +
+                std::to_string(int(expected)) + ", got " + std::to_string(int(input.pending.phone)) +
+                (ui.paused ? " while paused" : ""));
         s = update(s, input.pending);
     };
     SDL_Event event{};
@@ -581,7 +600,7 @@ static void smoke(Display &d) {
     event.button.y = h * .5f + 185 * panelScale(w, h);
     phoneInput(event, PhoneAction::None);
     phoneInput(toggle, PhoneAction::Toggle);
-    if (!prepare(s).showNavigation) throw std::runtime_error("Phone did not return to the dock");
+    if (!prepare(s).phoneDocked) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
     // Keep the camera fixed as the ship turns and the sun crosses the side glass.
     auto light = s;
@@ -616,7 +635,7 @@ static void smoke(Display &d) {
     // Check the moving hardware without plume glare, with the engines idle.
     auto bells = s;
     bells.orbit = {-21.5 * rad, -17 * rad, 2.1};
-    bells.cockpit.gimbal = true;
+    bells.cockpit.steering = Steering::Gimbal;
     render(d, prepare(bells, View::Chase), {}, "nozzles.png");
     for (int i = 0; i < 16; ++i) bells = update(bells, {.rotation = up});
     render(d, prepare(bells, View::Chase), {}, "nozzles-roll.png");
@@ -736,7 +755,6 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "unloaded.png");
     render(d, prepare(s, View::Chase), {}, "loaded.png");
     s = dispatch();
-    s.phone.seen = true;
     const auto ridge = turn(right * (-routeLength / moon.radius));
     s.attitude = ridge;
     s.position = ridge.apply({0, moon.radius + eyeHeight + 53, 175});
@@ -844,8 +862,8 @@ static void run(std::string_view option) {
     if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
-    State start = option == "--practice" ? State{} : dispatch();
-    if (option == "--forklift") start.job = Job::Warehouse;
+    State start = option == "--practice" ? State{} : option == "--pad" ? dispatch() :
+                  opening(option == "--forklift" ? Job::Warehouse : Job::Dispatch);
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
     Overlay ui;
     Playback audio;
@@ -857,7 +875,8 @@ static void run(std::string_view option) {
         capturePointer(d, ui);
         Cues sounds;
         auto snapshot = readSnapshot(e, &sounds);
-        if (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse) {
+        if (shown->state.ground.place != snapshot->state.ground.place ||
+            (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse)) {
             ui.camera = View::Cab;
             ui.dev = ui.scrubbing = false;
         }

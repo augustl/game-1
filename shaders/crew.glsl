@@ -1,0 +1,119 @@
+// Sealed two-button stations. Only the printed legends use the atlas.
+// The cap faces are the same discs the player picks in prepare.
+void serviceBox(vec3 top,bool inside) {
+    float dx=boarding.z,rad=boarding.w;
+    float span=inside?0.:service.w;
+    if(!inRay(top-vec3(0,span,.08),vec3(.21,span+.19,.13))) return;
+    box(top-vec3(0,span,.124),vec3(.17,span+.14,.065),dark,0);
+    box(top+vec3(0,.158,-.054),vec3(.177,.016,.091),steel,0);
+    box(top+vec3(0,.141,-.003),vec3(.115,.006,.023),light,0);
+    if(!inside) box(top-vec3(0,.595,.113),vec3(.034,.086,.026),dark,0);
+    for(int i=inside?2:0;i<3;i++) {
+        vec3 p=top-vec3(0,inside?0.:service.w*i,0);
+        box(p-vec3(0,-.018,.066),vec3(.157,.103,.028),gold,6);
+        if(i==2 && accessState.z<.5) {
+            box(p-vec3(0,-.018,.033),vec3(.15,.098,.013),steel,9);
+            continue;
+        }
+        float before=scene.t;
+        box(p+vec3(0,.087,-.035),vec3(.109,.029,.005),dark,0);
+        if(scene.t<before && scene.n.z>.99) {
+            vec2 uv=(ro+dir*scene.t-p-vec3(0,.087,0)).xy/vec2(.218,-.058)+.5;
+            vec2 px=vec2(980,720+90*i)+uv*vec2(180,30);
+            scene.c=textureLod(faces,px/sheetSize,0.).rgb;
+        }
+        for(int j=0;j<2;++j) {
+            float signX=j==0?-1.:1.;
+            vec3 cap=p+vec3(signX*dx,0,0);
+            tube(cap-vec3(0,0,.014),rad+.013,0.,.027,dark);
+            before=scene.t;
+            tube(cap,rad,0.,.025,j==0?white:dark);
+            if(scene.t<before && scene.n.z>.1) {
+                // Flat engraved cap, rounded only at the rubber lip.
+                if(length((ro+dir*scene.t-cap).xy)<rad-.005) scene.n=vec3(0,0,1);
+                vec2 uv=(ro+dir*scene.t-cap).xy/vec2(.112,-.061)+.5;
+                vec2 px=vec2(980+j*90,720+90*i+40)+clamp(uv,0.,1.)*vec2(90,34);
+                float ink=textureLod(faces,px/sheetSize,0.).r;
+                scene.c=mix(scene.c,j==0?dark:white,smoothstep(.05,.71,ink));
+            }
+            for(int k=-1;k<=1;k+=2)
+                tube(p+vec3(signX*.135,.017+.081*k,-.033),.008,0.,.01,steel);
+        }
+    }
+}
+
+void crewBay(float h,float y) {
+    float x=boarding.x;
+    float gate=accessState.x;
+    vec3 ok=accessState.w>.5?green:vec3(1.6,.57,.07);
+    box(vec3(0,y-.19,h-5.1),vec3(2.79,.19,5.1),steel,3);
+    box(vec3(0,3.94,h-5.1),vec3(2.77,.19,5.1),white,3);
+    for(int k=-1;k<=1;k+=2) {
+        box(vec3(2.8*k,2.4,h-4.3),vec3(.095,1.38,4.27),white,3);
+        box(vec3(1.46*k,1.22,h-3.13),vec3(.075,.19,3.13),steel,3);
+        box(vec3(1.46*k,3.21,h-3.13),vec3(.075,.54,3.13),steel,3);
+        box(vec3(1.46*k,1.57,h-3.14),vec3(.036,.033,3.14),gold,0);
+    }
+    box(vec3(2.16,2.4,h-.12),vec3(.61,1.38,.12),white,3);
+    box(vec3(1.46,2.4,h-.12),vec3(.12,1.38,.12),orange,0);
+    box(vec3(0,2.35,h-6.39),vec3(1.51,1.31,.06),steel,3);
+    box(vec3(0,2.87,h-6.3),vec3(1.21,.057,.032),ok,0);
+    box(vec3(-1.46,2.33,h+.03),vec3(.16,1.32,.12),orange,0);
+    box(vec3(-2.77,2.33,h+.03),vec3(.105,1.32,.12),orange,0);
+    box(vec3(x,3.42,h+.075),vec3(.58,.31,.08),dark,3);
+    box(vec3(x,3.25,h+.168),vec3(.41,.045,.02),light,0);
+    airstair(vec3(x,y,h),boarding.y,accessState.y);
+    serviceBox(service.xyz,false);
+    // A second OPEN / SHUT pair faces into the crew aisle on the same jamb.
+    if(accessState.z>.5 && inRay(stairPanel.xyz,vec3(.21,.2,.21))) {
+        vec3 origin=ro,ray=dir,flip=vec3(-1,1,-1);
+        float before=scene.t;
+        frame((origin-stairPanel.xyz)*flip,ray*flip);
+        serviceBox(vec3(0),true);
+        if(scene.t<before) scene.n*=flip;
+        frame(origin,ray);
+    }
+    if(gate<1.) {
+        float a=1.31*(1.-gate);
+        box(vec3(0,3.67-a,h-.04),vec3(1.34,a,.043),white,10);
+        box(vec3(0,3.67-2.*a,h+.02),vec3(1.34,.047,.035),gold,2);
+    }
+    // Preloaded pumps behind the last pallet.
+    for(int j=0;j<3;j++) {
+        float z=h-2.54-1.49*float(j);
+        if(!inRay(vec3(0,1.89,z),vec3(1.05,.87,.74))) continue;
+        box(vec3(0,1.9,z),vec3(.99,.78,.71),teal,1);
+        box(vec3(0,2.66,z),vec3(1.02,.043,.715),white,0);
+        for(int i=-1;i<=1;i+=2)
+            box(vec3(.73*i,1.9,z),vec3(.055,.8,.73),gold,0);
+    }
+    for(int k=-1;k<=1;k+=2) {
+        float side=float(k);
+        if(!inRay(vec3(2.11*side,2.4,h-3.3),vec3(.79,1.48,3.34))) continue;
+        for(int j=0;j<4;j++) {
+            float z=h-.80-1.56*j;
+            box(vec3(1.49*side,2.4,z+.72),vec3(.05,1.31,.049),dark,0);
+            box(vec3(2.68*side,2.4,z),vec3(.05,1.31,.049),dark,0);
+            box(vec3(2.15*side,3.68,z),vec3(.13,.043,.53),light,0);
+            box(vec3(2.15*side,1.055,z),vec3(.4,.005,.62),dark,3);
+            box(vec3(2.60*side,1.86,z),vec3(.042,.038,.79),gold,0);
+            box(vec3(1.61*side,1.26,z),vec3(.032,.031,.23),light,0);
+            // Each pallet has a steel shoe with a coloured restraint flag.
+            box(vec3(1.28*side,1.48,z),vec3(.21,.27,.132),steel,3);
+            box(vec3(1.48*side,1.62,z),vec3(.027,.071,.11),j==0?ok:green,0);
+        }
+    }
+    // Open passage into the narrower flight deck. The cockpit shader
+    // traces the actual seat, controls, windows and the view outside.
+    for(int j=-1;j<=1;j+=2) {
+        box(vec3(2.04*j,2.39,h-8.29),vec3(.73,1.39,.07),steel,3);
+        box(vec3(1.328*j,2.11,h-8.21),vec3(.039,1.06,.049),orange,0);
+        box(vec3(1.64*j,2.22,h-8.19),vec3(.114,.41,.045),dark,9);
+    }
+    box(vec3(0,3.49,h-8.29),vec3(1.36,.34,.07),steel,3);
+    box(vec3(0,3.18,h-8.21),vec3(1.32,.033,.046),gold,2);
+    // Step light and extinguisher bracket.
+    box(vec3(-2.13,3.68,h-7.69),vec3(.13,.05,.57),light,0);
+    box(vec3(-2.46,1.76,h-7.56),vec3(.12,.35,.12),orange,6);
+    box(vec3(-2.46,2.14,h-7.56),vec3(.14,.05,.08),dark,0);
+}

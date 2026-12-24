@@ -1,14 +1,8 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-#ifndef VIEW_CHASE
 #include "instruments.glsl"
-#endif
 #include "camera.glsl"
-#ifdef VIEW_CHASE
-layout(set=2,binding=0) uniform sampler2D atmosphere;
-#else
 layout(set=2,binding=1) uniform sampler2D atmosphere;
-#endif
 #include "surface.glsl"
 layout(location=0) out vec4 color;
 #include "cabin-light.glsl"
@@ -462,7 +456,7 @@ vec3 chaseView(vec3 background,vec3 ray,float distance) {
     scene=Hit(distance,background,vec3(0));
     pane=scene;
     paneExit=0.;
-    ship(0.,drive.z,false,true,gear.w*(1.-systems.w),drive.x,signals,systems.x,vents[0].w);
+    ship(0.,drive.z,false,accessState.w>.5,gear.w*(1.-systems.w),drive.x,signals,systems.x,vents[0].w);
     vec3 l=shipDirection(normalize(sun));
     vec3 p=camera+ray*scene.t;
     vec3 result=shadeExterior(background,ray,distance,l,p);
@@ -560,6 +554,8 @@ float traceSurface(vec3 direction,bool edge,out float coverage) {
     return closest;
 }
 
+#include "terminal.glsl"
+
 void main() {
     shipLight=practiceWorld?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
@@ -571,9 +567,10 @@ void main() {
     vec3 ray=normalize(vec3(uv.x,-uv.y,-fittings.w/360.));
     vec3 v=toCabin(ray);
     // Skip the glass, cabin and exterior for rays stopped by an instrument.
-    Panel hit=noPanel();
-    if(sideStick(v,hit) || flightDeck(v,hit)) {
-        color=vec4(shadeCabin(hit,toShip(v)),1.);
+    vec3 panelLight;
+    float panelDistance;
+    if(cabinFittings(v,panelLight,panelDistance)) {
+        color=vec4(panelLight,1.);
         return;
     }
 #endif
@@ -610,6 +607,7 @@ void main() {
             c=markers(second?atB(eye.xyz):eye.xyz,second?atB(d):d,t,c,second);
         }
     }
+    if(!practiceWorld) freightDepot(d,t,c);
     vec3 localRay=shipDirection(d);
     if(t<500. && (systems.x+systems.y+drive.y+dot(signals,vec4(1.)))>0.) {
         vec3 p=localRay*t+offset;
@@ -621,7 +619,7 @@ void main() {
 #endif
     if(weather.z>0.) c=fallingRain(c,d);
 #ifndef VIEW_CHASE
-    c=cockpit(c,v);
+    c=shadeCabin(cabinShell(c,v),toShip(v));
 #endif
     color=vec4(c,1.);
 }

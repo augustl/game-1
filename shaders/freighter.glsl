@@ -346,7 +346,7 @@ float windowEdge(vec3 p,vec3 plane) {
     if(plane.z<0.) {
         if(plane.x!=0.) return min(min(z-.46*y,2.66-x-.18*y),min(1.62-y,y-.04));
         if(plane.y>0.) return min(min(cheek,1.62-y),y-.04);
-        return min(min(x-.075,1.31-x),min(-y-.15,y+1.08));
+        return min(min(x-.388,1.55-x),min(-y-.15,y+1.08));
     }
     if(plane.x!=0. && plane.y>0.)
         return min(min(cheek,3.06-z),min(1.55-y,y-.04));
@@ -450,7 +450,11 @@ void cabShell(float h) {
 }
 
 void truckCab(float h,float headlights,float hazard) {
-    cabShell(h);
+#ifdef VIEW_WAREHOUSE
+    // The walkable day cab replaces the distant shell inside the aisle.
+    if(abs(ro.x)>2.86 || ro.z<h-10.65 || ro.y>4.2)
+#endif
+        cabShell(h);
     // Rain visor, marker lamps and a replaceable bumper with two tow points.
     box(vec3(0,4.31,h-10.15),vec3(1.65,.064,.35),steel,0);
     box(vec3(0,1.11,h-10.03),vec3(2.24,.21,.25),dark,0);
@@ -467,30 +471,34 @@ void truckCab(float h,float headlights,float hazard) {
     }
 }
 
+#include "airstair.glsl"
 void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
     if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.8))) return;
     // The cargo deck projects from the open rear hatch between two engine pods.
     vec3 latchLight=locked?green:vec3(1.35,.64,.06);
     vec3 workLight=loading?light:mix(steel,light,lamps.w);
-    if(!loading) {
-        // Roll-up cargo door and twin locking bars.
-        box(vec3(0,2.77,h-.27),vec3(1.99,1.74,.09),white,10);
+#ifndef VIEW_WAREHOUSE
+    float height=1.74*(1.-accessState.x);
+    if(height>0.) {
+        box(vec3(.43,4.49-height,h-.05),vec3(1.76,height,.09),white,10);
         for(int i=-1;i<=1;i+=2) {
-            float x=float(i);
-            box(vec3(x,2.74,h-.15),vec3(.046,1.61,.04),steel,0);
-            box(vec3(.83*x,1.65,h-.095),vec3(.21,.049,.044),dark,0);
-            box(vec3(x,2.69,h-.08),vec3(.078,.075,.033),dark,0);
+            float x=.43+float(i);
+            box(vec3(x,4.49-height,h+.06),vec3(.046,height,.04),steel,0);
+            box(vec3(x,4.59-2.*height,h+.12),vec3(.21,.049,.044),dark,0);
         }
-        box(vec3(0,2.92,h-.13),vec3(.58,.31,.04),white,7);
-        box(vec3(0,6.12,h-3.8),vec3(.22,.081,.19),mix(dark,red,lamps.z),0);
     }
+    airstair(vec3(-2.15,y,h),1.76,accessState.y);
+    box(vec3(-2.15,3.39,h),vec3(.57,.25,.12),white,3);
+    box(vec3(.43,2.92,h+.05),vec3(.58,.31,.04),white,7);
+    box(vec3(0,6.12,h-3.8),vec3(.22,.081,.19),mix(dark,red,lamps.z),0);
     box(vec3(0,2.65,h-5.34),vec3(2.76,1.82,2.24),white,3);
-    if(inRay(vec3(0,2.7,h-9.18),vec3(3.,1.85,1.82)))
-        truckCab(h,headlights,lamps.y);
     box(vec3(0,2.83,h-3.05),vec3(2.03,1.84,.13),dark,3);
     box(vec3(0,2.85,h-2.9),vec3(1.2,.09,.05),latchLight,0);
     box(vec3(0,y-.25,h-2.8),vec3(2.5,.25,2.8),steel,3);
     box(vec3(0,y-.095,h+.01),vec3(2.52,.095,.04),gold,2);
+#endif
+    if(inRay(vec3(0,2.7,h-9.18),vec3(3.,1.85,1.82)))
+        truckCab(h,headlights,lamps.y);
     cargoRoof(h);
     box(vec3(0,4.48,h-3.),vec3(2.64,.083,2.8),steel,0);
     box(vec3(0,4.87,h-.17),vec3(1.72,.25,.08),dark,0);
@@ -505,25 +513,53 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
     box(vec3(0,5.38,h-.13),vec3(.46,.24,.11),white,7);
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
-        box(vec3(k*2.4,2.85,h-2.64),vec3(.46,1.8,2.39),white,3);
-        box(vec3(k*2.36,2.78,h-.155),vec3(.23,1.92,.13),orange,0);
-        box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
-        box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
+        if(!loading) {
+            box(vec3(k*2.4,2.85,h-2.64),vec3(.46,1.8,2.39),white,3);
+            box(vec3(k*2.36,2.78,h-.155),vec3(.23,1.92,.13),orange,0);
+            box(vec3(k*2.105,2.58,h-.06),vec3(.035,1.48,.065),latchLight,0);
+            box(vec3(k*1.78,y+.025,h-1.43),vec3(.055,.025,1.43),gold,0);
+        }
         box(vec3(k*2.93,2.82,h-5.),vec3(.28,.83,2.45),steel,3);
         if(inRay(vec3(k*4.8,3.18,h-4.),vec3(2.13,2.04,5.96))) enginePod(k,h,thrust,lamps.x,extension);
-        // Telescoping landing struts, collars and broad load-spreading shoes.
+        // Each oleo carries two tyres on a steering knuckle.
         vec3 savedOrigin=ro,savedRay=dir;
-        float previous=scene.t;
-        frame(savedOrigin.xzy,savedRay.xzy);
+        float previous;
         for(int j=-1;j<=1;j+=2) {
-            vec3 foot=vec3(k*4.34,h-4.9+1.7*j,retracted);
-            tube(foot+vec3(0,0,1.95-retracted),.36,0.,.88,steel);
-            tube(foot+vec3(0,0,1.24-retracted),.40,0.,.14,orange);
-            tube(foot+vec3(0,0,1.1-retracted*.5),.235,0.,.89-retracted*.5,white);
-            tube(foot+vec3(0,0,.34),.52,0.,.19,steel);
-            tube(foot+vec3(0,0,.2),.92,0.,.2,dark);
+            int index=(j<0?0:2)+i;
+            vec3 centre=vec3(k*4.34,.43+retracted,h-4.9+1.7*j);
+            if(!inRay(centre+vec3(0,.58,0),vec3(.7,1.12,.7))) continue;
+            previous=scene.t;
+            frame(savedOrigin.xzy,savedRay.xzy);
+            vec3 foot=centre.xzy;
+            tube(foot+vec3(0,0,1.57-retracted),.23,0.,.62,steel);
+            tube(foot+vec3(0,0,1.-retracted),.26,0.,.12,orange);
+            tube(foot+vec3(0,0,1.02-retracted*.5),.13,0.,1.04-retracted*.5,white);
+            if(previous>scene.t) scene.n=scene.n.xzy;
+            float angle=j<0?tyres[i]:0.;
+            vec3 o=savedOrigin-centre,r=savedRay;
+            o.xz=yaw(angle)*o.xz;
+            r.xz=yaw(angle)*r.xz;
+            previous=scene.t;
+            frame(o.zyx,r.zyx);
+            tube(vec3(0,0,.42),.112,0.,.84,steel);
+            for(int a=-1;a<=1;a+=2) {
+                float hub=.276*a;
+                tube(vec3(0,0,hub+.135),.43,.23,.27,dark*.54);
+                tube(vec3(0,0,hub+.126),.236,0.,.252,steel*1.5);
+                tube(vec3(0,0,hub+.14),.113,0.,.28,steel);
+            }
+            if(previous>scene.t) {
+                vec3 p=o+scene.t*r;
+                float rad=length(p.yz);
+                float phase=atan(p.y,p.z)+axleSpin[index];
+                if(rad>.414 && fract(phase*9.55)<.12) scene.c*=.45;
+                if(rad>.16 && rad<.199 && fract(phase*1.91)<.36) scene.c=dark;
+                if(rad>.31 && rad<.385 && cos(phase)>.991) scene.c=white;
+                scene.n=scene.n.zyx;
+                scene.n.xz=yaw(-angle)*scene.n.xz;
+            }
+            frame(savedOrigin,savedRay);
         }
-        if(previous>scene.t) scene.n=scene.n.xzy;
         // Lift bells face down between the struts.
         previous=scene.t;
         mat3 lift=bellFrame(k,true);
@@ -534,11 +570,13 @@ void ship(float h,float y,bool loading,bool locked,float retracted,float thrust,
         if(previous>scene.t) scene.n=lift*scene.n;
         frame(savedOrigin,savedRay);
         // Bolt-on service cabinets, rear running lights and protected bump stops.
-        box(vec3(k*2.68,2.75,h-.09),vec3(.31,1.76,.19),steel,0);
-        box(vec3(k*2.70,3.41,h+.12),vec3(.25,.76,.05),dark,9);
-        box(vec3(k*2.70,1.94,h+.12),vec3(.26,.51,.05),white,3);
-        box(vec3(k*2.56,1.98,h+.19),vec3(.034,.14,.035),steel,0);
-        box(vec3(k*2.21,1.07,h+.12),vec3(.19,.48,.13),dark,0);
+        if(k>0. && !loading) {
+            box(vec3(k*2.68,2.75,h-.09),vec3(.31,1.76,.19),steel,0);
+            box(vec3(k*2.70,3.41,h+.12),vec3(.25,.76,.05),dark,9);
+            box(vec3(k*2.70,1.94,h+.12),vec3(.26,.51,.05),white,3);
+            box(vec3(k*2.56,1.98,h+.19),vec3(.034,.14,.035),steel,0);
+            box(vec3(k*2.21,1.07,h+.12),vec3(.19,.48,.13),dark,0);
+        }
         box(vec3(k*2.48,4.98,h-.14),vec3(.35,.18,.16),dark,0);
         box(vec3(k*2.48,4.98,h+.03),vec3(.27,.093,.02),workLight,0);
         box(vec3(k*4.34,1.48,h-1.79),vec3(1.13,.18,.43),steel,0);

@@ -23,6 +23,7 @@ struct Warehouse {
     bool operator==(const Warehouse &) const = default;
 };
 
-enum class LoadStatus { Waiting, Aligned, Carrying, AtHatch, Secured };
+enum class LoadStatus { Waiting, Aligned, Carrying, AtHatch, OnDeck, Secured };
 LoadStatus loadStatus(const Warehouse &w);
+bool palletOutside(const Warehouse &w);
 Warehouse drive(Warehouse w, double pedal, double steer, double lever, bool brake, double gravity, double seconds);

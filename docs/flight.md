@@ -1,12 +1,12 @@
 # Flight and world design
 
-The MF-10 starts in **RCS**. Its manoeuvring jets let you control thrust and rotation independently. In empty space, you can turn the ship around and keep travelling in the same direction. To slow down, apply thrust against your direction of travel.
+Select **RCS** beside the stick before leaving Pad 01. The manoeuvring jets let you control thrust and rotation independently. In empty space, you can turn the ship around and keep travelling in the same direction. To slow down, apply thrust against your direction of travel.
 
-The pilot has to allow time to brake, and a hard landing can destroy the ship. There is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
+The pilot has to allow time to brake, and a hard landing can destroy the ship. In flight there is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
 
 ## The company freighter
 
-**The MF-10 starts at 0% throttle on both worlds.** Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.
+**The MF-10 starts at 0% throttle on both worlds.** On Dispatch 17, [taxi to the pad](freight.md#taxi-through-the-airlock) and arm the engines first. Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.
 
 Central Freight assigns the pilot the same 10 tonne multi-planet freighter for Dispatch 17 on the moon and the practice flight at Earth gravity. The work order on the phone identifies the model and owner.
 
@@ -52,18 +52,21 @@ Independent engines can fire together. Each firing engine draws from the same fu
 
 ## Steering modes
 
-**Press C or click the RCS / GIMBAL rocker beside the 28 V meter.** The lamp shows the selected mode. Press H to see the current controls. M changes how the mouse moves the stick in either mode.
+**Look down to the right and click a label beside the stick.** The orange tab slides forward for TAXI, to the middle for RCS or aft for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The overhead STICK window repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.
+
+Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you move it. The two flight shortcuts start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press H to check the controls.
 
 | Mode | Vertical stick or up / down | Horizontal stick or left / right | Q / E | When you can steer |
 | --- | --- | --- | --- | --- |
-| RCS (green) | Pitch | Roll | Yaw | Whenever you have fuel, even while coasting |
-| GIMBAL (amber) | Pitch | Yaw | Roll | While the main or lift engines deliver thrust |
+| TAXI | Forward / reverse | Front wheels | Idle | On the ground. Release PARK to drive. |
+| RCS | Pitch | Roll | Yaw | In flight with thrust armed and fuel available, even while coasting |
+| GIMBAL | Pitch | Yaw | Roll | While the main or lift engines deliver thrust |
 
-**Try GIMBAL on the pad.** Press V, select GIMBAL and hold Q. Look at the orange nozzle rims at the rear. One tilts up and the other tilts down. Release Q to centre them. The nozzles can move up to 5 degrees from centre in about an eighth of a second, even with the engines off.
+**Try GIMBAL on the pad.** Press V, select GIMBAL and hold Q. Look at the orange nozzle rims at the rear. One tilts up and the other tilts down. Release Q to centre them. The nozzles can move up to 5 degrees from centre in about an eighth of a second, with THRUST armed and the engines idle.
 
 Set the throttle above the white hover mark and hold Space to lift off. Once clear of the pad, move the stick sideways to turn the nose. The two lift nozzles tilt in opposite directions. As you add forward thrust with W, the main nozzles turn together. Start with small inputs. The main engines can turn the ship much faster at high throttle. Deflecting a nozzle can also change your flight path.
 
-**Switch back to RCS to steer during a coast.** As the engines spool down, the gimbals lose authority. The jets never take over automatically. Centring the stick lets the nozzles return to neutral. Use opposite input to stop a turn. The translation keys still work in either mode.
+**Switch back to RCS to steer during a coast.** As the engines spool down, the gimbals lose authority. The jets never take over automatically. Centring the stick lets the nozzles return to neutral. Use opposite input to stop a turn. With THRUST isolated, WASD moves the stick in TAXI and Space applies the service brake. With THRUST armed, WASD and Space command thrust. The mouse and arrows still follow the selector.
 
 ## Braking with the reversers
 
@@ -96,7 +99,7 @@ During the six seconds of unconsciousness, the pilot releases the flight control
 
 ## The first landing
 
-**Land inside the 24 m radius of Pad 02 at North Ridge.** The phone starts in the magnetic dock and shows the surface distance and bearing relative to the nose. Its scope shows the pad in amber and horizontal drift in green. The top of the scope is ahead of the ship. Look through the lower windows to check your position over the pad. A safe landing away from the pad leaves the job open.
+**Land inside the 24 m radius of Pad 02 at North Ridge.** The ship’s centre instrument shows surface distance and bearing relative to the nose. Its scope shows the pad in amber and horizontal drift in green. The top of the scope is ahead of the ship. Look through the lower windows to check your position over the pad. A safe landing away from the pad leaves the job open.
 
 Hold Shift and scroll to set 13% for a slight upward acceleration with Space held on the moon. The same throttle setting also scales the main engine.
 
@@ -108,9 +111,11 @@ Set 100% at launch, hold Space immediately for 1.2 seconds and then hold W for f
 
 **Land with the gear down and locked.** The MF-10 starts with the gear down. If you retract it during flight, click **GEAR** again at least two seconds before touchdown. Wait for the green lamp. Contact with the gear up or moving counts as a crash even at low speed.
 
-**Keep the ship and each landing foot within 3 m/s down and 2 m/s sideways at touchdown.** Keep tilt within 12 degrees. A level ship can still skid if you leave it yawing. Pitch or roll can drive one foot down too fast. The impact log shows the highest descent speed and the highest sideways speed, even if they occur at different feet. Hitting a beacon or building destroys the ship.
+**Keep each wheel assembly within 3 m/s down and 2 m/s of skid at touchdown.** Keep tilt within 12 degrees. A level ship can still skid if you leave it yawing. Pitch or roll can drive one leg down too fast. Hitting a beacon or building in flight destroys the ship.
 
-The prototype uses one clearance measurement to detect contact. It then checks the ship centre and four feet against the local surface. The MF-10 model places the feet 4.34 m to either side of the centreline and 1.7 m ahead of and behind the centre. It does not simulate individual struts or structural damage from sustained thrust.
+A straight approach with less than 0.08 rad/s of rotation and less than about 8 degrees of pitch allows up to 12 m/s of forward roll. The wheels retain that speed on contact. Brake or leave room to slow down. Backwards motion, a fast turn or a steeper approach counts the full horizontal speed as skid.
+
+The prototype uses one clearance measurement to detect contact. It then checks the ship centre and four wheel assemblies against the local surface. Each assembly sits 4.34 m from the centreline and 1.7 m ahead of or behind the centre. The suspension models weight transfer and compression after contact. The pilot has a solid footwell between the two lower windows. Look past either pedal to see the ground.
 
 ## Controls
 
@@ -128,7 +133,7 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Hold left mouse button elsewhere and move vertically / horizontally | Pitch / roll in RCS, pitch / yaw in GIMBAL |
 | Release the button or press Esc during a drag | Free the pointer and centre the stick |
 | Arrow keys | Move the stick without the mouse |
-| C | Toggle [RCS and GIMBAL](#steering-modes) |
+| C | Select RCS from TAXI or toggle [RCS and GIMBAL](#steering-modes) |
 | M | Switch between virtual stick and impulse mode |
 | Q / E | Yaw in RCS, roll in GIMBAL |
 | Scroll wheel or minus / plus | Change main and lift throttle by up to 5 percentage points per wheel event or 5 per keypress |
@@ -162,7 +167,7 @@ The sun moves across the sky while the moon and pads stay fixed. The new angle a
 
 At night, follow the blue approach lights to the pad. Warm lights mark hangar doors. The red lights at the corners of each tower flash every 1.5 seconds. The red lights along the top of the North Ridge blast wall stay on.
 
-**To watch the shift at Central, look up and left from the starting seat.** Find the tower with the flashing red lights. Hold the right mouse button and scroll up to zoom in. Two controllers work at the desks while a dispatcher moves between terminals. Both lunar towers are closed to the player.
+**To watch the shift at Central, look up and left from the seat on Pad 01 (`./run --pad`).** Find the tower with the flashing red lights. Hold the right mouse button and scroll up to zoom in. Two controllers work at the desks while a dispatcher moves between terminals. Both lunar towers are closed to the player.
 
 ## Practice weather
 
@@ -179,11 +184,11 @@ Wind applies a sideways force. The flight model still omits general aerodynamic 
 
 ## Cockpit switches
 
-**Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. The steering rocker also responds to C. Press V to look over the ship from behind. The flight controls still work. Return to the cockpit to read the instruments or operate switches.
+**Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. Press V to look over the ship from behind. The flight controls still work. Return to the cockpit to read the instruments or operate switches.
 
 | Marking | What it does |
 | --- | --- |
-| RCS / GIMBAL | Select steering jets or [steer with engine thrust](#steering-modes) |
+| TAXI / RCS / GIMBAL | [Select stick control](#steering-modes) of the wheel motors and steering, manoeuvring jets or engine nozzles |
 | HEAD / FLOOD | Light the route ahead / illuminate the ground under and around the ship |
 | WIPE 1X | Run the two windscreen wipers once |
 | Wiper knob | Drag up or down through OFF, AUTO, MED and FAST, or click to cycle. AUTO waits four seconds between sweeps. The blades park after switch-off. |

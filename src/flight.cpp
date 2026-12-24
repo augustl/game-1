@@ -1,7 +1,8 @@
 #include "flight.hpp"
+#include "ground.hpp"
 #include <algorithm>
 
-static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Phase phase) {
+static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Phase phase, bool walking = false) {
     auto &r = view.returning;
     const bool active = c.orbit == exterior;
     if (c.reset) {
@@ -18,7 +19,7 @@ static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Ph
             double low = (job == Job::Warehouse ? -7 : phase == Phase::Parked ? -4 : -85) * rad;
             view.y = std::clamp(y, low - chaseElevation(job), 85 * rad - chaseElevation(job));
         } else {
-            view.x = std::clamp(x, -3.14, 3.14);
+            view.x = walking ? std::remainder(x, 360 * rad) : std::clamp(x, -3.14, 3.14);
             view.y = std::clamp(y, -1.57, 1.57);
         }
     } else if (r.ticks || (active && c.recenterView && (view.x || view.y || view.zoom != 1))) {
@@ -68,7 +69,7 @@ static Vec aim(State &s, Controls c) {
         }
     }
     // The horizontal stick and arrows control yaw in GIMBAL. Q/E take roll.
-    if (s.cockpit.gimbal) std::swap(command.y, command.z);
+    if (s.cockpit.steering == Steering::Gimbal) std::swap(command.y, command.z);
     return command;
 }
 
@@ -112,10 +113,16 @@ static bool hitsBase(Vec start, Vec end, Body body, bool northRidge = false) {
     return false;
 }
 
+bool hitsDepot(Vec start, Vec end, Body body) {
+    if (hitsBase(start, end, body)) return true;
+    if (body != moon) return false;
+    Rotation local = turn(right * (routeLength / moon.radius));
+    return hitsBase(local.apply(start), local.apply(end), body, true);
+}
+
 static Phone usePhone(Phone p, PhoneAction action) {
     if (action == PhoneAction::Toggle) {
         p.held = !p.held;
-        p.seen = true;
     } else if (p.held) {
         if (action == PhoneAction::Job) p.waybill = false;
         if (action == PhoneAction::Waybill) p.waybill = true;
@@ -286,7 +293,9 @@ static void wetGlass(Windscreen &glass, double rain, int before, int after) {
 static Cockpit operate(const State &s, const Controls &input) {
     auto clicks = input.clicks;
     auto cab = s.cockpit;
-    if (clicks[size_t(Switch::Gimbal)]) cab.gimbal = !cab.gimbal;
+    if (clicks[size_t(Switch::Taxi)]) cab.steering = Steering::Taxi;
+    if (clicks[size_t(Switch::Rcs)]) cab.steering = Steering::Rcs;
+    if (clicks[size_t(Switch::Gimbal)]) cab.steering = Steering::Gimbal;
     if (clicks[size_t(Switch::Cabin)]) cab.cabinLight = !cab.cabinLight;
     if (clicks[size_t(Switch::Hazards)]) cab.hazards = !cab.hazards;
     if (clicks[size_t(Switch::Nav)]) cab.nav = !cab.nav;
@@ -298,10 +307,10 @@ static Cockpit operate(const State &s, const Controls &input) {
     // Outside is the roof skin in vacuum. Approximate radiative equilibrium
     // with a 200 K shaded floor and a 390 K sun-facing surface.
     const Vec sun = sunDirection(s.solar);
-    double exposure = seesSun(s.position, s.body, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
+    double exposure = !inTerminal(s) && seesSun(s.position, s.body, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
     constexpr double shaded = 200., sunlit = 390.;
     double radiation = std::lerp(std::pow(shaded, 4), std::pow(sunlit, 4), exposure);
-    double skin = std::sqrt(std::sqrt(radiation)) - 273.15;
+    double skin = inTerminal(s) ? 18. : std::sqrt(std::sqrt(radiation)) - 273.15;
     cab.outsideC += (skin - cab.outsideC) * dt / 45;
 
     if (clicks[size_t(Switch::Head)]) cab.headlights = !cab.headlights;
@@ -333,9 +342,8 @@ static Cockpit operate(const State &s, const Controls &input) {
 State update(State s, Controls c) {
     ++s.tick;
     if (c.restart) {
-        auto fresh = dispatch();
+        auto fresh = opening();
         fresh.tick = s.tick;
-        fresh.phone.seen = s.phone.seen;
         return fresh;
     }
     if (c.setWeather && s.job == Job::Practice) s.weather = *c.setWeather;
@@ -355,20 +363,47 @@ State update(State s, Controls c) {
         c.recenterView = c.look = c.swapMode = false;
     }
     if (s.phase != Phase::Crashed) {
-        lookAround(s.cabLook, c, false, s.job, s.phase);
-        lookAround(s.orbit, c, true, s.job, s.phase);
+        lookAround(s.cabLook, c, false, s.job, s.phase, s.ground.place == Place::Foot);
+        lookAround(s.orbit, c, true, driving(s) ? Job::Warehouse : s.job, s.phase);
+        if (c.reset && s.ground.shift && s.job != Job::Delivered && !s.ground.engines) {
+            State fresh = opening(s.job);
+            if (s.job == Job::Warehouse) {
+                fresh.impactTick = s.impactTick;
+                fresh.phone.assignment = s.phone.assignment;
+            }
+            fresh.tick = s.tick;
+            fresh.solar = s.solar;
+            return fresh;
+        }
+        groundControls(s, c);
+        Place before = s.ground.place;
+        walk(s, c);
+        if (before != s.ground.place) return s;
     }
-    if (s.job == Job::Warehouse) {
+    if (inBay(s)) {
+        // The parked ship keeps accessory power when the pilot stands up.
+        s.cockpit = operate(s, {});
         if (c.reset) {
             s.bay = {};
+            s.ground.place = Place::Forklift;
             s.rider = {};
             s.phone.held = false;
-        } else {
+        } else if (driving(s)) {
             double speed = s.bay.truck.speed, heading = s.bay.truck.heading;
             const double liftSpeed = s.bay.liftSpeed;
             const double movingMass = s.bay.support == Support::Forks ? .25 : .08;
-            s.bay =
-                drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y, c.thrustAxes.y > 0, moon.surfaceG, dt);
+            auto moved = drive(s.bay, -c.thrustAxes.z, c.thrustAxes.x, -c.rotation.y,
+                               c.thrustAxes.y > 0, moon.surfaceG, dt);
+            bool blockedHatch = s.ground.shutter.travel < doorTime && !hatchClear(moved);
+            if (s.ground.shift && (blockedHatch ||
+                (s.ground.airstair.travel && moved.truck.position.z < hatch + swingReach + 3.2 &&
+                 std::abs(moved.truck.position.x - stairX) < 1.8))) {
+                moved = s.bay;
+                moved.truck.speed = moved.truck.torque = 0;
+            }
+            if (s.ground.shift && moved.support == Support::Ship && s.bay.support != Support::Ship)
+                s.ship.massKg += palletKg;
+            s.bay = moved;
             double angle = s.bay.truck.heading - heading;
             Vec deltaV = right * (speed * std::sin(angle)) +
                          forward * (s.bay.truck.speed - speed * std::cos(angle)) -
@@ -380,11 +415,12 @@ State update(State s, Controls c) {
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
     if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
         if (c.reset || s.tick - s.impactTick >= 360) {
-            s.job = Job::Warehouse;
-            s.pilot = {};
-            s.rider = {};
-            s.phone = {.seen = s.phone.seen};
-            s.phase = Phase::Parked;
+            auto shift = opening(Job::Warehouse);
+            shift.phone.assignment = Assignment::GroundCrew;
+            shift.impactTick = s.impactTick;
+            shift.tick = s.tick;
+            shift.solar = s.solar;
+            return shift;
         }
         return s;
     }
@@ -395,13 +431,25 @@ State update(State s, Controls c) {
         initial.solar = s.solar;
         initial.weather = s.weather;
         initial.wind = s.wind;
-        initial.phone.seen = s.phone.seen;
         return initial;
     }
     if (s.phase == Phase::Crashed) return s;
     const double startRetraction = gearRetraction(s.cockpit);
     s.cockpit = operate(s, s.phone.held ? Controls{} : c);
     const double retraction = gearRetraction(s.cockpit);
+    const Steering steering = s.cockpit.steering;
+    const bool taxiMode = steering == Steering::Taxi && s.phase == Phase::Parked;
+    s.ground.serviceBrake = !s.ground.engines && c.thrustAxes.y > 0;
+    if (!s.ground.engines) {
+        // WASD and the arrows move the same two-axis stick during taxi.
+        if (taxiMode) {
+            c.rotation.x -= c.thrustAxes.z;
+            c.rotation.z -= c.thrustAxes.x;
+        }
+        c.thrustAxes = {};
+        c.toggleReverser = false;
+        s.output = {};
+    }
     s.fine = c.fine;
     s.throttle = std::clamp(s.throttle + c.wheel * (c.fine ? .01 : .05), 0., 1.);
     // A return to zero via different wheel steps can leave a rounding residue.
@@ -409,16 +457,19 @@ State update(State s, Controls c) {
     const Rotation startAttitude = s.attitude;
     const Vec startRate = s.rate;
     const Vec command = aim(s, c);
+    s.ground.taxiStick = taxiMode ? Stick{std::clamp(-command.z, -1., 1.),
+                                         std::clamp(-command.x, -1., 1.)} : Stick{};
     const auto &type = s.ship.type;
     fireEngines(s, c);
     auto &out = s.output;
     const double mainN = out.main * (out.main < 0 ? type.reverseN : type.mainN);
     const double liftN = out.lift * type.liftN;
     const double sensitivity = c.fine ? .2 : 1;
-    const Burn burn = vectorThrust(s, s.cockpit.gimbal ? command : Vec{}, sensitivity, mainN, liftN);
+    const bool vectoring = steering == Steering::Gimbal && s.ground.engines;
+    const Burn burn = vectorThrust(s, vectoring ? command : Vec{}, sensitivity, mainN, liftN);
     const Vec force = out.jets * type.jetN + burn.force;
     Vec rcsDelta{};
-    if (!s.cockpit.gimbal && s.phase == Phase::Flying)
+    if (steering == Steering::Rcs && s.ground.engines && s.phase == Phase::Flying)
         rcsDelta = command * (type.angularAccel * dt * sensitivity);
     // Share a partial last burn across translation and steering.
     const double mass = s.ship.massKg;
@@ -438,11 +489,17 @@ State update(State s, Controls c) {
     Vec applied = s.attitude.apply(seatAccel);
     const Vec down = gravity(s.position, s.body);
     if (s.phase == Phase::Parked && dot(applied + down, s.position) <= 0) {
-        s.rider = sway(s.rider, s.tick);
+        Vec previous = s.velocity;
+        if (taxiMode || s.ground.gear.speed || s.ground.gear.steering ||
+            std::abs(s.ground.gear.wheels[0].rate) > .0001)
+            taxi(s, applied);
+        s.rider = sway(s.rider, s.tick, Rotation{s.attitude.w,s.attitude.v * -1}.apply(s.velocity - previous));
         s.pilot = feelLoad(s.pilot, up * s.load);
         return s;
     }
     s.phase = Phase::Flying;
+    s.ground.taxiStick = {};
+    s.ground.gear = {};
     // Push towards the wind speed along the gust. Bound the response so
     // even a fast pass through the atmosphere leaves steering authority.
     Vec wind = localWind(s);
@@ -461,11 +518,7 @@ State update(State s, Controls c) {
     // Velocity Verlet for inverse-square gravity, constant applied force over one tick.
     const Vec next = s.position + s.velocity * dt + a * (.5 * dt * dt);
     const double radius = s.body.radius;
-    bool obstacle = hitsBase(s.position, next, s.body);
-    if (s.job != Job::Practice) {
-        Rotation local = turn(right * (routeLength / radius));
-        obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body, true);
-    }
+    bool obstacle = hitsDepot(s.position, next, s.body) || blockedByTerminal(s, next);
     if (!obstacle && clearance(next, s.body) + retraction > 0) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
@@ -487,7 +540,16 @@ State update(State s, Controls c) {
     Vec normal = unit(s.position + s.velocity * hi + a * (.5 * hi * hi));
     Vec impact = s.velocity + a * hi;
     s.impactSink = -dot(impact, normal);
-    s.impactDrift = length(impact + normal * s.impactSink);
+    // A straight rolling touchdown spins up the wheels. Side slip and
+    // rotation still load the legs, including the outboard wheel pairs.
+    Vec rolling{};
+    Vec tangent = cross(normal, cross(s.attitude.apply(forward), normal));
+    if (length(tangent) > .99 && length(s.rate) < .08) {
+        Vec along = unit(tangent);
+        double speed = dot(impact, along);
+        if (speed > 0 && speed <= 12) rolling = along * speed;
+    }
+    s.impactDrift = length(impact + normal * s.impactSink - rolling);
     if (!obstacle) {
         double contactHeight = eyeHeight - std::lerp(startRetraction, retraction, hi / dt);
         s.position = normal * (radius + groundHeight(normal, s.body) + contactHeight);
@@ -501,13 +563,13 @@ State update(State s, Controls c) {
                 const Vec foot = impact + s.attitude.apply(cross(rate, {x, -contactHeight, z}));
                 const double sink = -dot(foot, normal);
                 s.impactSink = std::max(s.impactSink, sink);
-                s.impactDrift = std::max(s.impactDrift, length(foot + normal * sink));
+                s.impactDrift = std::max(s.impactDrift, length(foot + normal * sink - rolling));
             }
         }
     }
     s.impactTilt = tilt(s);
     Rotation toSeat{s.attitude.w, s.attitude.v * (-1)};
-    s.rider = sway(s.rider, s.tick, seatAccel * hi - toSeat.apply(impact));
+    s.rider = sway(s.rider, s.tick, seatAccel * hi - toSeat.apply(impact - rolling));
     const bool locked = startRetraction == 0 && retraction == 0;
     bool safe = !obstacle && locked && s.impactSink <= safeSink && s.impactDrift <= safeDrift &&
                 s.impactTilt <= safeTilt;
@@ -519,11 +581,18 @@ State update(State s, Controls c) {
         s.phone.held = false;
         s.cabLook = s.orbit = {};
     }
-    s.velocity = s.rate = {};
+    s.rate = {};
+    s.velocity = safe ? rolling : Vec{};
+    s.ground.gear.speed = length(s.velocity);
+    if (safe)
+        for (auto &wheel : s.ground.gear.wheels) wheel.rate = -s.impactSink;
     s.stickX = s.stickY = 0;
     s.load = s.body.surfaceG / g;
     s.impactTick = s.tick;
-    if (safe && s.job == Job::Dispatch && surfaceDistance(s.body, normal, destination()) <= padRadius)
+    // The pad shortcut starts loaded. A warehouse departure only delivers
+    // pallet 17 if the forklift actually put it aboard.
+    const bool aboard = !s.ground.shift || s.bay.support == Support::Ship;
+    if (safe && aboard && s.job == Job::Dispatch && surfaceDistance(s.body, normal, destination()) <= padRadius)
         s.job = Job::Delivered;
     return s;
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include "flight.hpp"
+#include "ground.hpp"
 #include <optional>
 
 enum class Warning { None, TooLow, NoBraking };
@@ -66,11 +66,20 @@ constexpr double buttonWidth = .128, buttonHeight = .052, buttonStep = .060, foc
 // Each design pixel on the dashboard switch strip covers 1.5 mm.
 constexpr Vec stripCentre{-.102, -.14, -.845};
 constexpr double stripScale = .0015;
-constexpr Vec selectorCentre{0, -.045, -.855};
-constexpr TouchArea selector{3, 440, 112, 48};
+// The selector lies flat beside the stick. The forward stop is TAXI.
+constexpr Vec selectorCentre{.581, -.528, -.245};
+constexpr double selectorPitch = .05, selectorWidth = .19;
+constexpr TouchArea selector{780, 935, 174, 138};
 constexpr TouchArea strip{354, 421, 412, 66};
 constexpr TouchArea rocker(int i) { return {5. + i * 44, 6, 40, 54}; }
 constexpr TouchArea cooler{228, 11, 32, 44}, warmer{375, 11, 32, 44};
+
+// Sloped overhead fascia in ship coordinates. Texture coordinates are
+// relative to the 960 x 210 face below the main instrument sheet.
+constexpr Vec overheadCentre{0,.48,-.45};
+constexpr double overheadScale = .00114;
+constexpr double overheadX(int i) { return 60. + (i >= 2 ? i + 3 : i) * 120; }
+constexpr TouchArea overheadKey(int i) { return {overheadX(i) - 46, 51, 92, 92}; }
 
 enum class Gear { Down, Raising, Up, Lowering };
 
@@ -94,13 +103,14 @@ struct Scene {
     Mouse mode;
     double throttle, actualThrottle, load, stickX, stickY;
     double sink, drift, tiltAtImpact;
-    bool fine, gimbal;
+    bool fine;
+    Steering steering;
     std::array<Nozzles, 2> nozzles{};
     Job job{};
     Body body{};
     Ship ship{};
     Phone phone{};
-    bool showTip{}, showNavigation{}, orderClosed{};
+    bool phoneDocked{}, orderClosed{};
     double zoom{1};
     Rotation cabinToView{};
     Vec cabinEye{}; // Displacement from the resting cockpit view.
@@ -126,7 +136,13 @@ struct Scene {
     TowerShift towers[2]{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
-    bool rescued{};
+    bool rescued{}, warehouseView{};
+    Ground ground{};
+    bool atPad{}, atDock{}, clearForks{}, ridge{};
+    Vec terminal{};
+    Vec terminalX{}, terminalZ{};
+    double bayPressure{101}, lockDistance{}, padRange{};
+    bool inAirlock{};
     Warehouse bay{};
     double baySeconds{};
     std::optional<LiftCameras> liftCameras;

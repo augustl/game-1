@@ -20,6 +20,10 @@ static double halfDepth(const Warehouse &w) {
     return .73 * std::abs(std::cos(w.palletAngle)) + 1.02 * std::abs(std::sin(w.palletAngle));
 }
 
+bool palletOutside(const Warehouse &w) {
+    return w.pallet.z - halfDepth(w) > hatch + .1;
+}
+
 static bool inHold(const Warehouse &w) {
     return w.pallet.z + halfDepth(w) < hatch && std::abs(w.pallet.x) < .8 &&
            std::abs(std::sin(w.palletAngle)) < .23;
@@ -35,7 +39,7 @@ static bool overDeck(const Warehouse &w) {
 }
 
 LoadStatus loadStatus(const Warehouse &w) {
-    if (w.support == Support::Ship) return LoadStatus::Secured;
+    if (w.support == Support::Ship) return LoadStatus::OnDeck;
     if (w.support == Support::Forks) return inHold(w) ? LoadStatus::AtHatch : LoadStatus::Carrying;
     return aligned(w) && w.lift <= slot ? LoadStatus::Aligned : LoadStatus::Waiting;
 }
