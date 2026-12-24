@@ -6,11 +6,19 @@ The pilot should be able to start with the ship powered down and bring each syst
 
 ## Accessory power
 
-**The MF-10 starts powered up.** The meter above the [switches](flight.md#cockpit-switches) shows the source, voltage and current on the 28 V accessory bus. CELL means the fuel cell supplies electricity as well as propulsion. BATT means the backup battery supplies accessories after the cell runs dry. The battery cannot power the engines.
+**The MF-10 starts with accessory power on.** In Bay 04 the thrusters are isolated. The [overhead controls](freight.md#taxi-through-the-airlock) operate the cargo locks, shutter, parking brake, airlock request and thrust enable. The [stick selector](flight.md#steering-modes) connects the stick to the wheel motors and steering in TAXI. The airstair controls sit on both sides of the crew door. The flight shortcuts start with thrust enabled. The meter above the [switches](flight.md#cockpit-switches) shows the source, voltage and current on the 28 V accessory bus. CELL means the fuel cell supplies electricity as well as propulsion. BATT means the backup battery supplies accessories after the cell runs dry. The battery cannot power the engines.
 
 With the cabin at its set temperature and the interior lights on, the meter reads 12 A. The headlights add 30 A and the floodlights add 20 A. The gear motor draws another 40 A while moving. The wipers, glovebox motor, exterior signals and climate control also change the reading.
 
 These are prototype load estimates. The bus stays at 28 V. The game does not yet charge accessory use against flight fuel, drain the backup battery or simulate overloads.
+
+## Proposed depot radio
+
+**Give the pilot a short-range data radio on the overhead.** The pilot requests a service. The depot controls its own equipment. Today the CYCLE rocker requests an airlock cycle directly. The prototype has no radio link yet.
+
+Try a DEPOT panel with a channel selector, a momentary CYCLE button and a TX lamp that lights while the radio transmits. The depot can reply with a short code such as BUSY or LANE BLOCKED. A transmission alone tells the pilot nothing about whether the gate will open. Watch the gate lights before driving through.
+
+When a second service needs the link, try a rotary selector for requests such as a loading berth or ground power. Keep the work phone separate. A driver should be able to borrow a company truck and use its radio with the phone still in a pocket.
 
 ## A possible departure
 

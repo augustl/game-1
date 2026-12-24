@@ -1,12 +1,10 @@
 # Playable milestones
 
-**Next, walk from a parked MF-10 to a forklift and back.** Then take one pallet all the way from a lunar warehouse to a signed receipt. Build orbital flight when the next delivery needs it.
-
-The [opening lunar flight](../README.md#first-flight) and its warehouse shift are playable as separate jobs. The next two milestones connect the vehicles and the freight on the surface. Keep the [work phone](freight.md#the-work-phone), vehicle instruments and markings in the world as the player's sources of information.
+**Next, unload the same pallet at North Ridge and obtain a signed receipt.** The [opening shift](../README.md#from-bay-04-to-pad-01) now connects loading, boarding, taxi and flight. Keep the work phone, markings and instruments as the player's sources of information. Build orbital flight when a delivery needs it.
 
 ## Opening shift
 
-Dispatch 17 starts with the ship loaded. A pilot who lands on Pad 02 keeps flight clearance. If the pilot crashes before the first delivery, a rescue crew saves them. The new work order in [Bay 04](freight.md#bay-04) records the rescue and suspended flight clearance. The shift ends when the player loads one pallet onto another ship. Both outcomes are possible with the normal controls.
+Dispatch 17 starts on the forklift with one pallet left to load. A pilot who lands on Pad 02 keeps flight clearance. If the pilot crashes before the first delivery, a rescue crew saves them. The new work order in [Bay 04](freight.md#bay-04) records the rescue and suspended flight clearance. The shift ends when the player secures the last pallet on another ship and shuts the hatch. Both outcomes are possible with the normal controls.
 
 Later, give the ground crew a short route back to flying. Try a supervisor who can redirect a worker who wanders off shift or takes too long. Keep instructions in the workplace and make any spoken information available as text. The base should feel like a large, inhabited hometown even if the player can only visit a few work areas.
 
@@ -25,11 +23,9 @@ The ship starts ready to fly. A later experiment can add a separate [cold and da
 
 ## 2. Walk between vehicles
 
-**Leave the pilot seat, walk to the forklift, move it and return to the cockpit.** Start in one loading bay with a parked company ship. Model the route from the seat through the hatch to the floor, the outside of the ship and the forklift cab. The rest of the base can wait.
+**Playable in Bay 04.** Load the last pallet, withdraw the forks, walk to the rear switch box and secure the cargo. Lower the airstair and inspect the cargo from either aisle. The pilot can return to the forklift before departure without changing jobs. The [ground controls](freight.md#taxi-through-the-airlock) take the ship through the vehicle airlock and onto Pad 01.
 
-Carry the same phone and work order throughout. Make the pilot approach each seat to take control. Keep the [job and the vehicle](architecture.md#walking-and-cargo) separate so getting into the forklift does not suspend flight clearance or start the rescue story.
-
-The test is a round trip. Move the pallet to a new spot, lower it to the floor and park the forklift. Walk back to the ship and sit down. The pallet and forklift stay where you left them. The ship retains its fuel and throttle setting.
+The first MF-10 is a local day cab. Keep the service controls within reach and leave the centreline for standard freight. Try a bunk, compact washroom and galley on a future long-haul variant.
 
 For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) between warehouses. Keep the first walk short enough to test on foot.
 
@@ -84,7 +80,7 @@ Buying a first ship could open up independent contracts on the work phone. The p
 
 **Let players use their own phone as the work phone.** Try a local web app first. A native app is another option if camera access or mounting the phone in a simulator cockpit calls for it. Keep every job playable with the [in-game phone](freight.md#the-work-phone) alone.
 
-1. Pair the phone with a running game. Show the same work order, waybill and live navigation readings on both screens.
+1. Pair the phone with a running game. Show the same work order, waybill and selected tab on both phones. Keep the ship’s instruments separate.
 2. Send taps back through the same actions as the in-game phone. The simulation owns the job. A second display reads only the phone data it needs from the latest [snapshot](architecture.md#one-owner-for-game-state).
 3. Test a landing and a change of duty with both screens visible. Disconnect during loading and reconnect after the pallet is aboard. The phone should show the current receipt without replaying a tap or interrupting the game.
 4. Try scanning a pallet label on the monitor with the real phone camera.
