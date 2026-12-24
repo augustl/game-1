@@ -12,7 +12,7 @@ endif()
 # https://github.com/cktan/tomlc99 at 62ce93ceb713dc49909d0fef1411f9d37bef83f2 (MIT)
 add_library(tomlc99 STATIC third_party/tomlc99/toml.c)
 target_include_directories(tomlc99 PUBLIC third_party/tomlc99)
-target_compile_features(tomlc99 PRIVATE c_std_99)
+set_target_properties(tomlc99 PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES)
 
 add_library(engine src/vehicle.cpp)
 target_include_directories(engine PUBLIC src)

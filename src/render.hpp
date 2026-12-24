@@ -40,6 +40,6 @@ struct Overlay {
     Uint8 drag{}; // The mouse button that owns the current drag, or zero.
 };
 
-void open(Display &d);
+void open(Display &d, bool fixedSize);
 void render(Display &d, const Scene &frame, Overlay ui, const char *capture = nullptr);
 void check(bool ok);

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Compare the native Mac build with the Linux build on Mesa's Vulkan CPU driver.
+set -eu
+cd "$(dirname "$0")"
+if [ "$(uname -s)" != Darwin ]; then
+    echo "Metal comparison requires macOS. Use ./run --render-smoke for native captures." >&2
+    exit 1
+fi
+if ! docker info >/dev/null; then
+    echo "Start Docker to run the Linux Vulkan build." >&2
+    exit 1
+fi
+./run --render-smoke
+mkdir -p build-vulkan
+image=$(docker build -q - < tests/vulkan.Dockerfile)
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/out \
+    -v "$PWD:/game:ro" -v "$PWD/build-vulkan:/out" -v "$PWD/build/visual:/out/visual" \
+    "$image" sh -ec '
+        cmake -S /game -B . -DCMAKE_BUILD_TYPE=Release
+        cmake --build . --parallel --target playground
+        xvfb-run -a ./playground --render-smoke
+        python3 /game/tests/compare.py
+    '

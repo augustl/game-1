@@ -52,9 +52,19 @@ In T3 Code, import **Copy local assets** from [t3.json](t3.json) once per projec
 
 Run `./run --weather-smoke` to capture practice weather from the pad to orbit under `build/`. It also checks the sharpness and movement of a snowy ridge during a slow camera pan. Use `./test -V` to see the content, flight replay, display stall, freight and audio test results. The replays expect the shipped Dispatch 17 settings. Headless tests need C99 and C++20 compilers, threads and CMake 3.21 or later. The repository includes the [TOML reader](third_party/tomlc99/toml.c).
 
-Use `./run --smoke` to exercise mouse capture, cockpit switches and phone input, capture game views under `build/` and measure the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
+Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a hidden 1280 × 720 window. The test saves views under `build/` and measures the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
 
-The game uses SDL 3.4 or later. The macOS build uses Metal. Linux and Windows builds target Vulkan and require a Vulkan driver, SDL3 development files, CMake and glslang on the search path. Only macOS has been tested. For a native CMake build, run the following commands from the project root.
+### Check Vulkan on a Mac
+
+**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same cockpit, chase, weather and warehouse views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
+
+Open `build/visual/comparison.png` to see Metal on the left and Vulkan on the right. The check fails on low contrast or large colour differences across a frame. It averages 8 × 8 pixel blocks to tolerate small driver differences. Check the full-size images under `build/visual/` for fine details or errors shared by both builds.
+
+The container uses Mesa Lavapipe to run Vulkan on the CPU. This checks the Linux shader and draw paths without a frame rate requirement. It cannot verify hardware drivers or Windows. To capture just the local backend, run `./run --render-smoke`.
+
+### Native build
+
+The game uses SDL 3.4 or later. The macOS build uses Metal. Linux and Windows builds target Vulkan and require a Vulkan driver, SDL3 development files, CMake and glslang on the search path. For a native CMake build, run the following commands from the project root.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release

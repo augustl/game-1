@@ -30,4 +30,6 @@ For example, SHUT closes a clear cargo hatch whether the bay is empty or the pal
 
 Use plain data and functions. Keep one owner for game state. Test simulation rules in `update` and display decisions in `prepare` without a window. Keep platform calls and GPU resources outside both functions. See the [engine design](docs/architecture.md) for the snapshot contract.
 
+On macOS, run [`./test-vulkan`](README.md#check-vulkan-on-a-mac) after rendering changes and before shipping. Inspect the Metal and Vulkan captures for differences in the views you changed.
+
 Make the simplest change that meets the current milestone. Measure a performance problem before introducing a more complex data structure.

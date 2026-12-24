@@ -52,9 +52,9 @@ static SDL_Texture *cloudNoise(SDL_Renderer *renderer) {
     return texture;
 }
 
-void open(Display &d) {
-    d.window = SDL_CreateWindow("Lunar Freight", 1280, 720,
-                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+void open(Display &d, bool fixedSize) {
+    const auto flags = fixedSize ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    d.window = SDL_CreateWindow("Lunar Freight", 1280, 720, flags);
     check(d.window);
     SDL_SetWindowMinimumSize(d.window, 960, 540);
 #ifdef __APPLE__
@@ -160,7 +160,10 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto *r = d.renderer;
     int w, h;
     check(SDL_GetRenderOutputSize(r, &w, &h));
-    if (!w || !h) return;
+    if (!w || !h) {
+        if (capture) throw std::runtime_error("Cannot capture an empty render target");
+        return;
+    }
     const bool bay = s.warehouseView || s.lookingIntoBay;
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
     auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080)

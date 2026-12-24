@@ -704,6 +704,21 @@ static void departureViews(Display &d) {
     render(d,prepare(s,View::Chase),{},"bay-wheel.png");
 }
 
+static void renderSmoke(Display &d) {
+    auto properties = SDL_GetGPUDeviceProperties(d.gpu);
+    std::printf("Device: %s\n", SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"));
+    const std::string dir = std::string("visual/") + SDL_GetGPUDeviceDriver(d.gpu) + "/";
+    check(SDL_CreateDirectory(dir.c_str()));
+    auto capture = [&](const Scene &scene, const char *name) {
+        render(d, scene, {}, (dir + name).c_str());
+    };
+    auto s = dispatch();
+    capture(prepare(s), "cockpit.png");
+    capture(prepare(s, View::Chase), "chase.png");
+    capture(prepare(State{}), "weather.png");
+    capture(prepare(opening()), "warehouse.png");
+}
+
 static void smoke(Display &d) {
     departureViews(d);
     State s = dispatch();
@@ -1016,8 +1031,10 @@ static void smoke(Display &d) {
 static void run(std::string_view option) {
     openingShift();
     Display d;
-    open(d);
+    // Keep keyboard and mouse input from other apps out of scripted checks.
+    open(d, option == "--render-smoke" || option == "--smoke");
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--render-smoke") return renderSmoke(d);
     if (option == "--departure-smoke") {
         int w, h;
         check(SDL_GetRenderOutputSize(d.renderer, &w, &h));

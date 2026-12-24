@@ -1,9 +1,10 @@
 #include "world.hpp"
 #include <algorithm>
+#include <cstdint>
 
 namespace {
 using vec3 = Vec;
-using uint = uint32_t;
+using uint = std::uint32_t;
 using std::abs;
 using std::floor;
 float mix(float a, float b, float t) { return a + t * (b - a); }
