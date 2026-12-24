@@ -29,7 +29,10 @@ void room(vec3 d) {
             if(joint<.008) c=dark;
         }
         float x=abs(p.x);
-        if(x<2.35 && p.z<11.) {
+        // The forklift lane stops at the warehouse shutter. Ships sharing
+        // this bridge can put doors and steps anywhere across the port.
+        float threshold=equipment.z+portSize.z;
+        if(x<2.35 && p.z<11. && p.z>threshold) {
             c*=.76;
             c=mix(c,gold,stripe(x-2.23,.045));
             c=mix(c,white,stripe(x-1.97,.022));
@@ -37,14 +40,8 @@ void room(vec3 d) {
                 c=mix(c,teal,.52*stripe(x,1.34));
                 c=mix(c,white,stripe(max(x-1.33,abs(p.z-3.5)-1.06),.035));
             }
-            if(abs(p.z-equipment.z)<.23) c=caution(p.x*1.72+p.z);
-            if(fract(p.z)>.62 && p.z<1. && p.z>-7.) c=mix(c,white,stripe(x-1.72,.04));
+            if(fract(p.z)>.62 && p.z<1.) c=mix(c,white,stripe(x-1.72,.04));
         }
-        // Mark the full swing, including the point where the door is horizontal.
-        vec2 apron=abs(p.xz-vec2(boarding.x,equipment.z+1.15))-vec2(.87,1.15);
-        float outline=max(apron.x,apron.y);
-        if(abs(outline)<.046) c=gold;
-        if(outline<-.046 && fract((p.x+p.z)*2.7)<.41) c=mix(c,gold,.42);
         if(x>8.8 && x<9.4) c=caution(p.z*1.2+x);
         if(abs(p.z-14.8)<.12) c=gold;
         c*=.72+.28*smoothstep(-10.,-6.,p.z);

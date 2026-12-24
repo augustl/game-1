@@ -5,7 +5,7 @@
 ## From Bay 04 to Pad 01
 
 1. Press **T** to check your work phone. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load pallet 17](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
-2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. Press **LOCK** under **LOCKS** and **SHUT** under **HATCH**. Stand clear of the yellow stripes and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
+2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. Press **LOCK** under **LOCKS** and **SHUT** under **HATCH**. Stand to the right of the buttons, clear of the door, and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
 3. Walk a metre past the top step. Turn back and press **SHUT** on the inside door frame. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Right-drag up to the overhead. Leave **PARK** set and click **DOCK**.
 4. Wait for **STOWED**, then release **PARK**. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
 5. Stop near the centre of Pad 01 and set **PARK**. Select **RCS** beside the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#disconnect-and-taxi) for the bridge controls and how to back in at North Ridge.

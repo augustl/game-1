@@ -54,7 +54,7 @@ Find the yellow pushbuttons on the left pillar of the cargo opening. Release the
 
 ## Board the MF-10
 
-**The crew door folds down to form the airstair.** Stand outside the yellow stripes, just to the right of the buttons. Press **OPEN** under **AIRSTAIR**. The door swings out past horizontal. Wait for the handrails to rise and the six treads to level before walking up. The deck is 1.05 m above the floor.
+**The crew door folds down to form the airstair.** Stand just to the right of the buttons, clear of the door. Press **OPEN** under **AIRSTAIR**. The door swings out past horizontal. Wait for the handrails to rise and the six treads to level before walking up. The deck is 1.05 m above the floor.
 
 **Step about a metre into the aisle and look back at the door.** Press **SHUT** on the yellow panel to the left of the opening. The door stays open while someone stands on the steps. The cockpit indicator shows the door position.
 
@@ -86,7 +86,9 @@ Landing on Pad 02 with the fourth pallet aboard still completes Dispatch 17. Lea
 
 ## Standard docking ports
 
-**The first port fits the MF-10 at both depots.** Its clear opening is 5.9 m wide and 4.35 m high. The 3.6 m bridge carries the forklift at warehouse floor level and leaves room for the airstair to unfold beside the load. The cargo deck remains 1.05 m above the floor.
+**The first port fits the MF-10 at both depots.** Its clear opening is 5.9 m wide and 4.35 m high. The 3.6 m bridge carries the forklift at warehouse floor level and leaves room for the airstair to unfold beside the load. The MF-10 cargo deck remains 1.05 m above the floor.
+
+**Mark the warehouse threshold and keep the bridge floor clear.** Ships can share a port even if one has a central stair and another uses the full width for cargo. Any markings for a particular door or stair belong on the ship.
 
 Later, offer several standard port sizes across manufacturers. Match the flange, seals, clamp locations and electrical contacts for each size. A small courier and a large truck can carry the same pallet even if they need different berths. The current compatibility check compares the opening dimensions.
 

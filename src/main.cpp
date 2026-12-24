@@ -596,6 +596,9 @@ static void departureViews(Display &d) {
     s.bay.pallet = {0,deck,hatch-1};
     s.ground.secured = true;
     render(d,prepare(s),{},"bay-controls.png");
+    s.ground.feet = {0,0,bayDoor+1.35};
+    s.cabLook = {0,.64};
+    render(d,prepare(s),{},"bay-threshold.png");
     s.ground.feet = {-1.14,0,hatch+1.10};
     s.cabLook = {-.34,.24};
     render(d,prepare(s),{},"bay-buttons.png");
