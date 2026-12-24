@@ -10,7 +10,8 @@ else()
 endif()
 
 find_package(Threads REQUIRED)
-add_library(flight src/flight.cpp src/warehouse.cpp src/vehicle.cpp src/prepare.cpp src/simulation.cpp src/audio.cpp)
+add_library(flight src/flight.cpp src/weather.cpp src/terrain.cpp src/warehouse.cpp
+                   src/vehicle.cpp src/prepare.cpp src/simulation.cpp src/audio.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC Threads::Threads)
 
@@ -42,7 +43,7 @@ if(BUILD_PLAYGROUND)
     if(APPLE)
       set(shader "${CMAKE_CURRENT_BINARY_DIR}/${name}.metal")
       add_custom_command(OUTPUT "${shader}"
-        COMMAND "${SPIRV_CROSS}" "${spv}" --msl --output "${shader}"
+        COMMAND "${SPIRV_CROSS}" "${spv}" --msl --msl-decoration-binding --output "${shader}"
         DEPENDS "${spv}" VERBATIM)
     endif()
     add_custom_target(${name} DEPENDS "${shader}")
@@ -70,9 +71,11 @@ if(BUILD_PLAYGROUND)
   elseif(masters)
     message(WARNING "Install ffmpeg to enable flight audio")
   endif()
-  fragment_shader(weather weather shaders/camera.glsl)
-  fragment_shader(planet planet shaders/camera.glsl shaders/cockpit.glsl shaders/depot.glsl)
-  fragment_shader(chase planet shaders/camera.glsl shaders/freighter.glsl shaders/exhaust.glsl shaders/depot.glsl)
+  set(surface_shaders shaders/camera.glsl shaders/surface.glsl shaders/terrain.glsl)
+  fragment_shader(height height shaders/terrain.glsl shaders/camera.glsl)
+  fragment_shader(weather weather ${surface_shaders} shaders/regions.glsl)
+  fragment_shader(planet planet ${surface_shaders} shaders/cockpit.glsl shaders/depot.glsl)
+  fragment_shader(chase planet ${surface_shaders} shaders/freighter.glsl shaders/exhaust.glsl shaders/depot.glsl)
   fragment_shader(warehouse warehouse shaders/freighter.glsl)
   target_link_libraries(playground PRIVATE flight SDL3::SDL3)
   if(WIN32 AND TARGET SDL3::SDL3-shared)

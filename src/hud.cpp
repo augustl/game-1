@@ -861,8 +861,14 @@ void developerMenu(Canvas &p, const Scene &s, double width) {
     button(defaultButton, "DEFAULT");
     if (s.job == Job::Practice) {
         p.text(32, 209, "WEATHER", 10, mint);
-        constexpr const char *weather[] = {"CLEAR", "CLOUDS", "RAIN"};
-        for (int i = 0; i < 3; ++i) button(weatherPreset(i), weather[i], s.weather == Weather(i));
+        constexpr const char *weather[] = {"CLEAR", "DYNAMIC", "RAIN", "FOG"};
+        for (int i = 0; i <= int(Weather::Fog); ++i) button(weatherPreset(i), weather[i], s.weather == Weather(i));
+        p.text(32, 277, "WIND", 10, mint);
+        char speed[20];
+        std::snprintf(speed, sizeof speed, "%.1f M/S", length(s.windVelocity));
+        p.text(322, 277, speed, 10, paper, 1);
+        constexpr const char *winds[] = {"CALM", "BREEZE", "WINDY", "GALE"};
+        for (int i = 0; i <= int(Wind::Gale); ++i) button(windPreset(i), winds[i], s.wind == Wind(i));
     }
 }
 

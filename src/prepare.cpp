@@ -43,8 +43,14 @@ std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dr
 }
 
 std::optional<Weather> weatherHit(double x, double y) {
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i <= int(Weather::Fog); ++i)
         if (weatherPreset(i).contains(x, y)) return Weather(i);
+    return std::nullopt;
+}
+
+std::optional<Wind> windHit(double x, double y) {
+    for (int i = 0; i <= int(Wind::Gale); ++i)
+        if (windPreset(i).contains(x, y)) return Wind(i);
     return std::nullopt;
 }
 
@@ -152,13 +158,26 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
         }
     } else {
         const Vec vertical = unit(pivot);
-        const double floor = s.body.radius + 1.5 - length(pivot);
-        const double height = dot(arm, vertical);
-        if (height < floor) {
-            // Slide along the surface instead of pushing the camera into the hull.
-            Vec tangent = arm - vertical * height;
+        // Raising the arm moves its tip sideways too. Recheck clearance
+        // along that arc when the camera would be inside a hillside.
+        auto aboveGround = [&](Vec offset) {
+            Vec eye = pivot + offset;
+            return length(eye) >= s.body.radius + groundHeight(eye, s.body) + 1.5;
+        };
+        if (!aboveGround(arm)) {
+            double low = dot(arm, vertical), high = distance;
+            Vec tangent = arm - vertical * low;
             if (length(tangent) < 1e-7) tangent = heading.apply(up);
-            arm = vertical * floor + unit(tangent) * std::sqrt(distance * distance - floor * floor);
+            tangent = unit(tangent);
+            arm = vertical * distance;
+            for (int i = 0; i < 15; ++i) {
+                double h = (low + high) / 2;
+                Vec trial = vertical * h + tangent * std::sqrt(distance * distance - h * h);
+                if (aboveGround(trial)) {
+                    arm = trial;
+                    high = h;
+                } else low = h;
+            }
         }
         scene.chaseOffset = scene.worldToShip.apply(arm);
     }
@@ -231,7 +250,7 @@ Scene prepare(const State &s, View camera) {
     const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
-    h.clearance = std::max(0., altitude(s.position, s.body) + gearRetraction(s.cockpit));
+    h.clearance = std::max(0., clearance(s.position, s.body) + gearRetraction(s.cockpit));
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
     h.bankTilt = tilt(s) / rad;
@@ -340,6 +359,8 @@ Scene prepare(const State &s, View camera) {
             .worldToShip = {s.attitude.w, s.attitude.v * (-1)},
             .solar = s.solar,
             .weather = s.job == Job::Practice ? s.weather : Weather::Clear,
+            .wind = s.wind,
+            .windVelocity = localWind(s),
             .weatherSeconds = s.tick * dt,
             .rain = rainfall(s),
             .glass = cab.glass,

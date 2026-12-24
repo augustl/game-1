@@ -34,9 +34,11 @@ struct TouchArea {
 };
 // Anchor the developer panel at the right to leave the tower in view.
 constexpr double devLeft(double width) { return width - 356; }
-constexpr TouchArea devPanel(Job job) { return {16, 16, 324, job == Job::Practice ? 262. : 200.}; }
+constexpr TouchArea devPanel(Job job) { return {16, 16, 324, job == Job::Practice ? 330. : 200.}; }
 constexpr TouchArea solarTrack{36, 79, 284, 28};
-constexpr TouchArea weatherPreset(int i) { return {32. + 99 * i, 229, 92, 33}; }
+constexpr TouchArea weatherPreset(int i) { return {32. + 74 * i, 229, 70, 33}; }
+constexpr TouchArea windPreset(int i) { return {32. + 74 * i, 297, 70, 33}; }
+std::optional<Wind> windHit(double x, double y);
 std::optional<Weather> weatherHit(double x, double y);
 constexpr TouchArea solarPreset(int i) { return {32. + 74 * i, 117, 70, 33}; }
 constexpr TouchArea cycleButton{32, 164, 176, 36}, defaultButton{214, 164, 110, 36};
@@ -115,6 +117,8 @@ struct Scene {
     Rotation worldToShip{};
     SolarClock solar{};
     Weather weather{};
+    Wind wind{};
+    Vec windVelocity{};
     double weatherSeconds{}, rain{};
     Windscreen glass{};
     Vec sunlight{};

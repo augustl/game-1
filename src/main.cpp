@@ -7,7 +7,10 @@
 #include <cstdio>
 #include <exception>
 #include <functional>
+#include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     Controls c;
@@ -51,6 +54,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                             changed = true;
                         } else if (auto weather = weatherHit(p.x, p.y)) {
                             c.setWeather = weather;
+                            changed = true;
+                        } else if (auto wind = windHit(p.x, p.y)) {
+                            c.setWind = wind;
                             changed = true;
                         }
                     }
@@ -419,11 +425,15 @@ static void checkSunMenu(Display &d, State s) {
 
     s = State{};
     input(SDL_EVENT_KEY_DOWN);
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 278, 243);
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 215, 243);
     input(SDL_EVENT_MOUSE_BUTTON_UP);
     if (s.weather != Weather::Rain || s.stickX || s.stickY)
         throw std::runtime_error("Rain preset missed or moved the stick");
     for (int i = 0; i < 180; ++i) s = update(s, {});
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 290, 309);
+    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    if (s.wind != Wind::Gale || s.stickX || s.stickY)
+        throw std::runtime_error("Wind preset missed or moved the stick");
     render(d, prepare(s), ui, "practice-rain.png");
     input(SDL_EVENT_KEY_DOWN);
     Controls wipe;
@@ -431,17 +441,113 @@ static void checkSunMenu(Display &d, State s) {
     s = update(s, wipe);
     for (int i = 1; i < 54; ++i) s = update(s, {});
     render(d, prepare(s), ui, "practice-wipe.png");
-    s = State{.solar = {10}, .phase = Phase::Flying};
+}
+
+static void checkSkyline(Display &d, State s) {
+    // Measure a clear snow line over four phases of a single scene pixel.
+    // Snow has a much stronger red channel than the sky just above it.
+    int w, h;
+    check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
+    double scale = std::max(1., std::sqrt(double(w) * h / practicePixels));
+    double pitch = scale / (focalLength * cockpitScale * panelScale(w, h));
+    std::vector<double> previous(w);
+    double width = 0, motionError = 0;
+    int profiles = 0, pairs = 0;
+    for (int i = 0; i < 5; ++i) {
+        auto name = i == 0 ? "practice-ridge.png" : "practice-pan-" + std::to_string(i) + ".png";
+        render(d, prepare(s, View::Chase), {}, name.c_str());
+        s.orbit.y += .25 * pitch;
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image(
+            SDL_LoadPNG(name.c_str()), SDL_DestroySurface);
+        check(bool(image));
+        for (int x = w / 16; x < w * 28 / 100; x += 2) {
+            auto red = [&](int y) {
+                Uint8 r;
+                check(SDL_ReadSurfacePixel(image.get(), x, y, &r, nullptr, nullptr, nullptr));
+                return double(r);
+            };
+            int y = h * 36 / 100;
+            while (y < h / 2 && red(y) < 127) ++y;
+            int radius = int(std::round(4 * scale));
+            double sky = red(y - radius), snow = red(y + radius);
+            double last = previous[x];
+            previous[x] = 0;
+            if (snow - sky < 48) continue;
+            // Count partially covered pixels, giving half coverage the
+            // most weight. Integrate the sky fraction for subpixel height.
+            double edge = y - radius;
+            for (int j = y - radius; j <= y + radius; ++j) {
+                double a = std::clamp((red(j) - sky) / (snow - sky), 0., 1.);
+                width += 4 * a * (1 - a) / scale;
+                edge += 1 - a;
+            }
+            ++profiles;
+            if (last) {
+                double delta = (edge - last) / scale;
+                motionError += std::abs(delta + .25);
+                ++pairs;
+            }
+            previous[x] = edge;
+        }
+    }
+    if (pairs < w / 4) throw std::runtime_error("Too little visible snow line to test the skyline");
+    width /= profiles;
+    motionError /= pairs;
+    std::printf("Ridge edge width %.2f, quarter-pixel pan error %.2f scene pixels\n", width, motionError);
+    if (width > 1.6) throw std::runtime_error("Distant ridge is blurred");
+    if (motionError > .22) throw std::runtime_error("Distant ridge steps during a slow pan");
+}
+
+static void checkWeatherViews(Display &d) {
+    State s{.solar = {10}, .phase = Phase::Flying};
     for (double height : {1500., 4200., 15000., 70000.}) {
         s.position.y = practice.radius + eyeHeight + height;
         s.orbit.y = height > 50000 ? 10 * rad : -8 * rad;
         auto name = "practice-" + std::to_string(int(height)) + ".png";
         render(d, prepare(s, View::Chase), {}, name.c_str());
     }
+    s.position.y = practice.radius + 450;
+    s.orbit = {0, -26 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-shower.png");
+    s.tick = 315 * 120;
+    s.orbit = {34.5 * rad, -20 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-curtain.png");
+    s.weather = Weather::Fog;
+    render(d, prepare(s, View::Chase), {}, "practice-fog-top.png");
+    s.position.y = practice.radius + eyeHeight;
+    s.orbit = {0, -16 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-fog.png");
+    s.weather = Weather::Clouds;
+    s.phase = Phase::Parked;
+    s.tick = 760 * 120;
+    render(d, prepare(s, View::Chase), {}, "practice-storm.png");
+    for (int i = 0; i < 180; ++i) s = update(s, {});
+    render(d, prepare(s), {}, "practice-wet.png");
+    s = State{.solar = {17.85}, .phase = Phase::Flying};
     s.position.y = practice.radius + 3500;
-    s.solar = {17.85};
     s.orbit = {-164 * rad, -13 * rad};
     render(d, prepare(s, View::Chase), {}, "practice-dusk.png");
+    s.weather = Weather::Clear;
+    s.solar = {10};
+    s.position.y = practice.radius + 1400;
+    s.orbit = {-71 * rad, -17 * rad};
+    checkSkyline(d, s);
+    s.position.y = practice.radius + 145000;
+    s.orbit = {-21.5 * rad, 55 * rad};
+    render(d, prepare(s, View::Chase), {}, "practice-coast.png");
+
+    // Fly low along the snow line, then move far enough to replace
+    // both terrain maps before approaching the lake.
+    auto flyOver = [&](Vec axis, double distance, double clearance, const char *name) {
+        s.attitude = turn(unit(axis) * (distance / practice.radius));
+        Vec vertical = s.attitude.apply(up);
+        s.position = vertical * (practice.radius + groundHeight(vertical, practice) + eyeHeight + clearance);
+        render(d, prepare(s, View::Chase), {}, name);
+    };
+    s.orbit = {-71.5 * rad, -12 * rad};
+    flyOver({-.01745, 0, 1}, 13000, 50, "practice-summit.png");
+    s.orbit = {-21.5 * rad, -8 * rad};
+    flyOver(right, 34000, 1200, "practice-lake.png");
 }
 
 static void smoke(Display &d) {
@@ -524,6 +630,7 @@ static void smoke(Display &d) {
     exterior.cockpit.tint = 1;
     render(d, prepare(exterior, View::Chase), {}, "chase-tint.png");
     checkSunMenu(d, s);
+    checkWeatherViews(d);
     checkMouse(d);
     checkSwitches(d, s);
     auto bank = update(s, {.mouseX = -150, .mouseY = 150});
@@ -734,6 +841,7 @@ static void run(std::string_view option) {
     Display d;
     open(d);
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
     State start = option == "--practice" ? State{} : dispatch();

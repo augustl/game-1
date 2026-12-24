@@ -266,11 +266,6 @@ static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}) {
     return body;
 }
 
-double rainfall(const State &s) {
-    if (s.job != Job::Practice || s.weather != Weather::Rain) return 0;
-    return std::clamp((cloudBase + 450 - altitude(s.position, s.body)) / 450., 0., 1.);
-}
-
 double bladeTravel(int ticks) {
     double t = double(std::min(ticks, 2 * wipeStroke - ticks)) / wipeStroke;
     return t * t * (3 - 2 * t);
@@ -328,8 +323,8 @@ static Cockpit operate(const State &s, const Controls &input) {
         cab.sweptTicks = std::min(wipeStroke, std::max(cab.sweptTicks, 2 * wipeStroke - cab.wipeTicks));
         if (!cab.wipeTicks && cab.wiper == Wiper::Interval) cab.intervalTicks = int(4 / dt);
     }
-    if (s.job == Job::Practice && (s.weather == Weather::Rain || cab.glass.wet > 0))
-        wetGlass(cab.glass, rainfall(s), s.cockpit.wipeTicks, cab.wipeTicks);
+    if (double rain = rainfall(s); rain > 0 || cab.glass.wet > 0)
+        wetGlass(cab.glass, rain, s.cockpit.wipeTicks, cab.wipeTicks);
     if (s.phase == Phase::Flying && clicks[size_t(Switch::Gear)]) cab.gearUp = !cab.gearUp;
     cab.retractionTicks = std::clamp(cab.retractionTicks + (cab.gearUp ? 1 : -1), 0, gearTravel);
     return cab;
@@ -344,6 +339,7 @@ State update(State s, Controls c) {
         return fresh;
     }
     if (c.setWeather && s.job == Job::Practice) s.weather = *c.setWeather;
+    if (c.setWind && s.job == Job::Practice) s.wind = *c.setWind;
     if (c.setSun)
         s.solar = *c.setSun;
     else if (s.solar.cycling)
@@ -398,6 +394,7 @@ State update(State s, Controls c) {
         initial.mode = s.mode;
         initial.solar = s.solar;
         initial.weather = s.weather;
+        initial.wind = s.wind;
         initial.phone.seen = s.phone.seen;
         return initial;
     }
@@ -437,19 +434,31 @@ State update(State s, Controls c) {
         delta = (rcsDelta + burn.torque * (dt / (mass * 12))) * fraction;
     s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
     s.rate = s.rate + delta;
-    const Vec seatAccel = force * (fraction / mass);
-    const Vec engine = s.attitude.apply(seatAccel);
-    const Vec a = engine + gravity(s.position, s.body);
-    if (s.phase == Phase::Parked && dot(a, s.position) <= 0) {
+    Vec seatAccel = force * (fraction / mass);
+    Vec applied = s.attitude.apply(seatAccel);
+    const Vec down = gravity(s.position, s.body);
+    if (s.phase == Phase::Parked && dot(applied + down, s.position) <= 0) {
         s.rider = sway(s.rider, s.tick);
         s.pilot = feelLoad(s.pilot, up * s.load);
         return s;
     }
     s.phase = Phase::Flying;
+    // Push towards the wind speed along the gust. Bound the response so
+    // even a fast pass through the atmosphere leaves steering authority.
+    Vec wind = localWind(s);
+    double speed = length(wind);
+    if (speed > .001) {
+        Vec along = wind * (1 / speed);
+        double slip = std::clamp(speed - dot(s.velocity, along), -speed, speed);
+        Vec push = along * (slip * .055);
+        applied = applied + push;
+        seatAccel = seatAccel + Rotation{s.attitude.w, s.attitude.v * -1}.apply(push);
+    }
+    const Vec a = applied + down;
     s.load = length(seatAccel) / g;
     s.pilot = feelLoad(s.pilot, seatAccel * (1 / g));
 
-    // Velocity Verlet for inverse-square gravity, constant thrust over one tick.
+    // Velocity Verlet for inverse-square gravity, constant applied force over one tick.
     const Vec next = s.position + s.velocity * dt + a * (.5 * dt * dt);
     const double radius = s.body.radius;
     bool obstacle = hitsBase(s.position, next, s.body);
@@ -457,10 +466,10 @@ State update(State s, Controls c) {
         Rotation local = turn(right * (routeLength / radius));
         obstacle |= hitsBase(local.apply(s.position), local.apply(next), s.body, true);
     }
-    if (!obstacle && altitude(next, s.body) + retraction > 0) {
+    if (!obstacle && clearance(next, s.body) + retraction > 0) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
-        s.velocity = s.velocity + (a + engine + gravity(next, s.body)) * (.5 * dt);
+        s.velocity = s.velocity + (a + applied + gravity(next, s.body)) * (.5 * dt);
         s.position = next;
         return s;
     }
@@ -469,8 +478,8 @@ State update(State s, Controls c) {
     double lo = 0, hi = dt;
     for (int i = 0; !obstacle && i < 18; ++i) {
         double t = (lo + hi) * .5;
-        double clearance = altitude(s.position + s.velocity * t + a * (.5 * t * t), s.body);
-        if (clearance + std::lerp(startRetraction, retraction, t / dt) > 0)
+        double gap = clearance(s.position + s.velocity * t + a * (.5 * t * t), s.body);
+        if (gap + std::lerp(startRetraction, retraction, t / dt) > 0)
             lo = t;
         else
             hi = t;
@@ -481,7 +490,7 @@ State update(State s, Controls c) {
     s.impactDrift = length(impact + normal * s.impactSink);
     if (!obstacle) {
         double contactHeight = eyeHeight - std::lerp(startRetraction, retraction, hi / dt);
-        s.position = normal * (radius + contactHeight);
+        s.position = normal * (radius + groundHeight(normal, s.body) + contactHeight);
         // Stop the turn at contact, which can occur partway through the tick.
         const Vec rate = startRate + (s.rate - startRate) * (hi / dt);
         s.attitude = startAttitude * turn((startRate + rate) * (.5 * hi));

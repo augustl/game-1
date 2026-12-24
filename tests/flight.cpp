@@ -677,16 +677,65 @@ void towerCrew() {
     CHECK(prepare(State{}).towers[0] == TowerShift{});
 }
 
+void practiceTerrain() {
+    CHECK(groundHeight(up, practice) == 0);
+    CHECK(groundHeight({3, 600, 0}, practice) == 0);
+    Vec ridge = unit({-11, 600, -12});
+    double peak = groundHeight(ridge, practice);
+    CHECK(peak > 1800 && peak < 3700);
+    CHECK(groundHeight(ridge, moon) == 0);
+    CHECK(near(groundHeight(ridge * radius, practice), peak, .001));
+    // Clearance and touchdown use the same terrain. Weather and gravity
+    // still measure height from the reference sphere.
+    auto s = airborne(0);
+    s.position = ridge * (radius + peak + eyeHeight + .004);
+    s.velocity = ridge * -1.;
+    CHECK(near(prepare(s).hud.clearance, .004, .001));
+    auto parked = update(s, {});
+    CHECK(parked.phase == Phase::Parked);
+    CHECK(near(altitude(parked.position, practice), peak, .001));
+    CHECK(near(prepare(parked).hud.clearance, 0, .001));
+    for (int i = 0; i < 8; ++i) {
+        parked.orbit = {i * 45. * rad, -75 * rad};
+        Vec eye = prepare(parked, View::Chase).eye;
+        CHECK(length(eye) >= radius + groundHeight(eye, practice) + 1.49);
+    }
+    s.velocity = ridge * -4.;
+    CHECK(update(s, {}).phase == Phase::Crashed);
+}
+
 void practiceWeather() {
     CHECK(weatherHit(73, 247) == Weather::Clear);
-    CHECK(weatherHit(180, 247) == Weather::Clouds);
-    CHECK(weatherHit(280, 247) == Weather::Rain);
+    CHECK(weatherHit(140, 247) == Weather::Clouds);
+    CHECK(weatherHit(215, 247) == Weather::Rain);
+    CHECK(weatherHit(280, 247) == Weather::Fog);
     CHECK(!weatherHit(1, 247));
     CHECK(!devPanel(Job::Dispatch).contains(280, 247));
     CHECK(devPanel(Job::Practice).contains(280, 247));
     auto moonFlight = update(dispatch(), {.setWeather = Weather::Rain});
     CHECK(moonFlight == update(dispatch(), {}));
     CHECK(prepare(moonFlight).rain == 0);
+
+    // The initial storm is visible ahead of a dry pad. It moves over
+    // the parked ship and clears again without changing presets.
+    State local;
+    CHECK(rainfall(local) == 0);
+    local.position = unit({5, 600, -14}) * (radius + eyeHeight);
+    CHECK(rainfall(local) > 0);
+    local = State{.tick = 760 * 120};
+    double rate = rainfall(local);
+    CHECK(rate > .5 && rate < 1);
+    CHECK(prepare(local).rain == rate && prepare(local, View::Chase).rain == rate);
+    CHECK(prepare(local).weatherSeconds == 760);
+    auto under = burn(local, {}, 240);
+    CHECK(under.cockpit.glass.wet > .8);
+    CHECK(prepare(update(under, {.setWeather = Weather::Fog})).rain == 0);
+    under.tick = 1200 * 120;
+    CHECK(rainfall(under) == 0 && burn(under, {}, 600).cockpit.glass == Windscreen{});
+    local.position.y += cloudBase + 225;
+    CHECK(near(rainfall(local), rate * .5));
+    local.position.y += 225;
+    CHECK(rainfall(local) == 0);
 
     auto wet = burn(update({}, {.setWeather = Weather::Rain}), {}, 200);
     CHECK(prepare(wet).rain == 1 && prepare(wet, View::Chase).rain == 1);
@@ -714,6 +763,29 @@ void practiceWeather() {
     CHECK(prepare(rainy).hud.clearance > cloudTop);
     CHECK(prepare(rainy).rain == 0 && prepare(rainy).glass == Windscreen{});
     CHECK(climb.position == rainy.position && climb.velocity == rainy.velocity);
+}
+
+void practiceWind() {
+    CHECK(windHit(290, 310) == Wind::Gale && !windHit(290, 247));
+    CHECK(update(dispatch(), {.setWind = Wind::Gale}) == update(dispatch(), {}));
+    State pad = update({}, {.setWind = Wind::Gale});
+    CHECK(pad.phase == Phase::Parked && pad.velocity == Vec{});
+    CHECK(update(pad, {.reset = true}).wind == Wind::Gale);
+    auto s = airborne(500);
+    CHECK(localWind(s) == Vec{});
+    auto gale = update(s, {.setWind = Wind::Gale});
+    auto breeze = update(s, {.setWind = Wind::Breeze});
+    CHECK(length(gale.velocity - update(s, {}).velocity) > length(breeze.velocity - update(s, {}).velocity));
+    CHECK(dot(localWind(gale), gale.velocity) > 0);
+    CHECK(prepare(gale).windVelocity == prepare(gale, View::Chase).windVelocity);
+    auto wet = gale;
+    wet.weather = Weather::Rain;
+    CHECK(length(localWind(wet)) > length(localWind(gale)));
+    wet.tick += 120;
+    CHECK(length(localWind(wet) - localWind(gale)) > 1);
+    CHECK(length(burn(gale, up, 360).velocity - burn(s, up, 361).velocity) > 2);
+    gale.position = up * (radius + 20000);
+    CHECK(localWind(gale) == Vec{});
 }
 
 void replay() {
@@ -773,7 +845,9 @@ int main() {
     cockpit();
     solarTime();
     towerCrew();
+    practiceTerrain();
     practiceWeather();
+    practiceWind();
     replay();
     stallDisplay();
     std::puts("Flight checks passed");

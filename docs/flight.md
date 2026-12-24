@@ -166,13 +166,16 @@ At night, follow the blue approach lights to the pad. Warm lights mark hangar do
 
 ## Practice weather
 
-**Run `./run --practice` and press F3 to change the weather.** Clouds is the default. Clear leaves the atmosphere in place. Rain brings low visibility, an overcast sky and water on the glass. R keeps your weather and solar time settings.
+**Run `./run --practice` to fly through moving weather.** On a fresh start, look ahead and slightly right for a dark rain shaft under a towering cloud. Fly towards it or wait about 12 minutes on the pad for the shower to arrive. The cockpit darkens in the shadow before rain hits the glass.
 
-- To fly through the cloud layer, set 100% throttle and hold Space. The layer starts around 1,050 m and ends by 3,450 m. Banks drift, so you can also climb through a gap. In chase view, right-drag to look down at the cloud tops.
-- To watch the sunset, choose Dusk above the clouds. Look behind you and to the left of the initial flight direction. The high clouds can stay lit after the pad goes dark.
-- To test the blades, choose Rain on the pad and click **WIPE 1X**. Drops build up again after the blades pass. Try the interval, medium and fast settings on the wiper knob. Rain fades out as you climb through the cloud base. Water on the glass takes a few seconds to dry.
+- Set 100% throttle and hold Space to climb. Low stratus and ground fog can hide the surface. Scattered cumulus occupies roughly 1,050–3,450 m. Cumulonimbus towers can reach 12 km.
+- Look for rippled altocumulus around 5 km and wispy cirrus around 12 km. Choose Dusk and look back to the left. High clouds can stay lit after the pad goes dark.
+- Press **F3** to switch from **Dynamic** to **Clear**, **Rain** or **Fog**. Clear keeps the atmosphere. Rain forces a shower. Fog puts a low bank on the pad. **R** keeps the selected weather and solar time. Changing the sunlight leaves weather on simulation time.
+- To test the blades, choose Rain on the pad and click **WIPE 1X**. Try the interval, medium and fast settings on the wiper knob. Rain fades out as you climb through the cloud base. The glass dries a few seconds after you leave a shower.
 
-Weather affects visibility and lighting. The flight model still omits drag, wind forces, icing and atmospheric heating.
+**Choose a wind strength in F3 to practise crosswind approaches.** Calm is the default. Breeze, Windy and Gale push the ship after lift-off. The menu shows the current wind speed in metres per second. Watch the drift indicator and counter the push with manoeuvring jets. Gusts strengthen near storms and fade out by 18 km. The setting controls the wind on the ship. The cloud layers keep moving in Calm.
+
+Wind applies a sideways force. The flight model still omits general aerodynamic drag, icing and atmospheric heating.
 
 ## Cockpit switches
 
@@ -224,7 +227,9 @@ Use metres, kilograms, seconds and double precision. Let R be the planet radius,
 | Height of a point above the sphere | length(**r**) − R |
 | Gravitational acceleration | −μ **r** / length(**r**)³ |
 
-The fragment shader intersects each camera ray with the sphere. The moon has a surface grid. The practice planet has fields, woods and water painted on the same smooth collision surface. The drawn surface, landing gear and altimeter must agree on where the ground is.
+**On the practice planet, ALT M measures gear clearance above local terrain.** Choose Clear, climb to 1,400 m and look left for snow on the ridge. Climb above 3 km to see the lakes and coastline ahead. Forest cover varies with moisture, latitude and height. Low clouds build more readily on the windward side of mountain ranges.
+
+The practice pad has a level approach for 4 km. Away from it, touchdown uses the ground height beneath the ship centre. The gear does not follow individual slopes. Water supports the ship at sea level. The moon keeps its smooth sphere and surface grid.
 
 ## Journey times and gravity
 

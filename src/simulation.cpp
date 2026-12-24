@@ -18,6 +18,7 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     p.recenterView |= c.recenterView;
     if (c.setSun) p.setSun = c.setSun;
     if (c.setWeather) p.setWeather = c.setWeather;
+    if (c.setWind) p.setWind = c.setWind;
     p.fine = c.fine;
     p.mouseX += c.mouseX;
     p.mouseY += c.mouseY;
@@ -66,6 +67,7 @@ void simulate(std::stop_token stop, Exchange &e) {
             e.pending.recenterView = false;
             e.pending.setSun.reset();
             e.pending.setWeather.reset();
+            e.pending.setWind.reset();
             e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
             e.pending.swapMode = e.pending.center = e.pending.reset = e.pending.restart = false;
         }

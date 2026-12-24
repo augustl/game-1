@@ -75,7 +75,8 @@ struct SolarClock {
     bool operator==(const SolarClock &) const = default;
 };
 
-enum class Weather { Clear, Clouds, Rain };
+enum class Wind { Calm, Breeze, Windy, Gale };
+enum class Weather { Clear, Clouds, Rain, Fog };
 constexpr double cloudBase = 1050, cloudTop = 3450; // metres above the practice sphere
 struct Windscreen {
     double wet{};
@@ -96,6 +97,7 @@ struct Controls {
     bool recenterView{}, orbit{};
     std::optional<SolarClock> setSun{};
     std::optional<Weather> setWeather{};
+    std::optional<Wind> setWind{};
 };
 
 struct Pilot {
@@ -194,6 +196,7 @@ struct State {
     Cockpit cockpit{};
     SolarClock solar{};
     Weather weather{Weather::Clouds};
+    Wind wind{Wind::Calm};
     Vec position{0, body.radius + eyeHeight, 0}, velocity{};
     Rotation attitude{};
     Vec rate{}; // radians per second about body axes, equal principal moments
@@ -216,8 +219,12 @@ inline State dispatch() {
     return {.job = Job::Dispatch, .body = moon, .fuelKg = dispatchFuelKg,
             .attitude = turn(up * (7.2 * rad))};
 }
+double groundHeight(Vec position, Body body);
 inline double altitude(Vec p, Body body) {
     return length(p) - body.radius - eyeHeight;
+}
+inline double clearance(Vec p, Body body) {
+    return altitude(p, body) - groundHeight(p, body);
 }
 inline Vec gravity(Vec p, Body body) {
     return unit(p) * (-body.surfaceG * body.radius * body.radius / dot(p, p));
@@ -231,6 +238,7 @@ struct Stick {
 };
 Stick stickPosition(const State &s);
 double rainfall(const State &s);
+Vec localWind(const State &s);
 double bladeTravel(int ticks);
 double nextThrottle(double position, double setting);
 double nextLift(double output, double throttle, bool firing);
