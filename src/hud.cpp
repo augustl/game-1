@@ -1018,7 +1018,7 @@ static void dockSign(Canvas &p, const Scene &s) {
     p.box(975, 997, 294, 74, lcd);
     if (s.ground.bridges[s.ridge].stroke) {
         p.text(1122, 1004, s.dock.status, 23, mint, .5);
-        p.text(1122, 1043, fmt("%.0f KPA", s.dock.pressureKPa), 19, paper, .5);
+        p.text(1122, 1043, fmt("BRIDGE %.0f KPA", DockView::bridgeKPa), 19, paper, .5);
     } else if (a.contact) {
         p.text(1122, 1004, "CONTACT", 23, mint, .5);
         p.text(1122, 1043, "BRIDGE STOWED", 16, paper, .5);
@@ -1079,7 +1079,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
     }
     char line[48];
     if (dock.approach.contact) {
-        std::snprintf(line,sizeof line,"%s  %03.0F KPA", dock.clamps == 1 ? "CLAMPED" : "BRIDGE",dock.pressureKPa);
+        std::snprintf(line,sizeof line,"BRIDGE  %.0F KPA", DockView::bridgeKPa);
         p.text(840,179,line,13,amber,.5);
     }
     std::snprintf(line,sizeof line,"%04.1F KM/H",3.6*std::abs(g.gear.speed));

@@ -64,15 +64,15 @@ Stand beside the pilot seat and press **F**. To get back up, connect the bridge 
 
 ## Disconnect and taxi
 
-**The ship is already outside in vacuum.** The loading bridge seals around both rear doors. The warehouse and the ship stay at 101 kPa, about one bar. Only the short passage between them changes pressure.
+**The bridge stays at warehouse pressure, 101 kPa, even when stowed.** Its pressure shutter travels with the ship end of the bridge. Only the narrow gap between that shutter and the ship's rear doors changes pressure. The rest of the ship is already outside in vacuum.
 
-1. Look up at the overhead. Check **HATCH** and **AIRSTAIR**. Both must read **SHUT** before the bridge can vent. Use the **HATCH** rocker for the cargo shutter. Walk back to the stair controls if the steps are down.
+1. Look up at the overhead. Check **HATCH** and **AIRSTAIR**. Both must read **SHUT** before the bridge can disconnect. Use the **HATCH** rocker for the cargo shutter. Walk back to the stair controls if the steps are down.
 2. Leave **PARK** set and click **DOCK** once. If it reads **BLOCKED**, return to the warehouse and move the forklift or pallet off the bridge. The cargo restraints are independent. An empty ship can leave.
-3. Watch the warehouse shutter close. The pressure falls to 0 kPa, the clamps release and the bridge retracts. The whole sequence takes ten seconds. **V** shows the exterior. Right-drag to look along the side of the ship.
+3. Watch for **CLOSING**, **RELEASE** and **RETRACT**. The shutter closes at the ship. The clamps hold while the depot empties the gap, then release so the bridge can retract. The whole sequence takes six seconds. **V** shows the exterior. Right-drag to look along the side of the ship.
 4. When **DOCK** reads **STOWED**, select **TAXI** beside the stick and release **PARK**. Hold the left mouse button away from the switches. Push forward to drive, pull back to reverse and move sideways to steer. WASD and the arrows move the same stick. Release it for regenerative braking. Hold Space for the service brake.
 5. Follow the yellow line to Pad 01. The centre instrument shows ground speed and distance along the lane. At 20 km/h allow at least 15 m to brake. Stop near the centre, set **PARK**, select **RCS** and arm **THRUST**. Space now commands lift. Check the [flight controls](flight.md#controls) before departure.
 
-**The clamps hold the ship even with the wheel motors running.** Once the clamps release, the ship can move while the bridge is still retracting. The prototype uses a timed pressure sequence and rigid stops. It does not simulate seal leaks, damaged clamps or impact damage from reversing into the buffers.
+**The clamps hold the ship even with the wheel motors running.** Once the clamps release, the ship can move while the bridge is still retracting. The prototype allows half a second for the pressure in the gap to change. It uses a timer and rigid stops. It does not simulate seal leaks, damaged clamps or impact damage from reversing into the buffers.
 
 ## Back into a dock
 
@@ -80,7 +80,7 @@ Stand beside the pilot seat and press **F**. To get back up, connect the bridge 
 
 Near the dock the taxi instrument shows the gap to the buffers, the sideways offset of the sill in centimetres and the heading error in degrees. Aim for zero on all three. The bridge can take up 12 cm of gap, 16 cm of lateral offset and 2 degrees of yaw. The ship stays where you park it. If the contacts miss, pull forward and try again.
 
-Once **LINK** appears, stop, set **PARK** and click **DOCK**. The bridge extends, clamps on and fills to 101 kPa. The warehouse shutter opens last. The ship's own hatch stays shut until you operate it. **NO LINK** means there is no wired connection to the depot.
+Once **LINK** appears, stop, set **PARK** and click **DOCK**. The bridge extends with its shutter closed. The clamps engage and the depot brings the gap up to 101 kPa before opening the shutter. The ship's own hatch stays shut until you operate it. **NO LINK** means there is no wired connection to the depot.
 
 Landing on Pad 02 with the fourth pallet aboard still completes Dispatch 17. Leaving the seat and unloading at North Ridge are future work.
 

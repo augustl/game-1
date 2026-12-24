@@ -29,7 +29,7 @@ void room(vec3 d) {
             if(joint<.008) c=dark;
         }
         float x=abs(p.x);
-        // The forklift lane stops at the warehouse shutter. Ships sharing
+        // The forklift lane stops at the warehouse threshold. Ships sharing
         // this bridge can put doors and steps anywhere across the port.
         float threshold=equipment.z+portSize.z;
         if(x<2.35 && p.z<11. && p.z>threshold) {
@@ -70,7 +70,15 @@ const float lampX=3.6,lampY=10.6;
 void loadingBridge() {
     float w=portSize.x,h=portSize.y,halfZ=bridgeSpan()*.5;
     float wall=equipment.z+portSize.z,z=wall-halfZ;
-    // Concrete pressure wall, recessed shutter lintel and a flush steel deck.
+    // The moving shutter seals the ship end. The warehouse end stays open.
+    float gate=shutterCentre(wall),leaf=.5*shutterDrop();
+    if(leaf>0.) {
+        float previous=scene.t;
+        box(vec3(0,h-leaf,gate),vec3(w,leaf,shutterHalfDepth),steel,0);
+        if(scene.t<previous) scene.c=shutterPaint((ro+dir*scene.t).xy);
+    }
+    box(vec3(0,h-.064,gate),vec3(w,.064,.102),steel,0);
+    box(vec3(0,.006,gate),vec3(w,.006,.104),dark,0);
     box(vec3(0.,6.+h*.5,wall-.18),vec3(16.,6.-h*.5,.18),steel,3);
     box(vec3(0.,h+.24,wall+.10),vec3(w+.45,.24,.17),gold,2);
     box(vec3(0.,h+.038,z),vec3(w,.038,halfZ),dark,0);
@@ -81,6 +89,7 @@ void loadingBridge() {
         box(vec3(side*(w+.21),h*.5,wall+.082),vec3(.21,h*.5,.13),dark,0);
         box(vec3(side*(w+.21),1.15,wall+.16),vec3(.22,1.15,.11),gold,2);
         box(vec3(side*(w+.21),3.22,wall+.21),vec3(.064,.74,.02),green,0);
+        box(vec3(side*(w-.034),h*.5,gate),vec3(.034,h*.5,.102),steel,0);
         box(vec3(side*(w+.05),h*.5,z),vec3(.05,h*.5,halfZ),dark,0);
         box(vec3(side*(w-.07),.14,z),vec3(.07,.14,halfZ),gold,0);
         box(vec3(side*(w-.06),1.04,z),vec3(.06,.065,halfZ),steel,0);
@@ -420,7 +429,7 @@ vec3 illuminate(vec3 origin,vec3 d) {
         vec3 sideLamp=vec3(8.*side,6.59,clamp(round(p.z/5.),-2.,3.)*5.)-p;
         float falloff=1./(1.+dot(sideLamp,sideLamp)*.087);
         c+=warm*pool(sideLamp,n,-d,paint,polish)*falloff*1.8;
-        vec3 strip=vec3(1.94*side,portSize.y-.11,equipment.z+portSize.z*.5)-p;
+        vec3 strip=vec3(1.94*side,portSize.y-.11,equipment.z+portSize.z-bridgeSpan()*.5)-p;
         if(strip.y>0.) c+=cool*pool(strip,n,-d,paint,polish)*1.4/(1.+dot(strip,strip)*.23);
     }
     if(p.z<equipment.z && p.z>equipment.z-10.4 && abs(p.x)<2.83 && p.y>1.) {

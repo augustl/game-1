@@ -8,7 +8,7 @@ struct PortSize {
     bool operator==(const PortSize &) const = default;
 };
 constexpr PortSize freightPort{5.9, 4.35};
-constexpr double bridgeLength = 3.6, bayDoor = hatch + bridgeLength;
+constexpr double bridgeLength = 3.6, bridgeThreshold = hatch + bridgeLength;
 enum class Support { Floor, Forks, Ship };
 
 constexpr VehicleSpec forklift{

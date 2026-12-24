@@ -14,9 +14,9 @@ These are prototype load estimates. The bus stays at 28 V. The game does not yet
 
 ## Wired dock controls
 
-**The DOCK rocker sends a request through physical contacts on the reversing buffers.** The warehouse operates the bridge, clamps, pressure valves and warehouse shutter. The ship controls its own hatch and airstair. The work phone has no connection to either machine.
+**The DOCK rocker sends a request through physical contacts on the reversing buffers.** The warehouse operates the bridge, clamps, seal valves and pressure shutter at the ship end of the bridge. The ship controls its own hatch and airstair. The work phone has no connection to either machine.
 
-With the ship stopped, **PARK** set and **THRUST** isolated, click once to [connect or release](freight.md#disconnect-and-taxi). The overhead shows the bridge operation and pressure while the contacts touch. The warehouse sign uses the depot's own sensors. The taxi instrument measures alignment against the surveyed berth even before contact.
+With the ship stopped, **PARK** set and **THRUST** isolated, click once to [connect or release](freight.md#disconnect-and-taxi). While the contacts touch, the overhead shows the bridge operation and its steady 101 kPa pressure. The strips on the moving shutter guides show pressure in the gap between the shutter and the ship. The warehouse sign uses the depot's own sensors. The taxi instrument measures alignment against the surveyed berth even before contact.
 
 ## A possible departure
 

@@ -29,7 +29,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 layer;   // cumulus base and top in metres, weather buffer size
     vec4 rockers[2]; // Unused fourth slot in the first row carries stair skid travel (m).
     vec4 accessState, terminal, terminalX, terminalZ;
-    vec4 bridge; // clamp stroke, pressure fraction, depot shutter, electrical contact
+    vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 overhead, tyres, axleSpin;
     vec4 detailMap; // centre and width in kilometres, texture size

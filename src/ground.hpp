@@ -5,11 +5,12 @@
 // The gear midpoint is the reference for both rolling and flight.
 constexpr double padOffset = 78, tailArm = 4.9, berth = hatch - tailArm;
 constexpr double stairX = -2.15;
-constexpr double dockStop = padOffset + hatch, depotFace = padOffset + bayDoor;
+constexpr double dockStop = padOffset + hatch, depotFace = padOffset + bridgeThreshold;
 constexpr double contactTravel = .12, lateralTolerance = .16, angleTolerance = 2 * rad;
 // The same actuator sequence runs backwards on release. Times are cumulative ticks.
-constexpr int extended = 360, clamped = extended + 120, pressurized = clamped + 480;
-constexpr int bridgeOpen = pressurized + 240;
+// The clamps hold for half a second while only the gap at the seal changes pressure.
+constexpr int extended = 360, clamped = extended + 60, sealEqualized = clamped + 60;
+constexpr int bridgeOpen = sealEqualized + 240;
 struct Approach {
     double gap{}, offset{}, yaw{};
     bool contact{};

@@ -112,7 +112,8 @@ struct TowerShift {
 
 struct DockView {
     Approach approach{};
-    double extension{}, clamps{}, pressureKPa{}, door{};
+    static constexpr double bridgeKPa = 101; // Open to the warehouse even when stowed.
+    double extension{}, clamps{}, gapKPa{}, door{};
     std::string_view status{};
     bool showAlignment{};
     bool operator==(const DockView &) const = default;

@@ -224,7 +224,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         access,
         {s.terminal, s.dock.extension},
         {s.terminalX, dockStop}, {s.terminalZ, depotFace},
-        {{s.dock.clamps, s.dock.pressureKPa / 101, s.dock.door}, double(s.dock.approach.contact)},
+        {{s.dock.clamps, s.dock.gapKPa / DockView::bridgeKPa, s.dock.door}, double(s.dock.approach.contact)},
         {{freightPort.width / 2, freightPort.height, bridgeLength}, tailArm},
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},

@@ -42,11 +42,11 @@ static void bridgeWalls() {
     auto s = opening();
     s.bay.truck.position = {5,0,0};
     run(s, 450, forward);
-    CHECK(s.bay.truck.position.z - forkReach - 1 > bayDoor);
+    CHECK(s.bay.truck.position.z - forkReach - 1 > bridgeThreshold);
     s.ground.place = Place::Foot;
     s.ground.feet = {-4,0,0};
     run(s, 400, forward);
-    CHECK(s.ground.feet.z > bayDoor);
+    CHECK(s.ground.feet.z > bridgeThreshold);
     s.ground.feet = {0,0,hatch+2};
     run(s, 400, right);
     CHECK(s.ground.feet.x < freightPort.width/2);
@@ -55,6 +55,30 @@ static void bridgeWalls() {
     s.orbit.x = 47*rad;
     Vec eye = prepare(s, View::Chase).eye;
     CHECK(std::abs(eye.x) < freightPort.width/2 && eye.y < freightPort.height);
+}
+
+static void bridgeCycle() {
+    auto s = opening();
+    s.ground.place = Place::Pilot;
+    s.ground.shutter = {};
+    // Check both directions, including the ticks either side of each handoff.
+    constexpr int cycleTicks = int(6 / dt);
+    for (bool connecting : {false, true}) {
+        for (int tick = 1; tick <= cycleTicks; ++tick) {
+            if (tick == 1) press(s, Switch::Dock);
+            else s = update(s, {});
+            auto dock = prepare(s).dock;
+            CHECK(dock.bridgeKPa == 101);
+            CHECK(dock.gapKPa >= 0 && dock.gapKPa <= dock.bridgeKPa);
+            if (dock.door > 0) CHECK(dock.gapKPa == dock.bridgeKPa);
+            if (dock.gapKPa > 0) CHECK(dock.clamps == 1);
+            if (dock.clamps > 0) CHECK(dock.extension == 1);
+            CHECK(dock.status != "VENT" && dock.status != "FILL");
+            bool open = connecting && tick == cycleTicks;
+            CHECK(atBerth(s) == open);
+            CHECK((dock.status == "STOWED") == (!connecting && tick == cycleTicks));
+        }
+    }
 }
 
 static void emptyHatch() {
@@ -93,12 +117,12 @@ static void emptyHatch() {
     click(s, Switch::Shutter);
     run(s, doorTime);
     auto blocked = s;
-    blocked.bay.truck.position.z = bayDoor + forkReach;
+    blocked.bay.truck.position.z = bridgeThreshold + forkReach;
     CHECK(hatchClear(blocked.bay) && prepare(blocked).dock.status == "BLOCKED");
     click(blocked, Switch::Dock);
     CHECK(atBerth(blocked));
     blocked = s;
-    blocked.bay.pallet.z = bayDoor - 1;
+    blocked.bay.pallet.z = bridgeThreshold - 1;
     click(blocked, Switch::Dock);
     CHECK(atBerth(blocked));
     click(s, Switch::Dock);
@@ -285,7 +309,7 @@ static void depart() {
     click(s,Switch::Engines);
     CHECK(!s.ground.engines);
     CHECK(prepare(s).dock == prepare(s, View::Chase).dock);
-    CHECK(prepare(s).dock.pressureKPa == 101 && prepare(s).dock.door == 1);
+    CHECK(prepare(s).dock.gapKPa == 101 && prepare(s).dock.door == 1);
     CHECK(prepare(s).dock.status == "OPEN" && !prepare(s).lookingIntoBay);
     auto aft = s;
     aft.cabLook = {2.8, .1};
@@ -297,15 +321,15 @@ static void depart() {
     CHECK(bridgeClear(s.bay));
     click(s,Switch::Dock);
     CHECK(!s.ground.bridges[0].connecting);
-    run(s,bridgeOpen-pressurized-1);
-    CHECK(!prepare(s).dock.door && prepare(s).dock.pressureKPa == 101);
+    run(s,bridgeOpen-sealEqualized-1);
+    CHECK(!prepare(s).dock.door && prepare(s).dock.gapKPa == 101);
     click(s,Switch::Shutter);
     CHECK(!s.ground.shutter.open);
-    run(s,(pressurized-clamped)/2-1);
-    CHECK(prepare(s).dock.status == "VENT");
-    CHECK(prepare(s).dock.pressureKPa == 50.5 && prepare(s).dock.clamps == 1);
-    run(s,(pressurized-clamped)/2);
-    CHECK(!prepare(s).dock.pressureKPa && prepare(s).dock.clamps == 1);
+    run(s,(sealEqualized-clamped)/2-1);
+    CHECK(prepare(s).dock.status == "RELEASE" && !prepare(s).dock.door);
+    CHECK(prepare(s).dock.gapKPa == 50.5 && prepare(s).dock.clamps == 1);
+    run(s,(sealEqualized-clamped)/2);
+    CHECK(!prepare(s).dock.gapKPa && prepare(s).dock.clamps == 1);
     run(s,clamped-extended);
     CHECK(!prepare(s).dock.clamps && prepare(s).dock.extension == 1);
     run(s,extended);
@@ -366,10 +390,13 @@ static void receivingBay() {
     run(abort,extended,forward);
     CHECK(!abort.ground.bridges[1].stroke && !atBerth(abort));
     run(s,clamped-extended/2);
-    CHECK(prepare(s).dock.clamps == 1 && !prepare(s).dock.pressureKPa);
-    run(s,pressurized-clamped);
-    CHECK(prepare(s).dock.pressureKPa == 101 && !prepare(s).dock.door);
-    run(s,bridgeOpen-pressurized);
+    CHECK(prepare(s).dock.clamps == 1 && !prepare(s).dock.gapKPa);
+    run(s,(sealEqualized-clamped)/2);
+    auto seal = prepare(s).dock;
+    CHECK(seal.status == "CLAMP" && seal.clamps == 1 && seal.gapKPa == 50.5 && !seal.door);
+    run(s,(sealEqualized-clamped)/2);
+    CHECK(prepare(s).dock.gapKPa == 101 && !prepare(s).dock.door);
+    run(s,bridgeOpen-sealEqualized);
     CHECK(atBerth(s) && !s.ground.bridges[0].stroke && s.job == Job::Delivered);
     CHECK(length(s.position-position)<1.e-6);
     press(s,Switch::Shutter);
@@ -411,6 +438,7 @@ static void touchdown() {
 
 int main() {
     bridgeWalls();
+    bridgeCycle();
     emptyHatch();
     depart();
     touchdown();

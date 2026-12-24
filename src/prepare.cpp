@@ -194,7 +194,7 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
         // The chase camera can pass through the bridge mouth, but not the
         // lintel or the side walls. Keep it on the truck's side of each face.
         double limit = 1;
-        const double mouth = bayDoor + .4;
+        const double mouth = bridgeThreshold + .4;
         if (std::min(pivot.z, pivot.z + arm.z) < mouth) {
             double end = arm.z > 0 ? std::clamp((mouth - pivot.z) / arm.z, 0., 1.) : 1.;
             auto bound = [&](double coordinate, double delta, double extent) {
@@ -337,8 +337,7 @@ static DockView dockView(const State &s, bool ridge) {
     const auto a = approach(s);
     std::string_view status = a.contact ? "STOWED" : "NO LINK";
     if (stroke == bridgeOpen) status = !ridge && !bridgeClear(s.bay) ? "BLOCKED" : "OPEN";
-    else if (stroke > pressurized) status = b.connecting ? "OPENING" : "CLOSING";
-    else if (stroke > clamped) status = b.connecting ? "FILL" : "VENT";
+    else if (stroke > sealEqualized) status = b.connecting ? "OPENING" : "CLOSING";
     else if (stroke > extended) status = b.connecting ? "CLAMP" : "RELEASE";
     else if (stroke) status = b.connecting ? "EXTEND" : "RETRACT";
     bool showAlignment = s.job != Job::Practice && a.gap < 25 && a.gap > -1 &&
@@ -347,7 +346,7 @@ static DockView dockView(const State &s, bool ridge) {
         return std::clamp(double(stroke - a) / (b - a), 0., 1.);
     };
     return {a, fraction(0, extended), fraction(extended, clamped),
-            101 * fraction(clamped, pressurized), fraction(pressurized, bridgeOpen),
+            DockView::bridgeKPa * fraction(clamped, sealEqualized), fraction(sealEqualized, bridgeOpen),
             status, showAlignment};
 }
 

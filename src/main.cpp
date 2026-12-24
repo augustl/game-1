@@ -596,7 +596,7 @@ static void departureViews(Display &d) {
     s.bay.pallet = {0,deck,hatch-1};
     s.ground.secured = true;
     render(d,prepare(s),{},"bay-controls.png");
-    s.ground.feet = {0,0,bayDoor+1.35};
+    s.ground.feet = {0,0,bridgeThreshold+1.35};
     s.cabLook = {0,.64};
     render(d,prepare(s),{},"bay-threshold.png");
     s.ground.feet = {-1.14,0,hatch+1.10};
@@ -665,11 +665,23 @@ static void departureViews(Display &d) {
     release.clicks.set(size_t(Switch::Dock));
     s = update(s,release);
     if (s.ground.bridges[0].connecting) throw std::runtime_error("Bridge failed to release");
-    while (s.ground.bridges[0].stroke > (clamped+pressurized)/2) s = update(s,{});
+    // Inspect the moving shutter from a fixed point on the warehouse floor.
+    auto fromWarehouse = [&](const char *file) {
+        auto observer = s;
+        observer.ground.place = Place::Foot;
+        observer.ground.feet = {0,0,bridgeThreshold+1.35};
+        observer.cabLook = {};
+        render(d,prepare(observer),{},file);
+    };
+    while (s.ground.bridges[0].stroke > (bridgeOpen+sealEqualized)/2) s = update(s,{});
+    fromWarehouse("bay-closing.png");
+    while (s.ground.bridges[0].stroke > (clamped+sealEqualized)/2) s = update(s,{});
+    fromWarehouse("bay-sealed.png");
     s.cabLook = {0,-1.03};
-    render(d,prepare(s),{},"bay-vent.png");
+    render(d,prepare(s),{},"bay-release.png");
     s.cabLook = {};
     while (s.ground.bridges[0].stroke > extended/2) s = update(s,{});
+    fromWarehouse("bay-withdraw.png");
     render(d,prepare(s,View::Chase),{},"bay-retract.png");
     while (s.ground.bridges[0].stroke) s = update(s,{});
     s.orbit = {};

@@ -99,7 +99,7 @@ static bool canStand(const State &s, Vec p) {
     Vec box = turn(up * w.palletAngle).apply(p - w.pallet);
     if (std::abs(box.x) < 1.26 && std::abs(box.z) < .98) return false;
     bool stair = std::abs(p.x - stairX) <= .38;
-    if (p.z < bayDoor + .27 && std::abs(p.x) > freightPort.width / 2 - .27) return false;
+    if (p.z < bridgeThreshold + .27 && std::abs(p.x) > freightPort.width / 2 - .27) return false;
     if (p.z > hatch + .3) {
         if (p.z < hatch + swingReach + .25 && std::abs(p.x - stairX) < .87 && g.airstair.travel)
             return stair && g.airstair.travel == doorTime;

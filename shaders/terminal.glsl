@@ -1,7 +1,26 @@
 // The gear, pressure sensors and walls use the same pad-local frame.
-// Only the volume between the two shutters changes pressure.
+// The bridge is open to the warehouse. The pressure shutter and its tracks
+// ride on the outer collar, just behind the ship's buttons and buffer shoes.
 const int bridgeSections=6;
 float bridgeSpan() { return mix(.60,portSize.z,terminal.w); }
+float shutterCentre(float wall) { return wall-bridgeSpan()+.46; }
+float shutterDrop() { return portSize.y*(1.-bridge.z); }
+const float shutterHalfDepth=.07;
+
+// Both faces use the same panels. Measure from the moving bottom rail.
+vec3 shutterPaint(vec2 point) {
+    vec2 halfSize=vec2(portSize.x,portSize.y*.5);
+    vec2 uv=point-vec2(0,portSize.y-shutterDrop()+halfSize.y);
+    vec3 ink=vec3(.041,.065,.091);
+    if(abs(uv.y)>halfSize.y-.57 || abs(uv.x)>halfSize.x-.48)
+        return mix(ink,vec3(1.,.61,.07),step(.5,fract(.48*(uv.x+uv.y))));
+    vec2 seam=abs(fract(uv/vec2(4.,.59))-.5);
+    vec3 c=vec3(.59,.63,.61)*(.61+.34*smoothstep(.0,.085,min(seam.x,seam.y)));
+    if(abs(uv.x)<.095 || abs(abs(uv.x)-2.5)<.1) c=ink;
+    if(abs(abs(uv.x)-1.4)<.86 && abs(uv.y)<.43)
+        c=abs(uv.y)<.27?vec3(.98,.17,.045):ink;
+    return c;
+}
 
 void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int material,
                inout float best,inout vec3 colour) {
@@ -25,18 +44,7 @@ void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int mat
         if(abs(p.y-1.5)<.10 || abs(p.y-6.7)<.09) c=yellow;
         c*=.61+.39*smoothstep(0.,.74,min(p.y,12.-p.y));
     }
-    if(material==2) {
-        vec2 uv=p.xy-centre.xy;
-        if(abs(uv.y)>extent.y-.57 || abs(uv.x)>extent.x-.48)
-            c=mix(ink,yellow,step(.5,fract(.48*(uv.x+uv.y))));
-        else {
-            vec2 seam=abs(fract(uv/vec2(4.,.59))-.5);
-            c*=.61+.34*smoothstep(.0,.085,min(seam.x,seam.y));
-            if(abs(uv.x)<.095 || abs(abs(uv.x)-2.5)<.1) c=ink;
-            if(abs(abs(uv.x)-1.4)<.86 && abs(uv.y)<.43)
-                c=abs(uv.y)<.27?vec3(.98,.17,.045):ink;
-        }
-    }
+    if(material==2) c=shutterPaint(p.xy);
     if(material==3) {
         float x=abs(p.x);
         c*=.88+.12*step(.018,min(fract(x*.5),fract(p.z*.25)));
@@ -97,8 +105,6 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
     structure(o,v,vec3(0,12.,wall+depth),vec3(16.,.27,depth),steelGrey,0,distance,c);
     structure(o,v,vec3(0,6.,99.),vec3(16.,6.,.24),shell,1,distance,c);
     structure(o,v,vec3(0,6.+h*.5,wall+.2),vec3(w,6.-h*.5,.2),shell,1,distance,c);
-    float shutter=.5*h*(1.-bridge.z);
-    if(shutter>.001) structure(o,v,vec3(0,h-shutter,wall),vec3(w,shutter,.11),shell,2,distance,c);
     structure(o,v,vec3(0,h+2.04,wall-.29),vec3(3.52,1.08,.36),rubber,0,distance,c);
     structure(o,v,vec3(0,h+2.04,wall-.67),vec3(3.31,.91,.03),rubber,5,distance,c);
     structure(o,v,vec3(0,h+3.25,wall-.44),vec3(3.83,.10,.69),rail,0,distance,c);
@@ -107,6 +113,12 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
     float face=wall-2.*lengthZ;
     float collar=face+.17;
     float z=wall-lengthZ;
+    float gate=shutterCentre(wall),leaf=.5*shutterDrop();
+    if(leaf>0.) structure(o,v,vec3(0,h-leaf,gate),vec3(w,leaf,shutterHalfDepth),shell,2,distance,c);
+    // The roll housing, bottom seal and side guides travel together.
+    structure(o,v,vec3(0,h+.46,gate),vec3(w+.16,.31,.32),steelGrey,0,distance,c);
+    structure(o,v,vec3(0,h+.47,gate-.32),vec3(w-.2,.067,.015),rail,0,distance,c);
+    structure(o,v,vec3(0,.073,gate),vec3(w,.018,.104),rubber,0,distance,c);
     vec3 signalColor=bridge.z==1.?vec3(.08,1.5,.62):
         terminal.w>0.?vec3(1.8,.69,.035)*(.42+.58*step(.5,fract(weather.x*2.))):
         bridge.w>.5?vec3(.22,1.37,1.56):vec3(1.44,.14,.04);
@@ -135,7 +147,7 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
             structure(o,v,vec3(x,8.11,wall-.47),vec3(1.11,.21,.51),rubber,0,distance,c);
             structure(o,v,vec3(x,8.02,wall-.96),vec3(.94,.095,.04),lamp,4,distance,c);
         }
-        structure(o,v,vec3(side*(w-.52),.21,stop+portSize.z*.5),vec3(.24,.21,portSize.z*.5),steelGrey,0,distance,c);
+        structure(o,v,vec3(side*(w-.52),.04,stop+portSize.z*.5),vec3(.24,.04,portSize.z*.5),steelGrey,0,distance,c);
         structure(o,v,vec3(side*(w-.52),.29,stop+.19),vec3(.31,.27,.19),rubber,0,distance,c);
         structure(o,v,vec3(side*(w-.52),.33,stop),vec3(.17,.06,.02),rail,0,distance,c);
         structure(o,v,vec3(side*(w+.10),h*.5,z),vec3(.1,h*.5,lengthZ),steelGrey,6,distance,c);
@@ -144,9 +156,10 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
         structure(o,v,vec3(side*(w+.39),h*.5,wall-.27),vec3(.13,h*.5,.32),steelGrey,0,distance,c);
         structure(o,v,vec3(side*(w+.39),h*.5,wall-.60),vec3(.079,h*.42,.024),signalColor,4,distance,c);
         structure(o,v,vec3(side*(w+.248),h+.18,collar),vec3(.12,.057,.14),signalColor,4,distance,c);
-        // The pressure strips on the fixed jambs fill from the deck up.
-        if(bridge.y>0.) structure(o,v,vec3(side*(w+.68),.4+1.78*bridge.y,wall-.08),
-            vec3(.04,1.78*bridge.y,.06),vec3(.31,1.3,1.62),4,distance,c);
+        structure(o,v,vec3(side*(w+.12),h*.5,gate),vec3(.12,h*.5,.102),steelGrey,0,distance,c);
+        // The gauge on each moving guide measures the gap at the seal.
+        if(bridge.y>0.) structure(o,v,vec3(side*(w+.25),1.42+.76*bridge.y,gate),
+            vec3(.018,.76*bridge.y,.048),vec3(.31,1.3,1.62),4,distance,c);
         for(int j=0;j<2;j++) {
             float y=.83+2.86*j;
             structure(o,v,vec3(side*(w+.27),y,z),vec3(.095,.1,lengthZ),shell,0,distance,c);
