@@ -685,7 +685,7 @@ static void departureViews(Display &d) {
     render(d,prepare(s,View::Chase),{},"bay-retract.png");
     while (s.ground.bridges[0].stroke) s = update(s,{});
     s.orbit = {};
-    s.position = terminalFrame(false).apply({0,moon.radius+eyeHeight,45});
+    s.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,45});
     render(d,prepare(s,View::Chase),{},"bay-apron.png");
     s.orbit = {2.77,.03,1.4};
     render(d,prepare(s,View::Chase),{},"bay-dock.png");
@@ -918,24 +918,24 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "unloaded.png");
     render(d, prepare(s, View::Chase), {}, "loaded.png");
     s = dispatch();
-    const auto ridge = turn(right * (-routeLength / moon.radius));
+    const auto ridge = padFrame(NorthRidge);
     s.attitude = ridge;
     s.position = ridge.apply({0, moon.radius + eyeHeight + 53, 175});
     s.phase = Phase::Flying;
     s.velocity = ridge.apply({0, -2, -53});
-    s.fuelKg = dispatchFuelKg * .55;
-    s.ship.massKg -= dispatchFuelKg - s.fuelKg;
+    s.fuelKg = s.content.fuelKg * .55;
+    s.ship.massKg -= s.content.fuelKg - s.fuelKg;
     render(d, prepare(update(s, {})), {}, "approach.png");
     render(d, prepare(update(s, {.setSun = SolarClock{0}})), {}, "approach-night.png");
     auto dry = s;
     dry.ship.massKg -= dry.fuelKg;
     dry.fuelKg = 0;
     render(d, prepare(update(dry, {.thrustAxes = up, .wheel = 20})), {}, "empty.png");
-    s.position = destination() * (moon.radius + eyeHeight + 60);
+    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + 60);
     s.velocity = {};
     render(d, prepare(s, View::Chase), {}, "ridge.png");
-    s.position = destination() * (moon.radius + eyeHeight + .001);
-    s.velocity = destination() * -1;
+    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + .001);
+    s.velocity = padNormal(NorthRidge) * -1;
     s = update(s, {});
     render(d, prepare(s), {}, "receipt.png");
     s = State{};
@@ -1014,6 +1014,7 @@ static void smoke(Display &d) {
 }
 
 static void run(std::string_view option) {
+    openingShift();
     Display d;
     open(d);
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));

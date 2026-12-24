@@ -236,13 +236,13 @@ void navUnit(Canvas &p, const Scene &s) {
             p.text(1070, 369, fmt("%+.0f CM", a.offset*100), 12, paper, .5);
             p.text(1173, 369, fmt("%+.1f DEG", a.yaw/rad), 12, paper, 1);
         } else {
-            p.text(966, 370, s.ridge ? "PAD 02" : "PAD 01", 12, dim);
+            p.text(966, 370, depots[s.depot].padLabel, 12, dim);
             p.text(1173, 369, fmt("%+.1f M", s.padRange), 13, paper, 1);
         }
     } else {
         radar(p, 1007, 344, a);
         const auto &d = a.director;
-        Fix id = d ? d->fix : s.job == Job::Practice ? Fix::Central : Fix::Ridge;
+        Fix id = d ? d->fix : a.targetPad;
         auto fix = waypoint(id);
         double range = d ? d->range : a.padDistance;
         double bearing = d ? std::atan2(d->fixRight, d->fixAhead) : std::atan2(a.padRight, a.padAhead);
@@ -898,7 +898,7 @@ void handset(Canvas &p, const Phone &phone) {
     button(jobTab, "WORK ORDER", !bill);
     button(billTab, "WAYBILL", bill);
     p.box(30, 174, 280, 33, ink);
-    p.text(40, 185, test ? "TEST FLIGHT" : bay ? "WH-0017" : "FL-0017", 12, white);
+    p.text(40, 185, test ? "TEST FLIGHT" : bay ? phone.order->loadingOrder : phone.order->flightOrder, 12, white);
     p.text(300, 185, "ISSUED", 12, yellow, 1);
     auto row = [&](int i, const char *key, std::string_view value) {
         int height = bill || (bay && !reassigned) || test ? 48 : 37;
@@ -915,28 +915,28 @@ void handset(Canvas &p, const Phone &phone) {
         row(2, "GRAVITY", "1.00 G");
         row(3, "CARGO", "NONE");
     } else if (bill) {
-        row(0, "CARGO", "PUMP ASSEMBLY");
+        row(0, "CARGO", phone.order->cargo);
         row(1, "QTY", bay ? "1 PALLET" : "4 PALLETS");
         row(2, "LABEL", "17");
-        row(3, "TO", "NORTH RIDGE 02");
+        row(3, "TO", phone.order->destination);
         p.box(30, 420, 280, 138, white);
         for (int i = 0; i < 61; i++)
             p.box(49 + 4 * i, 435, 1 + (i * i + 3 * i + 1) % 3, 74, ink);
-        p.text(170, 525, "CENTRAL-000017", 11, ink, .5);
+        p.text(170, 525, phone.order->waybill, 11, ink, .5);
     } else {
         row(0, "DUTY", bay ? "GROUND CREW" : "PILOT");
-        row(1, "FROM", "CENTRAL / BAY 04");
-        row(2, "TO", bay ? "SHIP 17" : "NORTH RIDGE 02");
-        row(3, "CARGO", "PUMP ASSEMBLY");
+        row(1, "FROM", phone.order->origin);
+        row(2, "TO", bay ? "SHIP 17" : phone.order->destination);
+        row(3, "CARGO", phone.order->cargo);
         row(4, "QTY", bay ? "1 PALLET" : "4 PALLETS");
         if (reassigned) row(5, "REPORT", "PILOT RESCUED");
         if (!bay) {
             row(5, "SHIP", "MF-10 / 17");
-            row(6, "OWNER", "CENTRAL FREIGHT");
+            row(6, "OWNER", phone.order->owner);
         }
         p.box(30, 480, 280, 86, white);
         p.text(41, 496, "ASSIGNMENT", 10, navy);
-        p.text(41, 530, bay ? "LOAD PALLET 17" : "DELIVER TO PAD 02", 13, ink);
+        p.text(41, 530, bay ? "LOAD PALLET 17" : "DELIVER TO " + std::string(phone.order->pad), 13, ink);
     }
     p.text(170, 616, "RUGGED   /   CT 4", 10, dim, .5);
     p.line(289, 37, 307, 44, edge);
@@ -1016,14 +1016,14 @@ static void dockSign(Canvas &p, const Scene &s) {
     const auto &a = s.dock.approach;
     p.box(970, 992, 304, 84, black);
     p.box(975, 997, 294, 74, lcd);
-    if (s.ground.bridges[s.ridge].stroke) {
+    if (s.ground.bridges[s.depot].stroke) {
         p.text(1122, 1004, s.dock.status, 23, mint, .5);
         p.text(1122, 1043, fmt("BRIDGE %.0f KPA", DockView::bridgeKPa), 19, paper, .5);
     } else if (a.contact) {
         p.text(1122, 1004, "CONTACT", 23, mint, .5);
         p.text(1122, 1043, "BRIDGE STOWED", 16, paper, .5);
     } else {
-        p.text(1122, 1004, s.ridge ? "NORTH RIDGE" : "CENTRAL  04", 20, paper, .5);
+        p.text(1122, 1004, s.depot == NorthRidge ? "NORTH RIDGE" : "CENTRAL  04", 20, paper, .5);
         p.text(1122, 1043, fmt("GAP %+.1f M", a.gap), 18, amber, .5);
     }
 }
@@ -1084,7 +1084,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
     }
     std::snprintf(line,sizeof line,"%04.1F KM/H",3.6*std::abs(g.gear.speed));
     p.text(600,179,line,13,mint,.5);
-    p.text(360,179,s.atPad ? "ON PAD" : s.atDock ? (s.ridge ? "RIDGE" : "BAY 04") : "MF-10",13,paper,.5);
+    p.text(360,179,s.atPad ? "ON PAD" : s.atDock ? (s.depot == NorthRidge ? "RIDGE" : "BAY 04") : "MF-10",13,paper,.5);
     p.oy = 935;
     p.plate(0,0,760,142,8,black);
     for (int side : {0,1}) {

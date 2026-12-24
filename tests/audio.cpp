@@ -24,7 +24,7 @@ static void compressor() {
     for (int i = 0; i < 120; ++i) s = update(s, {});
     auto ready = listen(s).loops[index];
     CHECK(ready.gain > start.gain && ready.rate > start.rate);
-    CHECK(s.output == EngineOutput{} && s.fuelKg == dispatchFuelKg);
+    CHECK(s.output == EngineOutput{} && s.fuelKg == openingShift().fuelKg);
     CHECK(listen(s, View::Chase).loops[index].gain == 0);
     for (Vec axis : {up, forward}) {
         auto loaded = listen(update(s, {axis})).loops[index];

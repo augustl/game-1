@@ -1,0 +1,136 @@
+#include "prepare.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+
+#define CHECK(x)                                                                                       \
+    do {                                                                                               \
+        if (!(x)) {                                                                                    \
+            std::fprintf(stderr, "Line %d failed: %s\n", __LINE__, #x);                                \
+            std::exit(1);                                                                              \
+        }                                                                                              \
+    } while (false)
+
+// A local job, with the two dispatchers listed in reverse geographical order.
+constexpr auto localJob = R"(
+[delivery]
+origin = "central.bay04"
+destination = "central.pad01"
+owner = "RIDGE HAULAGE"
+cargo = "SPARE PARTS"
+waybill = "RIDGE-000017"
+flight_order = "FL-0100"
+loading_order = "WH-0100"
+fuel_kg = 80
+
+[[dispatchers]]
+workplace = "north-ridge.tower"
+offset_ticks = 0
+
+[[dispatchers]]
+workplace = "central.tower"
+offset_ticks = 600
+)";
+
+static State land(State s, Depot site) {
+    Vec normal = padNormal(site);
+    s.position = normal * (moon.radius + eyeHeight + .001);
+    s.attitude = padFrame(site);
+    s.velocity = normal * -1;
+    s.phase = Phase::Flying;
+    return update(s, {});
+}
+
+static void alternateShift() {
+    auto s = dispatch(parseShift(localJob));
+    auto scene = prepare(s);
+    CHECK(scene.phone.order->origin == "CENTRAL / BAY 04");
+    CHECK(scene.phone.order->destination == "CENTRAL 01");
+    CHECK(scene.phone.order->cargo == "SPARE PARTS");
+    CHECK(scene.phone.order->flightOrder == "FL-0100");
+    CHECK(scene.phone.order->waybill == "RIDGE-000017");
+    CHECK(scene.ship.owner == "RIDGE HAULAGE");
+    CHECK(s.fuelKg == 80 && s.ship.massKg == 10026);
+    CHECK(scene.hud.onPad && scene.hud.targetPad == Fix::Central);
+    CHECK(scene.towers[Central].reach == 1 && scene.towers[NorthRidge].reach == 0);
+
+    CHECK(s.computer.active == directRoute(Central));
+    operateComputer(s, {NavKey::Choose, int(Fix::Ridge)});
+    operateComputer(s, {NavKey::Execute});
+    CHECK(s.computer.active == directRoute(NorthRidge));
+    CHECK(prepare(s).phone.order->destination == "CENTRAL 01");
+    auto wrong = land(s, NorthRidge);
+    CHECK(!wrong.computer.active.count && prepare(wrong).hud.targetPad == Fix::Central);
+    CHECK(wrong.phase == Phase::Parked && wrong.job == Job::Dispatch);
+    CHECK(prepare(wrong).depot == NorthRidge && !prepare(wrong).hud.onPad);
+    CHECK(onFlightPad(wrong));
+    CHECK(land(s, Central).job == Job::Delivered);
+    auto empty = opening(Job::Dispatch, s.content);
+    CHECK(atBerth(empty) && empty.ground.bridges[Central].connecting);
+    empty.ground.place = Place::Pilot;
+    empty.ground.engines = true;
+    auto arrived = land(empty, Central);
+    CHECK(arrived.phase == Phase::Parked && arrived.job == Job::Dispatch);
+    empty.bay.support = Support::Ship;
+    CHECK(land(empty, Central).job == Job::Delivered);
+
+    s.ship.owner = "ANOTHER OWNER";
+    s.fuelKg = 0;
+    CHECK(prepare(s).phone.order->owner == "RIDGE HAULAGE");
+    CHECK(update(s, {.reset = true}).fuelKg == 80);
+    s.phase = Phase::Crashed;
+    auto rescue = update(s, {.reset = true});
+    CHECK(rescue.phone.assignment == Assignment::GroundCrew);
+    CHECK(rescue.phone.order->loadingOrder == "WH-0100");
+    auto restart = update(rescue, {.restart = true});
+    CHECK(restart.content == s.content && restart.fuelKg == 80);
+    CHECK(restart.phone.assignment == Assignment::Delivery && restart.phone.order == scene.phone.order);
+}
+
+static void staffOneTower() {
+    std::string text = localJob;
+    text.resize(text.rfind("[[dispatchers]]"));
+    auto s = dispatch(parseShift(text));
+    auto scene = prepare(s);
+    CHECK(scene.towers[NorthRidge].staffed && !scene.towers[Central].staffed);
+    text.replace(text.find("north-ridge.tower"), std::string_view("north-ridge.tower").size(), "central.tower");
+    s = dispatch(parseShift(text));
+    auto moved = prepare(s);
+    CHECK(moved.towers[Central].staffed && !moved.towers[NorthRidge].staffed);
+    CHECK(moved.towers[NorthRidge].contact == scene.towers[NorthRidge].contact);
+    CHECK(length(moved.towers[NorthRidge].contact) > 1900);
+    text.resize(text.find("[[dispatchers]]"));
+    auto vacant = prepare(dispatch(parseShift(text)));
+    CHECK(!vacant.towers[Central].staffed && !vacant.towers[NorthRidge].staffed);
+}
+
+static void invalid(std::string_view before, std::string_view after, std::string_view message) {
+    std::string text = localJob;
+    text.replace(text.find(before), before.size(), after);
+    try {
+        parseShift(text);
+    } catch (const std::runtime_error &e) {
+        CHECK(std::string_view(e.what()).find(message) != std::string_view::npos);
+        return;
+    }
+    CHECK(false);
+}
+
+int main() {
+    const auto &shift = openingShift();
+    CHECK(shift.destination == NorthRidge && shift.fuelKg == 54);
+    CHECK(shift.order->cargo == "PUMP ASSEMBLY" && shift.order->owner == "CENTRAL FREIGHT");
+    CHECK(shift.order->destination == "NORTH RIDGE 02" && shift.order->pad == "PAD 02");
+    CHECK(shift.dispatcherOffsets[Central] == 0 && shift.dispatcherOffsets[NorthRidge] == 635);
+    alternateShift();
+    staffOneTower();
+    invalid("central.bay04", "central.pad01", "Unknown loading bay");
+    invalid("central.pad01", "central.tower", "Unknown location");
+    invalid("north-ridge.tower", "central.tower", "Duplicate dispatcher");
+    invalid("600", "1680", "offset_ticks");
+    invalid("fuel_kg = 80", "fuel_kg = 301", "fuel_kg");
+    invalid("fuel_kg = 80", "", "fuel_kg");
+    invalid("cargo", "cargoo", "cargoo");
+    invalid("SPARE PARTS", "TOO LONG FOR THE PHONE", "cargo");
+    invalid("[delivery]", "[delivery", "line");
+}

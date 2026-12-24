@@ -1,13 +1,8 @@
 #pragma once
 #include "vehicle.hpp"
+#include "world.hpp"
 
 constexpr double forkReach = 2.1, slot = .18, deck = 1.05, hatch = -8;
-// Clear opening shared by the crew steps and pallet lane. Distances in metres.
-struct PortSize {
-    double width, height;
-    bool operator==(const PortSize &) const = default;
-};
-constexpr PortSize freightPort{5.9, 4.35};
 constexpr double bridgeLength = 3.6, bridgeThreshold = hatch + bridgeLength;
 enum class Support { Floor, Forks, Ship };
 
@@ -22,10 +17,10 @@ constexpr VehicleSpec forklift{
 constexpr double palletKg = 720;
 
 struct Warehouse {
-    Vehicle truck{.position = {0, 0, 9}};
+    Vehicle truck{.position = forkliftParking};
     double lift{.09};
     double liftSpeed{}; // Carriage speed in metres per second, positive upwards.
-    Vec pallet{0, 0, 3.5};
+    Vec pallet{palletStand};
     double palletAngle{};
     Support support{Support::Floor};
     bool operator==(const Warehouse &) const = default;

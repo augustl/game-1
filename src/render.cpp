@@ -177,7 +177,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.viewUp, double(height)},
         {s.viewForward, s.body.radius},
         {beacon, padRadius},
-        {destination(), s.job == Job::Practice ? 0. : routeLength},
+        {padNormal(NorthRidge), s.job == Job::Practice ? 0. : routeLength},
         {}, {}, {}, {}, // towers
         {}, {}, // nozzles
         {selectorCentre, double(s.steering)},
@@ -301,7 +301,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         for (int i = 0; i < 2; ++i) {
             const auto &shift = s.towers[i];
             camera[6 + 2 * i] = {{shift.position, shift.facing, shift.stride}, shift.reach};
-            camera[7 + 2 * i] = {shift.contact, 0};
+            camera[7 + 2 * i] = {shift.contact, double(shift.staffed)};
         }
     }
     if (bay) {

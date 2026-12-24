@@ -237,7 +237,7 @@ vec3 controlRoom(vec3 hit,vec3 d,bool second,float seconds,vec3 beyond) {
         roomBox(vec3(side*3.25,1.,-2.32),vec3(.49,.046,1.30),graphite);
         roomBox(vec3(side*3.51,3.19,0),vec3(.14,.11,3.98),tungsten);
     }
-    dispatcher(towers[second?2:0]);
+    if(towers[second?3:1].w>.5) dispatcher(towers[second?2:0]);
     // Warm spill from the overhead strips and cool light at the consoles.
     vec3 point=roomEye+d*roomDepth;
     vec3 screenGap=vec3(abs(point.x)-1.5,point.y-1.16,point.z-2.51);

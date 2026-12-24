@@ -1,0 +1,19 @@
+# The loading berth and the markings on the MF-10 and pallet belong to Bay 04.
+[delivery]
+origin = "central.bay04"
+destination = "north-ridge.pad02"
+owner = "CENTRAL FREIGHT"
+cargo = "PUMP ASSEMBLY"
+waybill = "CENTRAL-000017"
+flight_order = "FL-0017"
+loading_order = "WH-0017"
+fuel_kg = 54
+
+# Each dispatcher starts partway through a 14-second walk between consoles.
+[[dispatchers]]
+workplace = "central.tower"
+offset_ticks = 0
+
+[[dispatchers]]
+workplace = "north-ridge.tower"
+offset_ticks = 635

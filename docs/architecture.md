@@ -12,6 +12,30 @@ Start with a full copy of the changing state per tick. Keep fixed data such as b
 
 Use contiguous arrays for data processed together. Use C++ resource ownership to release platform resources automatically. Keep the main loop easy to follow. The first design needs no class hierarchy, global service registry or entity component system.
 
+## World and content
+
+**Give places stable names in the physical world. Use those names to assign work in [the shift file](../data/shift.toml).** Moving a tower changes where the dispatcher appears. Changing the roster leaves the building, instruments and collision checks alone.
+
+| Responsibility | Examples in the opening shift |
+| --- | --- |
+| Engine | [Gravity and surface distance](../src/physics.hpp), [wheel and suspension physics](../src/vehicle.cpp) |
+| Game systems | [Issuing an order and checking a delivery](../src/dispatch.cpp), [operating a forklift](../src/warehouse.cpp) |
+| Physical world | [Bodies, pads, buildings and named locations](../src/world.hpp), [terrain and its seed](../shaders/terrain.glsl), [control room geometry](../shaders/depot.glsl) |
+| Content | [The delivery and dispatcher roster](../data/shift.toml) |
+
+The [loader](../src/content.cpp) reads the file once at startup. It resolves names and rejects unknown fields, invalid labels and duplicate tower assignments. The simulation keeps the resolved settings through resets and rescue. The phone retains the issued order. The flight computer starts with a direct route to the assigned pad. Editing the route leaves the waybill and delivery destination unchanged. Taxi controls and dock sensors use the ship's physical location.
+
+### Change a shift
+
+Edit the file and relaunch the executable. The build records the path to the file in the checkout. No rebuild is needed for content edits.
+
+- The opening shift starts at `central.bay04`. Set `destination` to `north-ridge.pad02` or `central.pad01`. The second option lets you test a local hop. The ship and pallet carry fixed markings for 17. Three pallets start aboard and the fourth waits in the bay.
+- Use up to 15 characters for each phone label. The phone accepts uppercase English letters, digits, spaces, hyphens, full stops and slashes.
+- Set `fuel_kg` to a whole number from 0 to 300. Changing the allowance changes the loaded mass. Dispatch makes no range check.
+- Add up to one `[[dispatchers]]` entry per workplace, either `central.tower` or `north-ridge.tower`. Remove an entry to leave that tower unstaffed. Set `offset_ticks` from 0 to 1679 to choose the starting point in the 14-second walk.
+
+The [content tests](../tests/content.cpp) run a second order in memory and move a dispatcher between towers. The prototype has one active order. A future save will need to preserve progress separately from these starting conditions.
+
 ## Walking and cargo
 
 **Keep one world when the player changes seats.** The player's place selects the controls and camera. The work order tracks delivery separately from stick position, parking brake and thrust. `update` preserves the phone, parked vehicles and load when the player stands up. `prepare` projects the same switch positions used by the renderer for mouse picking.

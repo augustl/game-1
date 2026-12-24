@@ -23,7 +23,7 @@ static void phone() {
     // The work order survives changes to the ship, the depot and the delivery state.
     auto other = start;
     other.job = Job::Delivered;
-    other.position = destination() * (moon.radius + eyeHeight);
+    other.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
     other.ground.parking = true;
     other.ground.engines = false;
     other.ground.shutter = {true, doorTime};
@@ -152,7 +152,7 @@ static void fuel() {
     s.phase = Phase::Flying;
     s.position.y += 200;
     s.throttle = 1;
-    REQUIRE(prepare(s).hud.fuelFraction == dispatchFuelKg / cellCapacityKg);
+    REQUIRE(prepare(s).hud.fuelFraction == openingShift().fuelKg / cellCapacityKg);
     REQUIRE(!prepare(State{}).hud.fuelFraction);
     auto coast = fly(s, 120);
     REQUIRE(coast.fuelKg == s.fuelKg && coast.ship.massKg == s.ship.massKg);
@@ -160,7 +160,7 @@ static void fuel() {
     REQUIRE(turn.fuelKg < s.fuelKg && fly(turn, 120).fuelKg == turn.fuelKg);
     auto waste = fly(s, 11 * 120, {.thrustAxes = forward});
     REQUIRE(waste.fuelKg == 0 && waste.phase == Phase::Flying && waste.pilot.unconsciousTicks == 0);
-    REQUIRE(std::abs(waste.ship.massKg - (s.ship.massKg - dispatchFuelKg)) < 1e-6);
+    REQUIRE(std::abs(waste.ship.massKg - (s.ship.massKg - openingShift().fuelKg)) < 1e-6);
 
     // A puff of aft thrust opposes the fading main burn. Both draw fuel.
     auto firing = fly(s, 120, {forward});
@@ -195,7 +195,7 @@ static void fuel() {
     REQUIRE(!prepare(dry).hud.canLift && !prepare(dry).hud.stop && prepare(dry).hud.fuelFraction == 0);
     auto crash = fly(dry, 12 * 120, {.thrustAxes = up});
     REQUIRE(crash.phase == Phase::Crashed && fly(crash, 360).job == Job::Warehouse);
-    REQUIRE(update(dry, {.reset = true}).fuelKg == dispatchFuelKg);
+    REQUIRE(update(dry, {.reset = true}).fuelKg == openingShift().fuelKg);
 }
 
 static void blackout() {
@@ -307,14 +307,14 @@ static void firstRun() {
         REQUIRE(s.job == Job::Delivered && s.phase == Phase::Parked);
         REQUIRE(fly(s, 60).phase == Phase::Parked);
         REQUIRE(prepare(s).hud.onPad && prepare(s).orderClosed);
-        const double used = 1 - s.fuelKg / dispatchFuelKg;
+        const double used = 1 - s.fuelKg / openingShift().fuelKg;
         REQUIRE(used > .45 && used < .55);
         std::printf("Lunar landing with %s: %.2f m from centre, %.1f%% of starting fuel used\n",
                     reverse ? "reversers" : "turnaround", prepare(s).hud.padDistance, 100 * used);
     }
     auto restarted = update(s, {.restart = true});
     REQUIRE(restarted.job == Job::Dispatch && restarted.tick == s.tick + 1);
-    REQUIRE(restarted.fuelKg == dispatchFuelKg && restarted.attitude == dispatch().attitude);
+    REQUIRE(restarted.fuelKg == openingShift().fuelKg && restarted.attitude == dispatch().attitude);
 }
 
 static void approaches() {
@@ -323,11 +323,11 @@ static void approaches() {
     const auto local = turn(right * (-routeLength / moon.radius));
     // Touch down just outside the painted area. A hard landing dead centre still fails.
     s.position = local.apply({padRadius + 1, moon.radius + eyeHeight + .001, 0});
-    s.velocity = destination() * (-1);
+    s.velocity = padNormal(NorthRidge) * (-1);
     auto miss = update(s, {});
     REQUIRE(miss.phase == Phase::Parked && miss.job == Job::Dispatch && !prepare(miss).hud.onPad);
-    s.position = destination() * (moon.radius + eyeHeight + .001);
-    s.velocity = destination() * (-4);
+    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + .001);
+    s.velocity = padNormal(NorthRidge) * (-4);
     auto impact = update(s, {});
     REQUIRE(impact.phase == Phase::Crashed && impact.job == Job::Dispatch);
     REQUIRE(fly(impact, 359).job == Job::Dispatch);
@@ -349,9 +349,9 @@ static void approaches() {
     // A soft descent onto Pad 02 cannot complete the job while spinning.
     for (Vec axis : {up, right, forward}) {
         auto spin = s;
-        spin.position = destination() * (moon.radius + eyeHeight + .001);
+        spin.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + .001);
         spin.attitude = local;
-        spin.velocity = destination() * (-1);
+        spin.velocity = padNormal(NorthRidge) * (-1);
         spin.rate = axis * (360 * rad);
         auto crash = update(spin, {});
         REQUIRE(crash.phase == Phase::Crashed && crash.job == Job::Dispatch);

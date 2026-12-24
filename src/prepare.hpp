@@ -33,6 +33,7 @@ struct Instruments {
     Vec referenceVelocity{};
     double clearance{}, climb{}, speed{}, bankTilt{};
     double padDistance{}, padRight{}, padAhead{};
+    Fix targetPad{};
     double driftRight{}, driftAhead{};
     Vec motion{}; // horizontal unit direction in x/z, climb or descent sign in y
     EnginePanel engines{};
@@ -106,6 +107,7 @@ enum class View { Cab, Chase };
 
 struct TowerShift {
     double position{}, facing{}, stride{}, reach{};
+    bool staffed{};
     Vec contact{}; // Ship relative to this pad, in metres.
     bool operator==(const TowerShift &) const = default;
 };
@@ -164,12 +166,13 @@ struct Scene {
     Windscreen glass{};
     Vec sunlight{};
     bool sunVisible{}, towerFlash{};
-    TowerShift towers[2]{};
+    TowerShift towers[depots.size()]{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
     bool rescued{}, warehouseView{}, lookingIntoBay{};
     Ground ground{};
-    bool atPad{}, atDock{}, clearForks{}, ridge{};
+    bool atPad{}, atDock{}, clearForks{};
+    Depot depot{};
     Vec berthEye{}; // Same viewpoint in the loading lane for controls and indoor geometry.
     Vec terminal{};
     Vec terminalX{}, terminalZ{};

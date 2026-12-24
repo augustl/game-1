@@ -233,7 +233,7 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
         }
         // Swing above the apron as the tail approaches the warehouse.
         if (s.job != Job::Practice) {
-            Vec local = terminalPoint(pivot, scene.ridge);
+            Vec local = terminalPoint(pivot, scene.depot);
             double aft = dot(arm, scene.terminalZ);
             double room = depotFace - .8 - local.z;
             if (room > 0 && aft > room && std::abs(local.x) < 16 && local.y < 13) {
@@ -253,15 +253,16 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
 
 // Walk between the two terminals, stop to use one and turn back. A
 // skipped frame should give exactly the same pose as a continuous view.
-static TowerShift towerShift(uint64_t tick, Vec contact) {
-    double time = (tick % 1680) * dt;
+static TowerShift towerShift(uint64_t tick, std::optional<int> offset, Vec contact) {
+    if (!offset) return {.contact = contact};
+    double time = ((tick + *offset) % dispatcherCycle) * dt;
     double direction = time < 7 ? 1 : -1;
     double t = std::fmod(time, 7.);
     double walk = std::min(t, 4.);
     double turn = std::clamp((t - 6.25) / .75, 0., 1.);
     return {direction * (walk * 1.25 - 2.5), direction * std::cos(std::numbers::pi * turn),
             direction * std::sin(2 * std::numbers::pi * walk),
-            std::clamp(std::min(t - 4, 6 - t) * 3, 0., 1.), contact};
+            std::clamp(std::min(t - 4, 6 - t) * 3, 0., 1.), true, contact};
 }
 
 static double pathHeight(double range, bool pad) {
@@ -331,12 +332,12 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
         ar.gates[ar.count++] = point(m) * (radius + eyeHeight + pathHeight(m, pad)) - scene.eye;
 }
 
-static DockView dockView(const State &s, bool ridge) {
-    const auto &b = s.ground.bridges[ridge];
+static DockView dockView(const State &s, Depot site) {
+    const auto &b = s.ground.bridges[site];
     const int stroke = b.stroke;
     const auto a = approach(s);
     std::string_view status = a.contact ? "STOWED" : "NO LINK";
-    if (stroke == bridgeOpen) status = !ridge && !bridgeClear(s.bay) ? "BLOCKED" : "OPEN";
+    if (stroke == bridgeOpen) status = site == Central && !bridgeClear(s.bay) ? "BLOCKED" : "OPEN";
     else if (stroke > sealEqualized) status = b.connecting ? "OPENING" : "CLOSING";
     else if (stroke > extended) status = b.connecting ? "CLAMP" : "RELEASE";
     else if (stroke) status = b.connecting ? "EXTEND" : "RETRACT";
@@ -361,7 +362,7 @@ Scene prepare(const State &s, View camera) {
         Scene bay{};
         bay.warehouseView = true;
         bay.ground = s.ground;
-        bay.dock = dockView(s, false);
+        bay.dock = dockView(s, Central);
         bay.clearForks = forksClear(s.bay);
         bay.camera = camera;
         bay.job = s.job;
@@ -407,7 +408,7 @@ Scene prepare(const State &s, View camera) {
     if (length(across) < 1e-7) across = s.attitude.apply(right);
     across = unit(across);
     const Vec ahead = cross(vertical, across);
-    const Vec target = s.job == Job::Practice ? up : destination();
+    const Vec target = s.job == Job::Practice ? up : padNormal(s.content.destination);
     const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
@@ -416,6 +417,7 @@ Scene prepare(const State &s, View camera) {
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
     h.bankTilt = tilt(s) / rad;
+    h.targetPad = s.job == Job::Practice ? Fix::Central : depots[s.content.destination].fix;
     h.padDistance = surfaceDistance(s.body, vertical, target);
     h.atCentral = s.job != Job::Practice && surfaceDistance(s.body, vertical, up) <= padRadius;
     h.padRight = dot(across, home);
@@ -540,12 +542,12 @@ Scene prepare(const State &s, View camera) {
     scene.clearForks = forksClear(s.bay);
     scene.atPad = onFlightPad(s);
     scene.atDock = atBerth(s);
-    scene.ridge = s.position.z < -.5 * routeLength;
-    auto frame = terminalFrame(scene.ridge);
+    scene.depot = nearestDepot(s.position);
+    auto frame = terminalFrame(scene.depot);
     scene.terminalX = frame.apply(right);
     scene.terminalZ = frame.apply(forward * -1);
-    scene.dock = dockView(s, scene.ridge);
-    scene.padRange = terminalPoint(s.position, scene.ridge).z;
+    scene.dock = dockView(s, scene.depot);
+    scene.padRange = terminalPoint(s.position, scene.depot).z;
     guidance(scene, s, across, ahead);
     if (camera == View::Chase) {
         chaseView(scene, s, s.attitude);
@@ -566,11 +568,13 @@ Scene prepare(const State &s, View camera) {
     }
     if (s.job != Job::Practice) {
         Vec origin = up * (radius + eyeHeight);
-        scene.towers[0] = towerShift(s.tick, s.position - origin);
-        scene.towers[1] = towerShift(s.tick + 635, turn(right * (routeLength / radius)).apply(s.position) - origin);
+        for (Depot site : {Central, NorthRidge}) {
+            auto q = padFrame(site);
+            Vec contact = Rotation{q.w, q.v * -1}.apply(s.position) - origin;
+            scene.towers[site] = towerShift(s.tick, s.content.dispatcherOffsets[site], contact);
+        }
     }
-    const bool second = s.job != Job::Practice && s.position.z < -.5 * routeLength;
-    const Rotation pad = second ? turn(right * (-routeLength / radius)) : Rotation{};
+    const Rotation pad = s.job == Job::Practice ? Rotation{} : padFrame(scene.depot);
     const Vec centre = pad.apply(up) * radius;
     if (length(s.position - centre) < 100) {
         int i = 0;
@@ -581,7 +585,7 @@ Scene prepare(const State &s, View camera) {
             }
         }
     }
-    scene.terminal = terminalPoint(scene.eye, scene.ridge);
+    scene.terminal = terminalPoint(scene.eye, scene.depot);
     if (walking) {
         scene.warehouseView = true;
         scene.viewRight = look.apply(right);
@@ -592,7 +596,7 @@ Scene prepare(const State &s, View camera) {
         scene.orderClosed = s.job == Job::Warehouse && s.ground.secured && !s.ground.shutter.travel;
     }
     // Only aft views at Central need the live cargo aisle behind the seat.
-    scene.lookingIntoBay = !walking && scene.atDock && !scene.ridge && camera == View::Cab &&
+    scene.lookingIntoBay = !walking && scene.atDock && scene.depot == Central && camera == View::Cab &&
                            scene.worldToShip.apply(scene.viewForward).z > .25;
     if (walking || scene.lookingIntoBay) {
         scene.berthEye = pilotEye + offset;

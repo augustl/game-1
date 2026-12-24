@@ -1,4 +1,6 @@
 #pragma once
+#include "content.hpp"
+#include "freighter.hpp"
 #include "warehouse.hpp"
 #include "navigation.hpp"
 #include <bitset>
@@ -7,45 +9,12 @@
 #include <string_view>
 #include <vector>
 
-constexpr double dt = 1.0 / 120, g = 9.81;
-constexpr double eyeHeight = 3, padRadius = 24, routeLength = waypoint(Fix::Ridge).north;
-struct Body {
-    double radius, surfaceG;
-    bool operator==(const Body &) const = default;
-};
-constexpr Body practice{600000, g}, moon{150000, .16 * g};
+constexpr double dt = 1.0 / 120, eyeHeight = 3;
 enum class Job { Practice, Dispatch, Delivered, Warehouse };
-inline Vec destination() {
-    return turn(right * (-routeLength / moon.radius)).apply(up);
-}
-inline double surfaceDistance(Body body, Vec normal, Vec target) {
-    return body.radius * std::atan2(length(cross(normal, target)), dot(normal, target));
-}
-// Local coordinates at each pad, shared by collision checks and the planet shader.
-struct Structure {
-    Vec centre, halfSize;
-};
-constexpr Structure buildings[] = {
-    {{-59, 5, -50}, {19, 5, 15}}, {{67, 5, -50}, {19, 5, 15}}, {{-41, 12, -76}, {4, 12, 4}}};
-constexpr Structure ridgeWall{{0, 60, -94}, {300, 60, 4}};
-constexpr Vec beacon{13, 22, 4.5}; // x and z offsets, mast height in metres
-constexpr double cellCapacityKg = 300, dispatchFuelKg = 54, exhaustSpeed = 100000; // m/s
 
-struct ShipClass {
-    std::string_view model;
-    double referenceKg;
-    double mainN, reverseN, liftN, jetN;
-    double angularAccel;
-    double gearHalfWidth, gearHalfLength; // metres from the ship centre
-    PortSize port{freightPort};
-    bool operator==(const ShipClass &) const = default;
-};
-
-// The same multi-planet freighter operates on both worlds.
-constexpr ShipClass freighter{"MF-10", 10000, 539550, 122625, 122625, 9810, 7.2 * rad, 4.34, 1.7};
 struct Ship {
     ShipClass type{freighter};
-    std::string_view owner{"CENTRAL FREIGHT"};
+    std::string owner;
     double massKg{type.referenceKg};
     bool operator==(const Ship &) const = default;
 };
@@ -63,6 +32,7 @@ enum class Assignment { Practice, Delivery, Loading, GroundCrew };
 struct Phone {
     Assignment assignment{Assignment::Practice};
     bool held{}, waybill{};
+    std::shared_ptr<const WorkOrder> order{};
     bool operator==(const Phone &) const = default;
 };
 
@@ -220,7 +190,7 @@ struct Ground {
     bool parking{}, engines{true}, serviceBrake{};
     Stick taxiStick{};
     Vehicle gear{};
-    Bridge bridges[2]{};
+    Bridge bridges[depots.size()]{};
     bool operator==(const Ground &) const = default;
 };
 
@@ -228,7 +198,8 @@ struct State {
     uint64_t tick{};
     Job job{Job::Practice};
     Body body{practice};
-    Ship ship{};
+    Shift content{openingShift()};
+    Ship ship{.owner = content.order->owner};
     double fuelKg{}; // Included in ship.massKg. Practice has an unlimited supply.
     Pilot pilot{};
     SeatedBody rider{};
@@ -263,21 +234,12 @@ inline bool driving(const State &s) {
     return s.ground.place == Place::Forklift || (s.job == Job::Warehouse && s.ground.place != Place::Foot);
 }
 inline bool inBay(const State &s) { return driving(s) || s.ground.place == Place::Foot; }
-inline State dispatch() {
-    return {.job = Job::Dispatch, .body = moon, .fuelKg = dispatchFuelKg,
-            .phone = {Assignment::Delivery},
-            .computer = {.active = dispatchRoute, .page = Page::Route},
-            .attitude = turn(up * (7.2 * rad))};
-}
-double groundHeight(Vec position, Body body);
+State dispatch(const Shift &content = openingShift());
 inline double altitude(Vec p, Body body) {
     return length(p) - body.radius - eyeHeight;
 }
 inline double clearance(Vec p, Body body) {
     return altitude(p, body) - groundHeight(p, body);
-}
-inline Vec gravity(Vec p, Body body) {
-    return unit(p) * (-body.surfaceG * body.radius * body.radius / dot(p, p));
 }
 inline double tilt(const State &s) {
     return std::acos(std::fmin(1., std::fmax(-1., dot(s.attitude.apply(up), unit(s.position)))));

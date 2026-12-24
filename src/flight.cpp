@@ -116,7 +116,8 @@ static bool hitsBase(Vec start, Vec end, Body body, bool northRidge = false) {
 bool hitsDepot(Vec start, Vec end, Body body) {
     if (hitsBase(start, end, body)) return true;
     if (body != moon) return false;
-    Rotation local = turn(right * (routeLength / moon.radius));
+    auto q = padFrame(NorthRidge);
+    Rotation local{q.w, q.v * -1};
     return hitsBase(local.apply(start), local.apply(end), body, true);
 }
 
@@ -342,7 +343,7 @@ static Cockpit operate(const State &s, const Controls &input) {
 State update(State s, Controls c) {
     ++s.tick;
     if (c.restart) {
-        auto fresh = opening();
+        auto fresh = opening(Job::Dispatch, s.content);
         fresh.tick = s.tick;
         return fresh;
     }
@@ -366,7 +367,7 @@ State update(State s, Controls c) {
         lookAround(s.cabLook, c, false, s.job, s.phase, s.ground.place == Place::Foot);
         lookAround(s.orbit, c, true, driving(s) ? Job::Warehouse : s.job, s.phase);
         if (c.reset && s.ground.shift && s.job != Job::Delivered && !s.ground.engines) {
-            State fresh = opening(s.job);
+            State fresh = opening(s.job, s.content);
             if (s.job == Job::Warehouse) {
                 fresh.impactTick = s.impactTick;
                 fresh.phone.assignment = s.phone.assignment;
@@ -415,7 +416,7 @@ State update(State s, Controls c) {
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
     if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
         if (c.reset || s.tick - s.impactTick >= 360) {
-            auto shift = opening(Job::Warehouse);
+            auto shift = opening(Job::Warehouse, s.content);
             shift.phone.assignment = Assignment::GroundCrew;
             shift.impactTick = s.impactTick;
             shift.tick = s.tick;
@@ -425,7 +426,7 @@ State update(State s, Controls c) {
         return s;
     }
     if (c.reset) {
-        State initial = s.job == Job::Practice ? State{} : dispatch();
+        State initial = s.job == Job::Practice ? State{.content = s.content} : dispatch(s.content);
         initial.tick = s.tick;
         initial.mode = s.mode;
         initial.solar = s.solar;
@@ -594,11 +595,9 @@ State update(State s, Controls c) {
     s.stickX = s.stickY = 0;
     s.load = s.body.surfaceG / g;
     s.impactTick = s.tick;
-    if (safe) sequenceRoute(s);
-    // The pad shortcut starts loaded. A warehouse departure only delivers
-    // pallet 17 if the forklift actually put it aboard.
-    const bool aboard = !s.ground.shift || s.bay.support == Support::Ship;
-    if (safe && aboard && s.job == Job::Dispatch && surfaceDistance(s.body, normal, destination()) <= padRadius)
-        s.job = Job::Delivered;
+    if (safe) {
+        sequenceRoute(s);
+        recordLanding(s, normal);
+    }
     return s;
 }

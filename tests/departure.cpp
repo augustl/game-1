@@ -164,7 +164,7 @@ static void emptyHatch() {
         CHECK(!taxi.ground.gear.steering && !taxi.ground.gear.speed);
     }
     run(s, 300, forward);
-    CHECK(!atBerth(s) && s.ground.gear.speed > 0 && s.fuelKg == dispatchFuelKg);
+    CHECK(!atBerth(s) && s.ground.gear.speed > 0 && s.fuelKg == openingShift().fuelKg);
     CHECK(!s.ground.shutter.open && !s.ground.secured && !s.ground.stairDragMetres);
     click(s, Switch::Parking);
     run(s, 400, forward);
@@ -255,8 +255,8 @@ static State board() {
     run(s,43,forward);
     s = update(s,{.seat=true});
     CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.waybill && s.bay.truck == truck);
-    CHECK(s.fuelKg == dispatchFuelKg && s.ground.parking);
-    CHECK(s.computer.active == dispatchRoute && prepare(s).hud.taxiDisplay);
+    CHECK(s.fuelKg == openingShift().fuelKg && s.ground.parking);
+    CHECK(s.computer.active == directRoute(NorthRidge) && prepare(s).hud.taxiDisplay);
     auto visit = s;
     press(visit,Switch::Cabin);
     press(visit,Switch::Wipe);
@@ -276,7 +276,7 @@ static State board() {
     CHECK(length(standing.berthEye - pilotEye - offset) < 1e-8);
     CHECK(length(cockpitRest.apply(standing.cabinEye) - offset) < 1e-8);
     CHECK(length(standing.eye - seated.eye - visit.attitude.apply(offset)) < 1e-8);
-    CHECK(standing.terminal == terminalPoint(standing.eye, false));
+    CHECK(standing.terminal == terminalPoint(standing.eye, Central));
     CHECK(!tabletHit(standing, 0, 0));
     auto back = update(visit,{.seat=true});
     CHECK(back.ground.place == Place::Pilot && back.computer == seated.computer);
@@ -339,7 +339,7 @@ static void depart() {
     run(s,1400,forward);
     CHECK(s.computer.active.count == 2);
     run(s,720,up);
-    CHECK(onFlightPad(s) && s.fuelKg==dispatchFuelKg && !s.ground.gear.speed);
+    CHECK(onFlightPad(s) && s.fuelKg==openingShift().fuelKg && !s.ground.gear.speed);
     CHECK(s.computer.active.count == 1 && s.computer.active.legs[0] == Fix::Ridge);
     click(s,Switch::Parking);
     click(s,Switch::Engines);
@@ -349,7 +349,7 @@ static void depart() {
     press(s, Switch::Rcs);
     s=update(s,{.wheel=3});
     run(s,480,up);
-    CHECK(s.phase==Phase::Flying && s.fuelKg<dispatchFuelKg);
+    CHECK(s.phase==Phase::Flying && s.fuelKg<openingShift().fuelKg);
     CHECK(s.cockpit.steering == Steering::Rcs);
     CHECK(update(s, {.mouseX = 150}).rate.z < 0);
     CHECK(update(s,{.restart=true}).ground==opening().ground);
@@ -357,8 +357,8 @@ static void depart() {
 
 static void receivingBay() {
     State s = dispatch();
-    s.position = destination() * (moon.radius + eyeHeight);
-    s.attitude = terminalFrame(true);
+    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
+    s.attitude = terminalFrame(NorthRidge);
     s.job = Job::Delivered;
     press(s, Switch::Engines);
     press(s, Switch::Parking);
@@ -367,15 +367,15 @@ static void receivingBay() {
     CHECK(!s.ground.bridges[1].stroke);
     press(s,Switch::Parking);
     run(s,2000,forward*-1);
-    CHECK(!s.ground.gear.speed && prepare(s).ridge && approach(s).contact);
+    CHECK(!s.ground.gear.speed && prepare(s).depot == NorthRidge && approach(s).contact);
     CHECK(prepare(s).dock.showAlignment);
     press(s,Switch::Dock);
     CHECK(!s.ground.bridges[1].stroke); // PARK off.
     press(s,Switch::Parking);
     for (int i=0; i<4; ++i) {
         auto miss = s;
-        if (i==0) miss.position = miss.position + terminalFrame(true).apply(right);
-        if (i==1) miss.position = miss.position + terminalFrame(true).apply(forward);
+        if (i==0) miss.position = miss.position + terminalFrame(NorthRidge).apply(right);
+        if (i==1) miss.position = miss.position + terminalFrame(NorthRidge).apply(forward);
         if (i==2) miss.attitude = miss.attitude * turn(up * (.05));
         if (i==3) miss.ship.type.port.width += .2;
         press(miss, Switch::Dock);
@@ -425,10 +425,10 @@ static void touchdown() {
     empty.position = up * (moon.radius + eyeHeight);
     press(empty, Switch::Engines);
     CHECK(empty.ground.engines && empty.ground.shutter.open);
-    empty.position = destination() * (moon.radius + eyeHeight + .003);
-    empty.attitude = terminalFrame(true);
+    empty.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + .003);
+    empty.attitude = terminalFrame(NorthRidge);
     empty.phase = Phase::Flying;
-    empty.velocity = destination() * -1;
+    empty.velocity = padNormal(NorthRidge) * -1;
     auto arrived = update(empty, {});
     CHECK(arrived.phase == Phase::Parked && arrived.job == Job::Dispatch);
     CHECK(!prepare(arrived).orderClosed);

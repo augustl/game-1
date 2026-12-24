@@ -507,7 +507,7 @@ void gimbals() {
     // Take off on lift alone with the stick already deflected.
     auto pad = update(dispatch(), selectGimbal);
     pad = update(pad, {.mouseX = -150, .wheel = 3});
-    CHECK(pad.phase == Phase::Parked && pad.rate == Vec{} && pad.fuelKg == dispatchFuelKg);
+    CHECK(pad.phase == Phase::Parked && pad.rate == Vec{} && pad.fuelKg == openingShift().fuelKg);
     auto climb = burn(pad, up, 180);
     CHECK(climb.phase == Phase::Flying && climb.rate.y > 0);
     auto straight = burn(update(pad, {.thrustAxes = up, .center = true}), up, 179);
@@ -601,7 +601,7 @@ void cockpit() {
     CHECK(prepare(pad).padLamps[0] == lights.padLamps[0]);
     pad.attitude = turn(up * (90 * rad));
     CHECK(length(pad.attitude.apply(prepare(pad).padLamps[0]) - lamp) < 1e-8);
-    pad.position = destination() * (moon.radius + eyeHeight);
+    pad.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
     pad.attitude = turn(right * (-routeLength / moon.radius));
     CHECK(length(prepare(pad).padLamps[0] - lamp) < 1e-8);
     auto shaded = airborne(500);
@@ -685,7 +685,7 @@ void towerCrew() {
     CHECK(prepare(s).towers[0].facing == -1);
     s.tick = 1680;
     CHECK(prepare(s).towers[0] == initial.towers[0]);
-    s.position = destination() * (moon.radius + eyeHeight);
+    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
     CHECK(length(prepare(s).towers[1].contact) < 1e-6);
     CHECK(prepare(State{}).towers[0] == TowerShift{});
 }
@@ -858,7 +858,7 @@ void navigation() {
     tap(NavKey::Insert);
     tap(NavKey::Execute);
     CHECK(s.computer.draft && !connected(*s.computer.draft));
-    CHECK(s.computer.active == dispatchRoute);
+    CHECK(s.computer.active == directRoute(NorthRidge));
     tap(NavKey::Choose, int(Fix::Ridge));
     CHECK(!connected(*s.computer.draft));
     tap(NavKey::Choose, int(Fix::East));
@@ -894,15 +894,15 @@ void navigation() {
     CHECK(prepare(s).hud.referenceVelocity == s.velocity && prepare(s).corridor.count == 4);
     tap(NavKey::Surface);
     CHECK(prepare(s).hud.referenceVelocity != s.velocity);
-    s.position = destination() * (moon.radius + 13);
+    s.position = padNormal(NorthRidge) * (moon.radius + 13);
     s.velocity = right * 4;
     s = update(s, {});
     auto final = prepare(s);
     CHECK(final.hud.director->landing && final.hud.director->brake);
     CHECK(final.hud.director->targetSpeed == 0 && final.hud.director->targetHeight == 0);
     CHECK(final.corridor.ring && !final.corridor.count && s.job == Job::Dispatch);
-    s.position = destination() * (moon.radius + eyeHeight + .001);
-    s.velocity = destination() * -1;
+    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + .001);
+    s.velocity = padNormal(NorthRidge) * -1;
     s = update(s, {});
     CHECK(s.job == Job::Delivered && !prepare(s).hud.director);
 
@@ -914,7 +914,7 @@ void navigation() {
     tap(NavKey::Insert);
     CHECK(!s.computer.draft && s.phone.held);
     s = update(s, {.restart = true});
-    CHECK(!s.pilot.glasses && s.computer.active == dispatchRoute);
+    CHECK(!s.pilot.glasses && s.computer.active == directRoute(NorthRidge));
 
     s = dispatch();
     Exchange e;

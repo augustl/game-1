@@ -1,37 +1,6 @@
 #include "ground.hpp"
 #include <algorithm>
 
-Rotation terminalFrame(bool ridge) {
-    // The receiving bay is east of Pad 02, outside the inbound flight path.
-    return ridge ? turn(right * (-routeLength / moon.radius)) * turn(up * (90 * rad))
-                 : turn(up * (7.2 * rad));
-}
-
-Vec terminalPoint(Vec p, bool ridge) {
-    Rotation q = terminalFrame(ridge);
-    Vec local = Rotation{q.w, q.v * -1}.apply(p);
-    local.y -= moon.radius;
-    return local;
-}
-
-State opening(Job job) {
-    State s = dispatch();
-    s.job = job;
-    if (job == Job::Warehouse) s.phone.assignment = Assignment::Loading;
-    s.cockpit.steering = Steering::Taxi;
-    const double z = padOffset + berth, radius = moon.radius + eyeHeight;
-    s.position = terminalFrame(false).apply({0, std::sqrt(radius * radius - z * z), z});
-    s.ship.massKg -= palletKg;
-    auto &g = s.ground;
-    g.shift = true;
-    g.bridges[0] = {bridgeOpen, true};
-    g.place = Place::Forklift;
-    g.secured = g.engines = false;
-    g.shutter = {true, doorTime};
-    g.parking = true;
-    return s;
-}
-
 bool forksClear(const Warehouse &w) {
     Vec tip = w.truck.position + turn(up * -w.truck.heading).apply(forward * (forkReach + 1.1));
     return tip.z > hatch + .45;
@@ -44,17 +13,15 @@ bool hatchClear(const Warehouse &w) {
 bool onFlightPad(const State &s) {
     if (s.job == Job::Practice) return true;
     Vec at = unit(s.position);
-    return surfaceDistance(moon, at, up) <= padRadius || surfaceDistance(moon, at, destination()) <= padRadius;
+    return surfaceDistance(moon, at, up) <= padRadius || surfaceDistance(moon, at, padNormal(NorthRidge)) <= padRadius;
 }
-
-static bool ridgeSide(const State &s) { return s.position.z < -.5 * routeLength; }
 
 Approach approach(const State &s) {
     if (s.job == Job::Practice) return {};
-    const bool ridge = ridgeSide(s);
-    const Rotation frame = terminalFrame(ridge);
+    const Depot site = nearestDepot(s.position);
+    const Rotation frame = terminalFrame(site);
     Vec nose = s.attitude.apply(forward);
-    Vec sill = terminalPoint(s.position - nose * tailArm, ridge);
+    Vec sill = terminalPoint(s.position - nose * tailArm, site);
     double gap = dockStop - sill.z;
     double yaw = std::atan2(dot(nose, frame.apply(right)), dot(nose, frame.apply(forward)));
     bool contact = s.phase == Phase::Parked && s.ship.type.port == freightPort &&
@@ -64,17 +31,17 @@ Approach approach(const State &s) {
 }
 
 bool atBerth(const State &s) {
-    return approach(s).contact && s.ground.bridges[ridgeSide(s)].stroke == bridgeOpen;
+    return approach(s).contact && s.ground.bridges[nearestDepot(s.position)].stroke == bridgeOpen;
 }
 
 // Both docks have fixed buffers under the sill. Back up against them to
 // make electrical contact. The bellows travel between the buffers.
 bool blockedByTerminal(const State &s, Vec position) {
     if (s.job == Job::Practice) return false;
-    const bool ridge = ridgeSide(s);
-    Vec p = terminalPoint(position, ridge);
+    const Depot site = nearestDepot(s.position);
+    Vec p = terminalPoint(position, site);
     if (p.z < dockStop - 11 || p.z > 110 || std::abs(p.x) > 27 || p.y > 15) return false;
-    Rotation frame = terminalFrame(ridge);
+    Rotation frame = terminalFrame(site);
     Vec nose = s.attitude.apply(forward);
     double x = std::abs(dot(nose, frame.apply(right)));
     double z = std::abs(dot(nose, frame.apply(forward)));
@@ -137,7 +104,7 @@ void walk(State &s, const Controls &c) {
             }
         }
     } else if (g.place == Place::Pilot) {
-        if (c.seat && s.phase == Phase::Parked && g.shift && !ridgeSide(s) && atBerth(s) && g.parking && !g.engines && !g.gear.speed)
+        if (c.seat && s.phase == Phase::Parked && g.shift && nearestDepot(s.position) == Central && atBerth(s) && g.parking && !g.engines && !g.gear.speed)
             changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, 2.34);
     } else {
         if (c.seat) {
@@ -166,8 +133,8 @@ void walk(State &s, const Controls &c) {
 
 void groundControls(State &s, const Controls &c) {
     auto &g = s.ground;
-    bool ridge = ridgeSide(s);
-    auto &bridge = g.bridges[ridge];
+    const Depot site = nearestDepot(s.position);
+    auto &bridge = g.bridges[site];
     auto hit = [&](Switch sw) { return !s.phone.held && c.clicks[size_t(sw)]; };
     const bool stopped = s.phase == Phase::Parked && !g.gear.speed;
     if (stopped && !g.engines && g.parking) {
@@ -181,10 +148,10 @@ void groundControls(State &s, const Controls &c) {
                 if (hit(stop)) state = false;
             }
         };
-        if ((!g.shift || s.bay.support == Support::Ship) && (ridge || !connected || forksClear(s.bay)))
+        if ((!g.shift || s.bay.support == Support::Ship) && (site == NorthRidge || !connected || forksClear(s.bay)))
             command(g.secured, Switch::Restraints, Switch::Lock, Switch::Unlock);
         // SHUT only operates the shutter. The cargo locks have their own switch.
-        if (connected && (ridge || hatchClear(s.bay)))
+        if (connected && (site == NorthRidge || hatchClear(s.bay)))
             command(g.shutter.open, Switch::Shutter, Switch::OpenHatch, Switch::CloseHatch);
         bool clear = g.place != Place::Foot || std::abs(g.feet.x - stairX) > .87 ||
                      g.feet.z > hatch + swingReach + .25 || g.feet.z < hatch - .45;
@@ -202,7 +169,7 @@ void groundControls(State &s, const Controls &c) {
         if (hit(Switch::Dock) && g.parking && stopped && !g.engines && approach(s).contact &&
             !g.shutter.travel && !g.airstair.travel) {
             if (!bridge.stroke) bridge.connecting = true;
-            else if (bridge.stroke == bridgeOpen && (ridge || bridgeClear(s.bay)))
+            else if (bridge.stroke == bridgeOpen && (site == NorthRidge || bridgeClear(s.bay)))
                 bridge.connecting = false;
         }
     }
@@ -230,7 +197,7 @@ void taxi(State &s, Vec applied) {
                         ground.parking || ground.serviceBrake, dt);
     Vec point = s.position + across * next.position.x - ahead * next.position.z;
     point = unit(point) * (s.body.radius + eyeHeight + groundHeight(point, s.body));
-    const bool held = ground.bridges[ridgeSide(s)].stroke > extended && approach(s).contact;
+    const bool held = ground.bridges[nearestDepot(s.position)].stroke > extended && approach(s).contact;
     if (held || blockedByTerminal(s, point) || hitsDepot(s.position, point, s.body)) {
         // Even on the buffers the wheels can steer in place.
         next.position = {};

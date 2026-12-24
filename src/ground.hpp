@@ -1,9 +1,8 @@
 #pragma once
 #include "flight.hpp"
 
-// Bay coordinates have their origin on the loading lane, 78 m aft of the pad.
 // The gear midpoint is the reference for both rolling and flight.
-constexpr double padOffset = 78, tailArm = 4.9, berth = hatch - tailArm;
+constexpr double tailArm = 4.9, berth = hatch - tailArm;
 constexpr double stairX = -2.15;
 constexpr double dockStop = padOffset + hatch, depotFace = padOffset + bridgeThreshold;
 constexpr double contactTravel = .12, lateralTolerance = .16, angleTolerance = 2 * rad;
@@ -38,9 +37,8 @@ constexpr VehicleSpec undercarriage{
     .rearSteer = false, .motorTorque = 4400, .regenTorque = 1250, .brakeTorque = 15000,
     .motorResponse = .22, .grip = .68, .spring = 300000, .damping = 45000, .travel = .26};
 
-State opening(Job job = Job::Dispatch);
-Rotation terminalFrame(bool ridge);
-Vec terminalPoint(Vec p, bool ridge);
+State opening(Job job = Job::Dispatch, const Shift &content = openingShift());
+void recordLanding(State &s, Vec normal);
 bool atBerth(const State &s);
 bool onFlightPad(const State &s);
 bool forksClear(const Warehouse &w);
