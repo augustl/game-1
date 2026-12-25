@@ -10,19 +10,19 @@
 
 **Run `./run --receiving` to start at the North Ridge dock.** The pump is aboard, the bridge is connected and you have 27 kg of fuel. Start with [unloading](#unload-and-take-a-return-job).
 
-**Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Look up and click **DOCK**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **DOCK** again in the cab to release.
+**Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Look up and click **ORBIT**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **ORBIT** again in the cab to release.
 
 ## From Bay 04 to Pad 01
 
 1. Press **T** to check your work phone. The pump is at **A-12-2**. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load the pump](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
 2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. With the hatch open, step close to the pallet and click the striped yellow lever on its left. The handle folds down and exposes a green flag. Press **SHUT** under **HATCH**. Stand to the right of the buttons, clear of the door, and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
-3. Walk a metre past the top step. Click **SHUT** on the left wall as you enter. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Right-drag up to the overhead. Leave **PARK** set and click **DOCK**.
-4. Wait for **STOWED**, then release **PARK**. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
+3. Walk two metres past the top step. Look left. Click **SHUT** under **AIRSTAIR**. Once the steps fold up, press the orange **DOCK** button beside them. Watch the bridge retract on the [BAY camera](docs/ship-systems.md#cargo-monitors).
+4. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Check the bridge on the left monitor, then release **PARK** overhead. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
 5. Stop near the centre of Pad 01 and set **PARK**. Select **RCS** ahead of the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#disconnect-and-taxi) for the bridge controls and how to back in at North Ridge.
 
 ## First flight
 
-**Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument shows range and bearing. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
+**Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument switches to [landing guidance](docs/flight.md#landing-display) on final approach. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
 **To see [lunar dust](docs/flight.md#lunar-dust), press V and drag the mouse up with the right button held to lower the camera.** Hold Space at 20% throttle for a few seconds. Look toward the low sun through the plume. For a night flight, turn on the headlights and floods in the cab and select Night with F3.
 
@@ -38,7 +38,7 @@
 
 Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector ahead of the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
-Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. **T** raises or lowers the phone. Press **H** for the current controls. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash before the first successful landing with the pump, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again. Resets discard the current shift and its earnings.
+Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. The ship keeps moving if you stand up during taxi or flight. **T** raises or lowers the phone. Press **H** for the current controls. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash before the first successful landing with the pump, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again. Resets discard the current shift and its earnings.
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
@@ -48,7 +48,7 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 
 ## Unload and take a return job
 
-1. Once [docked](docs/freight.md#back-into-a-dock), open **HATCH** overhead. Press **F**, walk aft down the left aisle, open the airstair and step down. Click the yellow handle beside the pallet to lift it and release the load.
+1. Press **F** and walk down the left aisle to the rear panel. Once [docked](docs/freight.md#back-into-a-dock), click **HATCH**, open the airstair and step down. Click the yellow handle beside the pallet to lift it and release the load.
 2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
 3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
 4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take either a valve block or a carton of core samples to Central.

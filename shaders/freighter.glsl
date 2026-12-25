@@ -180,7 +180,7 @@ void loadingFace(float h,float y) {
     }
 }
 
-#ifdef VIEW_CHASE
+#if defined(VIEW_CHASE) || defined(VIEW_FEEDS)
 // Shallow dished covers close the forward ends of the engines and reservoirs.
 void endCover(vec3 centre,float radius,float depth,vec3 paint) {
     vec3 scale=vec3(radius,radius,depth);

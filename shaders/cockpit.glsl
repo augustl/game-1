@@ -495,9 +495,14 @@ vec3 upholstery(vec2 p,vec2 size,bool back) {
 
 void seat(inout Panel seatHit,vec3 o,vec3 r) {
     if(atSeat() && (r.y>-.35 || r.z<.63*r.y)) return;
-    if(!crosses(o,r,vec3(0,-.82,.1),vec3(.45,.72,.39))) return;
-    float previous=seatHit.t;
+    if(!crosses(o,r,vec3(0,-.82,.1),vec3(.58,.72,.58))) return;
     housing(seatHit,o,r,vec3(0,-1.12,.205),vec3(.34,.74,.37),vec2(0),vec4(0),alloy*.62);
+    float base=seatHit.t;
+    float cYaw=cos(chest.w),sYaw=sin(chest.w);
+    mat2 swivel=mat2(cYaw,-sYaw,sYaw,cYaw);
+    vec2 pivot=vec2(0,.07);
+    o.xz=pivot+(o.xz-pivot)*swivel;
+    r.xz=r.xz*swivel;
     housing(seatHit,o,r,vec3(0,-.48,.375),vec3(.56,.65,.109),vec2(0,-.16),vec4(0),alloy*.76);
     for(int j=-1;j<=1;j+=2)
         housing(seatHit,o,r,vec3(.196*j,-.49,.4),vec3(.044,.54,.048),vec2(0,-.16),vec4(0),safety);
@@ -515,7 +520,8 @@ void seat(inout Panel seatHit,vec3 o,vec3 r) {
             vec2(0),alloy*.47);
     mounted(seatHit,upright,o,r,vec3(.344,.025,armrest.w),vec3(.16,.326,.048),
             vec2(0),gasket);
-    if(seatHit.t==previous) return;
+    if(seatHit.t==base) return;
+    seatHit.normal.xz=swivel*seatHit.normal.xz;
     vec3 hit=o+r*seatHit.t;
     vec3 c=seatHit.paint;
     if(abs(hit.y+.72)<.0001) c=upholstery(hit.xz-vec2(0,.054),vec2(.295,.216),false);
@@ -709,11 +715,12 @@ Panel cabinShell(vec3 v,float limit) {
 #endif
     if((!atSeat() || r.y<-.30) && r.y<0.) {
         // The armrest and dashboard supports are level with the deck.
-        housing(hit,o,r,vec3(-.445,-.65,.23),vec3(.198,.26,.53),vec2(0),vec4(0),alloy*.64);
+        float drop=.34*abs(sin(chest.w));
+        housing(hit,o,r,vec3(-.445,-.65-drop,.23),vec3(.198,.26,.53),vec2(0),vec4(0),alloy*.64);
         housing(hit,o,r,vec3(-.445,-1.11,.11),vec3(.12,.82,.24),vec2(0),vec4(0),gasket*2.);
         for(int k=-1;k<=1;k+=2)
             housing(hit,o,r,vec3(1.22*k,-1.04,-.74),vec3(.48,.16,.34),vec2(0),vec4(0),alloy*.78);
-        mounted(hit,upright,o,r,vec3(-.445,-.035,-.49),vec3(.189,.515,.054),vec2(0),gasket*2.);
+        mounted(hit,upright,o,r,vec3(-.445,-.035,-.49-drop),vec3(.189,.515,.054),vec2(0),gasket*2.);
         footwell(hit,o,r);
         cupTray(hit,o,r);
         seat(hit,o,r);
@@ -804,11 +811,11 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
     vec3 p=origin-ray*(origin.z-.022)/(ray.z+1.e-8);
     int nearest=clamp(int(floor(p.x/(120.*w)+4.)),0,7);
     for(int i=max(0,nearest-1);i<=min(7,nearest+1);++i) {
-        if(i==0 || (i>=2 && i<=4)) continue; // Lock, door and taxi indicators.
+        if(i<5) continue;
         float x=(float(i)*120.-420.)*w;
         vec3 pivot=vec3(x,.006,.012);
         housing(h,origin,ray,vec3(x,.006,.009),vec3(.083,.081,.017),vec2(0),vec4(0),dark);
-        if(i<2 || i==5 || i==7) {
+        if(i!=6) {
             for(int side=-1;side<=1;side+=2) {
                 float dx=x+.047*side;
                 vec3 top=vec3(dx,.033,.043),bottom=vec3(dx,-.024,.043);
@@ -947,6 +954,19 @@ bool flightDeck(vec3 v,inout Panel hit) {
 }
 
 
+layout(set=2,binding=4) uniform sampler2D freightCam;
+
+void freightMonitor(inout Panel hit,vec3 o,vec3 r) {
+    vec3 c=freightScreen.xyz;
+    if(!crosses(o,r,c-vec3(0,.46,0),vec3(.26,.69,.27))) return;
+    Panel h=noPanel();
+    housing(h,o,r,c-vec3(.092,.10,.027),vec3(.093,.14,.098),vec2(0),vec4(0),alloy);
+    housing(h,o,r,c-vec3(.10,.63,0),vec3(.06,1.09,.07),vec2(0),vec4(0),gasket);
+    cameraMonitor(h,o,r,c,c.xy/c.z,freightCam,freightScreen.w,bridge.w>.5,alloy,gasket);
+    if(h.t>=hit.t) return;
+    hit=h;
+}
+
 // Resolve the same instrument faces and moving controls from any point.
 // The seat can hide a display when viewed from the cargo aisle.
 bool cabinFittings(vec3 v,out vec3 colour,out float distance) {
@@ -959,6 +979,7 @@ bool cabinFittings(vec3 v,out vec3 colour,out float distance) {
     sideStick(v,grip);
     flightDeck(v,deckHit);
     Panel hit=grip.t<deckHit.t?grip:deckHit;
+    freightMonitor(hit,o,r);
     vec3 centre=tabletCentre.xyz;
     if(crosses(o,r,centre-vec3(0,.46,0),vec3(.24,.69,.24))) {
         float previous=hit.t;

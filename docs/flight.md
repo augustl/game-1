@@ -20,15 +20,23 @@ Try a small correction at the start of `--transfer`. Hold **Left Ctrl** for six 
 
 **Plan your own braking.** On the test pass you reach about 4.6 km/s. Wind can push the ship at low altitude. The prototype has no aerodynamic drag, heating or automatic capture into orbit. A normal freight cell may run out before you can stop.
 
+## Landing display
+
+**LAND replaces the horizon within 160 m of the active lunar pad at up to 90 m above the surface.** Both limits must hold. Flying past at altitude or editing a route leaves the normal display in place. The flight computer follows the first active leg. Fly clear of either limit to return to navigation.
+
+The white triangle is the ship, nose up. Bring the pad ring around it. The circle changes from amber to green over the pad. The magenta vector shows two seconds of horizontal drift at the current velocity, clipped at the edge. Shorten it before touchdown. Watch height above ground, vertical speed and drift on the right. Pitch and bank are in degrees along the bottom.
+
+The two bars in the pad point towards the loading lane. Turn until they point down and the yaw error **Y** reads zero to land facing away from the warehouse. The [ground display](freight.md#back-into-a-dock) uses the local survey after touchdown, even after the computer removes the pad from the route. These instruments give no steering or braking input.
+
 ## Orbital docking
 
 **Run `./run --orbit` to start 16 m from the extended carriage at L01.** The MF-10 has a full fuel cell, a test load and its gear up. You start slightly high and to the right, moving with the station at about 467 m/s. The aft camera looks straight back at the target. The instruments measure the motion of the rear flange relative to the rotating port.
 
-1. Right-drag up to **SERVICES**. Click **DOCK** and check for **ARMED**. Tap the right button to look forward. Arming the latch leaves the ship in free flight.
+1. Right-drag up to **SERVICES**. Click **ORBIT** and check for **ARMED**. Tap the right button to look forward. Arming the latch leaves the ship in free flight.
 2. Leave the throttle at zero. Hold **S** for about 0.6 seconds to back in. Aim for **CLOSE +0.55 m/s**. Release S and coast for about 29 seconds. Use **Shift+W** to slow down or **Shift+S** to speed up. **FINE STOP M** estimates the distance needed to stop with Shift+W while aligned.
 3. Watch **GAP** count down. **X** and **Y** give the offset in metres and drift in m/s. Positive means right and up. The first approach starts high because backing in also changes your orbit and brings the stern lower. If needed, pulse **Shift+A/D** sideways, **Left Ctrl** down or **Space** up at low throttle. Counter each correction to stop drifting.
 4. At contact, **DRAW** means the shoes have caught the flange. Press **V** to watch the 2.5 m slide centre the ship over five seconds. **LOCKED** holds the ship in the moving port. A contact interlock cuts thrust while the jaws hold the ship.
-5. From the cab, click **DOCK** again to release. This also works partway through the draw. The slide pushes out and lets go at 0.32 m/s. You retain orbital velocity. **R** resets the approach at L01’s current position.
+5. From the cab, click **ORBIT** again to release. This also works partway through the draw. The slide pushes out and lets go at 0.32 m/s. You retain orbital velocity. **R** resets the approach at L01’s current position.
 
 The carriage fits the [same freight port](freight.md#standard-docking-ports) as the warehouses. The jaws can catch a radial offset of up to 1.25 m and an angular error of up to 6°. Approach at no more than 0.8 m/s with at most 0.24 m/s of transverse drift and 2°/s of relative rotation. A gentle unarmed or off-centre contact can bounce off the shoes. A hard strike can destroy the ship.
 
@@ -146,6 +154,10 @@ For a level turn from rest in RCS, hold Q for five seconds and then E for five s
 Near the surface, full vertical lift gives the pilot 1.25g. Subtract local gravity to find the upward acceleration relative to the ground. That leaves 0.25g on the practice planet and 1.09g on the moon. When parked, the landing gear supports the ship and the meter reads local gravity. All g readings use 9.81 m/s² as the reference.
 
 The pilot leans back under thrust and forward under braking. The upper body pivots at the hips, the neck keeps the gaze nearly level and the seat gives slightly on touchdown. The same model responds to turns and bumps in the forklift. A spring and damper settle the view after each manoeuvre. Seat motion does not affect the chase view.
+
+**Press F to stand up, even in flight.** The harness releases and the chair stays turned towards the left aisle. Walking moves the pilot relative to the deck. The stick centres and the thrusters run down as they do when you let go. The ship keeps its momentum and can still crash. Stand beside the chair and press F to sit down. The chair swivels forward as you settle in.
+
+The five-point harness engages as you settle into the seat. A negative load takes up about 19 mm of slack before the straps stiffen. Travel stops at 38 mm. Inverted free fall leaves the pilot weightless. Walking still uses the deck as the floor in free fall. Floating and falls inside the ship are future work.
 
 ## Pilot blackout
 
@@ -268,7 +280,7 @@ The [28 V meter](ship-systems.md#accessory-power) shows how much current the equ
 
 **Dispatch 17 starts with North Ridge 02 active.** To change the route, right-drag until you see the screen beside the right armrest. Scroll up while holding the right button to zoom. Release it and click the screen. Flight continues while you work. Tap the right button to look forward again.
 
-During taxi, the centre display shows ground speed and distance along the lane. When reversing near the [dock](freight.md#back-into-a-dock), it shows alignment instead of pad distance. Arm **THRUST** to see the flight director and the range and bearing to the active waypoint. The scope shows pads in amber and intermediate waypoints in magenta. The work phone keeps the original assignment.
+During taxi, the upper display shows ground speed and distance along the lane. The main display shows [the lane and sill alignment](freight.md#back-into-a-dock). Select RCS and arm **THRUST** for departure. The flight director follows the active waypoint. The work phone keeps the original assignment.
 
 Try adding a waypoint before North Ridge while parked at Central.
 

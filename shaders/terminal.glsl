@@ -113,10 +113,8 @@ void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int mat
     if(max(c.r,max(c.g,c.b))>1.) colour=c;
 }
 
-void freightDepot(vec3 d,inout float distance,inout vec3 c) {
-    vec3 o=terminal.xyz;
+void freightDepotLocal(vec3 o,vec3 r,inout float distance,inout vec3 c) {
     if(length(o)>800.) return;
-    vec3 r=vec3(dot(d,terminalX.xyz),dot(d,cross(terminalZ.xyz,terminalX.xyz)),dot(d,terminalZ.xyz));
     vec3 v=1./(r+1.e-8);
     vec3 mid=(vec3(0,5,55)-o)*v,span=abs(v)*vec3(16.5,8.,45.);
     vec3 near=mid-span,far=mid+span;
@@ -146,6 +144,17 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
     vec3 signalColor=bridge.z==1.?vec3(.08,1.5,.62):
         terminal.w>0.?vec3(1.8,.69,.035)*(.42+.58*step(.5,fract(weather.x*2.))):
         bridge.w>.5?vec3(.22,1.37,1.56):vec3(1.44,.14,.04);
+    // A header strip above the seal stays visible to a reversing driver.
+    // The centre gauge measures gap pressure. Two white flags follow the jaws.
+    structure(o,v,vec3(0,h+.46,gate-.36),vec3(1.28,.25,.05),rubber,0,distance,c);
+    if(bridge.y>0.) structure(o,v,vec3(0,h+.36,gate-.42),vec3(.65*bridge.y,.047,.02),lamp,4,distance,c);
+    for(int k=-1;k<=1;k+=2) {
+        float side=float(k);
+        structure(o,v,vec3(side*(1.12-.35*bridge.x),h+.46,gate-.43),vec3(.07,.19,.03),shell*1.5,0,distance,c);
+        if(bridge.w>.5)
+            structure(o,v,vec3(side*.23,h+.56,gate-.42),vec3(.12,.06,.02),signalColor,4,distance,c);
+    }
+    if(bridge.z==1.) structure(o,v,vec3(0,h+.56,gate-.42),vec3(.57,.06,.02),lamp,4,distance,c);
     structure(o,v,vec3(0,h+.10,z),vec3(w+.18,.10,lengthZ),steelGrey,6,distance,c);
     structure(o,v,vec3(0,.04,z),vec3(w,.04,lengthZ),steelGrey,0,distance,c);
     structure(o,v,vec3(0,h+.13,collar),vec3(w+.26,.13,.12),rail,0,distance,c);
@@ -210,4 +219,9 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
             structure(o,v,vec3(side*(w+.33-.22*bridge.x),y,collar-.22),vec3(.18,.125,.068),rail,0,distance,c);
         }
     }
+}
+
+void freightDepot(vec3 d,inout float distance,inout vec3 c) {
+    vec3 r=vec3(dot(d,terminalX.xyz),dot(d,cross(terminalZ.xyz,terminalX.xyz)),dot(d,terminalZ.xyz));
+    freightDepotLocal(terminal.xyz,r,distance,c);
 }

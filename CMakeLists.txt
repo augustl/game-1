@@ -113,7 +113,7 @@ if(BUILD_PLAYGROUND)
   fragment_shader(planet planet shaders/station.glsl ${surface_shaders} ${exterior_shaders} shaders/cockpit.glsl)
   fragment_shader(wash wash shaders/service.glsl shaders/freighter.glsl shaders/grime.glsl shaders/airstair.glsl shaders/random.glsl)
   fragment_shader(chase planet shaders/service.glsl shaders/grime.glsl shaders/station.glsl ${surface_shaders} ${exterior_shaders} shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl)
-  set(bay_shaders shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
+  set(bay_shaders shaders/service.glsl shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
                   shaders/camera.glsl shaders/random.glsl shaders/cabin-light.glsl shaders/terminal.glsl shaders/depot.glsl)
   fragment_shader(feeds warehouse ${bay_shaders})
   fragment_shader(warehouse warehouse ${bay_shaders} shaders/player.glsl)

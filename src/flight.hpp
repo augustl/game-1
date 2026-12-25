@@ -54,6 +54,7 @@ enum class Switch {
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
     Taxi, Rcs, Gimbal,
     Shutter, Parking, Dock, Engines,
+    HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
 };
@@ -146,6 +147,7 @@ inline Vec sunDirection(SolarClock clock) {
     return east * std::cos(angle) + up * std::sin(angle);
 }
 
+enum class FreightCamera { Hold, Rear, Dock };
 enum class Steering { Taxi, Rcs, Gimbal };
 enum class Wiper { Off, Interval, Medium, Fast };
 struct Cockpit {
@@ -156,6 +158,7 @@ struct Cockpit {
     bool cabinLight{true}, hazards{}, nav{}, beacon{}, strobe{};
     int setC{21};
     double insideC{21}, outsideC{12};
+    FreightCamera freightCamera{FreightCamera::Rear};
     Steering steering{Steering::Rcs};
     bool gearUp{};
     int retractionTicks{}; // Zero when down and locked.
@@ -209,6 +212,7 @@ struct Ground {
     Place place{Place::Pilot};
     bool startedAtBerth{}; // The current job started at the loading berth.
     Vec feet{};
+    FreightCamera aisleCamera{FreightCamera::Dock};
     bool secured{true};
     Actuator shutter{}, airstair{};
     double stairDragMetres{};

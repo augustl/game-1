@@ -56,8 +56,19 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         gaze = vehicle * head * turn(up * -cab.x) * turn(right * -cab.y) * turn(right * -pitch);
     double zoom = foot.zoom + (cab.zoom - foot.zoom) * seated;
     Rotation body = t == 1 ? vehicle : turn(up * -angle(foot.x, heading));
-    Vec lean = vehicle.apply(sway) * seated;
     PlayerPose p{};
+    // The empty chair stays turned towards the left aisle. Only the
+    // pilot's body and gaze stop following it as they step away.
+    double pilotProgress = truck ? 0 : t;
+    p.seatYaw = 58 * rad * ease((1-pilotProgress)/.38);
+    if (!truck && move.remaining) {
+        double riderYaw = p.seatYaw * ease(t/.44);
+        body = turn(up * riderYaw) * turn(up * (-foot.x*(1-ease(t/.48))));
+        gaze = turn(up * (riderYaw * .7)) * gaze;
+    }
+    p.harness = truck ? 0 : ease((t-.85)/.15);
+    Vec lean = vehicle.apply(sway) * seated;
+    if (!truck) lean = lean + up * (std::min(0.,s.rider.compression) * seated);
     p.hips = body.apply({0, -.74 + seated * .10, .185 - .07 * seated}) - lean;
     p.chest = p.hips + body.apply(torso.apply({0, .385, .03}));
     p.head = body.apply({0,-.025,.08});

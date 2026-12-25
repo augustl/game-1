@@ -19,7 +19,6 @@ static State unload(State s, Depot site, int index) {
     const auto mass = s.ship.massKg;
     const Depot other = site == Central ? NorthRidge : Central;
     const auto parked = s.bay.lifts[other];
-    press(s, Switch::Shutter);
     s = update(s, {.seat = true});
     CHECK(s.ground.place == Place::Foot && prepare(s).depot == site);
     s.cabLook = {};
@@ -27,6 +26,7 @@ static State unload(State s, Depot site, int index) {
     run(s, 61, right * -1);
     run(s, 388, forward * -1);
     CHECK(s.ground.feet.z < hatch && s.ground.feet.z > hatch - 1.3);
+    press(s, Switch::Shutter);
     press(s, Switch::OpenStair);
     run(s, doorTime);
     run(s, 165, forward * -1);
@@ -212,12 +212,13 @@ static void depart(State &s) {
     run(s, 200, forward);
     CHECK(s.ground.feet.y == deck && s.ground.feet.z < hatch - .45);
     press(s, Switch::CloseStair);
+    run(s,doorTime);
+    press(s,Switch::BridgeRequest);
     run(s, 368, forward);
     run(s, 64, right);
     run(s, 64, forward);
     s = update(s, {.seat = true});
     CHECK(s.ground.place == Place::Pilot);
-    press(s, Switch::Dock);
     run(s, bridgeOpen);
     CHECK(!atBerth(s) && s.ground.bridges[NorthRidge].stroke == 0);
     operateComputer(s, {NavKey::Choose, int(Fix::Central)});
@@ -273,8 +274,20 @@ static void dockCentral(State &s) {
     run(s, 2000, forward * -1);
     CHECK(approach(s).contact && !s.ground.gear.speed);
     press(s, Switch::Parking);
-    press(s, Switch::Dock);
-    run(s, bridgeOpen);
+    s = update(s,{.seat=true});
+    CHECK(s.ground.place == Place::Foot);
+    s.cabLook = {};
+    run(s,60,forward*-1);
+    run(s,61,right*-1);
+    run(s,310,forward*-1);
+    CHECK(length(s.ground.feet+up*1.65-aisleKey(4)) < 1.4);
+    press(s,Switch::BridgeRequest);
+    run(s,bridgeOpen);
+    run(s,310,forward);
+    run(s,61,right);
+    run(s,60,forward);
+    s = update(s,{.seat=true});
+    CHECK(s.ground.place == Place::Pilot);
     CHECK(atBerth(s) && prepare(s).depot == Central);
 }
 
@@ -304,7 +317,7 @@ static void parcel(State s) {
         flyBack(r, false);
         dockCentral(r);
         r = update(r, {.seat = true});
-        CHECK(std::abs(r.ship.massKg - mass + 54 - r.fuelKg) < .001);
+        CHECK(std::abs(r.ship.massKg - mass - 2 + 54 - r.fuelKg) < .001);
         sign(r);
         CHECK(!paid(r.phone) && r.phone.notice == "CHECK DESK TRAY");
         toggle(r);

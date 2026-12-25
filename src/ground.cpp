@@ -64,6 +64,7 @@ static bool canStand(const State &s, Vec p) {
     const auto &g = s.ground;
     const Depot site = nearestDepot(s.position);
     const auto &w = s.bay.lifts[site];
+    if (g.feet.z < hatch && p.z >= hatch && !atBerth(s)) return false;
     if (hitsCounter(p, .26)) return false;
     if (std::abs(p.x) > 9.1 || p.z > 18 || p.z < -19.9) return false;
     Vec truck = turn(up * w.truck.heading).apply(p - w.truck.position);
@@ -90,10 +91,6 @@ static bool canStand(const State &s, Vec p) {
 }
 
 static void changeSeat(State &s, Place place, Vec feet, double heading) {
-    // The operator can take one carton or cartridge into the cab.
-    const double carriedKg = s.bay.carried >= 0 ? 2. : s.bay.carriedCell.value_or(0.);
-    if (place == Place::Pilot) s.ship.massKg += carriedKg;
-    if (s.ground.place == Place::Pilot) s.ship.massKg -= carriedKg;
     auto &move = s.player.move;
     const bool leaving = place == Place::Foot;
     const Place seat = leaving ? (driving(s) ? Place::Forklift : Place::Pilot) : place;
@@ -120,7 +117,7 @@ static void changeSeat(State &s, Place place, Vec feet, double heading) {
 }
 
 void walk(State &s, const Controls &c) {
-    if (s.phone.held && !scanning(s.phone)) return;
+    if (s.phone.held && !scanning(s.phone) && !c.seat) return;
     auto &g = s.ground;
     const auto &w = s.bay.lifts[nearestDepot(s.position)];
     if (driving(s)) {
@@ -133,12 +130,12 @@ void walk(State &s, const Controls &c) {
             }
         }
     } else if (g.place == Place::Pilot) {
-        if (c.seat && s.phase == Phase::Parked && atBerth(s) && g.parking && !g.engines && !g.gear.speed)
-            changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, 2.34);
+        if (c.seat)
+            changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, -2.34);
     } else {
-        if (c.seat && !s.phone.held) {
+        if (c.seat) {
             for (double side : {-1., 1.})
-                if (length(g.feet - beside(w, side)) < 1.1) {
+                if (!s.phone.held && length(g.feet - beside(w, side)) < 1.1) {
                     changeSeat(s, Place::Forklift, {}, 0);
                     return;
                 }
@@ -155,6 +152,12 @@ void walk(State &s, const Controls &c) {
             if (!canStand(s, p)) continue;
             if ((std::abs(p.x - stairX) < .4 && p.z > hatch && g.airstair.travel == doorTime) || g.feet.y > 0)
                 p.y = deck * std::clamp(std::ceil((hatch + stepRun - p.z) * 6 / stepRun), 0., 6.) / 6.;
+            // The parcel travels with its carrier across the sill, even
+            // when they leave the seat during flight.
+            if ((p.z <= hatch) != (g.feet.z <= hatch)) {
+                double kg = s.bay.carried >= 0 ? 2. : s.bay.carriedCell.value_or(0.);
+                s.ship.massKg += p.z <= hatch ? kg : -kg;
+            }
             g.feet = p;
         }
     }
@@ -165,14 +168,24 @@ void groundControls(State &s, const Controls &c) {
     const Depot site = nearestDepot(s.position);
     auto &bridge = g.bridges[site];
     auto hit = [&](Switch sw) { return !s.phone.held && c.clicks[size_t(sw)]; };
+    if (g.place == Place::Foot) {
+        if (hit(Switch::HoldCamera)) g.aisleCamera = FreightCamera::Hold;
+        if (hit(Switch::RearCamera)) g.aisleCamera = FreightCamera::Rear;
+        if (hit(Switch::DockCamera)) g.aisleCamera = FreightCamera::Dock;
+    }
     const bool stopped = s.phase == Phase::Parked && !g.gear.speed;
     if (stopped && !g.engines && g.parking) {
         const bool connected = atBerth(s);
+        if (g.place == Place::Foot && hit(Switch::BridgeRequest) && approach(s).contact &&
+            !g.shutter.travel && !g.airstair.travel) {
+            if (!bridge.stroke) bridge.connecting = true;
+            else if (bridge.stroke == bridgeOpen && bridgeClear(s.bay, site)) bridge.connecting = false;
+        }
         if (g.place == Place::Foot && hit(Switch::PalletLever) && g.shutter.travel == doorTime &&
             onDeck(s.bay) && forksClear(s.bay.lifts[site]))
             g.secured = !g.secured;
         if (connected && hatchClear(s.bay, site)) {
-            if (g.place == Place::Pilot && hit(Switch::Shutter)) g.shutter.open = !g.shutter.open;
+            if (g.place == Place::Foot && hit(Switch::Shutter)) g.shutter.open = !g.shutter.open;
             if (g.place == Place::Foot && hit(Switch::OpenHatch)) g.shutter.open = true;
             if (g.place == Place::Foot && hit(Switch::CloseHatch)) g.shutter.open = false;
         }
@@ -189,12 +202,6 @@ void groundControls(State &s, const Controls &c) {
         if (hit(Switch::Parking)) g.parking = !g.parking;
         if (hit(Switch::Engines) && stopped && (g.engines || onFlightPad(s)))
             g.engines = !g.engines;
-        if (hit(Switch::Dock) && g.parking && stopped && !g.engines && approach(s).contact &&
-            !g.shutter.travel && !g.airstair.travel) {
-            if (!bridge.stroke) bridge.connecting = true;
-            else if (bridge.stroke == bridgeOpen && bridgeClear(s.bay, site))
-                bridge.connecting = false;
-        }
     }
     // Before a clamp has taken hold the truck can leave the contact shoes.
     if (bridge.connecting && bridge.stroke <= extended && (!g.parking || !approach(s).contact))

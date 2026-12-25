@@ -114,6 +114,13 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         Vec eye = s.berthEye;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
         if (ray.x < 0 && eye.x > stairPanel.x && eye.x < -1.5 && s.ground.feet.y == deck) {
+            for (int i = 0; i < 5; ++i) {
+                Vec key = aisleKey(i);
+                double distance = (key.x - eye.x) / ray.x;
+                Vec delta = eye + ray * distance - key;
+                if (distance > 0 && distance < 1.4 && std::abs(delta.z) < (i < 3 ? .048 : .065) &&
+                    std::abs(delta.y) < (i < 3 ? .024 : .04)) return aisleKeys[i];
+            }
             double t = (stairPanel.x - eye.x) / ray.x;
             Vec point = eye + ray * t;
             if (t <= 2.65) {
@@ -144,6 +151,16 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     const auto q = s.cabinToView;
     const Vec ray = Rotation{q.w, q.v * (-1)}.apply({x, -y, -focalLength * cockpitScale * s.zoom});
     Vec origin = cockpitRest.apply(s.cabinEye), direction = cockpitRest.apply(ray);
+    Vec face = unit(freightScreen * -1);
+    if (dot(direction, face) < 0) {
+        Vec xAxis = unit(cross(up, face));
+        for (int i = 0; i < 3; ++i) {
+            Vec p = origin - freightKey(i);
+            p = p - direction * (dot(p, face) / dot(direction, face));
+            if (std::abs(dot(p, xAxis)) <= .048 && std::abs(dot(p, cross(face,xAxis))) <= .023)
+                return cameraKeys[i];
+        }
+    }
     if (dot(direction, selectorNormal) < 0) {
         Vec p = origin - selectorCentre;
         p = p - direction * (dot(p, selectorNormal) / dot(direction, selectorNormal));
@@ -155,7 +172,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     if (dot(direction,n) < 0) {
         Vec h = origin - overheadCentre - n * .030;
         Vec point = h - direction * (dot(h,n) / dot(direction,n));
-        for (int i = 0; i < 4; ++i)
+        for (int i : {1, 2, 3})
             if (overheadKey(i).contains(480 + point.x / overheadScale, 105 - dot(point,axis) / overheadScale))
                 return Switch(int(Switch::Shutter) + i);
     }
@@ -386,14 +403,12 @@ static DockView dockView(const State &s, Depot site) {
     else if (stroke > sealEqualized) status = b.connecting ? "OPENING" : "CLOSING";
     else if (stroke > extended) status = b.connecting ? "CLAMP" : "RELEASE";
     else if (stroke) status = b.connecting ? "EXTEND" : "RETRACT";
-    bool showAlignment = s.body == moon && a.gap < 25 && a.gap > -1 &&
-                         std::abs(a.offset) < 10 && s.ground.gear.speed <= 0;
     auto fraction = [stroke](int a, int b) {
         return std::clamp(double(stroke - a) / (b - a), 0., 1.);
     };
     return {a, fraction(0, extended), fraction(extended, clamped),
             DockView::bridgeKPa * fraction(clamped, sealEqualized), fraction(sealEqualized, bridgeOpen),
-            status, showAlignment};
+            status};
 }
 
 static StationView stationView(const State &s) {
@@ -466,8 +481,33 @@ static SystemView systemView(const State &s, Vec eye) {
             height > 24000 && s.phase == Phase::Flying};
 }
 
-// The monitor can be seen from the aisle after the driver steps down.
-// Keep both feeds live whenever any part of its front could be visible.
+// Test a sphere around the glass against all four view planes. Coordinates
+// here are relative to the eye, with positive depth in front of the lens.
+static bool visibleGlass(const Scene &s, int width, int height, double radius,
+                         double x, double y, double depth) {
+    double focal = s.bayFocal * s.zoom * std::min(width / 1180., height / 720.);
+    auto overlaps = [&](double coord, int size) {
+        double slope = .5 * size / focal;
+        return std::abs(coord) <= depth * slope + radius * std::hypot(1., slope);
+    };
+    return depth >= -radius && overlaps(x,width) && overlaps(y,height);
+}
+
+bool aisleMonitorVisible(const Scene &s, int width, int height) {
+    if (!s.warehouseView || s.ground.place != Place::Foot) return false;
+    Vec delta = aisleScreen - s.berthEye;
+    return delta.x < 0 && visibleGlass(s,width,height,.19,dot(delta,s.viewRight),
+                                       dot(delta,s.viewUp),dot(delta,s.viewForward));
+}
+
+bool freightMonitorVisible(const Scene &s, int width, int height) {
+    if (s.camera != View::Cab || ((s.warehouseView || s.lookingIntoBay) && !s.bayWithCockpit)) return false;
+    Vec delta = freightScreen - cockpitRest.apply(s.cabinEye);
+    if (dot(delta, freightScreen) <= 0) return false;
+    Vec centre = s.cabinToView.apply(Rotation{cockpitRest.w, cockpitRest.v * -1}.apply(delta));
+    return visibleGlass(s,width,height,.19,centre.x,centre.y,-centre.z);
+}
+
 bool liftMonitorVisible(const Scene &s, int width, int height) {
     if (!s.liftCameras) return false;
     const auto &truck = s.bay.truck;
@@ -475,17 +515,10 @@ bool liftMonitorVisible(const Scene &s, int width, int height) {
     Vec centre = truck.position + up * s.chassis.heave + chassis.apply(monitorFront);
     Vec delta = centre - s.berthEye;
     if (dot(delta, chassis.apply(monitorNormal)) > .001) return false;
-
-    // Test a sphere around the entire panel against the four view planes.
     Rotation local = s.lookingIntoBay ? s.worldToShip : Rotation{};
-    double depth = dot(delta, local.apply(s.viewForward));
-    double radius = .5 * std::hypot(monitorWidth, monitorHeight);
-    double focal = s.bayFocal * s.zoom * std::min(width / 1180., height / 720.);
-    auto overlaps = [&](Vec axis, int pixels) {
-        double slope = .5 * pixels / focal;
-        return std::abs(dot(delta, local.apply(axis))) <= depth * slope + radius * std::hypot(1., slope);
-    };
-    return depth >= -radius && overlaps(s.viewRight, width) && overlaps(s.viewUp, height);
+    auto project = [&](Vec axis) { return dot(delta,local.apply(axis)); };
+    return visibleGlass(s,width,height,.5 * std::hypot(monitorWidth, monitorHeight),
+                        project(s.viewRight),project(s.viewUp),project(s.viewForward));
 }
 
 // The pilot seat and windows are only visible through the doorway.
@@ -545,7 +578,9 @@ Scene prepare(const State &s, View camera) {
         scene.player = player.pose;
         scene.chassis = chassis;
         scene.bayFocal = std::lerp(360. / .62, focalLength * cockpitScale, player.pilotWeight);
-        if (scene.warehouseView || scene.lookingIntoBay) {
+        scene.showWarehouse = scene.atDock || driving(s) ||
+                              (s.ground.place == Place::Foot && s.ground.feet.z > hatch);
+        if (scene.showWarehouse && (scene.warehouseView || scene.lookingIntoBay)) {
             Vec carriage = lift.truck.position + up * lift.lift;
             Rotation yaw = turn(up * -lift.truck.heading);
             scene.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
@@ -692,6 +727,7 @@ Scene prepare(const State &s, View camera) {
             .tiltAtImpact = s.impactTilt / rad,
             .fine = s.fine,
             .steering = cab.steering,
+            .freightCamera = cab.freightCamera,
             .nozzles = s.nozzles,
             .job = s.job,
             .body = s.body,
@@ -748,10 +784,23 @@ Scene prepare(const State &s, View camera) {
     scene.terminalX = frame.apply(right);
     scene.terminalZ = frame.apply(forward * -1);
     scene.dock = dockView(s, scene.depot);
-    scene.padRange = terminalPoint(s.position, scene.depot).z;
+    scene.hud.gearPoint = terminalPoint(s.position, scene.depot);
     scene.station = stationView(s);
-    if (!scene.station.display) guidance(scene, s, across, ahead);
-    else {
+    if (!scene.station.display) {
+        guidance(scene, s, across, ahead);
+        // The computer sequences the pad out of the route on touchdown.
+        // Use the local survey on wheels, even with another leg queued.
+        auto &panel = scene.hud;
+        if (s.body == moon && s.phase == Phase::Parked && length(panel.gearPoint) < 100 &&
+            (panel.taxiDisplay || cab.steering == Steering::Taxi || !panel.director)) {
+            const auto &a = scene.dock.approach;
+            panel.surface = std::abs(a.gap) < 12 && std::abs(a.offset) < 5
+                            ? SurfacePage::Coupling : SurfacePage::Lane;
+        } else if (s.body == moon && s.phase == Phase::Flying && panel.director &&
+                   waypoint(panel.director->fix).pad && panel.director->range <= 160 && panel.clearance <= 90) {
+            panel.surface = SurfacePage::Landing;
+        }
+    } else {
         scene.hud.warning = Warning::None;
         if (attached(s.collar.mode)) scene.hud.engines.mode = "INHIBIT";
     }
@@ -808,7 +857,7 @@ Scene prepare(const State &s, View camera) {
         scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay, site);
     }
     // Keep the aisle in view while crossing the backrest.
-    scene.lookingIntoBay = !walking && scene.atDock && camera == View::Cab &&
+    scene.lookingIntoBay = !walking && camera == View::Cab &&
                            (s.player.move.remaining || scene.worldToShip.apply(scene.viewForward).z > .25);
     prepareBay(scene);
     if (camera == View::Chase) {

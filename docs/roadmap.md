@@ -27,7 +27,7 @@ The ship starts ready to fly. A later experiment can add a separate [cold and da
 
 **Playable in Bay 04.** Load the last pallet, withdraw the forks, secure the cargo with the lever beside the pallet. Lower the airstair and inspect the cargo from either aisle. The pilot can return to the forklift before departure without changing jobs. The [ground controls](freight.md#disconnect-and-taxi) release the sealed bridge for taxi to Pad 01. Both depots accept the first [standard docking port](freight.md#standard-docking-ports).
 
-Try [independent deck catches](freight.md#pallet-restraint-proposal) and a [two-camera dock monitor](ship-systems.md#dock-camera-proposal) next.
+The [cargo monitors](ship-systems.md#cargo-monitors) and [landing display](flight.md#landing-display) work at both depots. Next, try [independent deck catches](freight.md#pallet-restraint-proposal) and [powered pallet handling](freight.md#move-a-pallet-through-the-hold) in two adjacent positions.
 
 The first MF-10 is a local day cab. Keep the service controls within reach and leave the centreline for standard freight. Try a bunk, compact washroom and galley on a future long-haul variant.
 

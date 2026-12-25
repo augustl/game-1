@@ -258,16 +258,8 @@ void navUnit(Canvas &p, const Scene &s) {
         p.text(966, 334, fmt("%.1f", 3.6 * std::abs(s.ground.gear.speed)), 21, mint);
         p.text(1066, 341, "KM/H", 12, dim);
         p.text(1173, 339, s.ground.gear.speed < 0 ? "REV" : s.ground.gear.speed > 0 ? "FWD" : "---", 12, paper, 1);
-        const auto &a = s.dock.approach;
-        if (s.dock.showAlignment) {
-            // Local navigation relative to the surveyed berth, independent of dock power.
-            p.text(966, 369, a.contact ? "LINK" : fmt("%.1f M", a.gap), 12, mint);
-            p.text(1070, 369, fmt("%+.0f CM", a.offset*100), 12, paper, .5);
-            p.text(1173, 369, fmt("%+.1f DEG", a.yaw/rad), 12, paper, 1);
-        } else {
-            p.text(966, 370, depots[s.depot].padLabel, 12, dim);
-            p.text(1173, 369, fmt("%+.1f M", s.padRange), 13, paper, 1);
-        }
+        p.text(966,370,depots[s.depot].padLabel,12,dim);
+        p.text(1173,369,fmt("%+.1f M",a.gearPoint.z),13,paper,1);
     } else {
         radar(p, 1007, 344, a);
         const auto &d = a.director;
@@ -306,6 +298,101 @@ void phoneDock(Canvas &p, const Phone &phone, bool docked) {
     p.text(1032, 657, "12 V OUT", 9, dim, .5);
 }
 
+// A fixed scale on the lane lets the pilot see the whole turn. At the
+// buffers the reference moves to the sill, where the contact shoes are.
+void surfaceScope(Canvas &p, const Scene &s) {
+    const auto &h = s.hud;
+    const auto &a = s.dock.approach;
+    bool landing = h.surface == SurfacePage::Landing;
+    bool close = h.surface == SurfacePage::Coupling;
+    p.text(537,512,landing ? "LAND" : close ? "DOCK" : "TAXI",14,mint);
+    auto rounded = [](double n, double step) { return std::abs(n) < .5*step ? 0. : n; };
+    double yaw = rounded(a.yaw/rad,.1);
+    if (landing) p.text(627,513,fmt("Y%+.1f",yaw),10,dim,.5);
+    p.text(742,512,depots[s.depot].padLabel,13,paper,1);
+    p.line(536,532,744,532,hair);
+    p.line(655,537,655,652,hair);
+    auto row = [&](int i, const char *label, std::string value, Color colour) {
+        p.text(743,538+40*i,label,10,dim,1);
+        p.text(743,553+40*i,value,std::min(14.,80./value.size()),colour,1);
+    };
+    auto ship = [&](double x, double y, double yaw, double size) {
+        double dx = std::sin(yaw)*size, dy = -std::cos(yaw)*size;
+        for (int k : {-1,1}) {
+            double u = x-dx*.65+k*dy*.59, v = y-dy*.65-k*dx*.59;
+            p.line(x+dx,y+dy,u,v,paper,2);
+            p.line(x,y,u,v,paper,2);
+        }
+    };
+    if (landing) {
+        // Nose up. Keep the entire pad in view, and cap the two-second
+        // velocity predictor at the edge of the glass.
+        double k = 53 / std::max(48., h.padDistance + padRadius);
+        double x = 595+h.padRight*k, y = 595-h.padAhead*k;
+        p.line(540,595,650,595,hair);
+        p.line(595,540,595,650,hair);
+        p.circle(x,y,padRadius*k,h.onPad ? mint : amber,2);
+        p.circle(x,y,2.5,mint,2);
+        // The paired bars point from the pad towards the loading lane.
+        double r = padRadius*k;
+        for (int sign : {-1,1}) {
+            auto mark = [&](double f) {
+                double u = sign*.23*r, v = f*r;
+                return Vec{x+u*std::cos(a.yaw)+v*std::sin(a.yaw),
+                           y-u*std::sin(a.yaw)+v*std::cos(a.yaw),0};
+            };
+            Vec near = mark(.46), far = mark(.96);
+            p.line(near.x,near.y,far.x,far.y,mint,2);
+        }
+        double t = std::min(2*k, 51/std::max(.01,h.speed));
+        double u = 595+h.driftRight*t, v = 595-h.driftAhead*t;
+        p.line(595,595,u,v,magenta,2);
+        p.circle(u,v,3,magenta,2);
+        ship(595,595,0,9);
+        row(0,"AGL M",fmt("%.1f",h.clearance),paper);
+        row(1,"V/S M/S",fmt("%+.1f",h.climb),h.climb < -safeSink ? amber : mint);
+        row(2,"DRIFT M/S",fmt("%.1f",h.speed),h.speed > safeDrift ? amber : mint);
+        Color tilt = h.bankTilt > safeTilt/rad ? amber : paper;
+        p.text(537,663,fmt("P %+.1f",rounded(h.pitch,.1)),12,tilt);
+        p.text(743,663,fmt("B %+.1f",rounded(h.bank/rad,.1)),12,tilt,1);
+        return;
+    }
+    if (!close) {
+        // Pad above, depot below. The triangle points out of the windscreen.
+        double k = 109 / (dockStop+padRadius);
+        double x = 595, y = 541+padRadius*k;
+        p.circle(x,y,padRadius*k,s.atPad ? mint : dim,2);
+        for (int side : {-1,1}) {
+            double edge = x+side*taxiHalfWidth*k;
+            p.line(edge,y+23*k,edge,y+dockStop*k,dim,2);
+        }
+        p.line(x,y,x,y+dockStop*k,hair);
+        p.line(x-7,y+dockStop*k,x+7,y+dockStop*k,amber,3);
+        ship(x+std::clamp(h.gearPoint.x*k,-47.,47.),std::clamp(y+h.gearPoint.z*k,544.,645.),a.yaw,8);
+    } else {
+        // Expand lateral and longitudinal scales independently. The box
+        // marks the actual contact tolerances, even when the ship is skew.
+        double sx = 50 / std::max(.8,std::abs(a.offset));
+        double sy = 49 / std::max(.6,std::abs(a.gap));
+        double x = 595+a.offset*sx, y = 595-a.gap*sy;
+        p.line(541,595,649,595,hair);
+        p.line(595,541,595,649,hair);
+        for (int side : {-1,1}) {
+            double u = lateralTolerance*sx, v = contactTravel*sy;
+            p.line(595-u,595+side*v,595+u,595+side*v,mint,2);
+            p.line(595+side*u,595-v,595+side*u,595+v,mint,2);
+        }
+        p.circle(x,y,4,a.contact ? mint : amber,2);
+        ship(x,y,a.yaw,9);
+    }
+    row(0,"GAP M",fmt(close ? "%.2f" : "%.1f",rounded(a.gap,close ? .01 : .1)),std::abs(a.gap)<=contactTravel ? mint : paper);
+    row(1,close ? "SILL CM" : "SILL M",fmt(close ? "%+.0f" : "%+.1f",close ? rounded(100*a.offset,1) : rounded(a.offset,.1)),
+        std::abs(a.offset)<=lateralTolerance ? mint : amber);
+    row(2,"YAW DEG",fmt("%+.1f",yaw),std::abs(a.yaw)<=angleTolerance ? mint : amber);
+    p.text(537,663,a.contact ? "LINK" : "SILL",12,a.contact ? mint : dim);
+    p.text(743,663,fmt("%+.2f M/S",rounded(s.ground.gear.speed,.01)),12,paper,1);
+}
+
 void attitude(Canvas &p, const Scene &s) {
     auto &a = s.hud;
     bezel(p, 518, 492, 244, 204);
@@ -317,6 +404,7 @@ void attitude(Canvas &p, const Scene &s) {
                13, speed > captureSpeed ? alarm : mint, .5);
         return;
     }
+    if (a.surface != SurfacePage::Navigation) return surfaceScope(p,s);
     p.text(635, 515, fmt("HDG %03.0f", std::fmod(std::round(a.heading) + 360, 360)), 10, paper, .5);
     const Director *fd = !a.taxiDisplay && a.director ? &*a.director : nullptr;
     p.text(536, 515, s.computer.inertial ? "INERT" : s.body == practice ? "PLANET" : "MOON", 9, dim);
@@ -1326,7 +1414,7 @@ static void dockSign(Canvas &p, const Scene &s) {
 static void departurePanels(Canvas &p, const Scene &s) {
     const auto &g = s.ground;
     const auto &dock = s.dock;
-    const char *names[] = {"LOCKS","HATCH","AIRSTAIR","PARK","DOCK","THRUST"};
+    const char *names[] = {"LOCKS","HATCH","AIRSTAIR","PARK","ORBIT","THRUST"};
     p.oy = 720;
     // Printed legends, independent of the actuator position.
     const char *actions[] = {"OPEN", "SHUT"};
@@ -1336,6 +1424,15 @@ static void departurePanels(Canvas &p, const Scene &s) {
         p.text(1070,y+6,names[i],18,paper,.5);
         for (int j = 0; j < 2; ++j)
             p.text(1025+90*j,y+47,actions[j],19,paper,.5);
+    }
+    p.box(980,0,180,88,black);
+    p.text(1070,39,"<NO SIGNAL>",13,paper,.5);
+    const char *keys[] = {"HOLD", "REAR", "BAY", "HATCH", "DOCK"};
+    for (int i = 0; i < 5; ++i) {
+        double y = 8 + 50*i;
+        p.box(1168,y,104,48,i == 4 ? Color{.62,.22,.035,1} : metal);
+        p.box(1185,y+4,70,5,rubber);
+        p.text(1220,y+18,keys[i],17,paper,.5);
     }
     if (s.warehouseView && !s.bayWithCockpit) {
         p.oy = 0;
@@ -1349,8 +1446,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
     const std::string_view states[] = {g.secured ? "LOCKED" : "FREE",
         travel(g.shutter,"SHUT"), travel(g.airstair,"SHUT"),
         g.parking ? "SET" : "FREE",
-        s.station.display || s.station.mode == Capture::Armed ? s.station.status :
-            dock.approach.contact ? s.dock.status : "NO LINK",
+        s.station.display || s.station.mode == Capture::Armed ? s.station.status : "FREE",
         attached(s.station.mode) ? "INHIBIT" : g.engines ? "ARMED" : "SAFE"};
     p.box(0,0,960,210,rubber);
     for (int j = 0; j < 4; ++j) {
@@ -1371,8 +1467,11 @@ static void departurePanels(Canvas &p, const Scene &s) {
     p.text(540, 57, "STICK", 13, paper, .5);
     p.plate(490, 86, 100, 41, 4, rubber);
     p.text(540, 99, stickModes[int(s.steering)], 13, mint, .5);
-    for (int i : {1,3,4,5}) {
-        auto b = overheadKey(i == 1 ? 0 : i - 2);
+    p.text(180,57,"HATCH",13,paper,.5);
+    p.plate(131,86,98,41,4,rubber);
+    p.text(180,99,states[1],13,mint,.5);
+    for (int i : {3,4,5}) {
+        auto b = overheadKey(i - 2);
         double x = b.x + b.w*.5;
         p.text(x,46,names[i],14,paper,.5);
         p.plate(x-36,66,72,66,5,black);
@@ -1383,7 +1482,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
     if (s.station.display) {
         p.text(840,179,fmt("L%02.0f  /  ORBIT",s.station.number),13,paper,.5);
     } else if (dock.approach.contact) {
-        std::snprintf(line,sizeof line,"BRIDGE  %.0F KPA", DockView::bridgeKPa);
+        std::snprintf(line,sizeof line,"GAP  %.0F KPA", dock.gapKPa);
         p.text(840,179,line,13,amber,.5);
     }
     std::snprintf(line,sizeof line,"%04.1F KM/H",3.6*std::abs(g.gear.speed));
@@ -1440,7 +1539,7 @@ void groundHelp(Canvas &p, const Scene &s) {
         helpColumn(p, 667, "CARGO AND ACCESS", {
             {"LEVER DOWN", "SECURE PALLET"}, {"LEVER UP", "RELEASE PALLET"},
             {"HATCH OPEN", "RAISE SHUTTER"}, {"HATCH SHUT", "LOWER SHUTTER"},
-            {"AIRSTAIR", "CREW ACCESS"}, {"OPEN", "LOWER STEPS"}, {"SHUT", "STOW STEPS"}});
+            {"AIRSTAIR", "OPEN / SHUT STEPS"}, {"DOCK", "CONNECT / RELEASE"}, {"BAY", "DEPOT CAMERA"}});
     } else if (lift) {
         helpColumn(p, 174, "DRIVING", {
             {"W / S", "FORWARD / REVERSE"}, {"A / D", "STEER REAR WHEELS"},
@@ -1454,11 +1553,11 @@ void groundHelp(Canvas &p, const Scene &s) {
         helpColumn(p, 174, "DRIVING", {
             {"STICK", "SELECT TAXI BY SEAT"}, {"LEFT DRAG", "DRIVE AND STEER"},
             {"WASD / ARROWS", "MOVE STICK"}, {"SPACE", "BRAKE"},
-            {"RIGHT DRAG", "LOOK UP AT SWITCHES"}, {"F", "LEAVE SEAT AT BERTH"}, {"V", "CAB / CHASE VIEW"}});
-        helpColumn(p, 667, "OVERHEAD SWITCHES", {
-            {"LOCKS", "POSITION ONLY"}, {"HATCH", "CARGO SHUTTER"},
-            {"AIRSTAIR", "POSITION ONLY"}, {"STICK", "MODE INDICATOR"},
-            {"PARK", "PARKING BRAKE"}, {"DOCK", "CONNECT / RELEASE IN PARK"}, {"THRUST", "ARM / ISOLATE ENGINES"}});
+            {"RIGHT DRAG", "LOOK UP AT SWITCHES"}, {"F", "LEAVE SEAT"}, {"V", "CAB / CHASE VIEW"}});
+        helpColumn(p, 667, "LEFT MONITOR / OVERHEAD", {
+            {"HOLD REAR BAY", "CAMERAS"}, {"HATCH", "BESIDE AIRSTAIR"},
+            {"AIRSTAIR", "POSITION ONLY"}, {"ORBIT", "STATION LATCH"},
+            {"PARK", "PARKING BRAKE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "ARM / ISOLATE ENGINES"}});
     }
     p.box(134, 554, 1012, 75, rubber);
     int x = 174;
@@ -1482,7 +1581,7 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     const bool floorOnly = s.warehouseView && !s.bayWithCockpit;
     if (s.camera == View::Cab && !floorOnly) flightDeck(p, s);
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
-    if (s.body == moon && !floorOnly) dockSign(p, s);
+    if (s.body == moon && (!floorOnly || s.ground.place == Place::Foot)) dockSign(p, s);
     if (s.warehouseView || s.lookingIntoBay) stationery(p, s);
     return std::move(p.v);
 }

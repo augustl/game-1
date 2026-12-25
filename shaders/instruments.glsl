@@ -67,3 +67,36 @@ vec3 panelColor(Panel hit) {
     if(hit.pixel.x<0.) return hit.paint;
     return textureLod(faces,hit.pixel/sheetSize,0.).rgb;
 }
+
+// Identical hardware in the cab and at the crew entry. Only the selected
+// lens and the mounting bracket differ.
+void cameraMonitor(inout Panel h,vec3 o,vec3 r,vec3 c,vec2 tilt,sampler2D feed,
+                   float lens,bool linked,vec3 alloy,vec3 gasket) {
+
+    vec3 n=normalize(vec3(tilt,1.)),x=normalize(cross(vec3(0,1,0),n)),y=cross(n,x);
+    housing(h,o,r,c-.006*n-.024*y,vec3(.393,.282,.069),tilt,vec4(0),alloy);
+    housing(h,o,r,c,vec3(.362,.204,.018),tilt,vec4(0),gasket);
+    housing(h,o,r,c+.111*y+.037*n,vec3(.385,.009,.055),tilt,vec4(0),gasket);
+    for(int i=0;i<3;i++) {
+        vec3 key=c+(.111*(float(i)-1.))*x-.126*y;
+        housing(h,o,r,key,vec3(.101,.052,.014),tilt,vec4(0),gasket);
+        housing(h,o,r,key+.016*n,vec3(.096,.047,.019),tilt,vec4(1168,728+50*i,104,48),alloy);
+    }
+
+    if(h.t>=1.e6) return;
+    vec3 p=o+h.t*r-c;
+    vec2 uv=.5+vec2(dot(x,p),-dot(y,p))/vec2(.32,.18);
+    if(abs(dot(p,n))<.0002 && all(lessThan(abs(uv-.5),vec2(.5)))) {
+        float grey=lens>1.5 && !linked ?
+            textureLod(faces,(vec2(980,720)+uv*vec2(180,88))/sheetSize,0.).r : textureLod(feed,uv,0.).r;
+        grey*=.95+.05*cos(uv.y*678.58);
+        h.paint=vec3(.021,.038,.045)+vec3(.87,.97,.94)*grey;
+        h.normal=vec3(0);
+    } else if(h.pixel.x>=0.) {
+        h.paint=panelColor(h);
+        float row=(h.pixel.y-728.)/50.;
+        h.pixel=vec2(-1);
+        if(floor(row)==lens && fract(row)<.18) h.paint=vec3(.32,1.,.78);
+        h.normal=vec3(0);
+    }
+}

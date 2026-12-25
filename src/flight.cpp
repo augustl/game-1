@@ -252,7 +252,7 @@ static double burnFuel(State &s, double mainN, double liftN, Vec deltaRate) {
 
 // A restrained torso pivots about the hips. The seat cushions vertical impulses.
 // Use the change in velocity felt over this tick so even a one-tick stop has weight.
-static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}) {
+static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}, bool harness = false) {
     // Small differences in bracing on each bump, repeatable on replay. No idle shake.
     if (length(deltaV) > .06) {
         uint32_t seed = uint32_t(tick) * 2654435761u;
@@ -271,10 +271,17 @@ static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}) {
         body.lean = axis * limit;
         body.rate = body.rate - axis * dot(body.rate, axis);
     }
-    body.compressionRate += .3 * deltaV.y - (400 * body.compression + 30 * body.compressionRate) * dt;
+    // A cushion resists positive loads. Under negative load the straps
+    // take up slack first, then pull tight. Gravity is common to both bodies.
+    bool lifting = harness && (body.compression < 0 || (body.compression == 0 && deltaV.y < 0));
+    double tension = lifting ? 34 * body.compression + 650 * std::min(0.,body.compression+.019)
+                             : 400 * body.compression;
+    body.compressionRate += (lifting ? 1. : .3) * deltaV.y -
+                            (tension + (lifting ? 16 : 30) * body.compressionRate) * dt;
     body.compression += body.compressionRate * dt;
-    if (std::abs(body.compression) > .016) {
-        body.compression = std::copysign(.016, body.compression);
+    double limitDown = harness ? -.038 : -.016;
+    if (body.compression < limitDown || body.compression > .016) {
+        body.compression = std::clamp(body.compression, limitDown, .016);
         body.compressionRate = 0;
     }
     return body;
@@ -300,6 +307,9 @@ static void wetGlass(Windscreen &glass, double rain, int before, int after) {
 static Cockpit operate(const State &s, const Controls &input) {
     auto clicks = input.clicks;
     auto cab = s.cockpit;
+    if (clicks[size_t(Switch::HoldCamera)]) cab.freightCamera = FreightCamera::Hold;
+    if (clicks[size_t(Switch::RearCamera)]) cab.freightCamera = FreightCamera::Rear;
+    if (clicks[size_t(Switch::DockCamera)]) cab.freightCamera = FreightCamera::Dock;
     if (clicks[size_t(Switch::Taxi)]) cab.steering = Steering::Taxi;
     if (clicks[size_t(Switch::Rcs)]) cab.steering = Steering::Rcs;
     if (clicks[size_t(Switch::Gimbal)]) cab.steering = Steering::Gimbal;
@@ -399,9 +409,10 @@ State update(State s, Controls c) {
         walk(s, c);
         if (before != s.ground.place) {
             player.step = {};
-            return s;
+            if (before == Place::Forklift || s.ground.place == Place::Forklift) return s;
+            c = {.center = true};
         }
-        if (before == Place::Foot) {
+        if (before == Place::Foot && s.ground.place == Place::Foot) {
             Vec delta = s.ground.feet - feet;
             delta.y = 0;
             double distance = length(delta);
@@ -410,7 +421,10 @@ State update(State s, Controls c) {
             player.step = player.step * .88 + direction * .12;
         }
     }
-    if (inBay(s)) {
+    // Walking consumes the player's input, never the ship's simulation tick.
+    if (s.ground.place == Place::Foot && s.ground.feet.z <= hatch) {
+        c = {.center = true, .reset = c.reset};
+    } else if (inBay(s) && s.phase != Phase::Crashed) {
         for (auto &o : s.maintenance.loops) circulate(o, 0, false, dt);
         // The parked ship keeps accessory power when the pilot stands up.
         s.cockpit = operate(s, {});
@@ -569,7 +583,7 @@ State update(State s, Controls c) {
     // All terrain lies within 5 km of the reference sphere.
     if (!obstacle && (altitude(next, s.body)>5000 || clearance(next, s.body) + retraction > 0)) {
         // Gravity accelerates the ship and pilot together.
-        s.rider = sway(s.rider, s.tick, seatAccel * dt);
+        s.rider = sway(s.rider, s.tick, seatAccel * dt, true);
         s.velocity = s.velocity + (a + applied + flightGravity(next, s.body, s.tick)) * (.5 * dt);
         Vec previous = s.position;
         s.position = next;

@@ -58,16 +58,16 @@ Press **SHUT** under **HATCH** on the left pillar. The shutter closes whenever i
 
 The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
 
-Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Your right hand rests on the stick and moves with it, even when you raise the phone with your left hand. To get back up, connect the bridge at either depot with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the same wall panel, now on your right. Wait for the steps to unfold.
+Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Your right hand rests on the stick and moves with it, even when you raise the phone with your left hand. Press **F** to stand up at any time. The ship continues to move. You can check the [cargo monitors](ship-systems.md#cargo-monitors) from the seat or the rear aisle.
 
 ## Disconnect and taxi
 
 **The bridge stays at warehouse pressure, 101 kPa, even when stowed.** Its pressure shutter travels with the ship end of the bridge. Only the narrow gap between that shutter and the ship's rear doors changes pressure. The rest of the ship is already outside in vacuum.
 
-1. Look up at the overhead. Check **HATCH** and **AIRSTAIR**. Both must read **SHUT** before the bridge can disconnect. Use the **HATCH** rocker for the cargo shutter. Walk back to the stair controls if the steps are down.
-2. Leave **PARK** set and click **DOCK** once. If it reads **BLOCKED**, return to the warehouse and move the forklift or pallet off the bridge. The cargo restraints are independent. An empty ship can leave.
-3. Watch for **CLOSING**, **RELEASE** and **RETRACT**. The shutter closes at the ship. The clamps hold while the depot empties the gap, then release so the bridge can retract. The whole sequence takes six seconds. **V** shows the exterior. Right-drag to look along the side of the ship.
-4. When **DOCK** reads **STOWED**, select **TAXI** ahead of the stick and release **PARK**. Hold the left mouse button away from the switches. Push forward to drive, pull back to reverse and move sideways to steer. WASD and the arrows move the same stick. Release it for regenerative braking. Hold Space for the service brake.
+1. Keep **PARK** set and **THRUST** isolated. At the top of the steps, walk about two metres along the left aisle and face the wall. Press **SHUT** under **AIRSTAIR**. Watch **HOLD** and use **HATCH** if the cargo shutter is still open.
+2. When both doors finish closing, select **BAY** and press **DOCK** once. If the bridge stays put, check **REAR** for the depot sign. If it reads **BLOCKED**, move the forklift or pallet off the bridge. An empty ship can leave.
+3. Watch the bridge retract. The pressure shutter closes first. The clamps hold while the depot empties the gap, then release. The whole sequence takes six seconds.
+4. Walk forward and press **F** by the pilot seat. Check **BAY** or **REAR** on the left monitor. Select **TAXI** ahead of the stick and release **PARK** overhead. Push forward to drive, pull back to reverse and move sideways to steer. WASD and the arrows move the same stick. Release it for regenerative braking. Hold Space for the service brake.
 5. Follow the yellow line to Pad 01. The centre instrument shows ground speed and distance along the lane. At 20 km/h allow at least 15 m to brake. Stop near the centre, set **PARK**, select **RCS** and arm **THRUST**. Space now commands lift. Check the [flight controls](flight.md#controls) before departure.
 
 **The clamps hold the ship even with the wheel motors running.** Once the clamps release, the ship can move while the bridge is still retracting. The prototype allows half a second for the pressure in the gap to change. It uses a timer and rigid stops. It does not simulate seal leaks, damaged clamps or impact damage from reversing into the buffers.
@@ -76,15 +76,19 @@ Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Y
 
 **At North Ridge the warehouse stands east of Pad 02.** Point the nose west, stop, isolate **THRUST** and select **TAXI**. Release **PARK** and reverse along the yellow line. Slow down before the last few metres.
 
-Near the dock the taxi instrument shows the gap to the buffers, the sideways offset of the sill in centimetres and the heading error in degrees. Aim for zero on all three. The bridge can take up 12 cm of gap, 16 cm of lateral offset and 2 degrees of yaw. The ship stays where you park it. If the contacts miss, pull forward and try again.
+**TAXI shows the local landing circle at the top and the berth at the bottom.** The white triangle points along the nose. This survey stays local even when you select another destination. The top speed display gives the distance along the lane from pad centre.
 
-Once **LINK** appears, stop, set **PARK** and click **DOCK**. The bridge extends with its shutter closed. The clamps engage and the depot brings the gap up to 101 kPa before opening the shutter. The ship's own hatch stays shut until you operate it. **NO LINK** means there is no wired connection to the depot.
+Within 12 m of the buffers and 5 m of the lane centre, **DOCK** expands the view around the rear sill. The triangle now marks the sill. The display magnifies each axis separately. Use the numbers for distances. Positive **SILL** means the sill is right of centre as you face the pad. Positive yaw means the nose points right of the lane heading. Negative speed means reverse.
+
+Centre the sill inside the green box and bring yaw to zero. The contacts allow 12 cm of gap, 16 cm of lateral offset and 2 degrees of yaw. **LINK** means the contacts touch. If they miss, pull forward and try again.
+
+Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear panel](ship-systems.md#cargo-monitors), now on your right. Press **DOCK**. Watch the bridge extend on **BAY**. The clamps engage and the depot brings the gap up to 101 kPa before opening the pressure shutter. Check the solid upper bar on **REAR**. The ship's hatch stays shut until you operate it.
 
 ## Unload and get paid
 
 **Run `./run --receiving` to try the second half of Dispatch 17.** Start in the pilot seat at North Ridge with the bridge open. Leave PARK set and THRUST isolated.
 
-1. Open **HATCH** overhead. Press **F** and walk down the left aisle. Open the airstair from inside and go down. Step close to the left edge of the pallet and click the striped handle to raise it. Scan the exposed shipping document if you have yet to verify the pump.
+1. Press **F** and walk aft down the left aisle. Select **HOLD** and press **HATCH** beside the airstair controls. Press **OPEN** under **AIRSTAIR** and go down. Step close to the left edge of the pallet and click the striped handle to raise it. Scan the exposed shipping document if you have yet to verify the pump.
 2. Get into Lift 12. With the truck stopped, raise the empty forks to **117 cm**. The pockets sit above a 105 cm deck. The forks clear the deck at 113 cm and reach the underside of the load at 123 cm.
 3. Drive straight into the pockets and lift a little. Reverse until the pallet clears the sill. Keep the truck straight and lower the load for travel. Use V and right-drag to check the floor behind you.
 4. Centre the pallet in **A-12-1** under the suspended sign. Lower the forks fully and back clear. Stop and get out.
@@ -105,7 +109,7 @@ Check the fuel remaining at the rear socket before picking up a carton. You can 
 
 **For the samples**, find C / EXPRESS on the left as you face the ship. Scan the slip while the carton sits on the shelf. Put the phone away and click the carton to carry it. Click an empty shelf slot or the yellow tray to put it down. You can carry one item at a time. The carton stays with you when you sit down.
 
-Shut the hatch, board and stow the airstair. On the [flight computer](flight.md#flight-computer), open **ROUTE**, tap **+ ADD WAYPOINT**, choose **CENTRAL** on **DATA** and tap **EXEC**. Disconnect and taxi to Pad 02. Central is south of North Ridge. Check throttle, reversers and the hover mark before taking off. The ship is lighter with just the samples.
+Shut the hatch, board, stow the airstair and release the bridge at the rear panel. On the [flight computer](flight.md#flight-computer), open **ROUTE**, tap **+ ADD WAYPOINT**, choose **CENTRAL** on **DATA** and tap **EXEC**. Taxi to Pad 02. Central is south of North Ridge. Check throttle, reversers and the hover mark before taking off. The ship is lighter with just the samples.
 
 At Central, face along the yellow line away from the warehouse and reverse to the buffers. Connect and unload with Lift 07 or put the carton on the receiving tray. Scan **S. Ito’s staff ID** for payment. The prototype keeps credits for the current run only.
 
@@ -150,11 +154,22 @@ Borrow two separate tasks from [air freight](https://www.faa.gov/documentLibrary
 
 For irregular loads, try [trailer restraints](https://www.law.cornell.edu/cfr/text/49/393.106). Clip a shoring bar into wall tracks behind a part load. Route rated straps through deck fittings and ratchet them tight. A bar alone cannot hold a load down in free fall. For larger interchangeable modules, try quarter-turn twistlocks in standard corner fittings.
 
+### Move a pallet through the hold
+
+**Try a short ball mat at the hatch, two roller tracks and a powered drive in each pallet position.** This is a proposal. The current forklift still sets the last skid directly on the deck. The [FAA cargo guide](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_120-85B.pdf) describes powered cargo loading systems in section 2.3.2. The following controls are for the MF-10.
+
+1. Set the pallet on the free-running balls at the sill. Nudge it sideways and turn it square with the guides. Withdraw the forks. Keep the side aisles clear.
+2. Hold **IN** on the local panel. A powered friction wheel rises between the passive rollers and pulls the skid forward. Release the button to drop the wheel and apply the roller brake. The pallet can coast or skew. A slip clutch limits the force against a raised stop.
+3. Raise the end stops and seat the two catches by hand. Check both witness lines from the aisles. A stopped drive provides no flight restraint.
+4. To unload, open the catches, lower the aft stop and hold **OUT**. Stop at the sill and lift the pallet clear. If the drive fails, release the brake and try a hand winch. A second pallet is unnecessary.
+
+Start with two adjacent positions. Track each skid's position, speed and angle. Give each catch its own handle angle and flange engagement. A closed handle beside an empty slot holds nothing. Test an off-centre load, one open catch under reverse thrust, a jam against a raised stop, a failed drive and unloading the aft skid while the forward one stays locked. Repeat at low gravity. A 720 kg skid still has 720 kg of inertia. In free fall, try opposing guide rollers to keep it against the drive wheel.
+
 ## A complete lunar delivery
 
 **The [first complete job](roadmap.md#3-complete-a-lunar-freight-job) ends when the right person signs for the cargo.** Keep the pilot able to locate the shipment throughout the journey.
 
-Later, try dispatch services with different contracts, a worker bringing cargo to the apron, powered deck rollers and checks for load balance. If border control selects a shipment for inspection, let the pilot present the paperwork or open the hold before unloading.
+Later, try dispatch services with different contracts, a worker bringing cargo to the apron, checks for load balance. If border control selects a shipment for inspection, let the pilot present the paperwork or open the hold before unloading.
 
 ## Service the main and lift drives
 

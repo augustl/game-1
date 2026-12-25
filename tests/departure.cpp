@@ -18,7 +18,11 @@ static void press(State &s, Switch sw) {
 
 // Project the real switches into the cab or the walking view, then click.
 static void click(State &s, Switch sw) {
-    auto scene = prepare(s);
+    State view = s;
+    bool monitor = false;
+    for (auto key : cameraKeys) if (sw == key) monitor = true;
+    if (monitor && s.ground.place == Place::Pilot) view.cabLook = {-1.32, .11, 2.6};
+    auto scene = prepare(view);
     int i = int(sw) - int(Switch::Shutter);
     Vec point;
     double focal;
@@ -26,10 +30,14 @@ static void click(State &s, Switch sw) {
         Vec cap = sw == Switch::PalletLever ? palletGrip(s.ground.secured)
                 : scene.berthEye.z < hatch ? stairButton(sw == Switch::CloseStair)
                 : serviceButton(int(sw) - int(Switch::OpenHatch));
+        for (int k = 0; k < 5; ++k)
+            if (sw == aisleKeys[k]) cap = aisleKey(k);
         point = cap - scene.berthEye;
         focal = 360 / .62;
     } else {
         Vec local = overheadCentre + right * ((overheadX(i)-480)*overheadScale) + unit({0,-1,1})*.030;
+        for (int k = 0; k < 3; ++k)
+            if (sw == cameraKeys[k]) local = freightKey(k);
         point = s.attitude.apply(local);
         focal = focalLength * cockpitScale;
     }
@@ -38,6 +46,16 @@ static void click(State &s, Switch sw) {
     CHECK(k>0 && std::abs(x)<640 && std::abs(y)<360);
     CHECK(cockpitHit(scene,x,y)==sw);
     press(s,sw);
+}
+
+static void atPanel(State &s) {
+    s.ground.place = Place::Foot;
+    s.ground.feet = {-1.88,deck,stairPanel.z-.15};
+    s.cabLook = {-90*rad,.02};
+}
+static void atSeat(State &s) {
+    s.ground.place = Place::Pilot;
+    s.cabLook = {0,-1.03};
 }
 
 static void bridgeWalls() {
@@ -61,13 +79,13 @@ static void bridgeWalls() {
 
 static void bridgeCycle() {
     auto s = opening();
-    s.ground.place = Place::Pilot;
+    atPanel(s);
     s.ground.shutter = {};
     // Check both directions, including the ticks either side of each handoff.
     constexpr int cycleTicks = int(6 / dt);
     for (bool connecting : {false, true}) {
         for (int tick = 1; tick <= cycleTicks; ++tick) {
-            if (tick == 1) press(s, Switch::Dock);
+            if (tick == 1) press(s, Switch::BridgeRequest);
             else s = update(s, {});
             auto dock = prepare(s).dock;
             CHECK(dock.bridgeKPa == 101);
@@ -105,8 +123,7 @@ static void emptyHatch() {
         CHECK(obstructed.ground.shutter.open);
     }
     auto s = opening();
-    s.ground.place = Place::Pilot;
-    s.cabLook.y = -1.03;
+    atPanel(s);
     click(s, Switch::Shutter);
     run(s, doorTime);
     CHECK(!s.ground.shutter.travel);
@@ -114,24 +131,25 @@ static void emptyHatch() {
     click(s, Switch::Shutter);
     run(s, doorTime);
     CHECK(s.ground.shutter.travel == doorTime);
-    click(s, Switch::Dock);
+    click(s, Switch::BridgeRequest);
     CHECK(atBerth(s)); // An open hatch would vent the ship.
     click(s, Switch::Shutter);
     run(s, doorTime);
     auto blocked = s;
     blocked.bay.lifts[Central].truck.position.z = bridgeThreshold + forkReach;
     CHECK(hatchClear(blocked.bay, Central) && prepare(blocked).dock.status == "BLOCKED");
-    click(blocked, Switch::Dock);
+    click(blocked, Switch::BridgeRequest);
     CHECK(atBerth(blocked));
     blocked = s;
     blocked.bay.pallets[0].position.z = bridgeThreshold - 1;
-    click(blocked, Switch::Dock);
+    click(blocked, Switch::BridgeRequest);
     CHECK(atBerth(blocked));
-    click(s, Switch::Dock);
+    click(s, Switch::BridgeRequest);
     run(s, bridgeOpen);
     CHECK(!atBerth(s) && !s.ground.bridges[0].stroke);
     click(s, Switch::Shutter);
     CHECK(!s.ground.shutter.open);
+    atSeat(s);
     click(s, Switch::Parking);
     run(s, 60, forward * -1);
     CHECK(!s.ground.gear.speed); // On the buffers.
@@ -318,7 +336,9 @@ static void depart() {
     auto loose = s;
     loose.ground.airstair = {true, doorTime};
     loose.ground.secured = false;
-    click(loose, Switch::Dock);
+    atPanel(loose);
+    click(loose, Switch::BridgeRequest);
+    atSeat(loose);
     CHECK(atBerth(loose) && !loose.ground.secured);
     click(loose, Switch::Parking);
     auto start = loose.position;
@@ -336,10 +356,12 @@ static void depart() {
     CHECK(prepare(aft).lookingIntoBay);
     auto unsecured = s;
     unsecured.ground.secured = false;
-    click(unsecured, Switch::Dock);
+    atPanel(unsecured);
+    click(unsecured, Switch::BridgeRequest);
     CHECK(!unsecured.ground.secured && prepare(unsecured).dock.status == "CLOSING");
     CHECK(bridgeClear(s.bay, Central));
-    click(s,Switch::Dock);
+    atPanel(s);
+    click(s,Switch::BridgeRequest);
     CHECK(!s.ground.bridges[0].connecting);
     run(s,bridgeOpen-sealEqualized-1);
     CHECK(!prepare(s).dock.door && prepare(s).dock.gapKPa == 101);
@@ -355,6 +377,7 @@ static void depart() {
     run(s,extended);
     CHECK(!prepare(s).dock.extension && prepare(s).dock.approach.contact);
     CHECK(prepare(s).dock.status == "STOWED");
+    atSeat(s);
     click(s,Switch::Parking);
     run(s,1400,forward);
     CHECK(s.computer.active.count == 2);
@@ -373,6 +396,80 @@ static void depart() {
     CHECK(s.cockpit.steering == Steering::Rcs);
     CHECK(update(s, {.mouseX = 150}).rate.z < 0);
     CHECK(update(s,{.restart=true}).ground==opening().ground);
+}
+
+static void surfaceInstruments() {
+    auto s = receiving();
+    CHECK(prepare(s).freightCamera == FreightCamera::Rear);
+    CHECK(!freightMonitorVisible(prepare(s),1280,720));
+    s.cabLook = {-1.32,.11,2.6};
+    CHECK(freightMonitorVisible(prepare(s),1280,720));
+    CHECK(!freightMonitorVisible(prepare(s,View::Chase),1280,720));
+    CHECK(!freightMonitorVisible(prepare(opening()),1280,720));
+    auto phone = s.phone;
+    click(s,Switch::HoldCamera);
+    CHECK(prepare(s).freightCamera == FreightCamera::Hold);
+    click(s,Switch::DockCamera);
+    CHECK(prepare(s).freightCamera == FreightCamera::Dock);
+    click(s,Switch::RearCamera);
+    press(s,Switch::BridgeRequest);
+    CHECK(atBerth(s)); // The flight deck has no ground release.
+    atPanel(s);
+    CHECK(aisleMonitorVisible(prepare(s),1280,720));
+    click(s,Switch::RearCamera);
+    CHECK(s.ground.aisleCamera == FreightCamera::Rear);
+    click(s,Switch::DockCamera);
+    CHECK(s.ground.aisleCamera == FreightCamera::Dock);
+    click(s,Switch::HoldCamera);
+    CHECK(s.ground.aisleCamera == FreightCamera::Hold);
+    click(s,Switch::Shutter);
+    CHECK(s.ground.shutter.open);
+    CHECK(prepare(s).freightCamera == FreightCamera::Rear && s.phone == phone);
+    CHECK(prepare(orbitalStart()).hud.surface == SurfacePage::Navigation);
+    CHECK(prepare(State{}).hud.surface == SurfacePage::Navigation);
+
+    for (Depot site : {Central,NorthRidge}) {
+        State flight = dispatch();
+        flight.phase = Phase::Flying;
+        auto frame = terminalFrame(site);
+        flight.attitude = frame;
+        auto at = [&](double x, double z, double height) {
+            return frame.apply({x,moon.radius+eyeHeight+height,z});
+        };
+        flight.computer.active = directRoute(site);
+        flight.computer.draft = directRoute(site == Central ? NorthRidge : Central);
+        flight.position = at(-10,100,50);
+        flight.velocity = frame.apply({2,-1,-3});
+        auto panel = prepare(flight).hud;
+        CHECK(panel.surface == SurfacePage::Landing && panel.padRight > 9 && panel.padAhead > 99);
+        CHECK(panel.driftRight > 1.9 && panel.driftAhead > 2.9 && panel.climb < -.9);
+        flight.position = at(0,162,20);
+        CHECK(prepare(flight).hud.surface == SurfacePage::Navigation);
+        flight.position = at(0,0,91);
+        CHECK(prepare(flight).hud.surface == SurfacePage::Navigation);
+        flight.position = at(0,0,.001);
+        flight.computer.active.legs[0] = Fix::East;
+        CHECK(prepare(flight).hud.surface == SurfacePage::Navigation);
+        flight.computer.active = directRoute(site);
+        flight.velocity = frame.apply(up * -1);
+        flight = update(flight,{});
+        CHECK(!flight.computer.active.count && prepare(flight).hud.surface == SurfacePage::Lane);
+
+        flight.computer.active = *flight.computer.draft;
+        flight.ground.engines = false;
+        flight.position = at(-1,30,0);
+        auto lane = prepare(flight);
+        CHECK(lane.depot == site && lane.hud.surface == SurfacePage::Lane);
+        CHECK(lane.hud.gearPoint.x < -.99 && lane.dock.approach.offset < -.99);
+        flight.position = at(.22,dockStop-tailArm-2,0);
+        flight.ground.gear.speed = .7; // Pulling forward to correct alignment.
+        auto close = prepare(flight);
+        CHECK(close.hud.surface == SurfacePage::Coupling && !close.dock.approach.contact);
+        CHECK(std::abs(close.dock.approach.gap-2)<.001 && close.dock.approach.offset>.21);
+        flight.attitude = frame * turn(up * (-4*rad));
+        auto turned = prepare(flight).dock.approach;
+        CHECK(turned.yaw > angleTolerance && turned.offset < 0);
+    }
 }
 
 static void taxiLighting() {
@@ -398,13 +495,13 @@ static void receivingBay() {
     press(s, Switch::Engines);
     press(s, Switch::Parking);
     press(s, Switch::Taxi);
-    press(s, Switch::Dock);
+    press(s, Switch::BridgeRequest);
     CHECK(!s.ground.bridges[1].stroke);
     press(s,Switch::Parking);
     run(s,2000,forward*-1);
     CHECK(!s.ground.gear.speed && prepare(s).depot == NorthRidge && approach(s).contact);
-    CHECK(prepare(s).dock.showAlignment);
-    press(s,Switch::Dock);
+    CHECK(prepare(s).hud.surface == SurfacePage::Coupling);
+    press(s,Switch::BridgeRequest);
     CHECK(!s.ground.bridges[1].stroke); // PARK off.
     press(s,Switch::Parking);
     for (int i=0; i<4; ++i) {
@@ -413,14 +510,20 @@ static void receivingBay() {
         if (i==1) miss.position = miss.position + terminalFrame(NorthRidge).apply(forward);
         if (i==2) miss.attitude = miss.attitude * turn(up * (.05));
         if (i==3) miss.ship.type.port.width += .2;
-        press(miss, Switch::Dock);
+        atPanel(miss);
+        press(miss, Switch::BridgeRequest);
         CHECK(!approach(miss).contact && !miss.ground.bridges[1].stroke);
     }
     auto position = s.position;
-    press(s,Switch::Dock);
+    s = update(s,{.seat=true});
+    CHECK(s.ground.place == Place::Foot);
+    run(s,seatTicks);
+    atPanel(s);
+    click(s,Switch::BridgeRequest);
     run(s,extended/2-1);
     CHECK(prepare(s).dock.extension == .5 && !prepare(s).dock.clamps);
     auto abort = s;
+    atSeat(abort);
     press(abort,Switch::Parking);
     run(abort,extended,forward);
     CHECK(!abort.ground.bridges[1].stroke && !atBerth(abort));
@@ -438,7 +541,7 @@ static void receivingBay() {
     CHECK(s.ground.shutter.open);
     press(s,Switch::Shutter);
     CHECK(!s.ground.shutter.travel);
-    press(s,Switch::Dock);
+    press(s,Switch::BridgeRequest);
     run(s,bridgeOpen);
     CHECK(!s.ground.bridges[1].stroke);
 }
@@ -450,7 +553,12 @@ static void touchdown() {
     s.velocity=s.attitude.apply(forward*5)-up;
     auto landed=update(s,{});
     CHECK(landed.phase==Phase::Parked && landed.ground.gear.speed>4.9);
+    auto rolling = update(landed,{.seat=true});
+    CHECK(rolling.ground.place == Place::Foot && !rolling.ground.parking);
+    run(rolling,59,right);
     run(landed,60);
+    CHECK(rolling.position == landed.position && rolling.velocity == landed.velocity);
+    CHECK(rolling.ground.gear == landed.ground.gear);
     CHECK(length(landed.position-s.position)>2);
     s.velocity=s.attitude.apply(right*5)-up;
     CHECK(update(s,{}).phase==Phase::Crashed);
@@ -501,23 +609,35 @@ static void playerMotion() {
         CHECK(length(eye(prepare(walk)) - seated) < .001);
         run(walk,seatTicks / 2);
         auto middle = prepare(walk);
+        if (!lift) CHECK(middle.player.seatYaw > .8 && middle.player.harness == 0);
         CHECK(middle.bayWithCockpit == !lift);
         CHECK(middle == prepare(walk));
         CHECK(length(middle.berthEye - seated) > .15);
         CHECK(length(middle.berthEye - walk.ground.feet - up * 1.65) > .15);
         auto reverse = update(walk,{.seat=true});
         CHECK(length(prepare(reverse).berthEye - middle.berthEye) < .06);
+        CHECK(prepare(reverse).player.seatYaw == middle.player.seatYaw);
         run(reverse,seatTicks);
         CHECK(!reverse.player.move.remaining);
+        CHECK(prepare(reverse).player.seatYaw == before.player.seatYaw);
         CHECK(length(prepare(reverse).player.hips - before.player.hips) < .001);
         run(walk,seatTicks);
         auto onFoot = prepare(walk);
+        CHECK(onFoot.player.seatYaw == middle.player.seatYaw);
         CHECK(onFoot.liftCameras && !onFoot.phoneDocked);
         CHECK(onFoot.bayWithCockpit == !lift);
         CHECK(length(onFoot.berthEye - walk.ground.feet - up * 1.65) < .001);
         CHECK(onFoot.player.left.ankle.y < -1.55 && before.player.left.ankle.y > -1.2);
         auto back = update(walk,{.seat=true});
-        run(back,seatTicks);
+        CHECK(prepare(back).player.seatYaw == onFoot.player.seatYaw);
+        for (int i = 0; i < seatTicks; ++i) {
+            double yaw = prepare(back).player.seatYaw;
+            back = update(back,{});
+            double next = prepare(back).player.seatYaw;
+            CHECK(next <= yaw && yaw - next < .05);
+        }
+        CHECK(prepare(back).player.seatYaw == before.player.seatYaw);
+        if (!lift) CHECK(prepare(back).player.seatYaw == 0);
         CHECK(back.ground.place == start.ground.place);
         CHECK(length(prepare(back).eye - before.eye) < .001);
         if (lift) {
@@ -588,6 +708,7 @@ int main() {
     emptyHatch();
     depart();
     touchdown();
+    surfaceInstruments();
     taxiLighting();
     receivingBay();
     std::puts("Bay 04 departure checks passed");

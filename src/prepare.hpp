@@ -27,7 +27,10 @@ struct Corridor {
     bool ring{};
     bool operator==(const Corridor &) const = default;
 };
+enum class SurfacePage { Navigation, Landing, Lane, Coupling };
 struct Instruments {
+    SurfacePage surface{};
+    Vec gearPoint{}; // metres in the local depot frame
     std::optional<Director> director{};
     std::array<double, 4> legDistance{};
     Vec referenceVelocity{};
@@ -128,7 +131,6 @@ struct DockView {
     static constexpr double bridgeKPa = 101; // Open to the warehouse even when stowed.
     double extension{}, clamps{}, gapKPa{}, door{};
     std::string_view status{};
-    bool showAlignment{};
     bool operator==(const DockView &) const = default;
 };
 
@@ -161,7 +163,7 @@ inline Vec handsetOffset(double raised) {
 struct PlayerPose {
     Vec hips, chest, head, facing;
     Limb left, right;
-    double phoneRaise{};
+    double phoneRaise{}, seatYaw{}, harness{};
     bool operator==(const PlayerPose &) const = default;
 };
 struct StationView {
@@ -209,6 +211,7 @@ struct Scene {
     double sink, drift, tiltAtImpact;
     bool fine;
     Steering steering;
+    FreightCamera freightCamera{};
     std::array<Nozzles, 2> nozzles{};
     Job job{};
     Body body{};
@@ -243,7 +246,7 @@ struct Scene {
     TowerShift towers[depots.size()]{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
-    bool warehouseView{}, lookingIntoBay{}, bayWithCockpit{};
+    bool warehouseView{}, lookingIntoBay{}, bayWithCockpit{}, showWarehouse{};
     Ground ground{};
     bool atPad{}, atDock{};
     Depot depot{};
@@ -253,7 +256,6 @@ struct Scene {
     DockView dock{};
     StationView station{};
     SystemView system{};
-    double padRange{};
     Lift bay{};
     std::array<Pallet, 2> pallets{};
     Counter counter{};
@@ -274,6 +276,16 @@ std::optional<double> stoppingDistance(double sink, double braking);
 // Pointer offset from the centre in design pixels.
 Switch cockpitHit(const Scene &scene, double x, double y);
 Scene prepare(const State &s, View camera = View::Cab);
+constexpr Vec freightScreen{-.82, -.272, -.21};
+constexpr Switch cameraKeys[]{Switch::HoldCamera, Switch::RearCamera, Switch::DockCamera};
+constexpr Switch aisleKeys[]{Switch::HoldCamera, Switch::RearCamera, Switch::DockCamera,
+                             Switch::Shutter, Switch::BridgeRequest};
+inline Vec freightKey(int i) {
+    Vec n = unit(freightScreen * -1), x = unit(cross(up, n));
+    return freightScreen + x * ((i - 1.) * .111) - cross(n, x) * .126 + n * .016;
+}
+bool aisleMonitorVisible(const Scene &s, int width, int height);
+bool freightMonitorVisible(const Scene &s, int width, int height);
 bool liftMonitorVisible(const Scene &s, int width, int height);
 
 // The tablet is mounted outboard of the right armrest, facing the resting eye.

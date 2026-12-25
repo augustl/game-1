@@ -34,10 +34,11 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 overhead, tyres, axleSpin;
-    vec4 hips, chest, helmet, facing; // hips.w is phone travel
+    vec4 hips, chest, helmet, facing; // w carries phone travel, seat swivel and harness engagement
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
     vec4 paving; // apron radius, taxi half-width, local detail weight
     vec4 homeSphere, lunarSphere; // camera-relative centres and radii, metres
+    vec4 freightScreen; // left monitor centre and selected lens
     vec4 terrainMap[3]; // projection frame, width, texture size and elevation at the eye
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
@@ -60,6 +61,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 carton; // half extents, carried parcel ID
     vec4 handling; // time, on foot, carrying a cell, phone in hand
     vec4 monitorFront, monitorNormal; // w is panel width and height
+    vec4 aisleScreen; // wall screen, w selected lens
     vec4 passage; // half width and z of the cargo bulkhead, then the flight deck opening
 #elif defined(VIEW_PLANET) || defined(VIEW_CHASE) || defined(VIEW_DUST)
     vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w

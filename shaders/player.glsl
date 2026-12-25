@@ -58,6 +58,17 @@ Panel playerHit(vec3 ray) {
             if(abs(q.y-.28)<.085) c=vec3(.82,.86,.8);
             if(abs(q.x)<.057 && q.z>0.) c=abs(q.x)<.018?vec3(.6):rubber;
             if(abs(q.y+.55)<.105) c=abs(q.x)<.165?vec3(.36,.39,.4):rubber;
+            if(helmet.w>.5 && q.z>0.) {
+                // Two shoulder straps, a lap pair and an anti-submarine
+                // strap converge on the rotary release at the waist.
+                vec2 uv=q.xy*vec2(.211,.307);
+                uv.y+=.123;
+                float strap=abs(uv.y+.19*abs(uv.x));
+                if(uv.y>0.) strap=min(strap,abs(abs(uv.x)-.33*uv.y));
+                else strap=min(strap,abs(uv.x));
+                if(strap<.027) c=strap<.021?vec3(.085,.124,.145):vec3(.72,.54,.22);
+                if(length(uv)<.048) c=length(uv)<.032?vec3(.85,.12,.035):vec3(.44,.46,.43);
+            }
             h=Panel(t,vec2(-1),c,basis*normalize(q/radii));
         }
     }

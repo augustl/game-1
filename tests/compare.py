@@ -7,7 +7,8 @@ root = Path("visual")
 scenes = ("oil", "covers", "open", "rack", "refill", "oil-ok",
           "wash", "deck-left", "deck-right", "foam", "rinse", "drain", "lift", "roof", "serviced",
           "transfer", "arrival", "station", "station-cab", "cockpit", "chase", "crater", "floor",
-          "dust", "dust-cab", "weather", "taxi-cab", "taxi-lane", "warehouse",
+          "dust", "dust-cab", "weather", "taxi-cab", "taxi-lane", "lane", "rear", "contact", "reverse", "hold", "hold-open", "coupling", "landing",
+          "swivel", "chair", "walking-flight", "harness", "aft-console", "aft-release", "aft-hold", "dock-cam", "no-signal", "warehouse",
           "pallet-locked", "pallet-free", "stair-entry", "stair-panel", "pilot", "empty-lift", "aisle", "scanner")
 drivers = ("metal", "vulkan")
 sheet = Image.new("RGB", (1280, 24 + 360 * len(scenes)))

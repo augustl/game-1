@@ -15,11 +15,13 @@
 #include "exterior.glsl"
 #include "cockpit.glsl"
 layout(set=2,binding=3) uniform sampler2D feeds;
+layout(set=2,binding=5) uniform sampler2D aisleCam;
 #else
 #include "terminal.glsl"
 #include "depot.glsl"
 #ifndef VIEW_FEEDS
 layout(set=2,binding=1) uniform sampler2D feeds;
+layout(set=2,binding=2) uniform sampler2D aisleCam;
 #endif
 #endif
 layout(location=0) out vec4 color;
@@ -562,7 +564,7 @@ bool throughCab(vec3 ray,float limit,out vec3 result) {
 #endif
 
 void hold(vec3 d) {
-    room(d);
+    if(truck.y>-50.) room(d);
     if(inRay(vec3(0,2.35,equipment.z-4.1),vec3(2.93,2.37,6.5)))
         crewBay(equipment.z,equipment.y);
 }
@@ -600,6 +602,57 @@ void main() {
     vec2 pixels=vec2(192,108);
     vec2 pixel=gl_FragCoord.xy-vec2(0,high?0.:108.);
     vec2 uv=(2.*pixel-pixels)/pixels.y;
+    if(tools.w>.5) {
+        // Look aft through a rectilinear lens. Port is on the right.
+        bool rear=tools.w>1.5;
+        vec3 axis=normalize(vec3(0,rear?-.18:-.57,1));
+        vec3 ray=normalize(axis+.65*(-uv.x*vec3(1,0,0)-uv.y*vec3(0,axis.z,-axis.y)));
+        vec3 c;
+        if(tools.w>2.5) {
+            // A fixed camera on the warehouse looks across the moving
+            // bridge. Both the hull and the dock use the real contact pose.
+            vec3 lens=vec3(-9.1,7.3,terminalZ.w-.86);
+            vec3 aim=normalize(vec3(0,3,terminalX.w)-lens);
+            vec3 across=normalize(cross(aim,vec3(0,1,0)));
+            vec3 rd=normalize(aim+.53*(uv.x*across-uv.y*cross(across,aim)));
+            float range=100.;
+            c=vec3(.025);
+            freightDepotLocal(lens,rd,range,c);
+            mat3 lane=terminalToShip();
+            vec3 eyeShip=lane*(lens-terminal.xyz)+toShip(cabinEye.xyz);
+            frame(eyeShip+vec3(0,gear.z,-portSize.w),lane*rd);
+            scene=Hit(range,c,vec3(0));
+            ship(0.,drive.z,accessState.w>.5,0.,0.,signals,systems.x,vents[0].w);
+            if(scene.t<range) c=scene.c*(.36+.54*max(0.,dot(scene.n,normalize(vec3(-1,1,1)))));
+        } else if(rear) {
+            mat3 lane=terminalToShip();
+            vec3 mount=vec3(0,portSize.y+1.-gear.z,portSize.w-1.7);
+            vec3 lens=terminal.xyz+(mount-toShip(cabinEye.xyz))*lane;
+            vec3 rd=ray*lane;
+            float range=800.;
+            // The reversing camera uses a bare sphere beyond the apron.
+            float radius=viewZ.w/(viewZ.w+max(0.,eye.w));
+            float down=-dot(ray,localUp.xyz);
+            bool ground=down>sqrt(max(0.,1.-radius*radius));
+            c=ground?vec3(.12+.14*localUp.w):vec3(route.w>0.?.01:.32);
+            if(route.w>0. && length(lens)<range) {
+                if(rd.y<0. && lens.y>0.) range=min(range,-lens.y/rd.y);
+                freightDepotLocal(lens,rd,range,c);
+            }
+        } else {
+            vec3 lens=vec3(-.57,3.59,equipment.z-2.48);
+            ray=normalize(ray+vec3(.22,0,0));
+            scene=Hit(1.e6,vec3(0),vec3(0));
+            bool connected=bridge.z==1. && bridge.w>.5;
+            loadingFloor(lens,ray,false,connected);
+            if(connected) room(ray);
+            crewBay(equipment.z,equipment.y);
+            c=scene.c*(.69+.4*abs(scene.n.z)+.26*max(0.,scene.n.y));
+        }
+        float grey=clamp(dot(c,vec3(.28,.58,.14)),0.,1.);
+        color=vec4(vec3(floor(sqrt(grey)*31.+.5)/31.),1.);
+        return;
+    }
     vec3 origin=high?mastEye.xyz:forkEye.xyz;
     vec3 ahead=vec3(sin(truck.w),0,-cos(truck.w));
     vec3 right=vec3(-ahead.z,0,ahead.x);
@@ -643,7 +696,7 @@ void main() {
     vec3 d=normalize(viewZ.xyz+baySettings.w*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // The panel stays fitted when the driver gets out.
     bool cab=mastEye.w>.5;
-    Panel panel=liftCab(origin-truck.xyz,d);
+    Panel panel=truck.y>-50.?liftCab(origin-truck.xyz,d):noPanel();
     vec2 st=(panel.pixel-monitor.xy)/monitor.zw;
     // The phone lens sits in front of the glove. Keep the operator
     // out of the centre crop copied into its viewfinder.
@@ -662,11 +715,28 @@ void main() {
         color=vec4(c,1.);
         return;
     }
-    loadingFloor(origin,d,cab,d.z>0.);
+    loadingFloor(origin,d,cab,d.z>0. && truck.y>-50.);
 #else
-    loadingFloor(origin,d,cab,true);
+    loadingFloor(origin,d,cab,truck.y>-50.);
     hold(d);
 #endif
+    if(inRay(aisleScreen.xyz+vec3(0,-.21,-.14),vec3(.14,.39,.46))) {
+        mat3 wall=mat3(vec3(0,0,-1),vec3(0,1,0),vec3(1,0,0));
+        vec3 o=(origin-aisleScreen.xyz)*wall,r=d*wall;
+        Panel h=noPanel();
+        housing(h,o,r,vec3(0,-.023,-.058),vec3(.31,.24,.11),vec2(0),vec4(0),dark);
+        cameraMonitor(h,o,r,vec3(0),vec2(0),aisleCam,aisleScreen.w,bridge.w>.5,steel,dark);
+        vec3 bank=(stairPanel.xyz-aisleScreen.xyz)*wall;
+        housing(h,o,r,bank+vec3(.36,0,-.008),vec3(.316,.142,.15),vec2(0),vec4(0),dark);
+        for(int i=0;i<2;++i) {
+            vec3 key=bank+vec3(.286+.148*i,0,.034);
+            housing(h,o,r,key,vec3(.13,.08,.055),vec2(0),vec4(1168,878+50*i,104,48),steel);
+        }
+        if(h.t<scene.t) {
+            color=vec4(panelColor(h),1.);
+            return;
+        }
+    }
     // Carry a parcel at waist height, just inside the operator's field of view.
     if(handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
         mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);

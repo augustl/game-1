@@ -37,6 +37,8 @@ Display::~Display() {
     if (atmosphere) SDL_DestroyTexture(atmosphere);
     if (noise) SDL_DestroyTexture(noise);
     if (film) SDL_DestroyTexture(film);
+    if (aisleCam) SDL_DestroyTexture(aisleCam);
+    if (freightCam) SDL_DestroyTexture(freightCam);
     if (feeds) SDL_DestroyTexture(feeds);
     if (faces) SDL_DestroyTexture(faces);
     if (renderer) SDL_DestroyRenderer(renderer);
@@ -91,6 +93,12 @@ void open(Display &d, WindowMode mode) {
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
     d.feeds = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 192, 216);
+    d.freightCam = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 192, 108);
+    d.aisleCam = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 192, 108);
+    check(d.aisleCam);
+    check(SDL_SetTextureBlendMode(d.aisleCam, SDL_BLENDMODE_NONE));
+    check(d.freightCam);
+    check(SDL_SetTextureBlendMode(d.freightCam, SDL_BLENDMODE_NONE));
     check(d.feeds);
     check(SDL_SetTextureBlendMode(d.feeds, SDL_BLENDMODE_NONE));
     d.film = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
@@ -149,12 +157,12 @@ void open(Display &d, WindowMode mode) {
     load(HEIGHT_SHADER, d.heightShader, d.bake);
     load(DUST_SHADER, d.dustShader, d.dust);
     load(WEATHER_SHADER, d.weatherShader, d.weather, {d.heights, d.detail});
-    load(PLANET_SHADER, d.shader, d.world, {d.atmosphere, d.heights, d.detail});
+    load(PLANET_SHADER, d.shader, d.world, {d.atmosphere, d.heights, d.detail, d.freightCam});
     load(CHASE_SHADER, d.chaseShader, d.chase, {d.atmosphere, d.heights, d.detail, d.film});
     load(WASH_SHADER, d.washShader, d.wash, {d.film});
     load(FEEDS_SHADER, d.feedShader, d.cameras);
-    load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, {d.feeds});
-    load(INTERIOR_SHADER, d.interiorShader, d.interior, {d.heights, d.detail, d.feeds});
+    load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, {d.feeds, d.aisleCam});
+    load(INTERIOR_SHADER, d.interiorShader, d.interior, {d.heights, d.detail, d.feeds, d.freightCam, d.aisleCam});
 }
 
 struct Float4 {
@@ -276,6 +284,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
                    0}, double(s.ground.secured)};
     auto pose = [&](const Pallet &p) {
+        if (!s.showWarehouse && p.support != Support::Ship) return Float4{{0,-100,0},0};
         return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
     };
     const auto &person = s.player;
@@ -331,7 +340,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.corridor.gates[2], 0}, {s.corridor.gates[3], 0},
         {{cloudBase, cloudTop, skyWidth}, skyHeight},
         {{double(s.ground.secured),double(s.ground.shutter.open),double(s.ground.airstair.open)},s.ground.stairDragMetres},
-        {{0,double(s.ground.parking),double(s.station.mode != Capture::Free || s.dock.clamps > 0)},double(s.ground.engines)},
+        {{0,double(s.ground.parking),double(s.station.mode != Capture::Free)},double(s.ground.engines)},
         access,
         {s.terminal, s.dock.extension},
         {s.terminalX, dockStop}, {s.terminalZ, depotFace},
@@ -340,14 +349,15 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
-        {person.hips,person.phoneRaise}, {person.chest,0}, {person.head,0}, {person.facing,0},
+        {person.hips,person.phoneRaise}, {person.chest,person.seatYaw}, {person.head,person.harness}, {person.facing,0},
         {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
         {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},
         {{apronRadius, taxiHalfWidth, s.system.detail}, double(s.maintenance.loops[1].cover)/coverTicks},
         {s.system.home, practice.radius}, {s.system.satellite, moon.radius},
+        {freightScreen, double(s.freightCamera)},
         {}, {}, {}, {}, // terrain frame and detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass
-        {s.bay.truck.position, s.bay.truck.heading},
+        {s.showWarehouse ? s.bay.truck.position : Vec{0,-100,0}, s.bay.truck.heading},
         pose(s.pallets[0]),
         {{s.bay.lift, deck, hatch}, forkReach},
         {lift.mast, double(s.warehouseView && s.ground.place != Place::Foot && s.camera == View::Cab)},
@@ -370,16 +380,25 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {cellSocket, double(s.socket)}, {cartonHalf, double(s.carried)},
         {{s.baySeconds, double(s.ground.place == Place::Foot), double(s.carriedCell.has_value())}, double(s.phone.held)},
         {monitorFront, monitorWidth}, {monitorNormal, monitorHeight},
+        {aisleScreen, double(s.ground.aisleCamera)},
         {{bulkheadHalfWidth, bulkheadZ, doorwayHalfWidth}, doorwayZ}};
-    // camera.glsl shares the first 102 vectors. The warehouse tail starts
+    // camera.glsl shares the first 103 vectors. The warehouse tail starts
     // at truck and ends at passage. Flight uses dust and station instead.
-    constexpr int flightSlots = 102;
-    static_assert(std::size(base) == flightSlots + 33);
+    constexpr int flightSlots = 103;
+    static_assert(std::size(base) == flightSlots + 34);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
     constexpr int stationSlots = 5 + 2 * std::size(yard);
     static_assert(stationSlots == 19);
     Float4 camera[flightSlots + dustSlots + stationSlots]{};
+    // HOLD can see the forklift through the open hatch, even from the cab.
+    if (s.showWarehouse) {
+        const auto &wheels = s.bay.truck.wheels;
+        auto *hubs = base + flightSlots + 9;
+        for (int i = 0; i < 4; ++i)
+            hubs[i] = {wheelCentre(forklift, i) + up * wheels[i].ground, wheels[i].angle};
+        hubs[4] = {{wheels[0].spin, wheels[1].spin, wheels[2].spin}, wheels[3].spin};
+    }
     std::copy_n(base, bay ? std::size(base) : flightSlots, camera);
     if (!bay) {
         auto *port = camera + flightSlots + dustSlots;
@@ -474,21 +493,10 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
             camera[7 + 2 * i] = {shift.contact, double(shift.staffed)};
         }
     }
-    if (bay) {
-        // The warehouse uses the slots after tools for running gear.
-        const auto &truck = s.bay.truck;
-        if (s.lookingIntoBay) {
-            camera[1] = {s.worldToShip.apply(s.viewRight), double(width)};
-            camera[2] = {s.worldToShip.apply(s.viewUp), double(height)};
-            camera[3] = {s.worldToShip.apply(s.viewForward), s.body.radius};
-        }
-        auto *warehouse = camera + flightSlots;
-        for (int i = 0; i < 4; ++i) {
-            const auto &wheel = truck.wheels[i];
-            warehouse[9 + i] = {wheelCentre(forklift, i) + up * wheel.ground, wheel.angle};
-        }
-        const auto &[fl, fr, rl, rr] = truck.wheels;
-        warehouse[13] = {{fl.spin, fr.spin, rl.spin}, rr.spin};
+    if (s.lookingIntoBay) {
+        camera[1] = {s.worldToShip.apply(s.viewRight), double(width)};
+        camera[2] = {s.worldToShip.apply(s.viewUp), double(height)};
+        camera[3] = {s.worldToShip.apply(s.viewForward), s.body.radius};
     }
     // Chase views near the depot need only the dock sign on the instrument sheet.
     if (bay || s.camera == View::Cab || (s.body == moon && length(s.terminal) <= 800)) {
@@ -500,14 +508,22 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_SetRenderTarget(r, nullptr));
     }
 
-    if (bay && liftMonitorVisible(s, width, height)) {
-        check(SDL_SetRenderTarget(r, d.feeds));
-        check(SDL_SetGPURenderStateFragmentUniforms(d.cameras, 0, camera, sizeof base));
+    auto sensor = [&](SDL_Texture *screen, const Float4 *data) {
+        check(SDL_SetRenderTarget(r, screen));
+        check(SDL_SetGPURenderStateFragmentUniforms(d.cameras, 0, data, sizeof base));
         check(SDL_SetGPURenderState(r, d.cameras));
         check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
         check(SDL_SetGPURenderState(r, nullptr));
         check(SDL_SetRenderTarget(r, nullptr));
-    }
+    };
+    if (bay && liftMonitorVisible(s, width, height)) sensor(d.feeds, camera);
+    auto screen = [&](SDL_Texture *target, FreightCamera lens) {
+        if (lens == FreightCamera::Dock && !s.dock.approach.contact) return;
+        base[flightSlots+6].w = float(int(lens)+1); // tools.w is zero for the forklift
+        sensor(target, base);
+    };
+    if (freightMonitorVisible(s, width, height)) screen(d.freightCam,s.freightCamera);
+    if (aisleMonitorVisible(s, width, height)) screen(d.aisleCam,s.ground.aisleCamera);
 
     // The airless moon can reuse the practice sky target as a volume atlas.
     if (!bay && s.dust.count) {

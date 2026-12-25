@@ -222,7 +222,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 ui.help = !ui.help;
                 break;
             case SDL_SCANCODE_F:
-                if (!ui.help && !ui.paused && !shown.phone.held && ui.camera == View::Cab) {
+                if (!ui.help && !ui.paused && !shown.wash.active) {
+                    ui.camera = View::Cab;
                     c.seat = true;
                     release();
                 }
@@ -700,8 +701,11 @@ static void departureViews(Display &d) {
     s.orbit = {1.07,.12,1.24};
     render(d,prepare(s,View::Chase),{},"bay-connected.png");
     Controls release;
-    release.clicks.set(size_t(Switch::Dock));
+    release.clicks.set(size_t(Switch::BridgeRequest));
+    s.ground.place = Place::Foot;
+    s.ground.feet = {stairX,deck,stairPanel.z};
     s = update(s,release);
+    s.ground.place = Place::Pilot;
     if (s.ground.bridges[0].connecting) throw std::runtime_error("Bridge failed to release");
     // Inspect the moving shutter from a fixed point on the warehouse floor.
     auto fromWarehouse = [&](const char *file) {
@@ -897,7 +901,7 @@ static void stationViews(Display &d) {
     auto s = orbitalStart();
     render(d, prepare(s), {}, "orbit-cab.png");
     render(d, prepare(s, View::Chase), {}, "orbit-chase.png");
-    s.cabLook.y = -1.03;
+    s.cabLook = {0,-1.03};
     render(d, prepare(s), {}, "orbit-switch.png");
     s.cabLook = {.0,.31,1.85};
     Controls arm;
@@ -1008,6 +1012,59 @@ static void renderSmoke(Display &d) {
     taxi.solar.hour = 0;
     taxi.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,lampStation(1,1)});
     capture(prepare(taxi), "taxi-cab.png");
+    auto lane = taxi;
+    lane.position = lane.attitude.apply({-1,moon.radius+eyeHeight,24});
+    lane.cabLook = {0,.27,2};
+    capture(prepare(lane), "lane.png");
+    auto monitor = receiving();
+    monitor.cabLook = {-1.32, .11, 2.6};
+    capture(prepare(monitor), "rear.png");
+    auto stowed = monitor;
+    stowed.ground.bridges[NorthRidge] = {};
+    stowed.solar.hour = 0;
+    capture(prepare(stowed), "contact.png");
+    stowed.position = stowed.attitude.apply({.82,moon.radius+eyeHeight,54});
+    capture(prepare(stowed), "reverse.png");
+    auto swivel = settle(update(receiving(),{.seat=true}),seatTicks/2);
+    capture(prepare(swivel), "swivel.png");
+    auto emptySeat = settle(swivel,seatTicks);
+    emptySeat.cabLook = {1.63,.67};
+    capture(prepare(emptySeat),"chair.png");
+    auto freeCab = dispatch();
+    freeCab.phase = Phase::Flying;
+    freeCab.position.y += 500;
+    freeCab = settle(update(freeCab,{.seat=true}),seatTicks);
+    freeCab.cabLook = {.7,.27};
+    capture(prepare(freeCab),"walking-flight.png");
+    auto harness = receiving();
+    harness.cabLook = {0,1.25};
+    capture(prepare(harness), "harness.png");
+    auto aft = monitor;
+    aft.ground.place = Place::Foot;
+    aft.ground.feet = {-1.88,deck,stairPanel.z-.15};
+    aft.cabLook = {-90*rad,.02};
+    capture(prepare(aft), "aft-console.png");
+    aft.ground.bridges[NorthRidge] = {};
+    capture(prepare(aft), "aft-release.png");
+    aft.ground.aisleCamera = FreightCamera::Hold;
+    capture(prepare(aft), "aft-hold.png");
+    monitor.cockpit.freightCamera = FreightCamera::Dock;
+    capture(prepare(monitor), "dock-cam.png");
+    stowed.cockpit.freightCamera = FreightCamera::Dock;
+    capture(prepare(stowed), "no-signal.png");
+    monitor.cockpit.freightCamera = FreightCamera::Hold;
+    capture(prepare(monitor), "hold.png");
+    monitor.ground.shutter = {true,doorTime};
+    capture(prepare(monitor), "hold-open.png");
+    monitor.cabLook = {0, .27, 2};
+    capture(prepare(monitor), "coupling.png");
+    auto final = dispatch();
+    final.phase = Phase::Flying;
+    final.attitude = terminalFrame(NorthRidge);
+    final.position = final.attitude.apply({-12,moon.radius+eyeHeight+24,35});
+    final.velocity = final.attitude.apply({1,-2,-4});
+    final.cabLook = {0, .27, 2};
+    capture(prepare(final), "landing.png");
     taxi.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,52});
     capture(prepare(taxi, View::Chase), "taxi-lane.png");
     capture(prepare(opening()), "warehouse.png");

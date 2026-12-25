@@ -14,6 +14,8 @@ For example, a pilot who starts near a station should be able to leave for Home 
 
 **SHUT closes a clear hatch.** The driver can close it with an empty hold, a loose pallet or missing paperwork. Forks in its path can stop it. Closing the hatch leaves the pallet lever where the driver put it.
 
+**The pilot can leave the seat at any time.** The ship keeps rolling, falling or flying. Contact permits a wired request to the dock. It has no bearing on whether the pilot can stand up. Apply the same test to every proposed restriction on the player.
+
 Give every restriction a cause the player can discover, such as a physical obstruction, a pressure interlock or a locked staff door. Give the player a way to investigate and recover when the equipment allows it. Keep mistakes possible.
 
 ## Keep the freight, the paperwork and the route separate
@@ -26,7 +28,7 @@ Changing seats leaves the forklift, ship, cargo and order where the player left 
 
 **Keep job instructions and feedback in the world.** The [work phone](freight.md#the-work-phone) holds offers, scans and receipts. Ship instruments show measurements. A warehouse lamp shows what the warehouse detected. Avoid floating mission text, portraits and generic readiness lights. Keep important cues readable without sound or colour alone.
 
-For the [proposed dock monitor](ship-systems.md#dock-camera-proposal), a driver should be able to watch the shutter move and see the clamp flag change through the rear camera. A generic mission prompt would hide the difference between pressing the switch and getting a connection.
+The [cargo monitors](ship-systems.md#cargo-monitors) let the driver watch the shutter and the clamp flags move. A generic mission prompt would hide the difference between pressing the switch and getting a connection.
 
 ## Test the detour
 

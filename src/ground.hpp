@@ -26,6 +26,13 @@ constexpr Vec pilotEye{0, deck + 1.49, pilotSeat.z};
 // The aisle wall faces starboard. The hatch controls face aft.
 constexpr Vec stairPanel{-2.58, deck + 1.42, hatch - 2.05};
 constexpr Vec leverPivot{-1.16, deck + .43, hatch - .14};
+// The wall faces starboard. Screen buttons are below the glass. The
+// separate hatch and bridge controls sit forward of the stair buttons.
+constexpr Vec aisleScreen{stairPanel.x+.018,stairPanel.y+.382,stairPanel.z};
+inline Vec aisleKey(int i) {
+    return i < 3 ? aisleScreen + Vec{.016,-.126,(1-i)*.111}
+                 : stairPanel + Vec{.034,0,-.286-.148*(i-3)};
+}
 constexpr double leverThrow = .17;
 inline Vec palletGrip(bool secured) {
     return leverPivot + up * (secured ? -leverThrow : leverThrow);
