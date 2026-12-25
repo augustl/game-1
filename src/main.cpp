@@ -6,6 +6,9 @@
 #include "playback.hpp"
 #include "simulation.hpp"
 #include <SDL3/SDL_main.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <algorithm>
 #include <span>
 #include <stdexcept>
@@ -378,6 +381,147 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     return true;
 }
 
+static int scenarioIndex(std::string_view option) {
+    for (int i = 0; i < quitButton; ++i)
+        if (scenarios[i].flag == option) return i;
+    return -1;
+}
+
+static int pollTitle(Display &d, Overlay &ui) {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            return quitButton;
+        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) ui.pressed = -1;
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F11)
+            fullscreen(d);
+        int choice = menuInput(d, ui, event);
+        if (choice >= 0) return choice;
+    }
+    return -1;
+}
+
+static void displayFrame(Display &d, const Overlay &ui, Playback &audio, const State &state, Cues sounds) {
+    auto scene = prepare(state, ui.camera);
+    // The camera and controls can move under a stationary pointer.
+    if (d.arrow && d.glove) {
+        int w, h;
+        float x, y;
+        check(SDL_GetWindowSize(d.window,&w,&h));
+        SDL_GetMouseState(&x,&y);
+        bool hover = SDL_GetMouseFocus() == d.window && pointing(ui, state, scene, w,h,x,y);
+        auto cursor = hover ? d.glove : d.arrow;
+        if (SDL_GetCursor() != cursor) check(SDL_SetCursor(cursor));
+    }
+    auto listener = prepareAudio(state, scene);
+    if (ui.screen != Screen::Play) listener.volume = 0;
+    play(audio, listener, sounds);
+    render(d, scene, ui);
+}
+
+#ifdef __EMSCRIPTEN__
+struct Browser {
+    Display display;
+    std::optional<Exchange> exchange;
+    Overlay ui;
+    Playback audio;
+    int choice{-1};
+    std::optional<LoadStage> stage{LoadStage::Displays};
+    Clock::time_point previous;
+    double remainder{};
+};
+
+static void startBrowserSession(Browser &game, int choice) {
+    game.ui = {};
+    game.remainder = 0;
+    if (choice < 0) {
+        game.exchange.reset();
+        game.ui.screen = Screen::Title;
+        play(game.audio, {}, {});
+        if (game.display.arrow) check(SDL_SetCursor(game.display.arrow));
+        render(game.display, titleView(0), game.ui);
+    } else {
+        auto &e = game.exchange.emplace();
+        e.latest = std::make_shared<const Snapshot>(Snapshot{scenarios[choice].start(), Clock::now()});
+        render(game.display, prepare(e.latest->state), game.ui);
+        game.ui.unfocused = SDL_GetKeyboardFocus() != game.display.window;
+    }
+    game.previous = Clock::now();
+}
+
+// Each animation frame finishes the batch announced by the previous frame.
+// Start the simulation clock only after the driver has drawn the opening view.
+static void loadFrame(Browser &game) {
+    auto &d = game.display;
+    auto stage = *game.stage;
+    switch (stage) {
+    case LoadStage::World:
+        openingShift();
+        openCursors(d);
+        break;
+    case LoadStage::Audio:
+        if (!audioReady()) {
+            if (!loading(d, stage)) emscripten_cancel_main_loop();
+            return;
+        }
+        open(game.audio);
+        break;
+    case LoadStage::FirstFrame:
+        startBrowserSession(game, game.choice);
+        game.stage.reset();
+        return;
+    default:
+        loadGraphics(d, stage);
+    }
+    game.stage = LoadStage(int(stage) + 1);
+    if (!loading(d, *game.stage)) emscripten_cancel_main_loop();
+}
+
+static void frame(void *data) {
+    auto &game = *static_cast<Browser *>(data);
+    try {
+        if (game.stage) return loadFrame(game);
+        auto &ui = game.ui;
+        if (ui.screen == Screen::Title) {
+            int choice = pollTitle(game.display, ui);
+            if (choice == quitButton) {
+                emscripten_cancel_main_loop();
+                EM_ASM({ location.reload(); });
+                return;
+            }
+            if (choice >= 0) return startBrowserSession(game, choice);
+            double seconds = std::chrono::duration<double>(Clock::now() - game.previous).count();
+            render(game.display, titleView(seconds), ui);
+            return;
+        }
+        auto &e = *game.exchange;
+        if (!poll(game.display, e, ui, e.latest->state)) return emscripten_cancel_main_loop();
+        if (ui.screen == Screen::Title) return startBrowserSession(game, -1);
+        auto place = e.latest->state.ground.place;
+        auto now = Clock::now();
+        simulateFrame(e, game.remainder, std::chrono::duration<double>(now - game.previous).count());
+        game.previous = now;
+        Cues sounds;
+        auto snapshot = readSnapshot(e, &sounds);
+        if (snapshot->state.ground.place != place) {
+            ui.camera = View::Cab;
+            ui.dev = ui.scrubbing = false;
+        }
+        displayFrame(game.display, ui, game.audio, snapshot->state, sounds);
+    } catch (const std::exception &ex) {
+        std::fprintf(stderr, "Flight playground: %s\n", ex.what());
+        emscripten_cancel_main_loop();
+    }
+}
+
+static void run(std::string_view option) {
+    static Browser game;
+    game.choice = scenarioIndex(option);
+    openDevice(game.display, WindowMode::Play);
+    if (!loading(game.display, *game.stage)) return;
+    emscripten_set_main_loop_arg(frame, &game, 0, false);
+}
+#else
 static void capturePointer(Display &d, const Overlay &ui, bool wash = false) {
     bool relative = !ui.unfocused && (ui.drag || (wash && ui.screen == Screen::Play));
     if (SDL_GetWindowRelativeMouseMode(d.window) != relative)
@@ -888,6 +1032,32 @@ static State dustLift(double east = 0, double z = 0) {
     s.throttle = .20;
     for (int i = 0; i < 300; ++i) s = update(s, {up});
     return s;
+}
+
+// Stage the stills for the browser title page with the normal flight shaders.
+static void titleShots(Display &d) {
+    check(SDL_SetWindowSize(d.window, 1600, 1000));
+    check(SDL_SyncWindow(d.window));
+    SDL_PumpEvents();
+    // Metal adopts the new drawable size after the first present.
+    check(SDL_RenderClear(d.renderer));
+    present(d, nullptr);
+    auto landscape = [&](State s, double yaw, double pitch, double roll, double zoom, const char *path) {
+        // Put the camera ahead of the nose and look away from the ship.
+        s.attitude = turn(up * (yaw * rad)) * turn(right * (pitch * rad)) * turn(forward * (-roll * rad));
+        s.orbit = {158.5 * rad, -chaseElevation(false), zoom};
+        auto view = prepare(s, View::Chase);
+        view.viewRight = s.attitude.apply(right);
+        view.viewForward = s.attitude.apply(forward);
+        render(d, view, {.hideHud = true}, path);
+    };
+    auto arrival = transferStart(openingShift(), true);
+    arrival.solar.hour = 5.024;
+    landscape(arrival, -54.05, -20.72, -53.86, 1.68, "orbit.png");
+
+    State dusk{.solar = {18.09}, .phase = Phase::Flying};
+    dusk.position.y = practice.radius + 5300;
+    landscape(dusk, 162, 8, 0, 1.8, "sunset.png");
 }
 
 // Use the normal drawable size and scene budget without waiting for refresh.
@@ -1683,16 +1853,8 @@ static int mainMenu(Display &d, bool startup) {
             firstFrame(d);
             startup = false;
         }
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
-                return quitButton;
-            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) ui.pressed = -1;
-            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F11)
-                fullscreen(d);
-            int choice = menuInput(d, ui, event);
-            if (choice >= 0) return choice;
-        }
+        int choice = pollTitle(d, ui);
+        if (choice >= 0) return choice;
         // The slow pan needs only 30 frames per second.
         std::this_thread::sleep_until(frame + std::chrono::milliseconds(33));
     }
@@ -1724,21 +1886,7 @@ static bool playScenario(Display &d, Playback &audio, State start, bool startup)
             ui.dev = ui.scrubbing = false;
         }
         shown = snapshot;
-        auto scene = prepare(snapshot->state, ui.camera);
-        // The camera and controls can move under a stationary pointer.
-        if (d.arrow && d.glove) {
-            int w, h;
-            float x, y;
-            check(SDL_GetWindowSize(d.window,&w,&h));
-            SDL_GetMouseState(&x,&y);
-            bool hover = SDL_GetMouseFocus() == d.window && pointing(ui, snapshot->state, scene, w,h,x,y);
-            auto cursor = hover ? d.glove : d.arrow;
-            if (SDL_GetCursor() != cursor) check(SDL_SetCursor(cursor));
-        }
-        auto listener = prepareAudio(snapshot->state, scene);
-        if (ui.screen != Screen::Play) listener.volume = 0;
-        play(audio, listener, sounds);
-        render(d, scene, ui);
+        displayFrame(d, ui, audio, snapshot->state, sounds);
         if (snapshot->lastInput > lastInput) {
             lastInput = snapshot->lastInput;
             double ms = std::chrono::duration<double, std::milli>(Clock::now() - lastInput).count();
@@ -1842,11 +1990,13 @@ static void run(std::string_view option) {
     const bool capture = option == "--menu-smoke" || option == "--departure-smoke" || option == "--weather-smoke" ||
                          option == "--maintenance-smoke" || option == "--wash-smoke" ||
                          option == "--transfer-smoke" || option == "--orbit-smoke" ||
-                         option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke";
+                         option == "--render-smoke" || option == "--dust-smoke" ||
+                         option == "--title-shots" || option == "--smoke";
     auto mode = option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play;
     if (!open(d, mode)) return;
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
     if (option == "--menu-smoke") return menuSmoke(d);
+    if (option == "--title-shots") return titleShots(d);
     if (option == "--lunar-bench") return lunarBenchmark(d);
     if (option == "--maintenance-smoke") return maintenanceViews(d,"");
     if (option == "--wash-smoke") return washViews(d,"");
@@ -1873,9 +2023,7 @@ static void run(std::string_view option) {
     // Cocoa resizes the window again when it finishes entering its fullscreen Space.
     SDL_SyncWindow(d.window);
 #endif
-    int choice = -1;
-    for (int i = 0; i < quitButton; ++i)
-        if (scenarios[i].flag == option) choice = i;
+    int choice = scenarioIndex(option);
     bool startup = true;
     for (;;) {
         if (choice < 0) {
@@ -1889,12 +2037,16 @@ static void run(std::string_view option) {
     }
 }
 
+#endif
+
 int main(int argc, char **argv) {
     try {
         SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_MENU_VISIBILITY, "0");
         check(SDL_Init(SDL_INIT_VIDEO));
         run(argc > 1 ? argv[1] : "");
+#ifndef __EMSCRIPTEN__
         SDL_Quit();
+#endif
         return 0;
     } catch (const std::exception &ex) {
         std::fprintf(stderr, "Flight playground: %s\n", ex.what());

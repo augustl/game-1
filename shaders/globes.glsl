@@ -19,6 +19,13 @@ vec3 highClouds(vec3 p,vec3 n,vec3 d,float day) {
         q+=2.3*terrainNoise(p*.013);
         float belt=.58*terrainNoise(q)+.26*terrainNoise(3.*q)+.16*terrainNoise(9.*q);
         float vapor=smoothstep(.43,.68,belt);
+        // Sunlight catches high cloud tops past the surface terminator.
+        float dusk=1.-smoothstep(0.,.32,abs(dot(n,sun)));
+        if(dusk>0. && belt>.32) {
+            float wisps=terrainNoise(q*28.)-.5;
+            vapor=smoothstep(.43,.68,belt+.19*wisps*dusk);
+            day+=.16*dusk*vapor*(1.+wisps);
+        }
         if(forceRain || forceFog) vapor=.7+.3*vapor;
         c=mix(c,vec3(.88,.93,1.),vapor);
     }
@@ -42,12 +49,20 @@ vec3 globe(vec3 c,vec3 d,vec4 sphere,bool home) {
     float day=smoothstep(-.12,.20,elevation)*(.33+.75*max(0.,elevation));
     vec3 surface;
     if(home) {
-        float rim=exp(-abs(r-1.)*95.)*smoothstep(-.27,.16,elevation);
-        c+=vec3(.17,.44,.83)*rim;
+        // A narrow scattering layer sits inside a broader blue halo.
+        // Tangent rays can still see lit air when the ground hides the sun.
+        float height=abs(r-1.);
+        float light=smoothstep(-.35,.05,dot(perpendicular,sun));
+        float rim=exp(-height*350.);
+        float halo=exp(-height*65.);
+        float sunset=exp(-length(d-sun)*6.);
+        vec3 air=light*(vec3(.36,.61,.83)*rim+vec3(.045,.23,.48)*halo)
+                 +vec3(1.,.49,.16)*sunset*(rim+.66*halo);
+        c+=air;
         // Beyond the antialiased limb only the atmospheric glow survives.
         if(r>=1.+aa) return c;
         surface=highClouds(n*(sphere.w*.001),n,d,day);
-        surface+=vec3(.12,.28,.42)*rim;
+        surface+=air;
     } else {
         float rock=.53*terrainNoise(n*12.)+.31*terrainNoise(n*46.)+.16*terrainNoise(n*160.);
         surface=vec3(.42,.409,.393)*(.5+rock)*(.064+day);

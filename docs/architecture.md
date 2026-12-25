@@ -1,6 +1,6 @@
 # Engine architecture
 
-The simulation publishes a complete, immutable game state after each tick. The display reads the latest state once per frame. It can take as long as it needs to draw that frame while the simulation continues.
+The simulation publishes a complete, immutable game state after each tick. The display reads the latest state once per frame. On native builds a worker continues the simulation during a draw. The [browser demo](#browser-rendering) runs fixed ticks before drawing each frame.
 
 **A slow display can skip snapshots. It must never lose a pilot action.** If the pilot releases a cargo latch during a slow frame, the simulation must release it once. The next frame shows the new latch position even if the display missed the moment it changed.
 
@@ -27,7 +27,7 @@ The [loader](../src/content.cpp) reads the file once at startup. It resolves nam
 
 ### Change a shift
 
-Edit the file and relaunch the executable. The build records the path to the file in the checkout. No rebuild is needed for content edits.
+Edit the file and relaunch the native executable. It reads the file from the checkout. Rebuild the browser demo to package the new shift.
 
 - The opening shift starts at `central.bay04`. Set `destination` to `north-ridge.pad02` or `central.pad01`. The second option lets you test a local transfer. The MF-10 keeps fleet number 17. The document on the loose pallet uses the order’s waybill.
 - Set `credits` from 1 to 9999 for each job. Add up to one `[[gigs]]` table per exchange item, `ridge.pallet` or `ridge.parcel`. Each table also needs `cargo`, `waybill` and `flight_order`. Both first pickups are at North Ridge for delivery to Central. Set `return_cargo` to change the contents for the trip from Central. Otherwise both directions use `cargo`. Removing a listing leaves its stock in place.
@@ -138,6 +138,14 @@ Check the decision before turning it into text, colours and lines. Moving a gaug
 | Pallet unloaded without a signature | Show that the job awaits receipt |
 
 Keep a few real graphics tests for projection, clipping and legibility. A correct warning in the scene can still be invisible on screen.
+
+## Browser rendering
+
+**The [browser demo](../README.md#browser-demo) shares its game code, shader sources and pass order with the native build.** Emscripten compiles the game to WebAssembly. SDL handles the window and input. SPIRV-Cross translates the fragment shaders to GLSL ES 3.00. The [WebGL 2 renderer](../src/webgl.cpp) binds samplers by name in the same order as the [SDL GPU renderer](../src/sdl_gpu.cpp). It keeps row zero at the top of each intermediate image and flips the scene when copying it to the canvas. The scene uses up to 1280 × 720 pixels. The phone and help panel draw at canvas resolution.
+
+The browser returns to the event loop between [loading stages](../src/main.cpp) so it can present the [loading panel](../src/hud.cpp) before each batch. The game data package holds shaders and the shift. The browser creates the instrument and terrain textures locally. During the audio stage it fetches each available FLAC separately and decodes it at 48 kHz. The [SDL playback path](../src/playback.cpp) uses the same stereo mixer as the native game. A missing clip leaves that effect silent. The simulation clock starts after the first scene draw.
+
+The browser calls [`simulateFrame`](../src/simulation.cpp) once per animation frame. It carries fractional ticks forward and consumes one-time input on the first tick that runs. A pause clears fractional time. A gap over 250 ms advances one tick so a suspended tab cannot replay a long burn. This single-threaded build works on static hosts without cross-origin isolation.
 
 ## What the renderer retains
 

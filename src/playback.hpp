@@ -14,5 +14,8 @@ struct Playback {
     ~Playback();
 };
 
+#ifdef __EMSCRIPTEN__
+bool audioReady();
+#endif
 void open(Playback &audio);
 void play(Playback &audio, const AudioScene &scene, Cues cues);

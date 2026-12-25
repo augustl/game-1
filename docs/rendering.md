@@ -20,6 +20,19 @@ Follow the view flags from [`prepare`](../src/prepare.cpp) to `pass` and `first`
 
 **Check the camera as well as the player’s location.** Looking aft into the bay can select the bay path from the seat. A visible HOLD monitor can see a forklift behind the pilot. The optional `feeds` pass uses the warehouse data even when the main camera uses flight data. Home in the lunar sky is a [shaded sphere](../shaders/globes.glsl). Seeing it does not run the practice planet’s weather and terrain passes.
 
+## Refresh the title page
+
+**Run `./run --title-shots` to capture the orbital sunrise and the sunset above the clouds.** The [camera setups](../src/main.cpp) point away from the ship and hide the HUD. Inspect `build/orbit.png` and `build/sunset.png` before replacing the two stills in the browser demo.
+
+With `cwebp` installed, run these commands from the project root. The browser crossfades the WebP files without starting the game.
+
+```sh
+for shot in orbit sunset; do
+    cwebp -q 94 -m 6 "build/$shot.png" -o "web/$shot.webp"
+done
+./run-web --build-only
+```
+
 ## Measure a change
 
 1. Run `./run --lunar-bench` before and after the change with other GPU work idle. Record the revision, GPU and printed output size. Keep the scene pixel budget fixed. On a high-density display a 1280 × 720 window can present 2560 × 1440 pixels while tracing 1920 × 1080 rays.

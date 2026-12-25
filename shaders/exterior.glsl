@@ -5,6 +5,15 @@
 
 #include "globes.glsl"
 
+// Approximate the visible fraction of the solar disc for glare. The globe
+// itself clips the disc per ray. Keep direct lighting on the ship separate.
+float sunExposure(vec4 sphere,vec3 axis) {
+    float along=dot(sphere.xyz,axis);
+    if(along<=0.) return 1.;
+    float clearance=length(sphere.xyz-along*axis)-sphere.w;
+    return smoothstep(-.014*along,.014*along,clearance);
+}
+
 vec3 sky(vec3 d,bool cruise) {
     vec3 a=abs(d);
     vec2 p = a.z>max(a.x,a.y) ? d.xy/a.z : (a.x>a.y ? d.zy/a.x : d.xz/a.y);
@@ -16,29 +25,37 @@ vec3 sky(vec3 d,bool cruise) {
         vec2 id=floor(s);
         float n=hash(id);
         vec2 off=fract(s)-.2-.6*vec2(hash(id+7.),hash(id+8.));
-        float star=exp(-dot(off,off)*(i==0 ? 125. : 46.));
-        c+=vec3(.85,.92,1.)*star*smoothstep(.95-.04*band,1.,n)*(i==0 ? .94 : .48);
+        float radius2=dot(off,off);
+        float star=exp(-radius2*(i==0 ? 112. : 42.));
+        float brightness=smoothstep(.95-.04*band,1.,n);
+        // Spread a little of the brightest stars' light beyond their cores.
+        // Reuse the same cell and fade before reaching its boundary.
+        if(i==0) {
+            float halo=max(0.,1.-25.*radius2);
+            star=1.55*star+.19*halo*halo*brightness;
+        } else star*=.68;
+        c+=vec3(.85,.92,1.)*star*brightness;
     }
+    if(!cruise && practiceWorld) return globe(c,d,lunarSphere,false);
+    vec3 axis=normalize(sun);
+    float r=length(d-axis);
+    float exposure=sunExposure(homeSphere,axis)*sunExposure(lunarSphere,axis);
+    float tint=console.y>.5?1.:1.-smoothstep(0.,.86,systems.z);
+    if(exposure>0.) c+=vec3(1.,.94,.78)*(1.-smoothstep(.012,.014,r))*tint;
     if(cruise) {
         bool homeFirst=length(homeSphere.xyz)>length(lunarSphere.xyz);
         if(homeFirst) c=globe(c,d,homeSphere,true);
         c=globe(c,d,lunarSphere,false);
         if(!homeFirst) c=globe(c,d,homeSphere,true);
-    } else if(practiceWorld) {
-        return globe(c,d,lunarSphere,false);
     } else c=globe(c,d,homeSphere,true);
-    if(localUp.w==0.) return c;
-    vec3 skyBase=c;
-    float r=length(d-normalize(sun));
-    vec3 axis = normalize(sun);
+    if(exposure==0.) return c;
 #ifdef VIEW_WAREHOUSE
     float streak=abs(dot(shipDirection(d-axis),viewY.xyz));
 #else
     float streak=abs(dot(d-axis,viewY.xyz));
 #endif
-    c+=vec3(1.,.72,.42)*(.009/(r+.01)+.55*exp(-r*23.)+.28*exp(-streak*570.-r*5.));
-    c+=vec3(1.,.94,.78)*(1.-smoothstep(.012,.014,r));
-    return console.y>.5?c:mix(c,skyBase,smoothstep(0.,.86,systems.z));
+    float glare=.009/(r+.01)+.55*exp(-r*23.)+.28*exp(-streak*570.-r*5.);
+    return c+vec3(1.,.72,.42)*glare*exposure*tint;
 }
 
 float grid(vec2 p,float scale,float width,vec2 aa) {

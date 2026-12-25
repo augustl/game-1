@@ -5,8 +5,6 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
-#include <initializer_list>
-#include <memory>
 #include <span>
 #include <stdexcept>
 
@@ -15,54 +13,20 @@ void check(bool ok) {
 }
 
 Display::~Display() {
-    if (wash) SDL_DestroyGPURenderState(wash);
-    if (washShader) SDL_ReleaseGPUShader(gpu, washShader);
-    if (cameras) SDL_DestroyGPURenderState(cameras);
-    if (feedShader) SDL_ReleaseGPUShader(gpu, feedShader);
-    if (warehouse) SDL_DestroyGPURenderState(warehouse);
-    if (bayShader) SDL_ReleaseGPUShader(gpu, bayShader);
-    if (cabin) SDL_DestroyGPURenderState(cabin);
-    if (cabinShader) SDL_ReleaseGPUShader(gpu, cabinShader);
-    if (terrain) SDL_DestroyGPURenderState(terrain);
-    if (terrainShader) SDL_ReleaseGPUShader(gpu, terrainShader);
-    if (deckView) SDL_DestroyGPURenderState(deckView);
-    if (deckShader) SDL_ReleaseGPUShader(gpu, deckShader);
-    if (interior) SDL_DestroyGPURenderState(interior);
-    if (interiorShader) SDL_ReleaseGPUShader(gpu, interiorShader);
-    if (chase) SDL_DestroyGPURenderState(chase);
-    if (chaseShader) SDL_ReleaseGPUShader(gpu, chaseShader);
-    if (world) SDL_DestroyGPURenderState(world);
-    if (shader) SDL_ReleaseGPUShader(gpu, shader);
-    if (dust) SDL_DestroyGPURenderState(dust);
-    if (dustShader) SDL_ReleaseGPUShader(gpu, dustShader);
-    if (weather) SDL_DestroyGPURenderState(weather);
-    if (weatherShader) SDL_ReleaseGPUShader(gpu, weatherShader);
-    if (bake) SDL_DestroyGPURenderState(bake);
-    if (heightShader) SDL_ReleaseGPUShader(gpu, heightShader);
-    if (layer) SDL_DestroyTexture(layer);
-    if (scene) SDL_DestroyTexture(scene);
-    if (detail) SDL_DestroyTexture(detail);
-    if (heights) SDL_DestroyTexture(heights);
-    if (skySampler) SDL_ReleaseGPUSampler(gpu, skySampler);
-    if (atmosphere) SDL_DestroyTexture(atmosphere);
-    if (noise) SDL_DestroyTexture(noise);
-    if (film) SDL_DestroyTexture(film);
-    if (aisleCam) SDL_DestroyTexture(aisleCam);
-    if (freightCam) SDL_DestroyTexture(freightCam);
-    if (feeds) SDL_DestroyTexture(feeds);
-    if (faces) SDL_DestroyTexture(faces);
-    if (renderer) SDL_DestroyRenderer(renderer);
-    if (gpu) SDL_DestroyGPUDevice(gpu);
+    for (auto *pass : {&wash, &cameras, &warehouse, &cabin, &terrain, &deckView, &interior,
+                       &chase, &world, &dust, &weather, &bake}) release(*this, *pass);
+    for (auto **t : {&layer, &scene, &detail, &heights, &atmosphere, &noise, &film, &aisleCam,
+                     &freightCam, &feeds, &faces}) destroy(*t);
     if (arrow) SDL_DestroyCursor(arrow);
     if (glove) SDL_DestroyCursor(glove);
-    if (window) SDL_DestroyWindow(window);
+    closeDevice(*this);
 }
 
 constexpr int skyWidth = 576, skyHeight = 324;
 
 // Adjacent slices of a repeating 3D noise field share the red and green
 // channels. A one-pixel border lets the linear filter cross a tile edge.
-static SDL_Texture *cloudNoise(SDL_Renderer *renderer) {
+static Texture *cloudNoise(Display &d) {
     constexpr int size = 256;
     std::vector<SDL_Color> pairs;
     for (int y = -1; y <= size; ++y)
@@ -70,132 +34,54 @@ static SDL_Texture *cloudNoise(SDL_Renderer *renderer) {
             auto pair = weatherNoise(x, y);
             pairs.push_back({pair.lower, pair.upper, 0, 255});
         }
-    auto *texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
-                                      size + 2, size + 2);
-    check(texture);
-    check(SDL_UpdateTexture(texture, nullptr, pairs.data(), (size + 2) * sizeof(SDL_Color)));
-    check(SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE));
-    check(SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR));
-    return texture;
+    auto *noise = texture(d, size + 2, size + 2, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC);
+    upload(noise, pairs.data());
+    return noise;
 }
 
 bool open(Display &d, WindowMode mode) {
-    // Without an exclusive display mode SDL uses the current desktop resolution.
-    SDL_WindowFlags flags = mode == WindowMode::Play ? SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN
-                                                     : SDL_WINDOW_HIDDEN;
-    // Avoid recreating the native window during the fullscreen transition.
-#ifdef __APPLE__
-    flags |= SDL_WINDOW_METAL;
-    constexpr auto format = SDL_GPU_SHADERFORMAT_MSL;
-    constexpr auto entry = "main0";
-#else
-    flags |= SDL_WINDOW_VULKAN;
-    constexpr auto format = SDL_GPU_SHADERFORMAT_SPIRV;
-    constexpr auto entry = "main";
-#endif
-    if (mode != WindowMode::Capture) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    d.window = SDL_CreateWindow("Dock & Stock", 1280, 720, flags);
-    check(d.window);
-    SDL_SetWindowMinimumSize(d.window, 960, 540);
-    if (mode == WindowMode::Play) {
-        // Request activation once. The window manager can decline it.
-        SDL_RaiseWindow(d.window);
-        SDL_PumpEvents();
+    openDevice(d, mode);
+    for (auto stage : {LoadStage::Displays, LoadStage::Landscape, LoadStage::Vehicles, LoadStage::Depot}) {
+        if (mode == WindowMode::Play && !loading(d, stage)) return false;
+        loadGraphics(d, stage);
     }
-    d.gpu = SDL_CreateGPUDevice(format, false, nullptr);
-    check(d.gpu);
-    d.renderer = SDL_CreateGPURenderer(d.gpu, d.window);
-    check(d.renderer);
-    auto progress = [&](LoadStage stage) {
-        return mode != WindowMode::Play || loading(d, stage);
-    };
-    check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
-    if (!progress(LoadStage::Displays)) return false;
-    if (mode == WindowMode::Benchmark) check(SDL_SetRenderVSync(d.renderer, 0));
-    else SDL_SetRenderVSync(d.renderer, 1);
-    d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
-                                1980 * faceScale, 1080 * faceScale);
-    check(d.faces);
-    check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
-    check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
-    d.feeds = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 192, 216);
-    d.freightCam = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 192, 108);
-    d.aisleCam = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 192, 108);
-    check(d.aisleCam);
-    check(SDL_SetTextureBlendMode(d.aisleCam, SDL_BLENDMODE_NONE));
-    check(d.freightCam);
-    check(SDL_SetTextureBlendMode(d.freightCam, SDL_BLENDMODE_NONE));
-    check(d.feeds);
-    check(SDL_SetTextureBlendMode(d.feeds, SDL_BLENDMODE_NONE));
-    d.film = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
-                               Coating::width, Coating::rows * Coating::panels);
-    check(d.film);
-    check(SDL_SetTextureScaleMode(d.film, SDL_SCALEMODE_LINEAR));
-    check(SDL_SetTextureBlendMode(d.film, SDL_BLENDMODE_NONE));
-    d.noise = cloudNoise(d.renderer);
-    // Reserve a row below the sky for ship and pad lighting.
-    d.atmosphere = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
-                                     skyWidth, skyHeight + 1);
-    check(d.atmosphere);
-    check(SDL_SetTextureBlendMode(d.atmosphere, SDL_BLENDMODE_NONE));
-    check(SDL_SetTextureScaleMode(d.atmosphere, SDL_SCALEMODE_LINEAR));
-    d.heights = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 2048, 2048);
-    check(d.heights);
-    check(SDL_SetTextureBlendMode(d.heights, SDL_BLENDMODE_NONE));
-    d.detail = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 512, 512);
-    check(d.detail);
-    check(SDL_SetTextureBlendMode(d.detail, SDL_BLENDMODE_NONE));
-    auto gpuTexture = [](SDL_Texture *texture) {
-        auto props = SDL_GetTextureProperties(texture);
-        auto *handle = SDL_GetPointerProperty(props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr);
-        check(handle);
-        return static_cast<SDL_GPUTexture *>(handle);
-    };
-    SDL_GPUSamplerCreateInfo sampler{};
-    sampler.min_filter = sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
-    sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-    d.skySampler = SDL_CreateGPUSampler(d.gpu, &sampler);
-    check(d.skySampler);
-    // SDL binds the source first, followed by the textures in shader order.
-    auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state,
-                    std::initializer_list<SDL_Texture *> textures = {}) {
-        SDL_GPUShaderCreateInfo shader{};
-        std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
-                                                         SDL_free);
-        check(bool(bytes));
-        shader.code = static_cast<const Uint8 *>(bytes.get());
-        shader.entrypoint = entry;
-        shader.format = format;
-        shader.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-        shader.num_uniform_buffers = 1;
-        shader.num_samplers = 1 + textures.size();
-        handle = SDL_CreateGPUShader(d.gpu, &shader);
-        check(handle);
-        SDL_GPURenderStateCreateInfo info{};
-        info.fragment_shader = handle;
-        std::vector<SDL_GPUTextureSamplerBinding> bindings;
-        for (auto *texture : textures) bindings.push_back({gpuTexture(texture), d.skySampler});
-        info.num_sampler_bindings = bindings.size();
-        info.sampler_bindings = bindings.data();
-        state = SDL_CreateGPURenderState(d.renderer, &info);
-        check(state);
-    };
-    if (!progress(LoadStage::Landscape)) return false;
-    load(HEIGHT_SHADER, d.heightShader, d.bake);
-    load(DUST_SHADER, d.dustShader, d.dust);
-    load(WEATHER_SHADER, d.weatherShader, d.weather, {d.heights, d.detail});
-    load(PLANET_SHADER, d.shader, d.world, {d.atmosphere, d.heights, d.detail, d.faces});
-    load(TERRAIN_SHADER, d.terrainShader, d.terrain, {d.atmosphere, d.heights, d.detail});
-    if (!progress(LoadStage::Vehicles)) return false;
-    load(CABIN_SHADER, d.cabinShader, d.cabin, {d.atmosphere, d.freightCam});
-    load(CHASE_SHADER, d.chaseShader, d.chase, {d.atmosphere, d.film});
-    load(WASH_SHADER, d.washShader, d.wash, {d.film});
-    if (!progress(LoadStage::Depot)) return false;
-    load(FEEDS_SHADER, d.feedShader, d.cameras);
-    load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, {d.feeds, d.aisleCam});
-    load(DECK_SHADER, d.deckShader, d.deckView, {d.heights, d.detail, d.freightCam});
-    load(INTERIOR_SHADER, d.interiorShader, d.interior, {d.feeds, d.aisleCam, d.faces});
     return true;
+}
+
+// Browsers must return to the event loop between batches to display progress.
+void loadGraphics(Display &d, LoadStage stage) {
+    if (stage == LoadStage::Displays) {
+        d.faces = texture(d, 1980 * faceScale, 1080 * faceScale);
+        d.feeds = texture(d, 192, 216);
+        d.freightCam = texture(d, 192, 108);
+        d.aisleCam = texture(d, 192, 108);
+        d.film = texture(d, Coating::width, Coating::rows * Coating::panels,
+                         SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC);
+        d.noise = cloudNoise(d);
+        // Reserve a row below the sky for ship and pad lighting.
+        d.atmosphere = texture(d, skyWidth, skyHeight + 1);
+        d.heights = texture(d, 2048, 2048);
+        d.detail = texture(d, 512, 512);
+    } else if (stage == LoadStage::Landscape) {
+        // Source is sampler zero. SDL uses binding order and WebGL uses the GLSL names.
+        TextureBinding sky{"atmosphere", d.atmosphere}, heights{"heights", d.heights}, detail{"detailHeights", d.detail};
+        load(d, d.bake, HEIGHT_SHADER);
+        load(d, d.dust, DUST_SHADER);
+        load(d, d.weather, WEATHER_SHADER, {heights, detail});
+        load(d, d.world, PLANET_SHADER, {sky, heights, detail, {"faces", d.faces}});
+        load(d, d.terrain, TERRAIN_SHADER, {sky, heights, detail});
+    } else if (stage == LoadStage::Vehicles) {
+        TextureBinding sky{"atmosphere", d.atmosphere}, film{"film", d.film};
+        load(d, d.cabin, CABIN_SHADER, {sky, {"freightCam", d.freightCam}});
+        load(d, d.chase, CHASE_SHADER, {sky, film});
+        load(d, d.wash, WASH_SHADER, {film});
+    } else if (stage == LoadStage::Depot) {
+        TextureBinding feeds{"feeds", d.feeds}, aisle{"aisleCam", d.aisleCam};
+        load(d, d.cameras, FEEDS_SHADER);
+        load(d, d.warehouse, WAREHOUSE_SHADER, {feeds, aisle});
+        load(d, d.deckView, DECK_SHADER, {{"heights", d.heights}, {"detailHeights", d.detail}, {"freightCam", d.freightCam}});
+        load(d, d.interior, INTERIOR_SHADER, {feeds, aisle, {"faces", d.faces}});
+    }
 }
 
 struct Float4 {
@@ -210,17 +96,19 @@ static Float4 orientation(const ItemPose &p) {
 
 // Limit the number of rays on high-density displays. The HUD and input
 // still use the window dimensions. Smaller windows render directly.
-static SDL_Texture *sceneTarget(Display &d, int w, int h, int pixels, bool copy = false) {
+static Texture *sceneTarget(Display &d, int w, int h, int pixels, bool copy = false) {
+#ifdef __EMSCRIPTEN__
+    // WebGL flips the finished scene on its way to the canvas.
+    copy = true;
+    pixels = std::min(pixels, 1280 * 720);
+#endif
     if (!copy && double(w) * h <= pixels) return nullptr;
     double scale = std::min(1., std::sqrt(pixels / (double(w) * h)));
     int width = std::max(1, int(std::lround(w * scale)));
     int height = std::max(1, int(std::lround(h * scale)));
     if (!d.scene || d.scene->w != width || d.scene->h != height) {
-        if (d.scene) SDL_DestroyTexture(d.scene);
-        d.scene = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
-        check(d.scene);
-        check(SDL_SetTextureScaleMode(d.scene, SDL_SCALEMODE_LINEAR));
-        check(SDL_SetTextureBlendMode(d.scene, SDL_BLENDMODE_NONE));
+        destroy(d.scene);
+        d.scene = texture(d, width, height);
     }
     return d.scene;
 }
@@ -235,19 +123,16 @@ static void uploadFilm(Display &d, const Wash &w) {
             pixels[i] = {byte(f.soil), byte(f.water), byte(f.foam), byte(f.mud * 2)};
         }
     }
-    check(SDL_UpdateTexture(d.film, nullptr, pixels.data(), Coating::width * sizeof(SDL_Color)));
+    upload(d.film, pixels.data());
     d.uploaded = w.film;
     d.filmReady = true;
 }
 
 static void washView(Display &d, const Scene &s, int w, int h) {
-    auto *r = d.renderer;
     auto *target = sceneTarget(d,w,h,practicePixels);
     const Wash &wash = s.wash;
     auto artwork = instrumentFaces(s);
-    check(SDL_SetRenderTarget(r, d.faces));
-    check(SDL_RenderGeometry(r,nullptr,artwork.data(),int(artwork.size()),nullptr,0));
-    check(SDL_SetRenderTarget(r, nullptr));
+    geometry(d, d.faces, artwork);
     auto &m = s.maintenance;
     auto wear = [](const std::optional<Part> &part) { return part ? part->wear : -1.; };
     auto loop = [&](int i) {
@@ -271,15 +156,8 @@ static void washView(Display &d, const Scene &s, int w, int h) {
         {s.drinks[0].centre,0}, orientation(s.drinks[0]),
         {s.drinks[1].centre,0}, orientation(s.drinks[1]),
     };
-    if (target) check(SDL_SetRenderTarget(r, target));
-    check(SDL_SetGPURenderStateFragmentUniforms(d.wash, 0, camera, sizeof camera));
-    check(SDL_SetGPURenderState(r, d.wash));
-    check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
-    check(SDL_SetGPURenderState(r, nullptr));
-    if (target) {
-        check(SDL_SetRenderTarget(r, nullptr));
-        check(SDL_RenderTexture(r, target, nullptr, nullptr));
-    }
+    drawPass(d, d.wash, d.faces, target, camera, sizeof camera);
+    if (target) copyScene(d, target);
 }
 
 // Compare the artwork too. A change to a gauge, warning or phone page
@@ -290,29 +168,12 @@ static bool drawInstruments(Display &d, const Scene &s, std::span<const std::byt
         faces.size() == d.cabinFaces.size() && !faces.empty() &&
         !std::memcmp(faces.data(), d.cabinFaces.data(), faces.size() * sizeof(SDL_Vertex))) return true;
 
-    auto *r = d.renderer;
-    check(SDL_SetRenderTarget(r, d.faces));
-    check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
-    check(SDL_RenderClear(r));
-    if (!faces.empty()) check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
-    check(SDL_SetRenderTarget(r, nullptr));
+    geometry(d, d.faces, faces);
     if (!inputs.empty()) {
         d.cabinInputs.assign(inputs.begin(), inputs.end());
         d.cabinFaces = std::move(faces);
     }
     return false;
-}
-
-static void present(Display &d, const char *capture) {
-    auto *r = d.renderer;
-    if (capture) {
-        auto *pixels = SDL_RenderReadPixels(r, nullptr);
-        check(pixels);
-        bool ok = SDL_SavePNG(pixels, capture);
-        SDL_DestroySurface(pixels);
-        check(ok);
-    }
-    check(SDL_RenderPresent(r));
 }
 
 bool loading(Display &d, LoadStage stage, const char *capture) {
@@ -322,20 +183,16 @@ bool loading(Display &d, LoadStage stage, const char *capture) {
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             return false;
     int w, h;
-    check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
+    outputSize(d, w, h);
     if (!w || !h) return true;
-    auto vertices = loadingPanel(stage, w, h);
-    check(SDL_SetRenderDrawColor(d.renderer, 6, 15, 21, 255));
-    check(SDL_RenderClear(d.renderer));
-    check(SDL_RenderGeometry(d.renderer, nullptr, vertices.data(), int(vertices.size()), nullptr, 0));
+    geometry(d, nullptr, loadingPanel(stage, w, h));
     present(d, capture);
     return true;
 }
 
 void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
-    auto *r = d.renderer;
     int w, h;
-    check(SDL_GetRenderOutputSize(r, &w, &h));
+    outputSize(d, w, h);
     if (!w || !h) {
         if (capture) throw std::runtime_error("Cannot capture an empty render target");
         return;
@@ -345,12 +202,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         d.cabinInputs.clear();
         washView(d,s,w,h);
         auto vertices = prepareHud(s,ui,w,h);
-        if (!vertices.empty()) check(SDL_RenderGeometry(r,nullptr,vertices.data(),int(vertices.size()),nullptr,0));
+        geometry(d, nullptr, vertices);
         return present(d,capture);
     }
     const bool bay = s.warehouseView || s.lookingIntoBay;
-    auto *pass = bay ? (s.bayWithCockpit ? d.interior : d.warehouse)
-                     : (s.camera == View::Chase ? d.chase : d.world);
+    auto *pass = bay ? (s.bayWithCockpit ? &d.interior : &d.warehouse)
+                     : (s.camera == View::Chase ? &d.chase : &d.world);
     const bool scanner = s.player.phoneRaise == 1 && scanning(s.phone) && s.ground.place == Place::Foot && ui.screen == Screen::Play;
     const bool localMoon = bay || (s.body == moon && s.system.detail == 1);
     auto *target = sceneTarget(d, w, h, localMoon ? 1920 * 1080 : practicePixels, scanner);
@@ -541,12 +398,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         projection[1] = {x, double(d.heights->w)};
         Vec y = cross(d.mapCentre, x);
         projection[2] = {y, groundHeight(s.eye, s.body)};
-        auto bake = [&](SDL_Texture *target) {
-            check(SDL_SetRenderTarget(r, target));
-            check(SDL_SetGPURenderStateFragmentUniforms(d.bake, 0, camera, flightSlots * sizeof(Float4)));
-            check(SDL_SetGPURenderState(r, d.bake));
-            check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
-            check(SDL_SetGPURenderState(r, nullptr));
+        auto bake = [&](Texture *target) {
+            drawPass(d, d.bake, d.noise, target, camera, flightSlots * sizeof(Float4));
         };
         auto &detailMap = camera[flightSlots - 9];
         if (refresh) bake(d.heights);
@@ -565,15 +418,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         };
         detailMap = {{centre(x), centre(y), detailWidth}, double(d.detail->w)};
         if (refreshDetail) bake(d.detail);
-        if (refresh || refreshDetail) check(SDL_SetRenderTarget(r, nullptr));
     }
     if (s.body == practice && s.system.detail > 0) {
-        check(SDL_SetRenderTarget(r, d.atmosphere));
-        check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, flightSlots * sizeof(Float4)));
-        check(SDL_SetGPURenderState(r, d.weather));
-        check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
-        check(SDL_SetGPURenderState(r, nullptr));
-        check(SDL_SetRenderTarget(r, nullptr));
+        drawPass(d, d.weather, d.noise, d.atmosphere, camera, flightSlots * sizeof(Float4));
     } else if (s.body == moon) {
         // The same two tower crews are visible from the aisle and the pilot seat.
         for (int i = 0; i < 2; ++i) {
@@ -590,7 +437,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     // Keep the instrument sheet and the seated cabin together. Weather
     // lighting and station cameras also have inputs outside the sheet.
     const bool freightVisible = freightMonitorVisible(s, width, height);
-    const bool cacheCabin = pass == d.world && s.body == moon && !s.dust.count &&
+    const bool cacheCabin = pass == &d.world && s.body == moon && !s.dust.count &&
                             !s.station.number && !freightVisible;
     if (!cacheCabin) d.cabinInputs.clear();
     bool reuseCabin = false;
@@ -606,16 +453,11 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         } else drawInstruments(d, s);
     }
 
-    auto sensor = [&](SDL_Texture *screen, const Float4 *data) {
-        check(SDL_SetRenderTarget(r, screen));
-        check(SDL_SetGPURenderStateFragmentUniforms(d.cameras, 0, data, sizeof base));
-        check(SDL_SetGPURenderState(r, d.cameras));
-        check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
-        check(SDL_SetGPURenderState(r, nullptr));
-        check(SDL_SetRenderTarget(r, nullptr));
+    auto sensor = [&](Texture *screen, const Float4 *data) {
+        drawPass(d, d.cameras, d.faces, screen, data, sizeof base);
     };
     if (bay && liftMonitorVisible(s, width, height)) sensor(d.feeds, camera);
-    auto screen = [&](SDL_Texture *target, FreightCamera lens) {
+    auto screen = [&](Texture *target, FreightCamera lens) {
         if (lens == FreightCamera::Dock && !s.dock.approach.contact) return;
         base[flightSlots+6].w = float(int(lens)+1); // tools.w is zero for the forklift
         sensor(target, base);
@@ -625,62 +467,37 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
 
     // The airless moon can reuse the practice sky target as a volume atlas.
     if (!bay && s.dust.count) {
-        check(SDL_SetRenderTarget(r, d.atmosphere));
-        check(SDL_SetGPURenderStateFragmentUniforms(d.dust, 0, camera, sizeof camera));
-        check(SDL_SetGPURenderState(r, d.dust));
-        check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
-        check(SDL_SetGPURenderState(r, nullptr));
-        check(SDL_SetRenderTarget(r, nullptr));
+        drawPass(d, d.dust, d.noise, d.atmosphere, camera, sizeof camera);
     }
     // Use one intermediate image. The seated view stores a glass mask
     // in alpha. The deck and chase views need floating-point depth in metres.
-    auto *first = bay ? (s.bayWithCockpit ? d.deckView : nullptr)
-                      : (s.camera == View::Chase ? d.terrain : d.cabin);
+    auto *first = bay ? (s.bayWithCockpit ? &d.deckView : nullptr)
+                      : (s.camera == View::Chase ? &d.terrain : &d.cabin);
     const auto bytes = bay ? sizeof base : sizeof camera;
-    auto draw = [&](SDL_GPURenderState *state, SDL_Texture *source, bool warm = false) {
-        check(SDL_SetGPURenderStateFragmentUniforms(state, 0, camera, bytes));
-        check(SDL_SetGPURenderState(r, state));
-        if (warm) {
-            SDL_Vertex triangle[3]{};
-            check(SDL_RenderGeometry(r, source, triangle, 3, nullptr, 0));
-        } else check(SDL_RenderTexture(r, source, nullptr, nullptr));
-        check(SDL_SetGPURenderState(r, nullptr));
-    };
     // SDL compiles a pipeline for each target format on first use. Warm
     // both sides of the doorway at dispatch with a triangle of zero area.
     bool warm = bay && !first && !d.interiorReady;
     if ((first && !reuseCabin) || warm) {
-        auto format = first == d.cabin ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_RGBA64_FLOAT;
+        auto format = first == &d.cabin ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_RGBA64_FLOAT;
         if (!d.layer || d.layer->w != width || d.layer->h != height || d.layer->format != format) {
-            if (d.layer) SDL_DestroyTexture(d.layer);
-            d.layer = SDL_CreateTexture(r, format, SDL_TEXTUREACCESS_TARGET, width, height);
-            check(d.layer);
-            check(SDL_SetTextureBlendMode(d.layer, SDL_BLENDMODE_NONE));
+            destroy(d.layer);
+            d.layer = texture(d, width, height, format);
         }
-        check(SDL_SetRenderTarget(r, d.layer));
-        draw(warm ? d.deckView : first, d.faces, warm);
-        check(SDL_SetRenderTarget(r, nullptr));
+        drawPass(d, warm ? d.deckView : *first, d.faces, d.layer, camera, bytes, warm);
     }
-    if (target) check(SDL_SetRenderTarget(r, target));
-    if (warm) draw(d.interior, d.layer, true);
+    if (warm) drawPass(d, d.interior, d.layer, target, camera, bytes, true);
     if (bay) d.interiorReady = true;
-    draw(pass, first ? d.layer : d.faces);
-    if (target) {
-        check(SDL_SetRenderTarget(r, nullptr));
-        check(SDL_RenderTexture(r, target, nullptr, nullptr));
-    }
-    auto vertices = prepareHud(s, ui, w, h);
-    check(SDL_RenderGeometry(r, nullptr, vertices.data(), int(vertices.size()), nullptr, 0));
+    drawPass(d, *pass, first ? d.layer : d.faces, target, camera, bytes);
+    if (target) copyScene(d, target);
+    geometry(d, nullptr, prepareHud(s, ui, w, h));
     if (scanner) {
         // Reuse the centre crop of this frame as a co-aligned camera feed.
         const float k = panelScale(w, h);
         const float dx = float(viewfinder.w) * k, dy = float(viewfinder.h) * k;
         SDL_FRect dest{(w-dx)/2, (h-dy)/2, dx, dy};
         SDL_FRect source{dest.x*width/w, dest.y*height/h, dx*width/w, dy*height/h};
-        check(SDL_RenderTexture(r, target, &source, &dest));
-        check(SDL_SetRenderDrawColor(r, 255, 62, 37, 215));
-        check(SDL_RenderLine(r, dest.x + 9*k, h*.5f, dest.x + dx - 9*k, h*.5f));
-        check(SDL_RenderLine(r, w*.5f, h*.5f - 6*k, w*.5f, h*.5f + 6*k));
+        copyScene(d, target, &source, &dest);
+        crosshair(d, dest, k);
     }
     present(d,capture);
 }

@@ -7,9 +7,20 @@ float moonSample(sampler2D field,vec2 uv,bool farMap) {
     vec2 p=clamp(uv*size-.5,vec2(0),size-1.);
     vec2 corner=min(floor(p),size-2.);
     vec2 w=p-corner;
+#ifdef WEBGL
+    // WebGL 2 lacks textureGather. Keep its component order for the interpolation below.
+    ivec2 at=ivec2(corner);
+    vec4 a=texelFetch(field,at+ivec2(0,1),0);
+    vec4 b=texelFetch(field,at+ivec2(1,1),0);
+    vec4 c=texelFetch(field,at+ivec2(1,0),0);
+    vec4 d=texelFetch(field,at,0);
+    vec4 hi=farMap?vec4(a.b,b.b,c.b,d.b):vec4(a.r,b.r,c.r,d.r);
+    vec4 lo=farMap?vec4(a.a,b.a,c.a,d.a):vec4(a.g,b.g,c.g,d.g);
+#else
     vec2 centre=(corner+1.)/size;
     vec4 hi=farMap?textureGather(field,centre,2):textureGather(field,centre,0);
     vec4 lo=farMap?textureGather(field,centre,3):textureGather(field,centre,1);
+#endif
     vec4 h=(hi*heightScale.x+lo*heightScale.y-1.)*512.;
     return mix(mix(h.w,h.z,w.x),mix(h.x,h.y,w.x),w.y);
 }

@@ -47,6 +47,58 @@ std::shared_ptr<const Snapshot> readSnapshot(Exchange &e, Cues *sounds) {
     return e.latest;
 }
 
+static void step(Exchange &e, State &state, uint64_t late) {
+    Controls c;
+    Clock::time_point stamp;
+    {
+        std::lock_guard guard(e.mutex);
+        if (e.paused) return;
+        stamp = e.lastInput;
+        c = e.pending;
+        e.pending.serviceBay = false;
+        e.pending.phone = PhoneAction::None;
+        e.pending.toggleReverser = false;
+        e.pending.clicks.reset();
+        e.pending.seat = false;
+        e.pending.taps.clear();
+        e.pending.serviceTouches.clear();
+        e.pending.tintDelta = 0;
+        e.pending.wiperSteps = 0;
+        e.pending.panX = e.pending.panY = e.pending.zoomWheel = 0;
+        e.pending.recenterView = false;
+        e.pending.setSun.reset();
+        e.pending.setWeather.reset();
+        e.pending.setWind.reset();
+        e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
+        e.pending.swapMode = e.pending.center = e.pending.reset = e.pending.restart = false;
+    }
+    auto next = update(state, c);
+    auto sounds = soundCues(state, next, c);
+    state = next;
+    auto frame = std::make_shared<const Snapshot>(Snapshot{state, Clock::now(), stamp, late});
+    {
+        std::lock_guard guard(e.mutex);
+        collect(e.sounds, sounds);
+        frame.swap(e.latest);
+    }
+}
+
+// Single-threaded hosts call this once per animation frame. Treat long gaps
+// like system sleep in the worker so a suspended tab never replays minutes of input.
+void simulateFrame(Exchange &e, double &remainder, double seconds) {
+    if (e.paused) {
+        remainder = 0;
+        return;
+    }
+    remainder += seconds > .25 ? dt : seconds;
+    if (remainder < dt) return;
+    auto state = e.latest->state;
+    while (remainder >= dt) {
+        step(e, state, 0);
+        remainder -= dt;
+    }
+}
+
 void simulate(std::stop_token stop, Exchange &e) {
     constexpr auto period = std::chrono::round<Clock::duration>(std::chrono::duration<double>(dt));
     auto deadline = Clock::now();
@@ -58,38 +110,6 @@ void simulate(std::stop_token stop, Exchange &e) {
         auto now = Clock::now();
         if (now - deadline > period) ++late;
         if (now - deadline > std::chrono::milliseconds(250)) deadline = now; // System sleep
-        Controls c;
-        Clock::time_point stamp;
-        {
-            std::lock_guard guard(e.mutex);
-            if (e.paused) continue;
-            stamp = e.lastInput;
-            c = e.pending;
-            e.pending.serviceBay = false;
-            e.pending.phone = PhoneAction::None;
-            e.pending.toggleReverser = false;
-            e.pending.clicks.reset();
-            e.pending.seat = false;
-            e.pending.taps.clear();
-            e.pending.serviceTouches.clear();
-            e.pending.tintDelta = 0;
-            e.pending.wiperSteps = 0;
-            e.pending.panX = e.pending.panY = e.pending.zoomWheel = 0;
-            e.pending.recenterView = false;
-            e.pending.setSun.reset();
-            e.pending.setWeather.reset();
-            e.pending.setWind.reset();
-            e.pending.mouseX = e.pending.mouseY = e.pending.wheel = 0;
-            e.pending.swapMode = e.pending.center = e.pending.reset = e.pending.restart = false;
-        }
-        auto next = update(state, c);
-        auto sounds = soundCues(state, next, c);
-        state = next;
-        auto frame = std::make_shared<const Snapshot>(Snapshot{state, Clock::now(), stamp, late});
-        {
-            std::lock_guard guard(e.mutex);
-            collect(e.sounds, sounds);
-            frame.swap(e.latest);
-        }
+        step(e, state, late);
     }
 }

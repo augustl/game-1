@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dock &amp; Stock</title>
+<style>
+  body { margin: 0; background: #060f15; color: #ebeee8; font: 16px system-ui, sans-serif; }
+  main {
+    position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+    padding-bottom: 16vh; gap: clamp(1.5rem, 7vh, 5rem);
+    background: #060f15 url('@orbit@') 50% 75% / cover;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    main { background-position: 35% 75%; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    main::before {
+      content: ""; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(#07102180, #07102180 42%, transparent 68%, #07102180),
+                  url('@sunset@') 70% 70% / cover;
+      animation: sunset 20s ease-in-out infinite;
+    }
+    @keyframes sunset {
+      0%, 40%, 100% { opacity: 0; }
+      50%, 90% { opacity: 1; }
+    }
+  }
+  h1 { width: min(85vw, 112vh, 64rem); margin: 0; filter: drop-shadow(0 3px 9px #02091655); }
+  h1 img { display: block; width: 100%; }
+  small {
+    position: absolute; bottom: 1.4rem; right: 1.6rem; font: .75rem monospace;
+    color: #d3dfe8; text-shadow: 0 1px 4px #020916;
+  }
+  button, #download {
+    height: clamp(3rem, 7vh, 4rem); align-content: center;
+    font: bold 1.2rem monospace; letter-spacing: .14em; text-transform: uppercase;
+  }
+  button {
+    width: 12rem; border: 0; cursor: pointer; color: #10151b; background: #ffac45;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  }
+  button::before {
+    content: ""; display: inline-block; margin-right: .8em;
+    border: .39em solid transparent; border-left: .62em solid; border-right: 0;
+  }
+  button:hover { background: #ffc06b; }
+  button:focus-visible { outline: 3px solid white; outline-offset: -6px; }
+  button:active { background: #f59825; }
+  #download { font-size: 1rem; color: #ffac45; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; }
+  #error { position: fixed; inset: 0; padding: 2rem; background: #060f15; white-space: pre-wrap; }
+</style>
+<canvas hidden id="canvas" tabindex="0" aria-label="Dock &amp; Stock. Press F1 for controls."></canvas>
+<main>
+  <h1><img src="@title@" alt="Dock &amp; Stock"></h1>
+  <button type="button">Play</button>
+  <div id="download" role="status" hidden>Loading game</div>
+  <small>Captured in-engine</small>
+</main>
+<div id="error" role="alert" hidden></div>
+<script>
+  const canvas = document.querySelector('canvas');
+  const download = document.querySelector('#download');
+  function fail(reason) {
+    const error = document.querySelector('#error');
+    error.hidden = false;
+    error.textContent = String(reason);
+    console.error(reason);
+  }
+  window.addEventListener('unhandledrejection', event => fail(event.reason));
+  canvas.addEventListener('pointerdown', event => {
+    if (event.isTrusted) canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('contextmenu', event => event.preventDefault());
+  canvas.addEventListener('webglcontextlost', () => fail('Graphics connection lost. Reload to start a new shift.'));
+  const start = new URLSearchParams(location.search).get('start');
+  var Module = {
+    canvas,
+    arguments: start ? ['--' + start] : [],
+    locateFile(name) {
+      if (name === 'playground.wasm') return '@wasm@';
+      if (name === 'playground.data') return '@data@';
+      return name;
+    },
+    audioFiles: [@audio_files@],
+    setStatus(status) {
+      const progress = status.match(/(\d+)\/(\d+)/);
+      if (progress) {
+        const percent = Math.min(100, Math.round(100 * progress[1] / progress[2]));
+        download.textContent = 'Loading data ' + percent + '%';
+      }
+    },
+    onRuntimeInitialized() {
+      document.querySelector('main').remove();
+      canvas.hidden = false;
+      canvas.focus();
+    },
+    printErr(message) {
+      if (message.startsWith('Flight playground:')) fail(message);
+      else console.warn(message);
+    },
+    onAbort: fail
+  };
+  document.querySelector('button').addEventListener('click', event => {
+    event.currentTarget.remove();
+    download.hidden = false;
+    const game = document.createElement('script');
+    game.src = '@js@';
+    game.onerror = () => fail('Could not load the game. Reload to try again.');
+    document.head.append(game);
+  }, { once: true });
+</script>
+</html>

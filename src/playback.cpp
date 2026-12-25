@@ -1,4 +1,7 @@
 #include "playback.hpp"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <algorithm>
 #include <utility>
 #include <string>
@@ -7,7 +10,58 @@ Playback::~Playback() {
     if (stream) SDL_DestroyAudioStream(stream);
 }
 
-#ifdef AUDIO_DIR
+#ifdef __EMSCRIPTEN__
+// Decode at the mixer's rate, independent of the output device. Each clip
+// downloads separately so a new build can reuse unchanged sounds.
+EM_JS(int, downloadAudio, (int rate), {
+    if (!Module.audioFiles.length || !window.OfflineAudioContext) return 1;
+    if (!Module.clips) {
+        Module.clips = new Map();
+        Module.remaining = Module.audioFiles.length;
+        let decoder;
+        try {
+            decoder = new OfflineAudioContext(2, 1, rate);
+        } catch (error) {
+            console.warn('Audio unavailable', error);
+            return 1;
+        }
+        for (const [name, url] of Module.audioFiles) {
+            fetch(url, {signal: AbortSignal.timeout?.(30000)})
+                .then(response => {
+                    if (!response.ok) throw Error(response.status);
+                    return response.arrayBuffer();
+                })
+                .then(bytes => decoder.decodeAudioData(bytes))
+                .then(buffer => Module.clips.set(name, buffer))
+                .catch(error => console.warn('Skipping ' + name, error))
+                .finally(() => --Module.remaining);
+        }
+    }
+    return Module.remaining === 0;
+});
+
+bool audioReady() {
+    return downloadAudio(sampleRate);
+}
+
+EM_JS(int, readClip, (const char *key, Stereo *out), {
+    const name = UTF8ToString(key);
+    const buffer = Module.clips?.get(name);
+    if (!buffer) return 0;
+    if (!out) return buffer.length;
+    const left = buffer.getChannelData(0);
+    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+    let p = out >>> 2;
+    for (let i = 0; i < buffer.length; ++i) {
+        HEAPF32[p++] = left[i];
+        HEAPF32[p++] = right[i];
+    }
+    Module.clips.delete(name);
+    return buffer.length;
+});
+#endif
+
+#if defined(AUDIO_DIR) || defined(__EMSCRIPTEN__)
 static void load(Samples &samples) {
     struct Recording { Sound sound; const char *name; };
     constexpr Recording recordings[] = {
@@ -16,6 +70,11 @@ static void load(Samples &samples) {
         {Sound::Servo,"servo"}, {Sound::Compressor,"apu"}, {Sound::Ignition,"ignition"},
         {Sound::Switch,"switch"}, {Sound::Vent,"vent"}, {Sound::Lock,"lock"}};
     for (auto [sound,name] : recordings) {
+#ifdef __EMSCRIPTEN__
+        auto &clip = samples[size_t(sound)];
+        clip.resize(readClip(name, nullptr));
+        if (!clip.empty()) readClip(name, clip.data());
+#else
         SDL_AudioSpec spec{};
         Uint8 *data{};
         Uint32 bytes{};
@@ -36,6 +95,7 @@ static void load(Samples &samples) {
             SDL_Log("Unexpected audio format in %s", path.c_str());
         }
         SDL_free(data);
+#endif
     }
 }
 #endif
@@ -57,7 +117,7 @@ static void SDLCALL supply(void *user, SDL_AudioStream *stream, int bytes, int) 
 
 void open(Playback &audio) {
     warehouseSamples(audio.samples);
-#ifdef AUDIO_DIR
+#if defined(AUDIO_DIR) || defined(__EMSCRIPTEN__)
     load(audio.samples);
 #endif
     SDL_AudioSpec spec{SDL_AUDIO_F32, 2, sampleRate};

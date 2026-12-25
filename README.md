@@ -1,5 +1,7 @@
 # Dock & Stock
 
+[Play in your browser](https://game-1.crud.business/) · [Run locally](#browser-demo)
+
 **[CC BY-NC-ND 4.0](LICENSE)** · © 2026 August Lilleaas. You may share unchanged copies for noncommercial purposes with attribution and make private, noncommercial modifications. The license does not permit commercial use or public distribution of adapted versions.
 
 The [Creative Commons license](https://creativecommons.org/licenses/by-nc-nd/4.0/) covers the original code, shaders, game data, artwork and documentation in this repository. Third-party materials keep their own licenses, including the [MIT license for tomlc99](third_party/tomlc99/toml.h).
@@ -10,7 +12,7 @@ Click a starting location or use **Up**, **Down** and **Enter**. Each choice sta
 
 **Esc** pauses play. Choose **Resume** or press **Esc** again to continue. **Exit to main menu** discards the session, including your earnings. **F1** pauses play and shows the controls for your current activity. Press **F1** or **Esc** to close help.
 
-The game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **Esc** before switching if you want to pause.
+The native game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **Esc** before switching if you want to pause.
 
 **Run `./run --maintenance` to troubleshoot a low oil pressure warning.** Check the two rows above the level lift placard. Press **F6** to start on the lift beside the main drive. Click the striped latch and try **TEST**. Right-drag to look down at the parts rack. The [service guide](docs/freight.md#service-the-main-and-lift-drives) covers the full repair.
 
@@ -21,6 +23,8 @@ The game starts in borderless fullscreen. Press **F11** to switch to a resizable
 **Run `./run --receiving` to start at the North Ridge dock.** The pump is aboard, the bridge is connected and you have 27 kg of fuel. Start with [unloading](#unload-and-take-a-return-job).
 
 **Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Look up and click **ORBIT**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **ORBIT** again in the cab to release.
+
+**Run `./run-web` to [play in a browser](#browser-demo).** Open <http://127.0.0.1:8742/> for the scenario menu or <http://127.0.0.1:8742/?start=pad> to fly straight away.
 
 ## From Bay 04 to Pad 01
 
@@ -102,6 +106,30 @@ Run `./run --lunar-bench` to measure rendering time in the forklift, cargo aisle
 Run `./run --weather-smoke` to capture practice weather from the pad to orbit under `build/`. It also checks the sharpness and movement of a snowy ridge during a slow camera pan. Use `./test -V` to see the content, flight replay, display stall, freight and audio test results. The replays expect the shipped Dispatch 17 settings. Headless tests need C99 and C++20 compilers, threads and CMake 3.21 or later. The repository includes the [TOML reader](third_party/tomlc99/toml.c).
 
 Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a hidden 1280 × 720 window. The test saves views under `build/` and measures the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.
+
+### Browser demo
+
+**Run [`./run-web`](run-web), open <http://127.0.0.1:8742/> and select Play to download the game.** Use a desktop browser with WebGL 2, floating-point colour buffers, a mouse and a keyboard. Choose a scenario and press **F1** for controls. **Esc** pauses the game. Reloading returns to the title page and discards the current shift.
+
+Install CMake, glslang and SPIRV-Cross on the build machine. Activate the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) in your shell. We tested SDK 7.0.5. The first build downloads SDL 3. The script also recognises an SDK installed and activated in `build-web/emsdk`.
+
+Add `?start=pad` to the URL for [first flight](#first-flight). Other starts use the same names as the native options without the leading dashes, including `receiving`, `orbit`, `practice`, `approach`, `transfer`, `maintenance` and `wash`.
+
+The title page cycles through two stills [captured in-engine](docs/rendering.md#refresh-the-title-page). **Play** starts the download, then the game shows the same loading stages as the native build. If the [local sound pack](#build-and-test) is present, it downloads the effects during **AUDIO**. Click the game or press a key to enable sound if the browser blocks autoplay. The forklift and warehouse sounds work even without the pack.
+
+Run `./run-web --build-only` to build the static files in `build-web/demo/`. Serve that directory over HTTP or HTTPS. Rebuild after editing the shift file or shaders. The [browser renderer](docs/architecture.md#browser-rendering) uses the same simulation and scene data as the native game.
+
+### Publish a playtest
+
+**Run [`./deploy-web`](deploy-web) to publish the current checkout at `game-1.crud.business`.** It builds locally and uploads only `build-web/demo/` to Cloudflare Workers Static Assets. The build includes uncommitted edits and publishes any of the 14 named FLAC effects present in `assets/audio/`. The generated files stay out of Git.
+
+The [packaging step](web/package.cmake) puts a hash of each asset’s contents in its filename. Browsers revalidate the title page and can reuse unchanged assets for a year. Each upload includes only the current files. If a tab was open during a deployment and Play fails, reload the page.
+
+Install the Cloudflare CLI (`cf`, tested with 1.4.0) and set up the `crudbusiness` profile with access to Workers and the `crud.business` zone. The script selects this profile for each deploy, so you can leave another profile active. The [Cloudflare configuration](cloudflare.config.ts) sets the Worker name and domain.
+
+1. Run `./deploy-web --dry-run` to build and check the asset directory without publishing.
+2. Run `./deploy-web` to create or update the `game-1` Worker and attach the custom domain. Cloudflare manages DNS and TLS for the hostname.
+3. Open `https://game-1.crud.business/?start=pad` and select **Play**. Press **V** to check the chase view and **T** to open the work phone.
 
 ### Check Vulkan on a Mac
 

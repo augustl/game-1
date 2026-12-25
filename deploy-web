@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+case "$*" in
+    ""|--dry-run) ;;
+    *) echo "Usage: ./deploy-web [--dry-run]" >&2; exit 2 ;;
+esac
+./run-web --build-only
+exec cf deploy build-web/demo --profile crudbusiness "$@"

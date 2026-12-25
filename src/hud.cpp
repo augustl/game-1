@@ -1602,6 +1602,7 @@ std::vector<SDL_Vertex> loadingPanel(LoadStage stage, int width, int height) {
     static_assert(int(LoadStage::FirstFrame) + 1 == count);
     float scale = panelScale(width, height);
     Canvas p{{}, scale, width / (2 * scale), height / (2 * scale)};
+    p.box(-p.ox, -p.oy, width / scale, height / scale, {6.f/255, 15.f/255, 21.f/255, 1});
     p.text(0, -69, "DOCK & STOCK", 36, paper, .5);
     for (int i = 0; i < count; ++i) {
         Color colour = i < int(stage) ? mint : i == int(stage) ? amber : Color{.13,.21,.24,1};
@@ -1630,6 +1631,7 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
 }
 
 std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int height) {
+    if (ui.hideHud) return {};
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};

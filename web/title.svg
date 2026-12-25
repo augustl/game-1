@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 88" fill="#f4f4ed" fill-rule="evenodd">
+  <title>Dock &amp; Stock</title>
+  <path d="M0 0H78L100 22V66L78 88H0ZM24 20V68H66L75 59V29L66 20Z"/>
+  <path id="o" transform="translate(112)" d="M0 16L16 0H84L100 16V72L84 88H16L0 72ZM25 26V62L31 68H69L75 62V26L69 20H31Z"/>
+  <path id="c" transform="translate(224)" d="M0 16L16 0H82L98 16V34H73V26L67 20H31L25 26V62L31 68H67L73 62V54H98V72L82 88H16L0 72Z"/>
+  <path id="k" transform="translate(334)" d="M0 0H25V34H43L71 0H101L64 43L103 88H71L43 54H25V88H0Z"/>
+  <path fill="#ffac45" transform="translate(472)" d="M0 50L15 38L8 31V13L21 0H67L80 13V28H58V18H30V25L65 54L77 40H103L81 66L107 88H75L66 81L59 88H14L0 74ZM22 57V69H49L29 52Z"/>
+  <path transform="translate(614)" d="M0 14L14 0H83L97 14V28H73V20H24V34H82L97 49V74L83 88H14L0 74V60H24V68H73V54H15L0 39Z"/>
+  <path transform="translate(721)" d="M0 0H95V21H60V88H35V21H0Z"/>
+  <use href="#o" x="715"/>
+  <use href="#c" x="715"/>
+  <use href="#k" x="715"/>
+</svg>

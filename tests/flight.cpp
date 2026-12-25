@@ -966,6 +966,28 @@ void replay() {
     }
 }
 
+void browserFrames() {
+    Exchange e;
+    double remainder = 0;
+    Controls input{.thrustAxes = up, .wheel = 19, .toggleReverser = true};
+    send(e, input, true, false);
+    simulateFrame(e, remainder, .5 * dt);
+    CHECK(e.latest->state.tick == 0);
+    send(e, {.thrustAxes = up}, false, false);
+    simulateFrame(e, remainder, 3 * dt);
+    auto expected = burn(update({}, input), up, 2);
+    CHECK(e.latest->state == expected);
+    simulateFrame(e, remainder, 60);
+    expected = burn(expected, up, 1);
+    CHECK(e.latest->state == expected);
+    send(e, {}, false, true);
+    simulateFrame(e, remainder, .2);
+    CHECK(e.latest->state == expected);
+    send(e, {}, false, false);
+    simulateFrame(e, remainder, dt);
+    CHECK(e.latest->state == update(expected, {}));
+}
+
 void stallDisplay() {
     using namespace std::chrono_literals;
     Exchange e;
@@ -1181,6 +1203,7 @@ int main() {
     practiceWeather();
     practiceWind();
     replay();
+    browserFrames();
     stallDisplay();
     std::puts("Flight checks passed");
 }

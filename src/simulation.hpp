@@ -24,4 +24,6 @@ struct Exchange {
 
 void send(Exchange &e, Controls input, bool changed, bool paused);
 std::shared_ptr<const Snapshot> readSnapshot(Exchange &e, Cues *sounds = nullptr);
+// Use simulateFrame on a single thread or run simulate on a worker.
+void simulateFrame(Exchange &e, double &remainder, double seconds);
 void simulate(std::stop_token stop, Exchange &e);

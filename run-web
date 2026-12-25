@@ -1,0 +1,17 @@
+#!/bin/bash
+set -e
+cd "$(dirname "$0")"
+
+# Use an activated SDK, or one installed alongside the local build.
+if ! command -v emcmake >/dev/null && [[ -f build-web/emsdk/emsdk_env.sh ]]; then
+    if command -v brew >/dev/null; then
+        export PATH="$(brew --prefix)/bin:$PATH"
+    fi
+    export EMSDK_QUIET=1
+    source build-web/emsdk/emsdk_env.sh
+fi
+emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+cmake --build build-web --parallel --target web-demo
+if [[ ${1:-} == --build-only ]]; then exit 0; fi
+echo "Play Dock & Stock at http://127.0.0.1:${PORT:-8742}/"
+exec python3 -m http.server "${PORT:-8742}" --bind 127.0.0.1 --directory build-web/demo

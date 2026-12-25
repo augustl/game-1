@@ -1,6 +1,6 @@
 #pragma once
 #include "prepare.hpp"
-#include <SDL3/SDL.h>
+#include "graphics.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <vector>
@@ -14,34 +14,25 @@ inline float panelScale(int w, int h) {
 struct Display {
     SDL_Window *window{};
     SDL_Cursor *arrow{}, *glove{};
+#ifdef __EMSCRIPTEN__
+    SDL_GLContext context{};
+    unsigned triangles{}, vertices{}, uniforms{};
+    int width{}, height{};
+#else
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
-    SDL_Texture *faces{}, *film{}, *feeds{}, *freightCam{}, *aisleCam{};
-    SDL_GPUShader *washShader{};
-    SDL_GPURenderState *wash{};
+    SDL_GPUSampler *skySampler{};
+#endif
+    Texture *faces{}, *film{}, *feeds{}, *freightCam{}, *aisleCam{};
+    Texture *atmosphere{}, *noise{}, *heights{}, *detail{}, *scene{}, *layer{};
+    Pass bake, weather, dust, wash, warehouse, cameras, cabin, terrain, deckView, world, chase, interior;
     std::shared_ptr<const Coating> uploaded{};
     bool filmReady{};
-    SDL_Texture *atmosphere{}, *noise{};
-    SDL_GPUSampler *skySampler{};
-    SDL_Texture *heights{}, *detail{}, *scene{};
-    SDL_GPUShader *heightShader{};
-    SDL_GPURenderState *bake{};
     Vec mapCentre{}, detailCentre{};
     double mapWidth{};
-    SDL_GPUShader *dustShader{};
-    SDL_GPURenderState *dust{};
-    SDL_GPUShader *weatherShader{};
-    SDL_GPURenderState *weather{};
-    SDL_GPUShader *bayShader{}, *feedShader{};
-    SDL_GPURenderState *warehouse{}, *cameras{};
-    SDL_GPUShader *cabinShader{}, *terrainShader{}, *deckShader{};
-    SDL_GPURenderState *cabin{}, *terrain{}, *deckView{};
-    SDL_Texture *layer{};
     std::vector<std::byte> cabinInputs;
     std::vector<SDL_Vertex> cabinFaces;
     bool interiorReady{};
-    SDL_GPUShader *shader{}, *chaseShader{}, *interiorShader{};
-    SDL_GPURenderState *world{}, *chase{}, *interior{};
     ~Display();
     Display() = default;
     Display(const Display &) = delete;
@@ -50,7 +41,7 @@ struct Display {
 enum class Screen { Play, Title, Pause, Help };
 struct Overlay {
     Screen screen{};
-    bool dev{}, scrubbing{}, unfocused{};
+    bool dev{}, scrubbing{}, unfocused{}, hideHud{};
     View camera{};
     Switch knob{Switch::None};
     Switch heldButton{Switch::None};
@@ -62,10 +53,10 @@ struct Overlay {
     int selection{}, pressed{-1};
 };
 
-enum class WindowMode { Play, Capture, Benchmark };
 enum class LoadStage { Displays, Landscape, Vehicles, Depot, World, Audio, FirstFrame };
 bool open(Display &d, WindowMode mode);
 bool loading(Display &d, LoadStage stage, const char *capture = nullptr);
 void openCursors(Display &d);
+void loadGraphics(Display &d, LoadStage stage);
 void render(Display &d, const Scene &frame, Overlay ui, const char *capture = nullptr);
 void check(bool ok);
