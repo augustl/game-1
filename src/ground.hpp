@@ -27,14 +27,13 @@ constexpr double doorwayZ = pilotSeat.z + .71, doorwayHalfWidth = 1.21;
 constexpr double stepRun = 1.76, swingReach = 2.05;
 constexpr Vec pilotEye{0, deck + 1.49, pilotSeat.z};
 // The aisle wall faces starboard. The hatch controls face aft.
-constexpr Vec stairPanel{-2.58, deck + 1.42, hatch - 2.05};
+constexpr Vec stairPanel{-2.58, deck + 1.50, hatch - 2.05};
 constexpr Vec leverPivot{-1.16, deck + .43, hatch - .14};
-// The wall faces starboard. Screen buttons are below the glass. The
-// separate hatch and bridge controls sit forward of the stair buttons.
+// The camera keys sit below the glass. DOCK sits beside the door panel.
 constexpr Vec aisleScreen{stairPanel.x+.018,stairPanel.y+.382,stairPanel.z};
 inline Vec aisleKey(int i) {
     return i < 3 ? aisleScreen + Vec{.016,-.126,(1-i)*.111}
-                 : stairPanel + Vec{.034,0,-.286-.148*(i-3)};
+                 : stairPanel + Vec{.034,-.08,-.434};
 }
 constexpr double leverThrow = .17;
 inline Vec palletGrip(bool secured) {
@@ -42,11 +41,17 @@ inline Vec palletGrip(bool secured) {
 }
 constexpr Vec servicePanel{-1.45, 1.65, hatch + .29};
 constexpr double servicePitch = .21, buttonOffset = .073, capRadius = .053;
-inline Vec stairButton(bool shut) {
-    return stairPanel + forward * (shut ? buttonOffset : -buttonOffset);
+constexpr int dockButton = 8;
+constexpr int buttonReturn = 10, buttonStroke = 5, buttonCycle = buttonStroke + 8 + buttonReturn;
+constexpr int rearButton(Switch sw, bool inside) {
+    if (sw == Switch::BridgeRequest) return dockButton;
+    if (sw < Switch::OpenHatch || sw > Switch::CloseStair) return -1;
+    return (inside ? 4 : 0) + int(sw) - int(Switch::OpenHatch);
 }
-inline Vec serviceButton(int i) {
-    return servicePanel + Vec{i % 2 ? buttonOffset : -buttonOffset, -servicePitch * (i / 2), 0};
+inline Vec serviceButton(int i, bool inside = false) {
+    Vec centre = inside ? stairPanel : servicePanel;
+    Vec across = inside ? forward : right;
+    return centre + across * (i % 2 ? buttonOffset : -buttonOffset) - up * (servicePitch * (i / 2));
 }
 constexpr int doorTime = 180;
 constexpr VehicleSpec undercarriage{

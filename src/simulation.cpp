@@ -32,6 +32,7 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     p.serviceTouches.insert(p.serviceTouches.end(), c.serviceTouches.begin(), c.serviceTouches.end());
     p.taps.insert(p.taps.end(), c.taps.begin(), c.taps.end());
     p.clicks |= c.clicks;
+    p.heldButton = c.heldButton;
     p.seat |= c.seat;
     p.tintDelta += c.tintDelta;
     p.wiperSteps += c.wiperSteps;

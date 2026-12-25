@@ -113,20 +113,26 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (1. / (s.bayFocal * s.zoom)));
         Vec eye = s.berthEye;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
+        auto doorButton = [&](bool inside) {
+            Vec normal = inside ? right : forward * -1;
+            for (int i = 0; i < 4; ++i) {
+                Vec cap = serviceButton(i, inside) - normal * s.buttonDepth[(inside ? 4 : 0) + i];
+                double distance = dot(cap - eye, normal) / dot(ray, normal);
+                if (distance <= 2.65 && length(eye + ray * distance - cap) <= capRadius)
+                    return Switch(int(Switch::OpenHatch) + i);
+            }
+            return Switch::None;
+        };
         if (ray.x < 0 && eye.x > stairPanel.x && eye.x < -1.5 && s.ground.feet.y == deck) {
-            for (int i = 0; i < 5; ++i) {
+            for (int i = 0; i < int(std::size(aisleKeys)); ++i) {
                 Vec key = aisleKey(i);
+                if (aisleKeys[i] == Switch::BridgeRequest) key.x -= s.buttonDepth[dockButton];
                 double distance = (key.x - eye.x) / ray.x;
                 Vec delta = eye + ray * distance - key;
                 if (distance > 0 && distance < 1.4 && std::abs(delta.z) < (i < 3 ? .048 : .065) &&
                     std::abs(delta.y) < (i < 3 ? .024 : .04)) return aisleKeys[i];
             }
-            double t = (stairPanel.x - eye.x) / ray.x;
-            Vec point = eye + ray * t;
-            if (t <= 2.65) {
-                if (length(point - stairButton(false)) <= capRadius) return Switch::OpenStair;
-                if (length(point - stairButton(true)) <= capRadius) return Switch::CloseStair;
-            }
+            return doorButton(true);
         }
         if (ray.z >= 0 || eye.z <= hatch) return Switch::None;
         if (s.ground.shutter.travel == doorTime) {
@@ -140,13 +146,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
                 return Switch::PalletLever;
         }
         if (eye.z <= servicePanel.z) return Switch::None;
-        double t = (servicePanel.z - eye.z) / ray.z;
-        if (t > 2.65) return Switch::None;
-        Vec point = eye + ray * t;
-        for (int i = 0; i < 4; ++i)
-            if (length(point - serviceButton(i)) <= capRadius)
-                return Switch(int(Switch::OpenHatch) + i);
-        return Switch::None;
+        return doorButton(false);
     }
     const auto q = s.cabinToView;
     const Vec ray = Rotation{q.w, q.v * (-1)}.apply({x, -y, -focalLength * cockpitScale * s.zoom});
@@ -176,7 +176,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         Vec point = h - direction * (dot(h,n) / dot(direction,n));
         for (int i : {1, 2, 3})
             if (overheadKey(i).contains(480 + point.x / overheadScale, 105 - dot(point,axis) / overheadScale))
-                return Switch(int(Switch::Shutter) + i);
+                return Switch(int(Switch::Parking) + i - 1);
     }
     if (ray.z >= 0) return Switch::None;
     auto relativeHit = [&](Vec centre) {
@@ -591,7 +591,21 @@ Scene prepare(const State &s, View camera) {
     const Ride chassis = ride(lift.truck, forklift);
     const auto player = playerView(s, lift, chassis, stick);
     if (s.player.move.remaining || s.player.phoneLift) camera = View::Cab;
+    const auto &cab = s.cockpit;
+    Gear gear = cab.retractionTicks == 0            ? Gear::Down
+                : cab.retractionTicks == gearTravel ? Gear::Up
+                : cab.gearUp                        ? Gear::Raising
+                                                    : Gear::Lowering;
+    bool amber = cab.hazards && s.tick % 90 < 45;
+    bool red = cab.beacon && s.tick % 144 < 24;
+    bool white = cab.strobe && s.tick % 120 < 10;
     auto prepareBay = [&](Scene &scene) {
+        for (size_t i = 0; i < scene.buttonDepth.size(); ++i) {
+            int left = s.ground.rearButtons[i];
+            double t = std::min({1., double(buttonCycle + 1 - left) / buttonStroke,
+                                 double(left) / buttonReturn});
+            scene.buttonDepth[i] = (i == dockButton ? .018 : .012) * t * t * (3 - 2*t);
+        }
         scene.player = player.pose;
         scene.drinks = drinkPoses(s);
         scene.chassis = chassis;
@@ -622,6 +636,8 @@ Scene prepare(const State &s, View camera) {
         prepareBay(bay);
         bay.ground = s.ground;
         bay.dock = dockView(s, site);
+        bay.onBattery = !unlimited(s.job) && s.fuelKg == 0;
+        bay.busAmps = busAmps(cab, gear, amber, red, white);
         bay.camera = camera;
         bay.job = s.job;
         bay.body = s.body;
@@ -713,14 +729,6 @@ Scene prepare(const State &s, View camera) {
     const Rotation view = s.attitude * gearRide.tilt * gaze;
     // The panel bank stays in the resting cockpit frame as the pilot looks around.
     const Rotation toView = Rotation{gaze.w, gaze.v * (-1)} * rest;
-    const auto &cab = s.cockpit;
-    Gear gear = cab.retractionTicks == 0            ? Gear::Down
-                : cab.retractionTicks == gearTravel ? Gear::Up
-                : cab.gearUp                        ? Gear::Raising
-                                                    : Gear::Lowering;
-    bool amber = cab.hazards && s.tick % 90 < 45;
-    bool red = cab.beacon && s.tick % 144 < 24;
-    bool white = cab.strobe && s.tick % 120 < 10;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
     const Vec sunlight = sunDirection(s.solar);
     Scene scene{.maintenance = s.maintenance,

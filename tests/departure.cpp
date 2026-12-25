@@ -23,14 +23,13 @@ static void click(State &s, Switch sw) {
     for (auto key : cameraKeys) if (sw == key) monitor = true;
     if (monitor && s.ground.place == Place::Pilot) view.cabLook = {-1.32, .11, 2.6};
     auto scene = prepare(view);
-    int i = int(sw) - int(Switch::Shutter);
+    int i = int(sw) - int(Switch::Parking) + 1;
     Vec point;
     double focal;
     if (scene.warehouseView) {
         Vec cap = sw == Switch::PalletLever ? palletGrip(s.ground.secured)
-                : scene.berthEye.z < hatch ? stairButton(sw == Switch::CloseStair)
-                : serviceButton(int(sw) - int(Switch::OpenHatch));
-        for (int k = 0; k < 5; ++k)
+                : serviceButton(int(sw) - int(Switch::OpenHatch), scene.berthEye.z < hatch);
+        for (int k = 0; k < int(std::size(aisleKeys)); ++k)
             if (sw == aisleKeys[k]) cap = aisleKey(k);
         point = cap - scene.berthEye;
         focal = 360 / .62;
@@ -102,6 +101,40 @@ static void bridgeCycle() {
     }
 }
 
+static void rearButtons() {
+    for (bool inside : {false,true}) {
+        auto s = opening();
+        atPanel(s);
+        if (!inside) {
+            s.ground.feet = {-1.45,0,hatch+1.4};
+            s.cabLook = {};
+        }
+        // The parking interlock blocks the actuator, never the cap.
+        s.ground.parking = false;
+        click(s, Switch::CloseHatch);
+        int key = rearButton(Switch::CloseHatch, inside);
+        auto first = prepare(s).buttonDepth[key];
+        CHECK(first > 0 && s.ground.shutter.open);
+        s.ground.parking = true;
+        for (int i = 0; i < 60; ++i)
+            s = update(s,{.heldButton = Switch::CloseHatch});
+        auto pressed = prepare(s).buttonDepth;
+        CHECK(s.ground.shutter.open && pressed[key] > first);
+        CHECK(std::count(pressed.begin(), pressed.end(), 0.) == 8);
+        run(s,buttonReturn / 2);
+        CHECK(prepare(s).buttonDepth[key] > 0 && prepare(s).buttonDepth[key] < pressed[key]);
+        run(s,buttonReturn);
+        CHECK(prepare(s).buttonDepth[key] == 0);
+        click(s, Switch::CloseHatch);
+        CHECK(!s.ground.shutter.open);
+        if (inside) {
+            click(s,Switch::BridgeRequest);
+            run(s,buttonStroke);
+            CHECK(prepare(s).buttonDepth[dockButton] > 0 && atBerth(s));
+        }
+    }
+}
+
 static void emptyHatch() {
     {
         auto s = opening();
@@ -125,16 +158,16 @@ static void emptyHatch() {
     }
     auto s = opening();
     atPanel(s);
-    click(s, Switch::Shutter);
+    click(s, Switch::CloseHatch);
     run(s, doorTime);
     CHECK(!s.ground.shutter.travel);
     CHECK(s.ground.parking);
-    click(s, Switch::Shutter);
+    click(s, Switch::OpenHatch);
     run(s, doorTime);
     CHECK(s.ground.shutter.travel == doorTime);
     click(s, Switch::BridgeRequest);
     CHECK(atBerth(s)); // An open hatch would vent the ship.
-    click(s, Switch::Shutter);
+    click(s, Switch::CloseHatch);
     run(s, doorTime);
     auto blocked = s;
     blocked.bay.lifts[Central].truck.position.z = bridgeThreshold + forkReach;
@@ -148,7 +181,7 @@ static void emptyHatch() {
     click(s, Switch::BridgeRequest);
     run(s, bridgeOpen);
     CHECK(!atBerth(s) && !s.ground.bridges[0].stroke);
-    click(s, Switch::Shutter);
+    click(s, Switch::OpenHatch);
     CHECK(!s.ground.shutter.open);
     atSeat(s);
     click(s, Switch::Parking);
@@ -241,12 +274,11 @@ static State board() {
     run(s, 67, forward * -1);
     run(s, 18, right * -1);
     CHECK(s.ground.shutter.open && s.ground.secured);
-    click(s,Switch::CloseHatch);
     click(s,Switch::OpenStair);
     run(s,doorTime/2);
     click(s,Switch::CloseStair);
     run(s,doorTime);
-    CHECK(!s.ground.airstair.travel && !s.ground.shutter.travel);
+    CHECK(!s.ground.airstair.travel && s.ground.shutter.travel == doorTime);
     click(s,Switch::OpenStair);
     click(s,Switch::OpenStair);
     run(s,doorTime);
@@ -261,11 +293,14 @@ static State board() {
     run(s,100,forward);
     CHECK(s.ground.feet.y > 0 && s.ground.feet.y < deck);
     run(s,95,forward);
-    // Both buttons are visible on entry without turning around.
+    // Board with the cargo hatch open. Both SHUT buttons are within reach on entry.
     CHECK(s.cabLook == Look{});
+    click(s, Switch::CloseHatch);
+    click(s, Switch::CloseHatch);
+    CHECK(!s.ground.shutter.open && s.ground.airstair.open);
     click(s, Switch::CloseStair);
     run(s, doorTime);
-    CHECK(!s.ground.airstair.travel);
+    CHECK(!s.ground.airstair.travel && !s.ground.shutter.travel);
     // A crew member approaching from the cockpit can use the same panel.
     auto leaving = s;
     leaving.ground.feet = {stairX,deck,hatch-2.9};
@@ -366,7 +401,7 @@ static void depart() {
     CHECK(!s.ground.bridges[0].connecting);
     run(s,bridgeOpen-sealEqualized-1);
     CHECK(!prepare(s).dock.door && prepare(s).dock.gapKPa == 101);
-    click(s,Switch::Shutter);
+    click(s,Switch::OpenHatch);
     CHECK(!s.ground.shutter.open);
     run(s,(sealEqualized-clamped)/2-1);
     CHECK(prepare(s).dock.status == "RELEASE" && !prepare(s).dock.door);
@@ -423,7 +458,7 @@ static void surfaceInstruments() {
     CHECK(s.ground.aisleCamera == FreightCamera::Dock);
     click(s,Switch::HoldCamera);
     CHECK(s.ground.aisleCamera == FreightCamera::Hold);
-    click(s,Switch::Shutter);
+    click(s,Switch::OpenHatch);
     CHECK(s.ground.shutter.open);
     CHECK(prepare(s).freightCamera == FreightCamera::Rear && s.phone == phone);
     CHECK(prepare(orbitalStart()).hud.surface == SurfacePage::Navigation);
@@ -529,7 +564,7 @@ static void automaticLink() {
         CHECK(prepare(brakeOff).dock.monitor == "ROLLING" && prepare(brakeOff).dock.banner == "DOCK RDY");
         CHECK(!atBerth(s) && !prepare(s).showWarehouse);
         click(s,Switch::OpenStair);
-        click(s,Switch::Shutter);
+        click(s,Switch::OpenHatch);
         CHECK(!s.ground.airstair.open && !s.ground.shutter.open);
         CHECK(!s.ground.bridges[site].stroke);
 
@@ -621,9 +656,9 @@ static void receivingBay() {
     run(s,bridgeOpen-sealEqualized);
     CHECK(atBerth(s) && !s.ground.bridges[0].stroke && s.job == Job::Arrived);
     CHECK(length(s.position-position)<1.e-6);
-    press(s,Switch::Shutter);
+    press(s,Switch::OpenHatch);
     CHECK(s.ground.shutter.open);
-    press(s,Switch::Shutter);
+    press(s,Switch::CloseHatch);
     CHECK(!s.ground.shutter.travel);
     press(s,Switch::BridgeRequest);
     run(s,bridgeOpen);
@@ -789,6 +824,7 @@ int main() {
     playerMotion();
     bridgeWalls();
     bridgeCycle();
+    rearButtons();
     emptyHatch();
     depart();
     touchdown();

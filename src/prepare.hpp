@@ -248,6 +248,7 @@ struct Scene {
     double visionLoss{}, crashFade{};
     bool warehouseView{}, lookingIntoBay{}, bayWithCockpit{}, showWarehouse{};
     Ground ground{};
+    std::array<double,9> buttonDepth{}; // Metres below the resting face.
     bool atPad{}, atDock{};
     Depot depot{};
     Vec berthEye{}; // Same viewpoint in the loading lane for controls and indoor geometry.
@@ -290,7 +291,7 @@ Scene prepare(const State &s, View camera = View::Cab);
 constexpr Vec freightScreen{-.82, -.272, -.21};
 constexpr Switch cameraKeys[]{Switch::HoldCamera, Switch::RearCamera, Switch::DockCamera};
 constexpr Switch aisleKeys[]{Switch::HoldCamera, Switch::RearCamera, Switch::DockCamera,
-                             Switch::Shutter, Switch::BridgeRequest};
+                             Switch::BridgeRequest};
 inline Vec freightKey(int i) {
     Vec n = unit(freightScreen * -1), x = unit(cross(up, n));
     return freightScreen + x * ((i - 1.) * .111) - cross(n, x) * .126 + n * .016;

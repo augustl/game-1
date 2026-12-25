@@ -531,7 +531,7 @@ vec3 illuminate(vec3 origin,vec3 d) {
     if(abs(station.x)<.2 && abs(station.y-.105)<.29 && abs(station.z)<.125)
         c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,n.z));
     station=stairPanel.xyz-p;
-    if(abs(station.x)<.125 && abs(station.y)<.17 && abs(station.z)<.2)
+    if(abs(station.x)<.125 && abs(station.y-service.w*.5)<.29 && abs(station.z)<.2)
         c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,n.x));
     // The work lamps catch the polished patches of floor below the hatch.
     if(floorHit) {
@@ -755,11 +755,9 @@ void main() {
         housing(h,o,r,vec3(0,-.023,-.058),vec3(.31,.24,.11),vec2(0),vec4(0),dark);
         cameraMonitor(h,o,r,vec3(0),vec2(0),aisleCam,aisleScreen.w,bridge.w>.5,steel,dark);
         vec3 bank=(stairPanel.xyz-aisleScreen.xyz)*wall;
-        housing(h,o,r,bank+vec3(.36,0,-.008),vec3(.316,.142,.15),vec2(0),vec4(0),dark);
-        for(int i=0;i<2;++i) {
-            vec3 key=bank+vec3(.286+.148*i,0,.034);
-            housing(h,o,r,key,vec3(.13,.08,.055),vec2(0),vec4(1168,878+50*i,104,48),steel);
-        }
+        vec3 dock=bank+vec3(.434,-.08,0);
+        housing(h,o,r,dock+vec3(0,0,-.008),vec3(.17,.142,.15),vec2(0),vec4(0),dark);
+        housing(h,o,r,dock+vec3(0,0,.034-stairPanel.w),vec3(.13,.08,.055),vec2(0),vec4(1168,878,104,48),steel);
         if(h.t<scene.t) {
             color=vec4(panelColor(h),1.);
             return;

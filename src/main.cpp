@@ -45,6 +45,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
         ui.drag = 0;
         ui.scrubbing = false;
         ui.knob = Switch::None;
+        ui.heldButton = Switch::None;
         ui.detentMotion = 0;
         ui.stepped = false;
         c.center = true;
@@ -129,6 +130,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         ui.knob = hit;
                     } else {
                         c.clicks.set(size_t(hit));
+                        if (rearButton(hit, true) >= 0) ui.heldButton = hit;
                         changed = true;
                     }
                 } else if (event.button.button == SDL_BUTTON_RIGHT) {
@@ -140,7 +142,10 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
-            if (event.button.button == SDL_BUTTON_LEFT) ui.scrubbing = false;
+            if (event.button.button == SDL_BUTTON_LEFT) {
+                ui.scrubbing = false;
+                ui.heldButton = Switch::None;
+            }
             if (ui.drag && event.button.button == ui.drag) {
                 if (ui.drag == SDL_BUTTON_RIGHT && ui.lookMotion <= 4 &&
                     event.button.timestamp - ui.lookStart <= SDL_MS_TO_NS(240))
@@ -311,6 +316,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
         c.rinse = buttons & SDL_BUTTON_LMASK;
     }
     c.look = ui.drag == SDL_BUTTON_RIGHT;
+    if (c.look || c.thrustAxes != Vec{}) ui.heldButton = Switch::None;
+    c.heldButton = ui.heldButton;
     if (ui.paused || ui.help) c = {.center = true};
     send(e, c, changed, ui.paused || ui.help);
     return true;
@@ -1141,7 +1148,9 @@ static void renderSmoke(Display &d) {
     Controls stairs, request;
     stairs.clicks.set(size_t(Switch::OpenStair));
     request.clicks.set(size_t(Switch::BridgeRequest));
-    approach = settle(update(approach,stairs),doorTime);
+    auto pressed = settle(update(approach,stairs),buttonStroke);
+    capture(prepare(pressed), "aft-press.png");
+    approach = settle(pressed,doorTime-buttonStroke);
     if (approach.ground.airstair.travel) throw std::runtime_error("Stairs opened into vacuum");
     approach = settle(update(approach,request),bridgeOpen-1);
     if (!atBerth(approach)) throw std::runtime_error("Offset bridge did not open");
@@ -1179,6 +1188,9 @@ static void renderSmoke(Display &d) {
     ramp.ground.feet = {-1.06,0,hatch+.96};
     ramp.cabLook = {-.16,.13};
     capture(prepare(ramp), "pallet-locked.png");
+    Controls shut;
+    shut.clicks.set(size_t(Switch::CloseHatch));
+    capture(prepare(settle(update(ramp,shut),buttonStroke)), "hatch-press.png");
     ramp.ground.secured = false;
     capture(prepare(ramp), "pallet-free.png");
     ramp.ground.airstair = {true,doorTime};

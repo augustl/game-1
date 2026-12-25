@@ -26,7 +26,7 @@ static State unload(State s, Depot site, int index) {
     run(s, 61, right * -1);
     run(s, 388, forward * -1);
     CHECK(s.ground.feet.z < hatch && s.ground.feet.z > hatch - 1.3);
-    press(s, Switch::Shutter);
+    press(s, Switch::OpenHatch);
     press(s, Switch::OpenStair);
     run(s, doorTime);
     run(s, 165, forward * -1);
@@ -299,7 +299,7 @@ static void dock(State &s) {
     run(s,60,forward*-1);
     run(s,61,right*-1);
     run(s,310,forward*-1);
-    CHECK(length(s.ground.feet+up*1.65-aisleKey(4)) < 1.4);
+    CHECK(length(s.ground.feet+up*1.65-aisleKey(3)) < 1.4);
     press(s,Switch::BridgeRequest);
     run(s,bridgeOpen);
     run(s,310,forward);

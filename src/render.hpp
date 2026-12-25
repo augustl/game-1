@@ -51,6 +51,7 @@ struct Overlay {
     bool paused{}, help{}, dev{}, scrubbing{}, unfocused{};
     View camera{};
     Switch knob{Switch::None};
+    Switch heldButton{Switch::None};
     float detentMotion{};
     bool stepped{};
     Uint64 lookStart{};

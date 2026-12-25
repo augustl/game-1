@@ -17,8 +17,8 @@ The game starts in borderless fullscreen. Press **F11** to switch to a resizable
 ## From Bay 04 to Pad 01
 
 1. Press **T** to check your work phone. The pump is at **A-12-2**. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load the pump](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
-2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. With the hatch open, step close to the pallet and click the striped yellow lever on its left. The handle folds down and exposes a green flag. Press **SHUT** under **HATCH**. Stand to the right of the buttons, clear of the door, and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
-3. Walk two metres past the top step. Look left. Click **SHUT** under **AIRSTAIR**. Once the steps fold up, press the orange **DOCK** button beside them. Watch the bridge retract on the [BAY camera](docs/ship-systems.md#cargo-monitors).
+2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. With the hatch open, step close to the pallet and click the striped yellow lever on its left. The handle folds down and exposes a green flag. Stand to the right of the buttons, clear of the door, and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
+3. Walk two metres past the top step. Look left. The yellow panel matches the one outside. Press **SHUT** under **HATCH** and **SHUT** under **AIRSTAIR**. Once both doors close, press the orange **DOCK** button beside them. Watch the bridge retract on the [BAY camera](docs/ship-systems.md#cargo-monitors).
 4. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Check the bridge on the left monitor, then release **PARK** overhead. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
 5. Stop near the centre of Pad 01 and set **PARK**. Select **RCS** ahead of the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#disconnect-and-taxi) for the bridge controls and how to back in at North Ridge.
 
@@ -46,13 +46,15 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 
 `./run --forklift` starts the same delivery in Bay 04. You can board the ship and fly. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
 
-**Press V during a burn to hear the difference between the cab and chase views.** With the local sound pack installed, the pilot hears the machinery through the hull even in vacuum. The lunar chase view is silent. On the practice planet, exhaust and wind fade as the air thins. Release **W** and press **X** to hear the turbine coast down, the hydraulics move and the reversers lock.
+**With the local sound pack installed, listen for the ship as you approach it in the warehouse.** The hum carries through the open doors and fades as you drive away. Each button clicks at its position on the panel. Hold **SHUT** until the motor stops, then let go to hear the button spring back.
+
+**Press V during a burn to hear the difference between the cab and chase views.** The pilot hears the machinery through the hull even in vacuum. The lunar chase view is silent. On the practice planet, exhaust and wind fade as the air thins. Release **W** and press **X** to hear the turbine coast down, the hydraulics move and the reversers lock.
 
 ## Unload and take a return job
 
 **At North Ridge, point west, stop and isolate THRUST.** Select **TAXI**, release **PARK** and [reverse along the yellow line](docs/freight.md#back-into-a-dock). The dashboard lights **DOCK RDY** as soon as the **BAY** camera has a picture. Stop and set **PARK**. Press **F**, walk down the left aisle and press **DOCK** on the wall to your right. Wait for **DOCKED**. The `--receiving` shortcut starts here.
 
-1. At the rear panel, click **HATCH**, open the airstair and step down. Click the yellow handle beside the pallet to lift it and release the load.
+1. At the rear panel, press **OPEN** under **HATCH** and **OPEN** under **AIRSTAIR**. Step down. Click the yellow handle beside the pallet to lift it and release the load.
 2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
 3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
 4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take either a valve block or a carton of core samples to Central.

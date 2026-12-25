@@ -230,6 +230,10 @@ Use the latest sampled value for a held axis. Preserve button presses and accumu
 
 Keep one-time effects such as sounds separate from replaceable visual snapshots when every occurrence matters.
 
+**Keep a switch click at the switch.** The [audio mixer](../src/audio.cpp) receives the source in ship or loading lane coordinates with the cue. It uses the latest ear position and head direction to set the level, stereo balance and high-frequency loss as the listener moves. The rear buttons click even when an interlock prevents motor travel. Each door motor runs only while its door moves. The stop sounds when the door reaches the end of its travel.
+
+The bridge carries sound into the warehouse while its pressure shutter is open. The cargo hatch and airstair openings control how much of the ship's hum gets through. The mixer approximates the cabin and warehouse with two sets of reflection delays. The delays stay fixed as the listener moves.
+
 ### Add interpolation only if needed
 
 Publish the last two completed poses and their times together. Interpolate them on one presentation clock. This adds about one tick of delay. Keep the camera, attached objects and guidance on that clock. Reset immediately on a new flight. Never feed interpolated poses back into physics.

@@ -54,7 +54,7 @@ enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
     Taxi, Rcs, Gimbal,
-    Shutter, Parking, Dock, Engines,
+    Parking, Dock, Engines,
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
@@ -86,6 +86,7 @@ struct Controls {
     bool serviceBay{}, foam{}, rinse{};
     PhoneAction phone{};
     Clicks clicks{};
+    Switch heldButton{Switch::None};
     bool seat{};
     double tintDelta{};
     int wiperSteps{};
@@ -218,6 +219,7 @@ struct Ground {
     FreightCamera aisleCamera{FreightCamera::Dock};
     bool secured{true};
     Actuator shutter{}, airstair{};
+    std::array<int,9> rearButtons{}; // Travel ticks left on four outside caps, four inside and DOCK.
     double stairDragMetres{};
     bool parking{}, engines{true}, serviceBrake{};
     Stick taxiStick{};

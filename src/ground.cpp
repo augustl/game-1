@@ -167,7 +167,18 @@ void groundControls(State &s, const Controls &c) {
     const Depot site = nearestDepot(s.position);
     auto &bridge = g.bridges[site];
     auto hit = [&](Switch sw) { return !s.phone.held && c.clicks[size_t(sw)]; };
+    // Only the initial press sends a command. A blocked door still lets the
+    // cap move, and holding it down never retries the command.
+    const bool inside = g.feet.z <= hatch;
+    int held = g.place == Place::Foot && !s.phone.held ? rearButton(c.heldButton, inside) : -1;
+    for (int i = 0; i < int(g.rearButtons.size()); ++i) {
+        auto &ticks = g.rearButtons[i];
+        if (ticks && !(held == i && ticks == buttonReturn)) --ticks;
+    }
     if (g.place == Place::Foot) {
+        for (Switch sw : {Switch::OpenHatch, Switch::CloseHatch, Switch::OpenStair,
+                          Switch::CloseStair, Switch::BridgeRequest})
+            if (hit(sw)) g.rearButtons[rearButton(sw, inside)] = buttonCycle;
         if (hit(Switch::HoldCamera)) g.aisleCamera = FreightCamera::Hold;
         if (hit(Switch::RearCamera)) g.aisleCamera = FreightCamera::Rear;
         if (hit(Switch::DockCamera)) g.aisleCamera = FreightCamera::Dock;
@@ -188,7 +199,6 @@ void groundControls(State &s, const Controls &c) {
         // in this tick drops the interlock before either door can open.
         const bool sealed = connected && bridge.connecting;
         if (sealed && hatchClear(s.bay, site)) {
-            if (g.place == Place::Foot && hit(Switch::Shutter)) g.shutter.open = !g.shutter.open;
             if (g.place == Place::Foot && hit(Switch::OpenHatch)) g.shutter.open = true;
             if (g.place == Place::Foot && hit(Switch::CloseHatch)) g.shutter.open = false;
         }

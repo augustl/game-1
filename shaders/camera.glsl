@@ -65,6 +65,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 monitorFront, monitorNormal; // w is panel width and height
     vec4 aisleScreen; // wall screen, w selected lens
     vec4 passage; // half width and z of the cargo bulkhead, then the flight deck opening
+    vec4 outsideButtons, insideButtons; // hatch and stair push depths, OPEN then SHUT
 #elif defined(VIEW_PLANET) || defined(VIEW_TERRAIN) || defined(VIEW_CABIN) || defined(VIEW_CHASE) || defined(VIEW_DUST)
     vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w
     vec4 dustEast, dustUp; // surface frame, strike height in dustEast.w

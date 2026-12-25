@@ -1,15 +1,15 @@
-// Sealed two-button stations. Only the printed legends use the atlas.
+// Matching two-row stations inside and outside. Only the printed legends use the atlas.
 // The cap faces are the same discs the player picks in prepare.
-void serviceBox(vec3 top,bool inside) {
+void serviceBox(vec3 top,vec4 depths) {
     float dx=boarding.z,rad=boarding.w;
-    float span=inside?0.:service.w*.5;
+    float span=service.w*.5;
     if(!inRay(top-vec3(0,span,.08),vec3(.21,span+.19,.13))) return;
     box(top-vec3(0,span,.124),vec3(.17,span+.14,.065),dark,0);
     box(top+vec3(0,.158,-.054),vec3(.177,.016,.091),steel,0);
     box(top+vec3(0,.141,-.003),vec3(.115,.006,.023),light,0);
-    if(!inside) box(top-vec3(0,.385,.113),vec3(.034,.086,.026),dark,0);
-    for(int i=inside?2:1;i<3;i++) {
-        vec3 p=top-vec3(0,inside?0.:service.w*(i-1),0);
+    box(top-vec3(0,.385,.113),vec3(.034,.086,.026),dark,0);
+    for(int i=1;i<3;i++) {
+        vec3 p=top-vec3(0,service.w*(i-1),0);
         box(p-vec3(0,-.018,.066),vec3(.157,.103,.028),gold,6);
         float before=scene.t;
         box(p+vec3(0,.087,-.035),vec3(.109,.029,.005),dark,0);
@@ -22,15 +22,23 @@ void serviceBox(vec3 top,bool inside) {
             float signX=j==0?-1.:1.;
             vec3 cap=p+vec3(signX*dx,0,0);
             tube(cap-vec3(0,0,.014),rad+.013,0.,.027,dark);
+            float travel=depths[2*(i-1)+j];
+            cap.z-=travel;
             before=scene.t;
             tube(cap,rad,0.,.025,j==0?white:dark);
             if(scene.t<before && scene.n.z>.1) {
                 // Flat engraved cap, rounded only at the rubber lip.
-                if(length((ro+dir*scene.t-cap).xy)<rad-.005) scene.n=vec3(0,0,1);
-                vec2 uv=(ro+dir*scene.t-cap).xy/vec2(.112,-.061)+.5;
+                vec2 face=(ro+dir*scene.t-cap).xy;
+                if(length(face)<rad-.005) {
+                    scene.n=vec3(0,0,1);
+                    scene.c=j==0?white:dark;
+                }
+                vec2 uv=face/vec2(.112,-.061)+.5;
                 vec2 px=vec2(980+j*90,720+90*i+40)+clamp(uv,0.,1.)*vec2(90,34);
                 float ink=textureLod(faces,px/sheetSize,0.).r;
                 scene.c=mix(scene.c,j==0?dark:white,smoothstep(.05,.71,ink));
+                // As the face sinks, the fixed rubber surround shades its upper edge.
+                scene.c*=1.-.48*smoothstep(rad-.005,rad+.004,length(face+vec2(0,travel*1.6)));
             }
             for(int k=-1;k<=1;k+=2)
                 tube(p+vec3(signX*.135,.017+.081*k,-.033),.008,0.,.01,steel);
@@ -56,14 +64,14 @@ void cargoHold(float h,float y) {
     box(vec3(x,3.42,h+.075),vec3(.58,.31,.08),dark,3);
     box(vec3(x,3.25,h+.168),vec3(.41,.045,.02),light,0);
     airstair(vec3(x,y,h),boarding.y,accessState.y);
-    serviceBox(service.xyz,false);
+    serviceBox(service.xyz,outsideButtons);
     // Local +Z faces across the aisle. Local +X points towards the cockpit.
-    if(inRay(stairPanel.xyz,vec3(.21,.2,.21))) {
+    if(inRay(stairPanel.xyz-vec3(0,service.w*.5,0),vec3(.21,.19+service.w*.5,.21))) {
         vec3 origin=ro,ray=dir;
         mat3 wall=mat3(vec3(0,0,-1),vec3(0,1,0),vec3(1,0,0));
         float before=scene.t;
         frame((origin-stairPanel.xyz)*wall,ray*wall);
-        serviceBox(vec3(0),true);
+        serviceBox(vec3(0),insideButtons);
         if(scene.t<before) scene.n=wall*scene.n;
         frame(origin,ray);
     }

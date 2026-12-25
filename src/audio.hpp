@@ -5,22 +5,28 @@
 
 // The simulation keeps short cues until the display collects them. Multiple
 // identical cues in a stalled frame sound once when the display catches up.
-enum class Cue { Reset, Switch, Ignite, Lift, Release, Hydraulic, Lock, Touchdown, Impact, Count };
-using Cues = std::bitset<size_t(Cue::Count)>;
+enum class Cue { Switch, ButtonDown, ButtonUp, HatchStop, StairStop, Reset, Ignite, Lift, Release, Hydraulic, Lock, Touchdown, Impact, Count };
+struct Cues {
+    std::bitset<size_t(Cue::Count)> flags;
+    std::array<Vec, size_t(Cue::StairStop)+1> sources{}; // In the same metres as the cargo deck.
+};
 Cues soundCues(const State &before, const State &after, const Controls &input);
 void collect(Cues &pending, Cues incoming);
 
 enum class Sound { Cabin, Pump, Drive, Lift, Turbine, Exhaust, Wind, Rain, Servo, Compressor,
                    Ignition, Switch, Vent, Lock, Count };
-constexpr size_t loopCount = size_t(Sound::Ignition);
+// Each door has its own playhead on the servo recording.
+constexpr size_t hatchLoop = size_t(Sound::Ignition), stairLoop = hatchLoop+1, loopCount = stairLoop+1;
 constexpr int sampleRate = 48000;
 struct Layer {
-    float gain{}, rate{1}, cutoff{16000};
+    float gain{}, rate{1}, cutoff{16000}, pan{};
 };
+enum class Room { Outside, Cabin, Warehouse };
 struct AudioScene {
     std::array<Layer, loopCount> loops{};
     float volume{};
-    bool inside{};
+    Vec ear{}, earRight{right}, gaze{forward};
+    Room room{};
 };
 AudioScene prepareAudio(const State &s, const Scene &scene);
 
@@ -31,18 +37,23 @@ using Samples = std::array<std::vector<Stereo>, size_t(Sound::Count)>;
 
 struct Voice {
     double position{};
-    float gain{}, rate{1}, filter{1};
+    float gain{}, rate{1}, filter{1}, pan{};
     Stereo low{};
 };
 struct Effect {
     Sound sound{};
     double position{};
     float gain{}, rate{};
+    std::optional<Vec> source{};
+    float low{};
 };
 struct Mixer {
     std::array<Voice, loopCount> loops{};
     std::array<Effect, 16> effects{};
     size_t next{};
     float volume{};
+    std::array<float,4096> reflections{};
+    size_t write{};
+    float damped{};
 };
 void mix(Mixer &m, const Samples &samples, const AudioScene &scene, Cues cues, std::span<Stereo> output);

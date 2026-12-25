@@ -1442,10 +1442,10 @@ static void departurePanels(Canvas &p, const Scene &s) {
     } else {
         p.text(1070,70,dock.monitor,11,paper,.5);
     }
-    const char *keys[] = {"HOLD", "REAR", "BAY", "HATCH", "DOCK"};
-    for (int i = 0; i < 5; ++i) {
+    const char *keys[] = {"HOLD", "REAR", "BAY", "DOCK"};
+    for (int i = 0; i < 4; ++i) {
         double y = 8 + 50*i;
-        p.box(1168,y,104,48,i == 4 ? Color{.62,.22,.035,1} : metal);
+        p.box(1168,y,104,48,i == 3 ? Color{.62,.22,.035,1} : metal);
         p.box(1185,y+4,70,5,rubber);
         p.text(1220,y+18,keys[i],17,paper,.5);
     }
