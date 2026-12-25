@@ -66,7 +66,10 @@ constexpr double presetHours[] = {6.15, 12, 17.85, 0};
 std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dragging);
 
 constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
-PhoneAction phoneHit(double x, double y);
+constexpr TouchArea scanTab{30, 548, 136, 44}, gigsTab{174, 548, 136, 44};
+constexpr TouchArea viewfinder{36, 224, 268, 208}, readButton{30, 487, 280, 46};
+constexpr TouchArea acceptButton(int i) { return {38, 303. + i * 145, 264, 38}; }
+PhoneAction phoneHit(double x, double y, PhonePage page = PhonePage::Job);
 
 struct LiftCameras {
     Vec mast, leftTip;
@@ -180,8 +183,14 @@ struct Scene {
     double padRange{};
     Lift bay{};
     std::array<Pallet, 2> pallets{};
+    Counter counter{};
+    int carried{-1};
+    bool socket{true};
+    double shipFuel{};
+    std::optional<double> carriedCell{};
+    std::shared_ptr<const WorkOrder> dispatchOrder{};
     double baySeconds{};
-    std::optional<LiftCameras> liftCameras;
+    std::optional<LiftCameras> liftCameras{};
     Rotation driverLean{};
     Ride chassis{};
     LoadStatus loadStatus{};

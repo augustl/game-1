@@ -26,13 +26,20 @@ constexpr double safeSink = 3, safeDrift = 2, safeTilt = 12 * rad;
 
 enum class Phase { Parked, Flying, Crashed };
 enum class Mouse { Stick, Impulse };
-enum class PhoneAction { None, Toggle, Job, Waybill };
+enum class PhoneAction { None, Toggle, Job, Waybill, Scanner, Gigs, Read, AcceptPallet, AcceptParcel };
+enum class PhonePage { Job, Waybill, Scanner, Gigs };
 // Dispatch issues a work order at the start of a shift. The handset has no telemetry link.
 enum class Assignment { Practice, Delivery, Loading, GroundCrew };
 struct Phone {
     Assignment assignment{Assignment::Practice};
-    bool held{}, waybill{};
+    bool held{};
+    PhonePage page{};
     std::shared_ptr<const WorkOrder> order{};
+    Offers offers{};
+    std::array<bool, 3> paid{};
+    int balance{};
+    bool verified{};
+    std::string notice{}, scanCode{};
     bool operator==(const Phone &) const = default;
 };
 
@@ -42,7 +49,8 @@ enum class Switch {
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
     Taxi, Rcs, Gimbal,
     Restraints, Shutter, Parking, Dock, Engines,
-    Lock, Unlock, OpenHatch, CloseHatch, OpenStair, CloseStair, None
+    Lock, Unlock, OpenHatch, CloseHatch, OpenStair, CloseStair,
+    ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
 

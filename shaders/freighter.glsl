@@ -87,7 +87,7 @@ void box(vec3 pos,vec3 halfSize,vec3 paint,int material) {
         if(length(abs(uv)-sz+.029)<.012) c=white;
     }
     if(material==7 && n.z>.5) {
-        // The waybill and the ship both carry dispatch number 17.
+        // Fleet number painted on the MF-10.
         vec2 g=uv/sz;
         g.x*=normal.z;
         float one=max(stripe(g.x+.45,.09)*stripe(g.y,.72),stripe(g.x+.59,.17)*stripe(g.y-.6,.12));

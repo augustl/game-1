@@ -1,4 +1,5 @@
 #include "ground.hpp"
+#include "freight.hpp"
 #include <algorithm>
 
 bool forksClear(const Lift &w) {
@@ -63,6 +64,7 @@ static bool canStand(const State &s, Vec p) {
     const auto &g = s.ground;
     const Depot site = nearestDepot(s.position);
     const auto &w = s.bay.lifts[site];
+    if (hitsCounter(p, .26)) return false;
     if (std::abs(p.x) > 9.1 || p.z > 18 || p.z < -19.9) return false;
     Vec truck = turn(up * w.truck.heading).apply(p - w.truck.position);
     if (std::abs(truck.x) < 1.14 && truck.z > -3.33 && truck.z < 1.65) return false;
@@ -88,6 +90,10 @@ static bool canStand(const State &s, Vec p) {
 }
 
 static void changeSeat(State &s, Place place, Vec feet, double heading) {
+    // The operator can take one carton or cartridge into the cab.
+    const double carriedKg = s.bay.carried >= 0 ? 2. : s.bay.carriedCell.value_or(0.);
+    if (place == Place::Pilot) s.ship.massKg += carriedKg;
+    if (s.ground.place == Place::Pilot) s.ship.massKg -= carriedKg;
     s.ground.place = place;
     s.ground.feet = feet;
     s.cabLook = {heading};
@@ -97,11 +103,11 @@ static void changeSeat(State &s, Place place, Vec feet, double heading) {
 }
 
 void walk(State &s, const Controls &c) {
-    if (s.phone.held) return;
+    if (s.phone.held && !scanning(s.phone)) return;
     auto &g = s.ground;
     const auto &w = s.bay.lifts[nearestDepot(s.position)];
     if (driving(s)) {
-        if (!c.seat || std::abs(w.truck.speed) > .02 || std::abs(w.liftSpeed) > .02) return;
+        if (s.phone.held || !c.seat || std::abs(w.truck.speed) > .02 || std::abs(w.liftSpeed) > .02) return;
         for (double side : {-1., 1.}) {
             Vec feet = beside(w, side);
             if (canStand(s, feet)) {
@@ -113,7 +119,7 @@ void walk(State &s, const Controls &c) {
         if (c.seat && s.phase == Phase::Parked && atBerth(s) && g.parking && !g.engines && !g.gear.speed)
             changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, 2.34);
     } else {
-        if (c.seat) {
+        if (c.seat && !s.phone.held) {
             for (double side : {-1., 1.})
                 if (length(g.feet - beside(w, side)) < 1.1) {
                     changeSeat(s, Place::Forklift, {}, 0);

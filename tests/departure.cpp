@@ -197,7 +197,7 @@ static State board() {
     CHECK(forksClear(s.bay.lifts[Central]));
     auto truck = s.bay.lifts[Central].truck;
     s = update(s,{.seat=true});
-    CHECK(s.ground.place == Place::Foot && s.phone.waybill);
+    CHECK(s.ground.place == Place::Foot && s.phone.page == PhonePage::Waybill);
     CHECK(driving(update(s,{.seat=true})));
     for(int i=0;i<1000 && s.ground.feet.z > -5.64;++i) run(s,1,forward);
     click(s,Switch::CloseHatch);
@@ -254,7 +254,7 @@ static State board() {
     run(s,62,right);
     run(s,43,forward);
     s = update(s,{.seat=true});
-    CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.waybill && s.bay.lifts[Central].truck == truck);
+    CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.page == PhonePage::Waybill && s.bay.lifts[Central].truck == truck);
     CHECK(s.fuelKg == openingShift().fuelKg && s.ground.parking);
     CHECK(s.computer.active == directRoute(NorthRidge) && prepare(s).hud.taxiDisplay);
     auto visit = s;

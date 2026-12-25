@@ -5,12 +5,19 @@
 #include <string>
 
 // Dispatch issues this record to the handset. It contains no live equipment data.
+enum class Item { Pump, Valve, Samples };
+constexpr std::string_view otherCartons[] = {"NR-120659", "NR-120658"};
 struct WorkOrder {
     std::string owner, cargo, waybill, flightOrder, loadingOrder;
     std::string_view origin, destination, pad;
+    Depot target;
+    Item item;
+    int credits;
 };
+using Offers = std::array<std::shared_ptr<const WorkOrder>, 2>;
 struct Shift {
     std::shared_ptr<const WorkOrder> order;
+    Offers offers{};
     Depot destination;
     double fuelKg;
     std::array<std::optional<int>, depots.size()> dispatcherOffsets;

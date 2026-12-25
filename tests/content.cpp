@@ -22,6 +22,7 @@ waybill = "RIDGE-000017"
 flight_order = "FL-0100"
 loading_order = "WH-0100"
 fuel_kg = 80
+credits = 230
 
 [[dispatchers]]
 workplace = "north-ridge.tower"
@@ -104,8 +105,8 @@ static void staffOneTower() {
     CHECK(!vacant.towers[Central].staffed && !vacant.towers[NorthRidge].staffed);
 }
 
-static void invalid(std::string_view before, std::string_view after, std::string_view message) {
-    std::string text = localJob;
+static void invalid(std::string_view before, std::string_view after, std::string_view message,
+                    std::string text = localJob) {
     text.replace(text.find(before), before.size(), after);
     try {
         parseShift(text);
@@ -122,6 +123,28 @@ int main() {
     CHECK(shift.order->cargo == "PUMP ASSEMBLY" && shift.order->owner == "CENTRAL FREIGHT");
     CHECK(shift.order->destination == "NORTH RIDGE 02" && shift.order->pad == "PAD 02");
     CHECK(shift.dispatcherOffsets[Central] == 0 && shift.dispatcherOffsets[NorthRidge] == 635);
+    CHECK(shift.order->credits == 360 && shift.offers[0]->item == Item::Valve);
+    CHECK(shift.offers[1]->item == Item::Samples && shift.offers[1]->target == Central);
+    invalid("credits = 230", "credits = -1", "credits");
+    constexpr auto gig = R"(
+[[gigs]]
+item = "ridge.parcel"
+flight_order = "EX-340"
+cargo = "BORON"
+waybill = "NR-3154"
+credits = 40
+)";
+    auto custom = std::string(localJob) + gig;
+    auto offers = parseShift(custom).offers;
+    CHECK(!offers[0] && offers[1]->credits == 40 && offers[1]->cargo == "BORON");
+    invalid("NR-3154", "RIDGE-000017", "Duplicate waybill", custom);
+    invalid("NR-3154", "NR-120658", "Reserved waybill", custom);
+    invalid("NR-3154", "STOCK", "Reserved waybill", custom);
+    invalid("ridge.parcel", "ridge.unknown", "Unknown item", custom);
+    invalid("credits = 40", "credits = 10000", "credits", custom);
+    invalid("credits = 40", "", "credits", custom);
+    invalid("ridge.parcel", "ridge.pallet", "Duplicate waybill", custom + gig);
+    invalid("NR-3154", "NR-3179", "Duplicate item", custom + gig);
     alternateShift();
     staffOneTower();
     invalid("central.bay04", "central.pad01", "Unknown loading bay");

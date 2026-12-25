@@ -1,10 +1,12 @@
 # Dock & Stock
 
-**Run `./run` to start Dispatch 17 in the forklift at Central.** Put the last pallet aboard the MF-10, board through the sealed loading bridge and disconnect before taxiing. Fly 2 km to North Ridge and land on Pad 02. You have 18% fuel and a blast wall behind the pad. A crash before delivery puts you on the ground crew in Bay 04.
+**Run `./run` to take Dispatch 17 from Central to North Ridge and get paid.** Load the MF-10, fly 2 km across the moon, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
+
+**Run `./run --receiving` to start at the North Ridge dock.** The pump is aboard, the bridge is connected and you have 27 kg of fuel. Start with [unloading](#unload-and-take-a-return-job).
 
 ## From Bay 04 to Pad 01
 
-1. Press **T** to check your work phone. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load pallet 17](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
+1. Press **T** to check your work phone. The pump is at **A-12-2**. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load the pump](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
 2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. Press **LOCK** under **LOCKS** and **SHUT** under **HATCH**. Stand to the right of the buttons, clear of the door, and press **OPEN** under **AIRSTAIR**. The crew door folds down into six steps.
 3. Walk a metre past the top step. Turn back and press **SHUT** on the inside door frame. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Right-drag up to the overhead. Leave **PARK** set and click **DOCK**.
 4. Wait for **STOWED**, then release **PARK**. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
@@ -12,7 +14,7 @@
 
 ## First flight
 
-**Run `./run --pad` to start at Pad 01 ready for flight.** The centre instrument shows range and bearing. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
+**Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument shows range and bearing. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
 **The MF-10 starts at 0% throttle.** Scroll up to 15% and hold **Space** to lift off from Pad 01. Watch **ACT** catch up to **SET**. The white mark shows how much lift you need to hover. On the practice planet, start at 85% instead. The throttle controls the main and lift engines. Manoeuvring jets work even at zero throttle.
 
@@ -24,7 +26,7 @@
 
 Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector beside the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
-Press **H** for the current controls. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash on the first job, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again.
+Press **H** for the current controls. **V** switches between the cab and chase views in both vehicles. **P** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash before the first successful landing with the pump, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again. Resets discard the current shift and its earnings.
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
@@ -32,9 +34,17 @@ To try the ground crew shift without flight clearance, run `./run --forklift`. F
 
 **Press V during a burn to hear the difference between the cab and chase views.** With the local sound pack installed, the pilot hears the machinery through the hull even in vacuum. The lunar chase view is silent. On the practice planet, exhaust and wind fade as the air thins. Release **W** and press **X** to hear the turbine coast down, the hydraulics move and the reversers lock.
 
+## Unload and take a return job
+
+1. Once [docked](docs/freight.md#back-into-a-dock), open **HATCH** overhead. Press **F**, walk aft down the left aisle, open the airstair and step down. Press **FREE** at the cargo opening.
+2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading.
+3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
+4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take either a valve block or a carton of core samples to Central.
+5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The phone has no link to the ship.
+
 ## Edit the opening shift
 
-Edit [the shift file](data/shift.toml) and relaunch the game to change the freight order, starting fuel or tower staffing. The game reads the file once at startup. R and F5 reuse the loaded shift. See [world and content](docs/architecture.md#world-and-content) for the available locations and limits.
+Edit [the shift file](data/shift.toml) and relaunch the game to change the freight order, return listings, pay, starting fuel or tower staffing. The game reads the file once at startup. R and F5 reuse the loaded shift. See [world and content](docs/architecture.md#world-and-content) for the available locations and limits.
 
 ## Build and test
 
@@ -56,7 +66,7 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 ### Check Vulkan on a Mac
 
-**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same cockpit, chase, weather and warehouse views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
+**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same cockpit, chase, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
 
 Open `build/visual/comparison.png` to see Metal on the left and Vulkan on the right. The check fails on low contrast or large colour differences across a frame. It averages 8 × 8 pixel blocks to tolerate small driver differences. Check the full-size images under `build/visual/` for fine details or errors shared by both builds.
 
@@ -76,13 +86,13 @@ Run the `playground` executable in the build directory or its `Release` subdirec
 
 ## Where this is going
 
-**Next, unload at North Ridge and collect a signed receipt.** Today landing on Pad 02 completes Dispatch 17. You can reverse up to the receiving dock and connect the bridge. Unloading, payment and saving between sessions are still planned.
+**Next, make the shift resumable.** The two depots, three orders and credits last for one run. There are no saves, restocking or purchases yet.
 
 ## Design notes
 
 - [Playable milestones](docs/roadmap.md) set a flight or job to complete at each stage.
 - [Flight and world design](docs/flight.md) covers controls, gravity and journey times.
-- [Fuel cells](docs/fuel-cells.md) covers the opening fuel allowance and plans for manual cartridge changes.
+- [Fuel cells](docs/fuel-cells.md) covers the opening fuel allowance and manual cartridge changes.
 - [Ship systems](docs/ship-systems.md) describes an optional cold and dark start.
 - [Freight operations](docs/freight.md) follows a pallet from the warehouse to a signed receipt.
 - [Engine architecture](docs/architecture.md) explains how to run physics independently of rendering and test cockpit decisions without a GPU.

@@ -37,13 +37,13 @@ static void phone() {
     REQUIRE(phoneHit(170, 12) == PhoneAction::None);
     REQUIRE(phoneHit(120, 505) == PhoneAction::None);
     s = update(s, {.phone = phoneHit(225, 130)});
-    REQUIRE(s.phone.waybill && s.phone.held);
+    REQUIRE(s.phone.page == PhonePage::Waybill && s.phone.held);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(prepare(s).phoneDocked);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(s.phone.waybill && s.phone.held);
+    REQUIRE(s.phone.page == PhonePage::Waybill && s.phone.held);
     s = update(s, {.phone = phoneHit(65, 130)});
-    REQUIRE(!s.phone.waybill);
+    REQUIRE(s.phone.page != PhonePage::Waybill);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(prepare(s).phoneDocked && !s.phone.held);
     auto look = update(s, {.panX = 60});

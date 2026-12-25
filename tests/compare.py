@@ -1,10 +1,10 @@
-"""Compare the same four scenes from the current Metal and Vulkan builds."""
+"""Compare the same scenes from the current Metal and Vulkan builds."""
 
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 root = Path("visual")
-scenes = ("cockpit", "chase", "weather", "warehouse")
+scenes = ("cockpit", "chase", "weather", "warehouse", "scanner")
 drivers = ("metal", "vulkan")
 sheet = Image.new("RGB", (1280, 24 + 360 * len(scenes)))
 draw = ImageDraw.Draw(sheet)

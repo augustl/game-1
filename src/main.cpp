@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "freight.hpp"
 #include "playback.hpp"
 #include "simulation.hpp"
 #include <SDL3/SDL_main.h>
@@ -66,13 +67,14 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     break;
                 }
             }
-            if (shown.phone.held) {
+            if (shown.phone.held && !(scanning(shown.phone) && shown.ground.place == Place::Foot &&
+                                      event.button.button == SDL_BUTTON_RIGHT)) {
                 if (event.button.button != SDL_BUTTON_LEFT) break;
                 int w, h;
                 check(SDL_GetWindowSize(d.window, &w, &h));
                 const double k = panelScale(w, h);
                 c.phone =
-                    phoneHit((event.button.x - w * .5) / k + 170, (event.button.y - h * .5) / k + 328);
+                    phoneHit((event.button.x - w * .5) / k + 170, (event.button.y - h * .5) / k + 328, shown.phone.page);
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
                 if (event.button.button == SDL_BUTTON_LEFT && !driving(shown)) {
@@ -244,7 +246,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                   double(key[SDL_SCANCODE_Q] - key[SDL_SCANCODE_E]),
                   double(key[SDL_SCANCODE_LEFT] - key[SDL_SCANCODE_RIGHT])};
     c.fine = key[SDL_SCANCODE_LSHIFT] || key[SDL_SCANCODE_RSHIFT];
-    if (ui.paused || ui.help || shown.phone.held || shown.pilot.unconsciousTicks ||
+    if (ui.paused || ui.help || (shown.phone.held && !scanning(shown.phone)) || shown.pilot.unconsciousTicks ||
         shown.phase == Phase::Crashed || c.phone == PhoneAction::Toggle)
         release();
     c.look = ui.drag == SDL_BUTTON_RIGHT;
@@ -717,9 +719,60 @@ static void renderSmoke(Display &d) {
     capture(prepare(s, View::Chase), "chase.png");
     capture(prepare(State{}), "weather.png");
     capture(prepare(opening()), "warehouse.png");
+    auto scan = receiving();
+    scan.ground.place = Place::Foot;
+    scan.ground.feet = {5.28, 0, -1.2};
+    scan.cabLook.y = .155;
+    scan = update(scan, {.phone = PhoneAction::Toggle});
+    scan = update(scan, {.phone = PhoneAction::Scanner});
+    capture(prepare(scan), "scanner.png");
+}
+
+static void freightViews(Display &d) {
+    State s = receiving();
+    s.ground.place = Place::Foot;
+    s.ground.shutter = {true, doorTime};
+    auto face = [&](Vec feet, Vec target) {
+        s.ground.feet = feet;
+        Vec v = target - feet - up * 1.65;
+        s.cabLook = {std::atan2(v.x,-v.z), -std::atan2(v.y,std::hypot(v.x,v.z))};
+    };
+    auto capture = [&](const char *name) { render(d, prepare(s), {}, name); };
+    auto tap = [&](PhoneAction a) { s = update(s, {.phone = a}); };
+    face({0,0,-4.5},cellSocket);
+    capture("cell.png");
+    face({-2.5,0,12.5},{.8,2.5,1});
+    capture("ridge-bay.png");
+    face({5,0,-.4},badge);
+    capture("desk.png");
+    face({-5.85,0,-1.2},shelf(1));
+    capture("parcels.png");
+    face({0,0,-6.3},{0,deck+1.02,hatch-.16});
+    tap(PhoneAction::Toggle);
+    tap(PhoneAction::Scanner);
+    tap(PhoneAction::Read);
+    if (!s.phone.verified) throw std::runtime_error("Could not scan the load");
+    capture("scan.png");
+    s.bay.pallets[0] = {inbound, 0, Support::Floor, s.content.destination};
+    face({5,0,-1.15}, badge);
+    tap(PhoneAction::Read);
+    if (!paid(s.phone)) throw std::runtime_error("Missing signed receipt");
+    capture("signed.png");
+    tap(PhoneAction::Gigs);
+    capture("gigs.png");
+    tap(PhoneAction::AcceptParcel);
+    tap(PhoneAction::Toggle);
+    face({-5.85,0,-1.2},shelf(1));
+    Controls take;
+    auto hit = cockpitHit(prepare(s),0,0);
+    if (hit != Switch::ShelfMiddle) throw std::runtime_error("Missed parcel slot");
+    take.clicks.set(size_t(hit));
+    s = update(s,take);
+    capture("in-hand.png");
 }
 
 static void smoke(Display &d) {
+    freightViews(d);
     departureViews(d);
     State s = dispatch();
     render(d, prepare(s), {}, "pad.png");
@@ -833,7 +886,7 @@ static void smoke(Display &d) {
     render(d, prepare(update(s, {.mouseX = 150, .mouseY = -150})), {}, "pull.png");
     render(d, prepare(update(s, {.panX = 245, .panY = 188})), {}, "armrest.png");
     constexpr float scrollSteps[][2] = {{3, 1}, {-3, -1}, {.25f, .25f}};
-    for (auto [amount, expected] : scrollSteps) {
+    for (const auto &[amount, expected] : scrollSteps) {
         Exchange wheel;
         Overlay controls;
         SDL_Event scroll{};

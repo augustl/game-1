@@ -8,7 +8,17 @@
 
 The loaded mass of 10 tonnes includes the remaining fuel and the last 720 kg pallet. Each burn reduces the ship’s mass. The prototype counts the thrust each engine delivers during startup, steady operation and shutdown. A jet firing against a fading main burn still uses fuel. The simulation divides the sum of the engine impulses by an effective exhaust speed of 100 km/s to get the fuel used. In [RCS](flight.md#steering-modes), a full steering command on one axis costs as much fuel as one manoeuvring jet. In GIMBAL, the nozzles redirect the main and lift thrust without using extra fuel. Holding a turn rate with the controls centred costs nothing. Cancelling that rotation costs fuel.
 
-The last fuel goes to all active thrusters in proportion to their demand. When the cell is empty, gravity and inertia still govern the flight. Resetting the flight restores the starting allowance. Cartridge changes are planned.
+The last fuel goes to all active thrusters in proportion to their demand. When the cell is empty, gravity and inertia still govern the flight. Resetting the flight restores the starting allowance. A docked pilot can replace the cartridge by hand.
+
+## Exchange a cartridge
+
+**Each depot has one spare FC-12 with 54 kg left.** Check the reading under each socket. A spare is only 18% of a full cell. Compare it with the ship’s remaining fuel before you swap.
+
+1. Connect the [loading bridge](freight.md#back-into-a-dock) and leave the engines isolated. Walk down the airstair with your hands empty.
+2. Face the ship and click the orange cell to the right of the cargo opening. Walk to the two-slot rack beside **RECEIVING**. Click the empty slot to put the old cell there.
+3. Click the spare. Take it back to the ship and click the empty socket. Check the new reading.
+
+A cell keeps its remaining contents through every transfer. An empty socket supplies no thrust. The current model counts the fuel mass and ignores the casing. The handle, valves and latch below are plans for a later pass.
 
 ## Planned range and refuelling
 
@@ -20,9 +30,9 @@ Keep thrust ratings fixed. A lighter ship accelerates faster as it burns fuel. A
 
 Try a full cell that covers several lunar deliveries. Test two departures for the home planet with the same cells and freight. A fast transfer could leave too little for braking. A slower transfer with a longer coast might leave enough to land. Check both against the actual orbits before choosing capacities. Later, consider routes that use gravity assists or atmospheric braking where the ship can survive the heat and loads.
 
-## Try one cartridge at a workbench
+## Planned workbench experiment
 
-Build one section of hull, one socket and two cells before building a fuel depot. Test whether a player can change a cell by watching and listening to the mechanism. Keep the same task possible with the sound off.
+Try a mechanical latch on the current single socket. Test whether a player can change a cell by watching and listening to the mechanism. Keep the same task possible with the sound off.
 
 Use **FC-12** as a working name. Try a stout cylinder with a folding handle large enough for a gloved hand, a protective cage, a colour band and a narrow illuminated inspection window. Put the pressure indicator and mechanical lock flag on the socket where the operator can see them with the handle extended. Give each cell a serial number, inspection sticker and scannable return label.
 

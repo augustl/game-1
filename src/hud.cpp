@@ -1,4 +1,5 @@
 #include "hud.hpp"
+#include "freight.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -844,7 +845,7 @@ void liftCab(Canvas &p, const Scene &s) {
     p.circle(cx, cy, 4, edge, 2);
 
     // Lift encoder and a depot sticker with the standard deck height.
-    p.text(1129, 491, "LIFT 07", 10, paint, .5);
+    p.text(1129, 491, s.depot == Central ? "LIFT 07" : "LIFT 12", 10, paint, .5);
     p.box(1092, 517, 74, 54, metal);
     p.box(1095, 520, 68, 48, {.62, .68, .49, 1});
     p.text(1129, 526, fmt("%03.0f", s.bay.lift * 100), 18, rubber, .5);
@@ -852,6 +853,18 @@ void liftCab(Canvas &p, const Scene &s) {
     p.box(1094, 588, 70, 39, paint);
     p.text(1129, 594, "DECK", 9, rubber, .5);
     p.text(1129, 609, fmt("%.0f CM", deck * 100), 10, rubber, .5);
+}
+
+// The same printed bars appear on the paper and in the waybill record.
+void barcode(Canvas &p, double x, double y, double width, double height, std::string_view code, Color ink) {
+    double dx = width / (code.size() * 9 + 4);
+    p.box(x, y, dx, height, ink);
+    for (auto c : code) {
+        x += 2 * dx;
+        for (int bit = 0; bit < 7; ++bit, x += dx)
+            if (c & (1 << bit)) p.box(x, y, dx, height, ink);
+    }
+    p.box(x, y, dx * 2, height, ink);
 }
 
 void handset(Canvas &p, const Phone &phone) {
@@ -894,54 +907,170 @@ void handset(Canvas &p, const Phone &phone) {
         p.box(b.x + 2, b.y + 2, b.w - 4, b.h - 4, active ? yellow : grey);
         p.text(b.x + b.w * .5, b.y + (b.h - 12) * .5, name, 12, ink, .5);
     };
-    bool bill = phone.waybill;
-    button(jobTab, "WORK ORDER", !bill);
+    const bool bill = phone.page == PhonePage::Waybill;
+    const bool board = phone.page == PhonePage::Gigs;
+    const bool scan = phone.page == PhonePage::Scanner;
+    const bool done = paid(phone);
+    button(jobTab, done ? "RECEIPT" : "WORK ORDER", phone.page == PhonePage::Job);
     button(billTab, "WAYBILL", bill);
+    if (!test) {
+        button(scanTab, "SCAN", scan);
+        if (!bay) button(gigsTab, "GIGS", board);
+    }
     p.box(30, 174, 280, 33, ink);
-    p.text(40, 185, test ? "TEST FLIGHT" : bay ? phone.order->loadingOrder : phone.order->flightOrder, 12, white);
-    p.text(300, 185, "ISSUED", 12, yellow, 1);
+    const auto *job = phone.order.get();
+    std::string heading = test ? "TEST FLIGHT" : board ? "OPEN BOARD" : scan ? "SCAN / 1D" :
+                               bay ? job->loadingOrder : job->flightOrder;
+    p.text(40, 185, heading, 11, white);
+    p.text(300, 185, board ? std::to_string(phone.balance) + " CR" :
+           done ? "PAID" : phone.verified ? "VERIFIED" : "ISSUED", 11, yellow, 1);
     auto row = [&](int i, const char *key, std::string_view value) {
-        int height = bill || (bay && !reassigned) || test ? 48 : 37;
+        int height = bill || test ? 42 : 35;
         int y = 207 + i * height;
         p.box(30, y, 280, height, i % 2 ? lcdWhite : white);
         p.box(30, y + height - 1, 280, 1, grey);
         p.box(118, y, 1, height, grey);
-        p.text(40, y + height / 2 - 6, key, 11, navy);
-        p.text(127, y + height / 2 - 6, value, 12, ink);
+        p.text(40, y + height / 2 - 6, key, 10, navy);
+        p.text(127, y + height / 2 - 6, value, 11, ink);
     };
     if (test) {
         row(0, "UNIT", "FLIGHT TEST");
         row(1, "SITE", "PAD 01");
         row(2, "GRAVITY", "1.00 G");
         row(3, "CARGO", "NONE");
-    } else if (bill) {
-        row(0, "CARGO", phone.order->cargo);
-        row(1, "QTY", bay ? "1 PALLET" : "4 PALLETS");
-        row(2, "LABEL", "17");
-        row(3, "TO", phone.order->destination);
-        p.box(30, 420, 280, 138, white);
-        for (int i = 0; i < 61; i++)
-            p.box(49 + 4 * i, 435, 1 + (i * i + 3 * i + 1) % 3, 74, ink);
-        p.text(170, 525, phone.order->waybill, 11, ink, .5);
-    } else {
-        row(0, "DUTY", bay ? "GROUND CREW" : "PILOT");
-        row(1, "FROM", phone.order->origin);
-        row(2, "TO", bay ? "SHIP 17" : phone.order->destination);
-        row(3, "CARGO", phone.order->cargo);
-        row(4, "QTY", bay ? "1 PALLET" : "4 PALLETS");
-        if (reassigned) row(5, "REPORT", "PILOT RESCUED");
-        if (!bay) {
-            row(5, "SHIP", "MF-10 / 17");
-            row(6, "OWNER", phone.order->owner);
+    } else if (scan) {
+        p.box(30, 218, 280, 220, ink);
+        p.text(170, 444, phone.scanCode.empty() ? "AIM AT LABEL OR STAFF ID" : phone.scanCode, 10, navy, .5);
+        p.text(170, 465, phone.notice.empty() ? "RIGHT DRAG TO AIM" : phone.notice, 11, ink, .5);
+        button(readButton, "READ CODE", true);
+    } else if (board) {
+        for (int i = 0; i < 2; ++i) {
+            auto offer = phone.offers[i];
+            if (!offer) continue;
+            int y = 214 + 145 * i;
+            p.box(30, y, 280, 135, white);
+            p.box(30, y, 4, 135, navy);
+            p.text(42, y + 11, offer->flightOrder, 11, navy);
+            p.text(298, y + 11, std::to_string(offer->credits) + " CR", 12, ink, 1);
+            p.text(42, y + 35, offer->cargo, 13, ink);
+            p.text(298, y + 35, pickBin(offer->item), 11, navy, 1);
+            p.text(42, y + 62, "N RIDGE 02 > CENTRAL 01", 10, navy);
+            bool closed = phone.paid[int(offer->item)];
+            button(acceptButton(i), closed ? "PAID" : job == offer.get() ? "CURRENT" :
+                   done ? (i ? "TAKE / PARCEL" : "TAKE / PALLET") : "ON DUTY", done && !closed);
         }
-        p.box(30, 480, 280, 86, white);
-        p.text(41, 496, "ASSIGNMENT", 10, navy);
-        p.text(41, 530, bay ? "LOAD PALLET 17" : "DELIVER TO " + std::string(phone.order->pad), 13, ink);
+        const bool available = std::any_of(phone.offers.begin(), phone.offers.end(),
+            [&](auto &offer) { return offer && !phone.paid[int(offer->item)]; });
+        p.text(170, 514, !available ? "NO OPEN LISTINGS" :
+               done ? "SELF SERVICE / ONE LOAD" : "FINISH CURRENT ORDER", 10, navy, .5);
+    } else if (bill) {
+        row(0, "CARGO", job->cargo);
+        row(1, "PACK", job->item == Item::Samples ? "1 CARTON" : "1 PALLET");
+        row(2, "PICK", pickBin(job->item));
+        row(3, "DROP", bay ? "MF-10 / 17" : dropBin(job->item));
+        p.box(30, 385, 280, 147, white);
+        barcode(p, 46, 398, 248, 58, job->waybill, ink);
+        p.text(170, 472, job->waybill, 12, ink, .5);
+        p.text(170, 507, phone.verified ? "DOCUMENT MATCHED" : "SCAN SHIPPING DOCUMENT", 10, navy, .5);
+    } else if (done) {
+        row(0, "REF", job->waybill);
+        row(1, "CARGO", job->cargo);
+        row(2, "SITE", job->destination);
+        row(3, "SIGNED", clerk(job->target));
+        row(4, "CREDIT", "+" + std::to_string(job->credits) + " CR");
+        row(5, "BALANCE", std::to_string(phone.balance) + " CR");
+        p.box(30, 431, 280, 98, white);
+        p.text(43, 443, "PROOF OF DELIVERY", 10, navy);
+        p.line(43, 511, 296, 511, grey);
+        auto stroke = [&](std::initializer_list<std::pair<int,int>> points) {
+            auto last = *points.begin();
+            for (auto point : points) {
+                if (point == last) continue;
+                p.line(last.first, last.second, point.first, point.second, navy, 1.8);
+                last = point;
+            }
+        };
+        if (job->target == Central) {
+            stroke({{104,474},{109,466},{99,464},{75,475},{73,481},{105,492},
+                    {102,499},{71,505},{64,500},{123,488}});
+            stroke({{147,467},{125,500},{162,485},{164,489},{160,494},{171,492},
+                    {193,469},{175,496},{203,485},{191,494},{204,493},{208,486},{254,487}});
+            stroke({{122,473},{217,470}});
+        } else {
+            stroke({{60,501},{82,466},{75,495},{104,469},{96,500},{136,485}});
+            stroke({{136,498},{160,465},{126,479},{150,463},{178,465},{181,477},
+                    {164,494},{128,502},{171,491},{180,486},{169,498},{184,488},
+                    {183,495},{199,472},{190,494},{202,488},{204,493},{226,465},
+                    {209,495},{243,489}});
+            stroke({{105,506},{266,495}});
+        }
+    } else {
+        row(0, "DUTY", bay ? "GROUND CREW" : "PILOT / MF-10 17");
+        row(1, "FROM", job->origin);
+        row(2, "PICK", pickBin(job->item));
+        row(3, "CARGO", job->cargo);
+        row(4, "TO", bay ? "SHIP 17" : job->destination);
+        row(5, "DROP", bay ? "CARGO DECK" : dropBin(job->item));
+        if (reassigned) row(6, "REPORT", "PILOT RESCUED");
+        else if (!bay) row(6, "SIGN", clerk(job->target));
+        p.box(30, 465, 280, 67, white);
+        p.text(41, 477, job->owner, 10, navy);
+        if (!bay) p.text(298, 477, std::to_string(job->credits) + " CR", 10, navy, 1);
+        p.text(41, 503, bay ? "LOAD / LOCK / SHUT" : "SCAN CARGO AND STAFF ID", 11, ink);
     }
     p.text(170, 616, "RUGGED   /   CT 4", 10, dim, .5);
     p.line(289, 37, 307, 44, edge);
     p.line(294, 37, 306, 43, edge);
     p.line(14, 492, 10, 534, rubber, 2);
+}
+
+// Printed stock shares the unused strips above and below the flight computer.
+void stationery(Canvas &p, const Scene &s) {
+    const Color ink{.037,.061,.071,1}, sheet{.93,.91,.82,1}, yellow{1,.69,.08,1};
+    auto form = [&](int i, std::string_view ref, std::string_view title) {
+        p.ox = 1284 + 178 * (i%2);
+        p.oy = 4 + 116 * (i/2);
+        p.box(0,0,170,110,sheet);
+        p.box(0,0,170,19,ink);
+        p.text(8,5,title,9,sheet);
+        p.box(141,0,29,19,yellow);
+        p.text(155,5,"1D",9,ink,.5);
+        p.text(85,28,ref,10,ink,.5);
+        barcode(p,10,45,150,45,ref,ink);
+        p.text(9,95,"LM / 086   REV 03",7,ink);
+        p.box(134,95,26,7,ink);
+    };
+    form(0,s.dispatchOrder->waybill,"FREIGHT NOTE");
+    form(1,s.phone.offers[0] ? s.phone.offers[0]->waybill : "STOCK","FREIGHT NOTE");
+    form(2,otherCartons[0],"EXPRESS");
+    form(3,s.phone.offers[1] ? s.phone.offers[1]->waybill : "STOCK","EXPRESS");
+    form(4,otherCartons[1],"EXPRESS");
+    form(5,clerk(s.depot),"STAFF ID");
+    p.ox = 1284;
+    p.oy = 620;
+    auto sign = [&](int row, std::string_view name, Color ground, Color type) {
+        p.box(0,row*52,348,48,ground);
+        p.text(174,row*52+14,name,20,type,.5);
+    };
+    sign(0,s.depot == Central ? "CENTRAL / 04" : "NORTH RIDGE / 02",ink,paper);
+    sign(1,"RECEIVING",yellow,ink);
+    sign(2,"C / EXPRESS",ink,paper);
+    sign(3,"A-12-1   IN",ink,paper);
+    sign(4,s.depot == Central ? "A-12-2   OUT" : "B-24-3   OUT",yellow,ink);
+    sign(5,"FC-12 / CELL",ink,yellow);
+    sign(6,"PARCEL TRAY",ink,paper);
+    p.oy = 986;
+    for (int i=0;i<3;++i) {
+        p.box(i*116,0,112,37,yellow);
+        p.text(i*116+56,12,"C-06-" + std::to_string(1+i),13,ink,.5);
+    }
+    for (int i=0;i<3;++i) {
+        p.box(i*116,44,112,37,ink);
+        const auto &cell = s.counter.rack[i%2];
+        double kg = i == 2 ? s.socket ? s.shipFuel : -1 : cell.value_or(-1);
+        p.text(i*116+56,56,kg < 0 ? "EMPTY" : fmt("%03.0f KG",kg),13,mint,.5);
+    }
+    p.ox = p.oy = 0;
 }
 
 void tunnelVision(Canvas &p, double w, double h, double loss) {
@@ -1120,7 +1249,7 @@ void helpColumn(Canvas &p, double x, const char *heading, const Binding (&rows)[
 void groundHelp(Canvas &p, const Scene &s) {
     const bool foot = s.ground.place == Place::Foot;
     const bool lift = !foot && s.warehouseView;
-    const char *title = foot ? "BAY 04 / ON FOOT" : lift ? "LIFT 07 / FORKLIFT" : "MF-10 / GROUND OPERATIONS";
+    const char *title = foot ? "DEPOT / ON FOOT" : lift ? "WAREHOUSE / FORKLIFT" : "MF-10 / GROUND OPERATIONS";
     p.box(134, 91, 1012, 538, { .014, .029, .042, 1 });
     p.box(134, 91, 1012, 4, amber);
     p.text(174, 126, title, 20, paper);
@@ -1132,7 +1261,7 @@ void groundHelp(Canvas &p, const Scene &s) {
         helpColumn(p, 174, "MOVEMENT", {
             {"W A S D", "WALK"}, {"SHIFT", "WALK SLOWLY"}, {"RIGHT DRAG", "LOOK AROUND"},
             {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "FACE FORWARD"},
-            {"LEFT CLICK", "PRESS BUTTON"}, {"F", "SIT IN NEARBY SEAT"}});
+            {"LEFT CLICK", "USE / PICK / PLACE"}, {"F", "SIT IN NEARBY SEAT"}});
         helpColumn(p, 667, "REAR PANEL", {
             {"LOCK", "SECURE PALLET"}, {"FREE", "RELEASE PALLET"},
             {"HATCH OPEN", "RAISE SHUTTER"}, {"HATCH SHUT", "LOWER SHUTTER"},
@@ -1176,6 +1305,7 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
         flightDeck(p, s);
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
     if (s.job != Job::Practice) dockSign(p, s);
+    if (s.warehouseView || s.lookingIntoBay) stationery(p, s);
     return std::move(p.v);
 }
 

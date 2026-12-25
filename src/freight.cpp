@@ -1,0 +1,206 @@
+#include "freight.hpp"
+#include "ground.hpp"
+#include <algorithm>
+
+namespace {
+bool reads(Vec eye, Vec ray, Vec centre, double width, double height, double reach) {
+    if (ray.z > -.12 || eye.z <= centre.z) return false;
+    const double travel = (centre.z - eye.z) / ray.z;
+    Vec hit = eye + ray * travel - centre;
+    return travel <= reach && std::abs(hit.x) < width && std::abs(hit.y) < height;
+}
+
+// Test the sight line to a document in the local frame of each obstruction.
+bool obscures(Vec eye, Vec end, Vec centre, Vec half, double angle) {
+    auto local = turn(up * angle);
+    Vec a = local.apply(eye - centre), v = local.apply(end - eye);
+    double near = 0, far = .999;
+    auto slab = [&](double start, double delta, double radius) {
+        if (std::abs(delta) < 1e-7) return std::abs(start) <= radius;
+        double lo = (-radius - start) / delta, hi = (radius - start) / delta;
+        near = std::max(near, std::min(lo, hi));
+        far = std::min(far, std::max(lo, hi));
+        return near < far;
+    };
+    return slab(a.x, v.x, half.x) && slab(a.y, v.y, half.y) && slab(a.z, v.z, half.z);
+}
+
+bool clearView(const Warehouse &w, Depot site, Vec eye, Vec end) {
+    const auto &truck = w.lifts[site].truck;
+    if (obscures(eye, end, truck.position + up * 1.25, {.88, 1.25, 1.14}, truck.heading)) return false;
+    for (auto &p : w.pallets)
+        if (present(p, site) && obscures(eye, end, p.position + up * .8, {.97, .8, .68}, p.angle))
+            return false;
+    return true;
+}
+
+void sign(State &s, Depot site) {
+    auto &p = s.phone;
+    auto &job = *p.order;
+    p.scanCode = clerk(site);
+    if (p.assignment != Assignment::Delivery) p.notice = "GROUND CREW ONLY";
+    else if (paid(p)) p.notice = "ALREADY PAID";
+    else if (job.target != site) p.notice = "WRONG DEPOT";
+    else if (!p.verified) p.notice = "SCAN FREIGHT FIRST";
+    else {
+        if (job.item == Item::Samples) {
+            if (s.bay.counters[site].tray != 1) {
+                p.notice = "CHECK DESK TRAY";
+                return;
+            }
+        } else {
+            const auto &load = s.bay.pallets[int(job.item)];
+            auto offset = load.position - inbound;
+            if (load.site != site || load.support != Support::Floor ||
+                std::abs(offset.x) > .85 || std::abs(offset.z) > .85) {
+                p.notice = "CHECK BIN A-12-1";
+                return;
+            }
+        }
+        p.paid[int(job.item)] = true;
+        p.balance += job.credits;
+        p.page = PhonePage::Job;
+        p.notice.clear();
+        s.job = Job::Arrived;
+    }
+}
+
+void scan(State &s) {
+    auto &p = s.phone;
+    p.scanCode.clear();
+    p.notice = "NO CODE IN VIEW";
+    if (s.ground.place != Place::Foot) {
+        p.notice = "SCAN ON FOOT";
+        return;
+    }
+    const auto site = nearestDepot(s.position);
+    const auto &w = s.bay;
+    Vec eye = s.ground.feet + up * 1.65;
+    Vec ray = (turn(up * -s.cabLook.x) * turn(right * -s.cabLook.y)).apply(forward);
+    auto sees = [&](Vec centre, double width, double height) {
+        return reads(eye, ray, centre, width, height, 3.) && clearView(w, site, eye, centre);
+    };
+    if (sees(badge, .29, .20)) {
+        sign(s, site);
+        return;
+    }
+    auto document = [&](Item item) {
+        const auto &order = item == Item::Pump ? s.content.order : s.content.offers[int(item) - 1];
+        p.scanCode = order ? order->waybill : "STOCK";
+        if (item != p.order->item) p.notice = "WRONG CONSIGNMENT";
+        else {
+            p.notice = "MATCH / " + p.order->cargo;
+            p.verified = true;
+        }
+    };
+    for (int i = 0; i < int(w.pallets.size()); ++i) {
+        const auto &load = w.pallets[i];
+        if (!present(load, site)) continue;
+        if (load.support == Support::Ship && s.ground.shutter.travel < doorTime) continue;
+        const auto local = turn(up * load.angle);
+        for (double side : {-1., 1.}) {
+            Vec centre{0, 1.02, side * .725};
+            if (reads(local.apply(eye - load.position) * side, local.apply(ray) * side,
+                      centre * side, .34, .235, 3.) &&
+                clearView(w, site, eye, load.position + turn(up * -load.angle).apply(centre))) {
+                document(i == 0 ? Item::Pump : Item::Valve);
+                return;
+            }
+        }
+    }
+    auto carton = [&](int id, Vec pos) {
+        if (id < 0 || !sees(pos + Vec{0,0,.20}, .26, .16)) return;
+        if (id == 1) document(Item::Samples);
+        else {
+            p.scanCode = otherCartons[id == 0 ? 0 : 1];
+            p.notice = "WRONG CONSIGNMENT";
+        }
+    };
+    const auto &counter = w.counters[site];
+    for (int i = 0; i < 3; ++i) carton(counter.shelf[i], shelf(i));
+    carton(counter.tray, tray);
+}
+} // namespace
+
+Switch freightHit(Vec eye, Vec ray) {
+    for (int i = 0; i < 3; ++i)
+        if (reads(eye, ray, shelf(i) + Vec{0,0,.19}, .35, .25, 2.1)) return Switch(int(Switch::ShelfLeft) + i);
+    if (reads(eye, ray, tray + Vec{0,0,.19}, .36, .18, 2.1)) return Switch::Tray;
+    if (ray.y < 0 && eye.z > tray.z) {
+        const double t = (tray.y - cartonHalf.y - eye.y) / ray.y;
+        Vec hit = eye + ray * t - tray;
+        if (t > 0 && t <= 2.1 && std::abs(hit.x) < .36 && std::abs(hit.z) < .27) return Switch::Tray;
+    }
+    if (reads(eye, ray, cellSocket, .30, .39, 2.1)) return Switch::Socket;
+    for (int i = 0; i < 2; ++i)
+        if (reads(eye, ray, rack(i), .25, .43, 2.1)) return i ? Switch::RackRight : Switch::RackLeft;
+    return Switch::None;
+}
+
+void handleFreight(State &s, const Controls &c) {
+    if (s.ground.place != Place::Foot || s.phone.held || !c.clicks.any()) return;
+    auto &w = s.bay;
+    Depot site = nearestDepot(s.position);
+    auto &counter = w.counters[site];
+    auto hit = [&](Switch sw, Vec centre) {
+        Vec eye = s.ground.feet + up * 1.65;
+        return c.clicks[size_t(sw)] && eye.z > centre.z && length(eye - centre) < 2.4 &&
+               clearView(w, site, eye, centre);
+    };
+    auto move = [&](int &slot) {
+        if (!w.carriedCell && (slot < 0 || w.carried < 0)) std::swap(w.carried, slot);
+    };
+    for (int i = 0; i < 3; ++i)
+        if (hit(Switch(int(Switch::ShelfLeft) + i), shelf(i))) return move(counter.shelf[i]);
+    if (hit(Switch::Tray, tray)) return move(counter.tray);
+    if (w.carried >= 0) return;
+    for (int i = 0; i < 2; ++i) {
+        if (!hit(i ? Switch::RackRight : Switch::RackLeft, rack(i))) continue;
+        if (!counter.rack[i] || !w.carriedCell) std::swap(counter.rack[i], w.carriedCell);
+        return;
+    }
+    if (hit(Switch::Socket, cellSocket) && !s.ground.engines && atBerth(s)) {
+        if (w.socket && !w.carriedCell) {
+            w.carriedCell = s.fuelKg;
+            w.socket = false;
+            s.ship.massKg -= s.fuelKg;
+            s.fuelKg = 0;
+        } else if (!w.socket && w.carriedCell) {
+            s.fuelKg = *w.carriedCell;
+            s.ship.massKg += s.fuelKg;
+            w.carriedCell.reset();
+            w.socket = true;
+        }
+    }
+}
+
+void usePhone(State &s, PhoneAction action) {
+    auto &p = s.phone;
+    if (action == PhoneAction::Toggle) {
+        p.held = !p.held;
+        if (!p.held && p.page == PhonePage::Scanner) p.page = PhonePage::Job;
+        return;
+    }
+    if (!p.held || action == PhoneAction::None) return;
+    if (action == PhoneAction::Job) p.page = PhonePage::Job;
+    if (action == PhoneAction::Waybill) p.page = PhonePage::Waybill;
+    if (!p.order) return;
+    if (action == PhoneAction::Scanner) {
+        p.page = PhonePage::Scanner;
+        p.notice = s.ground.place == Place::Foot ? "" : "SCAN ON FOOT";
+        p.scanCode.clear();
+    }
+    if (action == PhoneAction::Read && p.page == PhonePage::Scanner) scan(s);
+    if (p.assignment != Assignment::Delivery) return;
+    if (action == PhoneAction::Gigs) p.page = PhonePage::Gigs;
+    if (p.page == PhonePage::Gigs && paid(p) &&
+        (action == PhoneAction::AcceptPallet || action == PhoneAction::AcceptParcel)) {
+        auto offer = p.offers[action == PhoneAction::AcceptParcel ? 1 : 0];
+        if (!offer || p.paid[int(offer->item)]) return;
+        p.order = offer;
+        p.verified = false;
+        p.page = PhonePage::Job;
+        p.notice.clear();
+        p.scanCode.clear();
+    }
+}

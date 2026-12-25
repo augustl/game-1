@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "freight.hpp"
 #include "hud.hpp"
 #include "weather.hpp"
 #include <memory>
@@ -141,9 +142,9 @@ struct Float4 {
 
 // Limit the number of rays on high-density displays. The HUD and input
 // still use the window dimensions. Smaller windows render directly.
-static SDL_Texture *sceneTarget(Display &d, int w, int h, int pixels) {
-    if (double(w) * h <= pixels) return nullptr;
-    double scale = std::sqrt(pixels / (double(w) * h));
+static SDL_Texture *sceneTarget(Display &d, int w, int h, int pixels, bool copy = false) {
+    if (!copy && double(w) * h <= pixels) return nullptr;
+    double scale = std::min(1., std::sqrt(pixels / (double(w) * h)));
     int width = std::max(1, int(std::lround(w * scale)));
     int height = std::max(1, int(std::lround(h * scale)));
     if (!d.scene || d.scene->w != width || d.scene->h != height) {
@@ -166,14 +167,15 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     }
     const bool bay = s.warehouseView || s.lookingIntoBay;
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
-    auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080)
+    const bool scanner = scanning(s.phone) && s.ground.place == Place::Foot && !ui.paused && !ui.help;
+    auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080, scanner)
                        : s.job == Job::Practice ? sceneTarget(d, w, h, practicePixels) : nullptr;
     const int width = target ? target->w : w, height = target ? target->h : h;
     const float scale = panelScale(width, height);
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
                    double(s.job != Job::Warehouse)}, double(s.ground.secured)};
-    constexpr int warehouseSlots = 20;
+    constexpr int warehouseSlots = 29;
     auto pose = [&](const Pallet &p) {
         return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
     };
@@ -252,7 +254,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.berthEye, double(s.lookingIntoBay)},
         {stairPanel, 0},
         {{s.zoom, double(s.bay.truck.braking), double(s.depot)}, 0},
-        pose(s.pallets[1])};
+        pose(s.pallets[1]),
+        {inbound, double(s.counter.shelf[0])}, {s.depot == Central ? palletStand : outbound, double(s.counter.shelf[1])},
+        {shelf(1), double(s.counter.shelf[2])}, {tray, double(s.counter.tray)},
+        {badge, double(s.counter.rack[0].has_value())}, {rack(0), double(s.counter.rack[1].has_value())},
+        {cellSocket, double(s.socket)}, {cartonHalf, double(s.carried)},
+        {{s.baySeconds, double(s.ground.place == Place::Foot), double(s.carriedCell.has_value())}, double(s.phone.held)}};
     constexpr auto flightSlots = std::size(camera) - warehouseSlots;
     if (!bay) {
         for (int i = 0; i < 2; ++i) {
@@ -348,6 +355,17 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     }
     auto vertices = prepareHud(s, ui, w, h);
     check(SDL_RenderGeometry(r, nullptr, vertices.data(), int(vertices.size()), nullptr, 0));
+    if (scanner) {
+        // Reuse the centre crop of this frame as a co-aligned camera feed.
+        const float k = panelScale(w, h);
+        const float dx = float(viewfinder.w) * k, dy = float(viewfinder.h) * k;
+        SDL_FRect dest{(w-dx)/2, (h-dy)/2, dx, dy};
+        SDL_FRect source{dest.x*width/w, dest.y*height/h, dx*width/w, dy*height/h};
+        check(SDL_RenderTexture(r, target, &source, &dest));
+        check(SDL_SetRenderDrawColor(r, 255, 62, 37, 215));
+        check(SDL_RenderLine(r, dest.x + 9*k, h*.5f, dest.x + dx - 9*k, h*.5f));
+        check(SDL_RenderLine(r, w*.5f, h*.5f - 6*k, w*.5f, h*.5f + 6*k));
+    }
     if (capture) {
         auto *pixels = SDL_RenderReadPixels(r, nullptr);
         check(pixels);

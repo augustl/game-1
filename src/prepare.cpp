@@ -1,4 +1,5 @@
 #include "prepare.hpp"
+#include "freight.hpp"
 #include <algorithm>
 
 std::optional<double> stoppingDistance(double sink, double braking) {
@@ -54,9 +55,17 @@ std::optional<Wind> windHit(double x, double y) {
     return std::nullopt;
 }
 
-PhoneAction phoneHit(double x, double y) {
+PhoneAction phoneHit(double x, double y, PhonePage page) {
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
+    if (scanTab.contains(x, y)) return PhoneAction::Scanner;
+    if (gigsTab.contains(x, y)) return PhoneAction::Gigs;
+    if (page == PhonePage::Scanner && (readButton.contains(x, y) || viewfinder.contains(x, y)))
+        return PhoneAction::Read;
+    if (page == PhonePage::Gigs) {
+        if (acceptButton(0).contains(x, y)) return PhoneAction::AcceptPallet;
+        if (acceptButton(1).contains(x, y)) return PhoneAction::AcceptParcel;
+    }
     return PhoneAction::None;
 }
 
@@ -97,6 +106,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         if (s.ground.place != Place::Foot) return Switch::None;
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (.62 / (360 * s.zoom)));
         Vec eye = s.berthEye;
+        if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
         if (ray.z > 0 && eye.z < stairPanel.z && eye.x < -1.5 && eye.x > -2.7 &&
             s.ground.feet.y == deck && s.job != Job::Warehouse) {
             double t = (stairPanel.z - eye.z) / ray.z;
@@ -360,9 +370,21 @@ Scene prepare(const State &s, View camera) {
                  up * s.rider.compression;
     const Depot site = nearestDepot(s.position);
     const auto &lift = s.bay.lifts[site];
+    auto freight = [&](Scene &scene) {
+        scene.depot = site;
+        scene.bay = lift;
+        scene.pallets = s.bay.pallets;
+        scene.counter = s.bay.counters[site];
+        scene.socket = s.bay.socket;
+        scene.shipFuel = s.fuelKg;
+        scene.carried = s.bay.carried;
+        scene.carriedCell = s.bay.carriedCell;
+        scene.dispatchOrder = s.content.order;
+        scene.orderClosed = paid(s.phone);
+    };
     if (driving(s)) {
         Scene bay{};
-        bay.depot = site;
+        freight(bay);
         bay.warehouseView = true;
         bay.ground = s.ground;
         bay.dock = dockView(s, site);
@@ -371,17 +393,15 @@ Scene prepare(const State &s, View camera) {
         bay.job = s.job;
         bay.zoom = s.cabLook.zoom;
         bay.phone = s.phone;
-        bay.rescued = s.impactTick != 0;
-        bay.bay = lift;
-        bay.pallets = s.bay.pallets;
+        bay.rescued = s.phone.assignment == Assignment::GroundCrew;
         bay.baySeconds = s.tick * dt;
         bay.driverLean = torso;
         bay.chassis = ride(lift.truck, forklift);
         bay.loadStatus = loadStatus(s.bay, site);
         if (bay.loadStatus == LoadStatus::OnDeck && s.ground.secured)
             bay.loadStatus = LoadStatus::Secured;
-        bay.orderClosed = s.job == Job::Warehouse && bay.loadStatus == LoadStatus::Secured &&
-                          !s.ground.shutter.travel;
+        if (s.job == Job::Warehouse)
+            bay.orderClosed = bay.loadStatus == LoadStatus::Secured && !s.ground.shutter.travel;
         Rotation yaw = turn(up * (-lift.truck.heading));
         if (camera == View::Chase) {
             chaseView(bay, s, yaw);
@@ -412,7 +432,18 @@ Scene prepare(const State &s, View camera) {
     if (length(across) < 1e-7) across = s.attitude.apply(right);
     across = unit(across);
     const Vec ahead = cross(vertical, across);
-    const Vec target = s.job == Job::Practice ? up : padNormal(s.content.destination);
+    // Following the initial delivery, use the selected landing pad or the local field.
+    Depot reference = s.content.destination;
+    if (s.job == Job::Arrived) {
+        reference = site;
+        const auto &route = s.computer.active;
+        for (int i = 0; i < route.count; ++i) {
+            if (!waypoint(route.legs[i]).pad) continue;
+            reference = route.legs[i] == Fix::Central ? Central : NorthRidge;
+            break;
+        }
+    }
+    const Vec target = s.job == Job::Practice ? up : padNormal(reference);
     const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
@@ -421,7 +452,7 @@ Scene prepare(const State &s, View camera) {
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
     h.bankTilt = tilt(s) / rad;
-    h.targetPad = s.job == Job::Practice ? Fix::Central : depots[s.content.destination].fix;
+    h.targetPad = s.job == Job::Practice ? Fix::Central : depots[reference].fix;
     h.padDistance = surfaceDistance(s.body, vertical, target);
     h.atCentral = s.job != Job::Practice && surfaceDistance(s.body, vertical, up) <= padRadius;
     h.padRight = dot(across, home);
@@ -542,12 +573,10 @@ Scene prepare(const State &s, View camera) {
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
     scene.ground = s.ground;
-    scene.bay = lift;
-    scene.pallets = s.bay.pallets;
+    freight(scene);
     scene.clearForks = forksClear(lift);
     scene.atPad = onFlightPad(s);
     scene.atDock = atBerth(s);
-    scene.depot = site;
     auto frame = terminalFrame(scene.depot);
     scene.terminalX = frame.apply(right);
     scene.terminalZ = frame.apply(forward * -1);
@@ -596,9 +625,9 @@ Scene prepare(const State &s, View camera) {
         scene.viewRight = look.apply(right);
         scene.viewUp = look.apply(up);
         scene.viewForward = look.apply(forward);
-        scene.rescued = s.impactTick != 0;
+        scene.rescued = s.phone.assignment == Assignment::GroundCrew;
         scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay, site);
-        scene.orderClosed = s.job == Job::Warehouse && s.ground.secured && !s.ground.shutter.travel;
+        if (s.job == Job::Warehouse) scene.orderClosed = s.ground.secured && !s.ground.shutter.travel;
     }
     // Only aft views at a berth need the live cargo aisle behind the seat.
     scene.lookingIntoBay = !walking && scene.atDock && camera == View::Cab &&

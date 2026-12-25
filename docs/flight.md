@@ -99,7 +99,7 @@ During the six seconds of unconsciousness, the pilot releases the flight control
 
 ## The first landing
 
-**Land inside the 24 m radius of Pad 02 at North Ridge.** The ship’s centre instrument shows surface distance and bearing relative to the nose. Its scope shows the pad in amber and horizontal drift in green. The top of the scope is ahead of the ship. Look through the lower windows to check your position over the pad. A safe landing away from the pad leaves the job open.
+**Land inside the 24 m radius of Pad 02 at North Ridge.** The ship’s centre instrument shows surface distance and bearing relative to the nose. Its scope shows the pad in amber and horizontal drift in green. The top of the scope is ahead of the ship. Look through the lower windows to check your position over the pad. After landing, [back into the dock](freight.md#back-into-a-dock) and unload. The job stays open until the receiver signs.
 
 Hold Shift and scroll to set 13% for a slight upward acceleration with Space held on the moon. The same throttle setting also scales the main engine.
 
@@ -220,7 +220,7 @@ Try adding a waypoint before North Ridge while parked at Central.
 
 Use **+ ADD WAYPOINT** to append a leg. To replace a waypoint, select its row, open **DATA** and choose another. **DEL** removes the selected row. **DIR** proposes flying straight to that waypoint and keeps the legs after it. Fill empty legs and remove adjacent duplicates before executing. Delete every leg and execute to turn off guidance.
 
-The computer holds four legs. Pass within 24 m horizontally of East or West to advance. Land safely on a pad or taxi onto it and stop. The work order still requires North Ridge even if you divert. Practice starts without a route and has no North Ridge.
+The computer holds four legs. Pass within 24 m horizontally of East or West to advance. Land safely on a pad or taxi onto it and stop. A diversion leaves the work order unchanged. When you accept a return job, enter Central on the computer yourself. Practice starts without a route and has no North Ridge.
 
 **NAV** selects the velocity readout. Surface mode gives right, up and forward motion relative to the local ground. Inertial mode shows velocity along the world's fixed X, Y and Z axes. Each flight currently has one stationary world. The choice leaves the ship's motion, active route and ground instruments unchanged.
 

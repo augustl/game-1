@@ -48,6 +48,10 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 service,boarding,berthEye,stairPanel;
     vec4 baySettings; // zoom, forklift brake lights, depot
     vec4 returnPose;
+    vec4 inbound, outbound, shelf, tray; // w holds the three shelf IDs and the tray ID
+    vec4 badge, rack, socket; // w is occupancy of both rack slots and the socket
+    vec4 carton; // half extents, carried parcel ID
+    vec4 handling; // time, on foot, carrying a cell, phone in hand
 #endif
 };
 // Practice uses the other tower slots for the terrain map.

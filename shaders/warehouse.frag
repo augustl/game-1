@@ -9,6 +9,7 @@ layout(location=0) out vec4 color;
 
 #include "freighter.glsl"
 #include "crew.glsl"
+#include "receiving.glsl"
 
 void room(vec3 d) {
     // Intersect the enclosing walls, roof and floor once.
@@ -36,12 +37,11 @@ void room(vec3 d) {
             c*=.76;
             c=mix(c,gold,stripe(x-2.23,.045));
             c=mix(c,white,stripe(x-1.97,.022));
-            if(abs(p.z-3.5)<1.14) {
-                c=mix(c,teal,.52*stripe(x,1.34));
-                c=mix(c,white,stripe(max(x-1.33,abs(p.z-3.5)-1.06),.035));
-            }
             if(fract(p.z)>.62 && p.z<1.) c=mix(c,white,stripe(x-1.72,.04));
         }
+        c=binMark(c,q-inbound.xz,3);
+        c=binMark(c,q-outbound.xz,4);
+        if(p.z< -2.3 && x>3.4 && x<7.35) c*=.55;
         if(x>8.8 && x<9.4) c=caution(p.z*1.2+x);
         if(abs(p.z-14.8)<.12) c=gold;
         c*=.72+.28*smoothstep(-10.,-6.,p.z);
@@ -135,13 +135,28 @@ void hangar() {
         box(vec3(k*9.5,.27,2.5),vec3(.085,.27,14.6),gold,0);
     }
     loadingBridge();
+    plate(vec3(0,4.58,equipment.z+portSize.z+.31),vec2(1.48,.20),legend(0));
+    aisleSign(inbound.xyz,3);
+    aisleSign(outbound.xyz,4);
+    receiving();
+    cellBay(socket.xyz,2,socket.w>.5);
+    plate(socket.xyz+vec3(0,.56,.055),vec2(.47,.081),legend(5));
 }
 
-void pallet() {
+void pallet(int index) {
     box(vec3(0,.22,0),vec3(1.02,.04,.71),steel,0);
     box(vec3(0,.89,0),vec3(.97,.63,.68),teal,1);
     box(vec3(0,1.52,0),vec3(1.01,.058,.715),white,0);
-    box(vec3(0,.88,.695),vec3(.43,.23,.025),white,7);
+    for(int k=-1;k<=1;k+=2) {
+        box(vec3(0,1.02,k*.695),vec3(.366,.245,.014),dark,0);
+        float last=scene.t;
+        box(vec3(0,1.02,k*.718),vec3(.34,.226,.008),white,0);
+        if(scene.t<last && abs(scene.n.z)>.98) {
+            vec2 q=(ro+dir*scene.t).xy-vec2(0,1.02);
+            scene.c=printAt(q*vec2(k/.68,-1./.452)+.5,form(index));
+        }
+        box(vec3(0,1.263,k*.712),vec3(.36,.015,.02),gold,0);
+    }
     for(int i=-1;i<=1;i++) {
         float x=float(i);
         box(vec3(x*.9,.09,0),vec3(.1,.09,.7),gold,0);
@@ -465,6 +480,12 @@ vec3 illuminate(vec3 origin,vec3 d) {
     }
     // Compress bright paint before adding light emitted by the fixtures.
     c=c/(.94+.53*c);
+    if(p.z< -2.45 && p.z> -4.35 && abs(p.x)>3.4 && abs(p.x)<7.4)
+        c+=paint*.51;
+    if((p.y>4.36 && p.y<5.1 && abs(n.z)>.98 && abs(p.x)<7. &&
+        (abs(p.z-inbound.z)<.05 || abs(p.z-outbound.z)<.05 || abs(p.z-equipment.z-portSize.z-.31)<.02)) ||
+        all(lessThan(abs(p-socket.xyz),vec3(.49,.66,.36))))
+        c+=paint*.56;
     if(emissive) c=paint;
     // Integrate thin suspended dust only as far as the first surface.
     // The air drifts in bay coordinates, independent of the driver's gaze.
@@ -567,7 +588,7 @@ void main() {
         if(pose.y<0.) continue;
         frame(local(origin-pose.xyz,pose.w),local(d,pose.w));
         float before=scene.t;
-        if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet();
+        if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet(i);
         if(scene.t<before) scene.n.xz=yaw(-pose.w)*scene.n.xz;
     }
     vec3 offset=origin-truck.xyz,ray=d;
@@ -578,6 +599,25 @@ void main() {
     float previous=scene.t;
     if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab);
     if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
+    // Carry a parcel at waist height, just inside the operator's field of view.
+    if(!feed && handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
+        mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
+        vec3 a=vec3(.305,-.42,-.69);
+        if(carton.w>=0.) {
+            // Carry the carton with its shipping document facing up.
+            a=vec3(a.x,-a.z,-.449);
+            basis=mat3(basis[0],-basis[2],basis[1]);
+        }
+        frame(-a,transpose(basis)*d);
+        float last=scene.t;
+        if(carton.w>=0.) packageBox(vec3(0),int(carton.w));
+        else {
+            box(vec3(0,-.135,0),vec3(.17,.327,.11),orange,6);
+            box(vec3(0,.13,0),vec3(.19,.048,.12),dark,6);
+            box(vec3(0,.175,.02),vec3(.14,.028,.075),gold,6);
+        }
+        if(scene.t<last) scene.n=basis*scene.n;
+    }
     if(feed) {
         // Monochrome work cameras use a fixed exposure and one broad key.
         // Skip per-lamp shadows, reflections and dust on the little LCD.

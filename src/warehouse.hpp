@@ -1,6 +1,7 @@
 #pragma once
 #include "vehicle.hpp"
 #include "world.hpp"
+#include <optional>
 
 constexpr double forkReach = 2.1, slot = .18, deck = 1.05, hatch = -8;
 constexpr double bridgeLength = 3.6, bridgeThreshold = hatch + bridgeLength;
@@ -29,8 +30,25 @@ struct Pallet {
     Depot site{Central}; // Only meaningful off the ship.
     bool operator==(const Pallet &) const = default;
 };
-constexpr Vec inbound = palletStand, outbound{5.4, 0, 2.2};
+constexpr Vec inbound{0, 0, 7.6}, outbound{5.4, 0, 3.5};
+// Front edges and widths of the two fixed counters, including the cell rack.
+inline bool hitsCounter(Vec p, double margin) {
+    if (p.z - margin >= -2.48) return false;
+    return (p.x + margin > 3.6 && p.x - margin < 7.2) ||
+           (p.x + margin > -7.2 && p.x - margin < -4.5);
+}
+// Slot 1 holds the samples. The other cartons belong to other consignments.
+struct Counter {
+    std::array<int, 3> shelf{-1, -1, -1};
+    int tray{-1};
+    std::array<std::optional<double>, 2> rack{std::nullopt, 54.};
+    bool operator==(const Counter &) const = default;
+};
 struct Warehouse {
+    std::array<Counter, depots.size()> counters{{{}, {.shelf = {0, 1, 2}}}};
+    int carried{-1};
+    bool socket{true};
+    std::optional<double> carriedCell{};
     std::array<Lift, depots.size()> lifts{};
     std::array<Pallet, 2> pallets{{{palletStand}, {.position = outbound, .site = NorthRidge}}};
     bool operator==(const Warehouse &) const = default;

@@ -1,24 +1,22 @@
 # Freight operations
 
-**The first job is to fly a pump assembly from Central to North Ridge.** Three pallets are aboard. You start in the forklift facing the fourth. A safe landing on Pad 02 with the fourth pallet aboard counts as delivery. If you crash first, a crew rescues you. Dispatch suspends your flight clearance and assigns you to load another ship at Central. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening job.
+**Deliver the pump to North Ridge, get the receiver’s signature and choose a return job.** Dispatch 17 starts in Central’s Bay 04. Three pallets stay aboard the MF-10. The fourth is the pump on your waybill.
+
+Landing on Pad 02 with the pump aboard ends the opening challenge. The order stays open until the receiver signs. If you crash before that landing, a crew rescues you. Dispatch suspends your flight clearance and assigns you to load another ship at Central. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening flight.
 
 ## The work phone
 
-**Give each piece of information a source in the game.** Put assignments, changes of duty and receipts on the phone. Put speed and equipment readings on the vehicle. Use numbers on pallets and cargo doors to identify a load. Keep the windscreen clear of mission text, portraits and route markers.
+**Read the job and scan its paperwork on the phone. Check equipment at the machine.** The phone has no connection to the ship or bridge. It cannot tell whether you loaded a pallet, locked it down or changed the route.
 
-**The player handles the phone.** In the ship, press T to take the phone off the magnetic dock. Press T again to put it back. The same tab stays open. In the forklift and on foot, T takes the phone out or puts it away.
+Press **T** to pick up the phone or put it away. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The app handles one order at a time. The simulation keeps running while you use it.
 
-The app accepts taps on **Work Order** and **Waybill**. It has no text entry. The pointer controls the phone while you hold it. The vehicle keeps moving and the keyboard still controls it.
+**To check a shipment, stand within 3 m of the document.** Tap **SCAN**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
 
-A small T and phone icon stay in the bottom left when the phone is out of your hands. H opens an optional control reference. The player can read every job without sound.
-
-**The phone has no data connection to the ship or the loading bridge.** Dispatch issues a work order. The app shows the assigned quantity, even if a pallet stays behind. The operator checks the load, doors and locks in person. Job completion stays in the simulation until a future receipt reaches the phone.
-
-The current warehouse management system (WMS) has one job at a time. Later, try scanning labels with the phone and signing up with several dispatch services. Each service could offer different jobs.
+A successful scan records the document for that job. You can do it at either depot. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. H opens an optional control reference. All job information is available without sound.
 
 ## Bay 04
 
-Load the marked pallet into Ship 17. Match the number on the crate to the number above the cargo door. Run `./run --forklift` to try the shift directly.
+**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. To practise loading without flight clearance, run `./run --forklift`.
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
@@ -60,7 +58,7 @@ Find the yellow pushbuttons on the left pillar of the cargo opening. Release the
 
 The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
 
-Stand beside the pilot seat and press **F**. To get back up, connect the bridge at Central with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
+Stand beside the pilot seat and press **F**. To get back up, connect the bridge at either depot with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
 
 ## Disconnect and taxi
 
@@ -82,7 +80,34 @@ Near the dock the taxi instrument shows the gap to the buffers, the sideways off
 
 Once **LINK** appears, stop, set **PARK** and click **DOCK**. The bridge extends with its shutter closed. The clamps engage and the depot brings the gap up to 101 kPa before opening the shutter. The ship's own hatch stays shut until you operate it. **NO LINK** means there is no wired connection to the depot.
 
-Landing on Pad 02 with the fourth pallet aboard still completes Dispatch 17. Leaving the seat and unloading at North Ridge are future work.
+## Unload and get paid
+
+**Run `./run --receiving` to try the second half of Dispatch 17.** Start in the pilot seat at North Ridge with the bridge open. Leave PARK set and THRUST isolated.
+
+1. Open **HATCH** overhead. Press **F** and walk down the left aisle. Open the airstair from inside and go down. Press **FREE** under **LOCKS**. Scan the exposed shipping document if you have yet to verify the pump.
+2. Get into Lift 12. With the truck stopped, raise the empty forks to **117 cm**. The pockets sit above a 105 cm deck. The forks clear the deck at 113 cm and reach the underside of the load at 123 cm.
+3. Drive straight into the pockets and lift a little. Reverse until the pallet clears the sill. Keep the truck straight and lower the load for travel. Use V and right-drag to check the floor behind you.
+4. Centre the pallet in **A-12-1** under the suspended sign. Lower the forks fully and back clear. Stop and get out.
+5. Find **RECEIVING** to the right as you face the ship. Scan **M. Dahl’s staff ID**. If the receiver reports a missing scan or a misplaced load, correct it and scan the ID again. The signed receipt credits **360** once.
+
+## Choose a return load
+
+**Open GIGS and tap the job you want.** Both offers start at North Ridge and go to Central. You can take the remaining listing after completing the first. The depots keep their vehicles and stock where you leave them.
+
+| Cargo | Pick at North Ridge | Deliver at Central | Pay |
+| --- | --- | --- | --- |
+| Valve block | B-24-3 | A-12-1 | 420 credits |
+| Core samples | C-06-2 | Yellow desk tray | 185 credits |
+
+Check the fuel remaining at the rear socket before picking up a carton. You can [change the cartridge](fuel-cells.md#exchange-a-cartridge) while docked.
+
+**For the valve block**, scan the document, drive round the delivered pump to the orange bin and pick up the pallet. Reverse enough to swing left into the centre lane. Straighten up before entering the bridge. Load and secure the pallet as at Central.
+
+**For the samples**, find C / EXPRESS on the left as you face the ship. Scan the slip while the carton sits on the shelf. Put the phone away and click the carton to carry it. Click an empty shelf slot or the yellow tray to put it down. You can carry one item at a time. The carton stays with you when you sit down.
+
+Shut the hatch, board and stow the airstair. On the [flight computer](flight.md#flight-computer), open **ROUTE**, tap **+ ADD WAYPOINT**, choose **CENTRAL** on **DATA** and tap **EXEC**. Disconnect and taxi to Pad 02. Central is south of North Ridge. Check throttle, reversers and the hover mark before taking off. The ship is lighter with just the samples.
+
+At Central, face along the yellow line away from the warehouse and reverse to the buffers. Connect and unload with Lift 07 or put the carton on the receiving tray. Scan **S. Ito’s staff ID** for payment. The prototype keeps credits for the current run only.
 
 ## Standard docking ports
 
@@ -114,14 +139,9 @@ For the first compatibility test, unload one marked pallet from the smallest shi
 
 ## A complete lunar delivery
 
-**The [first complete job](roadmap.md#3-complete-a-lunar-freight-job) ends when the right person signs for the cargo.** The pilot should be able to point to the pallet at every step. Start with one routine lunar delivery. Keep the preloaded Dispatch 17 opening separate.
+**The [first complete job](roadmap.md#3-complete-a-lunar-freight-job) ends when the right person signs for the cargo.** Keep the pilot able to locate the shipment throughout the journey.
 
-1. **Find the shipment.** Report to dispatch and check the pallet markings against the manifest. A worker may bring the pallet to the apron. At a self-service depot, collect it from the warehouse.
-2. **Load the ship.** Leave the cockpit and get into the forklift. Line up the forks, lift the pallet and drive it to the ship. Load through a cargo door or lower the pallet onto a lift that raises it to deck height.
-3. **Secure the load.** Move the pallet along rollers into a standard position. Engage the restraints, check the load against the manifest and stow the equipment.
-4. **Fly the route.** The same thrust gives a loaded ship less acceleration. Allow more room to brake. Later, test whether the pilot should also have to balance the load.
-5. **Clear the shipment.** If border control selects the load for inspection, present the manifest or open the hold before unloading.
-6. **Get a receipt.** Release the restraints, unload the pallet and move it to the receiving area. Find the designated recipient and get a signature. A pallet can be in the right building while the job is still open.
+Later, try dispatch services with different contracts, a worker bringing cargo to the apron, powered deck rollers and checks for load balance. If border control selects a shipment for inspection, let the pilot present the paperwork or open the hold before unloading.
 
 ## Cleaning and inspection ideas
 

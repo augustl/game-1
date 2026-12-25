@@ -69,6 +69,7 @@ LoadStatus loadStatus(const Warehouse &w, Depot site) {
 }
 
 static bool entersWall(Vec p, double margin) {
+    if (hitsCounter(p, margin)) return true;
     if (p.z - margin < bridgeThreshold && std::abs(p.x) + margin > freightPort.width / 2) return true;
     return std::abs(p.x) + margin > 9.5 || p.z + margin > 15;
 }

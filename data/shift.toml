@@ -1,4 +1,4 @@
-# The loading berth and the markings on the MF-10 and pallet belong to Bay 04.
+# The opening order uses the loose pallet at Central.
 [delivery]
 origin = "central.bay04"
 destination = "north-ridge.pad02"
@@ -8,6 +8,7 @@ waybill = "CENTRAL-000017"
 flight_order = "FL-0017"
 loading_order = "WH-0017"
 fuel_kg = 54
+credits = 360
 
 # Each dispatcher starts partway through a 14-second walk between consoles.
 [[dispatchers]]
@@ -17,3 +18,18 @@ offset_ticks = 0
 [[dispatchers]]
 workplace = "north-ridge.tower"
 offset_ticks = 635
+
+# Fixed return freight at North Ridge. Each listing can be paid once.
+[[gigs]]
+item = "ridge.pallet"
+cargo = "VALVE BLOCK"
+waybill = "NR-583904"
+flight_order = "FL-0091"
+credits = 420
+
+[[gigs]]
+item = "ridge.parcel"
+cargo = "CORE SAMPLES"
+waybill = "NR-120657"
+flight_order = "EX-0138"
+credits = 185

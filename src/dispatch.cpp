@@ -2,7 +2,7 @@
 
 State dispatch(const Shift &content) {
     State s{.job = Job::Dispatch, .body = moon, .content = content, .fuelKg = content.fuelKg,
-            .phone = {.assignment = Assignment::Delivery, .order = content.order},
+            .phone = {.assignment = Assignment::Delivery, .order = content.order, .offers = content.offers},
             .computer = {.active = directRoute(content.destination), .page = Page::Route},
             .attitude = terminalFrame(Central)};
     s.bay.pallets[0] = {{0, deck, hatch - .88}, 0, Support::Ship};

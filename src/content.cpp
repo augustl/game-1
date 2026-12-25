@@ -30,6 +30,20 @@ std::string label(toml_table_t *table, const char *name) {
     return text;
 }
 
+std::string waybill(toml_table_t *table) {
+    auto id = label(table, "waybill");
+    if (id == "STOCK" || id == otherCartons[0] || id == otherCartons[1])
+        throw std::runtime_error("Reserved waybill " + id);
+    return id;
+}
+
+int credits(toml_table_t *table) {
+    auto amount = toml_int_in(table, "credits");
+    if (!amount.ok || amount.u.i < 1 || amount.u.i > 9999)
+        throw std::runtime_error("Expected credits from 1 to 9999");
+    return int(amount.u.i);
+}
+
 Depot location(std::string_view id, std::string_view DepotSite::*member) {
     for (size_t i = 0; i < depots.size(); ++i)
         if (depots[i].*member == id) return Depot(i);
@@ -42,10 +56,11 @@ Shift parseShift(std::string text) {
     std::unique_ptr<toml_table_t, decltype(&toml_free)> root(
         toml_parse(text.data(), error, sizeof(error)), toml_free);
     if (!root) throw std::runtime_error(error);
-    checkKeys(root.get(), {"delivery", "dispatchers"});
+    checkKeys(root.get(), {"delivery", "dispatchers", "gigs"});
     auto *job = toml_table_in(root.get(), "delivery");
     if (!job) throw std::runtime_error("Missing [delivery]");
-    checkKeys(job, {"origin", "destination", "owner", "cargo", "waybill", "flight_order", "loading_order", "fuel_kg"});
+    checkKeys(job, {"origin", "destination", "owner", "cargo", "waybill",
+                    "flight_order", "loading_order", "fuel_kg", "credits"});
     auto origin = field(job, "origin");
     if (origin != loadingBay) throw std::runtime_error("Unknown loading bay " + origin);
     auto target = location(field(job, "destination"), &DepotSite::pad);
@@ -57,9 +72,31 @@ Shift parseShift(std::string text) {
     shift.destination = target;
     shift.fuelKg = double(fuel.u.i);
     shift.order = std::make_shared<const WorkOrder>(WorkOrder{
-        label(job, "owner"), label(job, "cargo"), label(job, "waybill"),
+        label(job, "owner"), label(job, "cargo"), waybill(job),
         label(job, "flight_order"), label(job, "loading_order"),
-        loadingBayLabel, depots[target].waybillName, depots[target].padLabel});
+        loadingBayLabel, depots[target].waybillName, depots[target].padLabel,
+        target, Item::Pump, credits(job)});
+
+    auto *gigs = toml_array_in(root.get(), "gigs");
+    if (!gigs && toml_key_exists(root.get(), "gigs")) throw std::runtime_error("Expected [[gigs]]");
+    for (int i = 0; gigs && i < toml_array_nelem(gigs); ++i) {
+        auto *gig = toml_table_at(gigs, i);
+        if (!gig) throw std::runtime_error("Expected a gig table");
+        checkKeys(gig, {"item", "cargo", "waybill", "flight_order", "credits"});
+        auto id = field(gig, "item");
+        if (id != "ridge.pallet" && id != "ridge.parcel") throw std::runtime_error("Unknown item " + id);
+        bool parcel = id == "ridge.parcel";
+        auto &offer = shift.offers[parcel ? 1 : 0];
+        if (offer) throw std::runtime_error("Duplicate item " + id);
+        auto bill = waybill(gig);
+        const auto &other = shift.offers[parcel ? 0 : 1];
+        if (bill == shift.order->waybill || (other && other->waybill == bill))
+            throw std::runtime_error("Duplicate waybill " + bill);
+        offer = std::make_shared<const WorkOrder>(WorkOrder{
+            shift.order->owner, label(gig, "cargo"), bill, label(gig, "flight_order"), {},
+            depots[NorthRidge].waybillName, depots[Central].waybillName, depots[Central].padLabel,
+            Central, parcel ? Item::Samples : Item::Valve, credits(gig)});
+    }
 
     auto *crew = toml_array_in(root.get(), "dispatchers");
     if (!crew && toml_key_exists(root.get(), "dispatchers"))

@@ -19,9 +19,9 @@ Use contiguous arrays for data processed together. Use C++ resource ownership to
 | Responsibility | Examples in the opening shift |
 | --- | --- |
 | Engine | [Gravity and surface distance](../src/physics.hpp), [wheel and suspension physics](../src/vehicle.cpp) |
-| Game systems | [Issuing an order and checking a delivery](../src/dispatch.cpp), [operating a forklift](../src/warehouse.cpp) |
+| Game systems | [Starting a shift](../src/dispatch.cpp), [scanning and signing](../src/freight.cpp), [operating a forklift](../src/warehouse.cpp) |
 | Physical world | [Bodies, pads, buildings and named locations](../src/world.hpp), [terrain and its seed](../shaders/terrain.glsl), [control room geometry](../shaders/depot.glsl) |
-| Content | [The delivery and dispatcher roster](../data/shift.toml) |
+| Content | [The delivery, return jobs and dispatcher roster](../data/shift.toml) |
 
 The [loader](../src/content.cpp) reads the file once at startup. It resolves names and rejects unknown fields, invalid labels and duplicate tower assignments. The simulation keeps the resolved settings through resets and rescue. The phone retains the issued order. The flight computer starts with a direct route to the assigned pad. Editing the route leaves the waybill and delivery destination unchanged. Taxi controls and dock sensors use the ship's physical location.
 
@@ -29,7 +29,9 @@ The [loader](../src/content.cpp) reads the file once at startup. It resolves nam
 
 Edit the file and relaunch the executable. The build records the path to the file in the checkout. No rebuild is needed for content edits.
 
-- The opening shift starts at `central.bay04`. Set `destination` to `north-ridge.pad02` or `central.pad01`. The second option lets you test a local hop. The ship and pallet carry fixed markings for 17. Three pallets start aboard and the fourth waits in the bay.
+- The opening shift starts at `central.bay04`. Set `destination` to `north-ridge.pad02` or `central.pad01`. The second option lets you test a local transfer. The MF-10 keeps fleet number 17. The document on the loose pallet uses the order’s waybill.
+- Set `credits` from 1 to 9999 for each job. Add up to one `[[gigs]]` table per return item, `ridge.pallet` or `ridge.parcel`. Each table also needs `cargo`, `waybill` and `flight_order`. Both pickups are at North Ridge for delivery to Central. Removing a listing leaves its stock in place.
+- Give each order a distinct waybill. The other cartons use `NR-120658` and `NR-120659`. Unlisted items use `STOCK`. These three names are reserved.
 - Use up to 15 characters for each phone label. The phone accepts uppercase English letters, digits, spaces, hyphens, full stops and slashes.
 - Set `fuel_kg` to a whole number from 0 to 300. Changing the allowance changes the loaded mass. Dispatch makes no range check.
 - Add up to one `[[dispatchers]]` entry per workplace, either `central.tower` or `north-ridge.tower`. Remove an entry to leave that tower unstaffed. Set `offset_ticks` from 0 to 1679 to choose the starting point in the 14-second walk.
@@ -48,7 +50,11 @@ The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the 
 
 The [departure replay](../tests/departure.cpp) clicks the same projections as the player and checks the journey from forklift to takeoff.
 
-Keep the coordinates local to the work being done. The forklift can use metres from the bay entrance. A secured pallet can use metres from the cargo hatch. When the pallet changes hands, convert its position and orientation once and keep its identity. Test that it stays in place as the forks lower it onto the deck, then moves with the ship when it takes off.
+**Both depots keep their own truck, shelves, tray and cell rack.** Each movable pallet has one position, angle and support. On the floor or forks it belongs to a depot. On the ship it moves with the deck. The aligned bridge puts both in a common frame at the berth. Taking the weight off the deck removes 720 kg from the ship.
+
+The scanner tests the centre ray against a document within three metres, with the pallets and truck as obstructions. It reads the identity of the document in the simulation. The renderer copies a crop of the current frame to the phone. No image decoding or GPU readback is needed to verify a shipment.
+
+A scan records a match against the current order. The receiving clerk checks the physical item, destination and support when the pilot scans the staff ID. Each listing pays once. Accepting a new order leaves the flight computer alone. The [receiving replay](../tests/receiving.cpp) checks the handoff, a second load, return flight and both forms of payment.
 
 Keep flight in double precision relative to the current body. A local floor can be flat while the route between depots follows the sphere. Use each depot's local vertical to place its floor. Try the same loading operation at both pads to catch accidental assumptions about which way is up.
 

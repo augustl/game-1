@@ -75,6 +75,12 @@ void headset(vec3 head,vec3 face,vec3 skin) {
     limb(head-vec3(0,.055,0),head+vec3(0,.042,0),.116,skin);
     limb(head+vec3(0,.084,0),head-face*.053+vec3(0,.035,0),.119,graphite*.56);
     limb(head+face*.10,head+face*.127-vec3(0,.018,0),.024,skin);
+#ifdef VIEW_WAREHOUSE
+    // Wraparound safety glasses are visible at the receiving counter.
+    vec3 brow=head+face*.105+vec3(0,.019,0);
+    limb(brow-ears*.075,brow+ears*.075,.034,graphite);
+    limb(brow-ears*.072+face*.031,brow+ears*.072+face*.031,.007,vec3(.33,.55,.61));
+#endif
     for(int i=-1;i<=1;i+=2) {
         vec3 ear=head+ears*(.112*i);
         limb(ear,ear+vec3(0,.036,0),.052,graphite);

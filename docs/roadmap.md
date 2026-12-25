@@ -1,10 +1,10 @@
 # Playable milestones
 
-**Next, unload the same pallet at North Ridge and obtain a signed receipt.** The [opening shift](../README.md#from-bay-04-to-pad-01) now connects loading, boarding, taxi and flight. Keep the work phone, markings and instruments as the player's sources of information. Build orbital flight when a delivery needs it.
+**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now runs through unloading, a signed receipt and a choice of return jobs. Keep the phone, warehouse markings and instruments as the player’s sources of information. Build orbital flight when a delivery needs it.
 
 ## Opening shift
 
-Dispatch 17 starts on the forklift with one pallet left to load. A pilot who lands on Pad 02 keeps flight clearance. If the pilot crashes before the first delivery, a rescue crew saves them. The new work order in [Bay 04](freight.md#bay-04) records the rescue and suspended flight clearance. The shift ends when the player secures the last pallet on another ship and shuts the hatch. Both outcomes are possible with the normal controls.
+Dispatch 17 starts on the forklift with one pallet left to load. A pilot who lands on Pad 02 with the pump keeps flight clearance. If the pilot crashes before that landing, a rescue crew saves them. The new work order in [Bay 04](freight.md#bay-04) records the rescue and suspended flight clearance. The shift ends when the player secures the last pallet on another ship and shuts the hatch. Both outcomes are possible with the normal controls.
 
 Later, give the ground crew a short route back to flying. Try a supervisor who can redirect a worker who wanders off shift or takes too long. Keep instructions in the workplace and make any spoken information available as text. The base should feel like a large, inhabited hometown even if the player can only visit a few work areas.
 
@@ -31,14 +31,11 @@ For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) b
 
 ## 3. Complete a lunar freight job
 
-**Deliver one marked pallet from Central to North Ridge and get paid.** Use a routine work order so the opening challenge can still start in flight-ready condition. Keep both depots small and reuse the existing route.
+**Playable on both legs.** Scan the pump’s paperwork, load it and fly to North Ridge. Dock, unload with the local forklift and scan the receiver’s ID for a signed receipt. Try the [return jobs](freight.md#choose-a-return-load) with either a pallet or a hand-carried carton. Use `./run --receiving` to skip to the first unloading.
 
-1. Match the pallet to the waybill. Load the MF-10, secure the pallet and park the forklift.
-2. Board the ship. Check the change in loaded mass on the hover gauge and allow for it when braking.
-3. Land at North Ridge, reverse to the buffers and connect the bridge. The work order stays open while the pallet is aboard.
-4. Release the restraints. Use the receiving depot's forklift to unload the same pallet. Find the recipient, get a signature and check the payment on the phone.
+The app offers one active job at a time. Each listing pays once. Stock, fuel and credits last until reset or exit.
 
-Verify that the wrong pallet cannot complete the job and that the same receipt cannot pay twice. Save and resume with the pallet on the forks and again with it secured. Try [other freight procedures](freight.md#a-complete-lunar-delivery) after the routine job works.
+**Next, save with the pallet on the forks, again with it secured and once more after payment.** Verify that resuming preserves both depots, the carried item, fuel, scan history and completed jobs. Try moving a carton to the wrong shelf, closing the app mid-transfer and collecting an old receipt twice.
 
 ## 4. Orbital flight
 
@@ -64,7 +61,7 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 ## From company pilot to ship owner
 
-**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** A crash costs the pilot the keys and leads to a forklift shift. The prototype ends before the pilot can earn money or buy a ship.
+**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** A crash costs the pilot the keys and leads to a forklift shift. A pilot can earn credits during the shift. Buying a ship is still planned.
 
 Try [cleaning and inspection jobs](freight.md#cleaning-and-inspection-ideas) once the pilot can walk around a parked ship.
 
@@ -76,7 +73,7 @@ Keep the [flight computer](flight.md#flight-computer) standard on the MF-10. Try
 
 ## Fuel and range
 
-**Dispatch 17 uses a partly spent [fuel cell](fuel-cells.md).** The next step is a manual cartridge change at a single socket. Check that the player can diagnose a stuck latch with sound off. Later, compare two journeys to the home planet with different braking reserves. Keep the destination reachable even when the pilot risks running dry on arrival.
+**Dispatch 17 uses a partly spent [fuel cell](fuel-cells.md).** Both warehouses have a spare for the rear socket. Next, try a mechanical latch and check that the player can diagnose a fault with sound off. Later, compare two journeys to the home planet with different braking reserves. Keep the destination reachable even when the pilot risks running dry on arrival.
 
 ## Later experiment with a real phone
 

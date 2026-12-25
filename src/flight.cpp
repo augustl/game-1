@@ -1,4 +1,5 @@
 #include "flight.hpp"
+#include "freight.hpp"
 #include "ground.hpp"
 #include <algorithm>
 
@@ -119,16 +120,6 @@ bool hitsDepot(Vec start, Vec end, Body body) {
     auto q = padFrame(NorthRidge);
     Rotation local{q.w, q.v * -1};
     return hitsBase(local.apply(start), local.apply(end), body, true);
-}
-
-static Phone usePhone(Phone p, PhoneAction action) {
-    if (action == PhoneAction::Toggle) {
-        p.held = !p.held;
-    } else if (p.held) {
-        if (action == PhoneAction::Job) p.waybill = false;
-        if (action == PhoneAction::Waybill) p.waybill = true;
-    }
-    return p;
 }
 
 // Gameplay tuning for a seated pilot. The seat back supports more sustained load
@@ -355,13 +346,16 @@ State update(State s, Controls c) {
         s.solar.hour = std::fmod(s.solar.hour + dt * 24 / 60, 24.);
     // Momentary controls spring back to neutral. Never cancel momentum or rotation.
     if (s.pilot.unconsciousTicks > 0) c = {.center = true, .reset = c.reset};
-    s.phone = usePhone(s.phone, c.phone);
+    usePhone(s, c.phone);
     // Reading a job frees the pointer. Engines and inertia still work.
     if (s.phone.held) {
         c.center = true;
         c.mouseX = c.mouseY = c.wheel = 0;
-        c.panX = c.panY = c.zoomWheel = 0;
-        c.recenterView = c.look = c.swapMode = false;
+        c.swapMode = false;
+        if (!scanning(s.phone) || s.ground.place != Place::Foot) {
+            c.panX = c.panY = c.zoomWheel = 0;
+            c.recenterView = c.look = false;
+        }
     }
     if (s.phase != Phase::Crashed) {
         lookAround(s.cabLook, c, false, s.job, s.phase, s.ground.place == Place::Foot);
@@ -377,6 +371,7 @@ State update(State s, Controls c) {
             return fresh;
         }
         groundControls(s, c);
+        handleFreight(s, c);
         Place before = s.ground.place;
         walk(s, c);
         if (before != s.ground.place) return s;

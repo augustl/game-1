@@ -23,7 +23,7 @@ target_link_libraries(content PUBLIC world PRIVATE tomlc99)
 target_compile_definitions(content PRIVATE SHIFT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/shift.toml")
 
 find_package(Threads REQUIRED)
-add_library(flight src/ground.cpp src/flight.cpp src/weather.cpp src/dispatch.cpp src/navigation.cpp src/warehouse.cpp
+add_library(flight src/ground.cpp src/flight.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
                    src/prepare.cpp src/simulation.cpp src/audio.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC content Threads::Threads)
@@ -99,7 +99,7 @@ if(BUILD_PLAYGROUND)
   set(exterior_shaders shaders/exterior.glsl shaders/cabin-light.glsl shaders/depot.glsl shaders/terminal.glsl)
   fragment_shader(planet planet ${surface_shaders} ${exterior_shaders} shaders/cockpit.glsl)
   fragment_shader(chase planet ${surface_shaders} ${exterior_shaders} shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl)
-  fragment_shader(warehouse warehouse shaders/freighter.glsl shaders/crew.glsl shaders/airstair.glsl
+  fragment_shader(warehouse warehouse shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
                   shaders/camera.glsl ${exterior_shaders} shaders/cockpit.glsl)
   target_link_libraries(playground PRIVATE flight SDL3::SDL3)
   if(WIN32 AND TARGET SDL3::SDL3-shared)
