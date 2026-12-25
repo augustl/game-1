@@ -10,7 +10,7 @@
 #include <vector>
 
 constexpr double dt = 1.0 / 120, eyeHeight = 3;
-enum class Job { Practice, Dispatch, Arrived, Warehouse };
+enum class Job { Practice, Dispatch, Arrived, Warehouse, Orbit };
 
 struct Ship {
     ShipClass type{freighter};
@@ -29,7 +29,7 @@ enum class Mouse { Stick, Impulse };
 enum class PhoneAction { None, Toggle, Job, Waybill, Scanner, Gigs, Read, AcceptPallet, AcceptParcel };
 enum class PhonePage { Job, Waybill, Scanner, Gigs };
 // Dispatch issues a work order at the start of a shift. The handset has no telemetry link.
-enum class Assignment { Practice, Delivery, Loading, GroundCrew };
+enum class Assignment { Practice, DockTrial, Delivery, Loading, GroundCrew };
 struct Phone {
     Assignment assignment{Assignment::Practice};
     bool held{};
@@ -226,6 +226,15 @@ struct DustInterval {
     bool operator==(const DustInterval &) const = default;
 };
 
+enum class Capture { Free, Armed, Drawing, Locked, Releasing };
+struct OrbitalDock {
+    Capture mode{};
+    int elapsed{};
+    // Initial motion of the stern in the rotating port frame for each stroke.
+    Vec point{}, velocity{}, angle{}, spin{};
+    bool operator==(const OrbitalDock &) const = default;
+};
+
 struct State {
     uint64_t tick{};
     Job job{Job::Practice};
@@ -239,6 +248,7 @@ struct State {
     Warehouse bay{};
     Ground ground{};
     Player player{};
+    OrbitalDock collar{};
     Phone phone{};
     Cockpit cockpit{};
     Computer computer{};

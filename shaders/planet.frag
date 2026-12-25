@@ -70,6 +70,7 @@ vec3 terrainNormal(vec3 vertical,float t) {
 
 #include "exterior.glsl"
 #include "dust.glsl"
+#include "station.glsl"
 
 #ifndef VIEW_CHASE
 #include "cockpit.glsl"
@@ -294,6 +295,7 @@ void main() {
         skyLight=skyAir.a*(1.-coverage);
     }
     c=exterior(d,offset,t,c,landLight,skyLight);
+    if(portEye.w>0.) station(portEye.xyz,portRotate(portFrame,d),t,c);
     c*=max(.4,1.-.08*dot(uv,uv));
 #ifdef VIEW_CHASE
     c=chaseView(c,shipDirection(d),t);

@@ -186,7 +186,7 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
     const bool bay = driving(s);
     const double distance = bay ? 7.8 : 21.;
     const Vec pivot = bay ? scene.bay.truck.position + up * 1.45 : s.position;
-    const double azimuth = (bay ? 43 : 21.5) * rad + s.orbit.x;
+    const double azimuth = (bay ? 43 : s.job == Job::Orbit ? 138 : 21.5) * rad + s.orbit.x;
     const double elevation = chaseElevation(bay ? Job::Warehouse : s.job) + s.orbit.y;
     const Rotation heading = vehicle * turn(up * -azimuth);
     Vec arm = heading.apply({0, distance * std::sin(elevation), distance * std::cos(elevation)});
@@ -250,6 +250,20 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
             if (room > 0 && aft > room && std::abs(local.x) < 16 && local.y < 13) {
                 Vec horizontal = (arm - vertical * dot(arm, vertical)) * (room / aft);
                 arm = horizontal + vertical * std::sqrt(std::max(0., distance*distance - dot(horizontal,horizontal)));
+            }
+        }
+        // Sweep over the ship when an aft view would enter the docking sleeve.
+        const auto &port = scene.station;
+        if (port.display && std::abs(port.eye.x)<11 && port.eye.z < -slide) {
+            Vec offset = port.local.apply(arm);
+            double room = -slide - port.eye.z - .6;
+            if (room > 0 && offset.z > room && std::abs(port.eye.y)<10) {
+                double flatten = room / offset.z;
+                offset.x *= flatten;
+                offset.z = room;
+                offset.y = std::copysign(std::sqrt(std::max(0., distance*distance -
+                                                room*room - offset.x*offset.x)), offset.y);
+                arm = Rotation{port.local.w,port.local.v * -1}.apply(offset);
             }
         }
         scene.chaseOffset = scene.worldToShip.apply(arm);
@@ -363,6 +377,34 @@ static DockView dockView(const State &s, Depot site) {
     return {a, fraction(0, extended), fraction(extended, clamped),
             DockView::bridgeKPa * fraction(clamped, sealEqualized), fraction(sealEqualized, bridgeOpen),
             status, showAlignment};
+}
+
+static StationView stationView(const State &s) {
+    const auto mode = s.collar.mode;
+    StationView remote{.mode = mode, .status = mode == Capture::Armed ? "ARMED" : "FREE"};
+    if (s.body != moon || std::abs(length(s.position) - trackRadius) > 8000) return remote;
+    auto port = nearestStation(s.tick, s.position);
+    if (length(s.position - port.position) > 8000) return remote;
+    const auto r = relativeMotion(s, port);
+    double closing = std::max(0.,r.velocity.z);
+    Rotation local{port.frame.w, port.frame.v * -1};
+    bool linked = attached(mode);
+    // The floating shoe seats laterally during the first part of the stroke.
+    // Keep its jaws closed until the ship reaches the end of the release rail.
+    int ticks = mode == Capture::Releasing ? strokeTicks - s.collar.elapsed : s.collar.elapsed;
+    double clamp = mode == Capture::Locked ? 1. : std::min(1., ticks * dt / .45);
+    Vec carriage = linked ? r.point : Vec{0,0,-slide};
+    if (mode == Capture::Drawing) {
+        carriage.x *= clamp;
+        carriage.y *= clamp;
+    }
+    std::string_view status = remote.status;
+    if (mode == Capture::Drawing) status = "DRAW";
+    if (mode == Capture::Locked) status = "LOCKED";
+    if (mode == Capture::Releasing) status = "RELEASE";
+    return {port.number, local.apply(s.position - port.position), local, local * s.attitude, r, mode,
+            -slide - r.point.z, closing * closing * s.ship.massKg / (.4 * s.ship.type.jetN),
+            clamp, carriage, length(r.point) < 500 && s.phase != Phase::Crashed, status};
 }
 
 static PlayerPose relativeTo(PlayerPose pose, Vec shift) {
@@ -592,14 +634,19 @@ Scene prepare(const State &s, View camera) {
     scene.ground = s.ground;
     scene.depot = site;
     scene.clearForks = forksClear(lift);
-    scene.atPad = onFlightPad(s);
+    scene.atPad = s.phase == Phase::Parked && onFlightPad(s);
     scene.atDock = atBerth(s);
     auto frame = terminalFrame(scene.depot);
     scene.terminalX = frame.apply(right);
     scene.terminalZ = frame.apply(forward * -1);
     scene.dock = dockView(s, scene.depot);
     scene.padRange = terminalPoint(s.position, scene.depot).z;
-    guidance(scene, s, across, ahead);
+    scene.station = stationView(s);
+    if (!scene.station.display) guidance(scene, s, across, ahead);
+    else {
+        scene.hud.warning = Warning::None;
+        if (attached(s.collar.mode)) scene.hud.engines.mode = "INHIBIT";
+    }
     if (camera == View::Chase) {
         chaseView(scene, s, s.attitude);
         const auto &r = s.reverser;
@@ -636,6 +683,8 @@ Scene prepare(const State &s, View camera) {
             }
         }
     }
+    if (scene.station.number)
+        scene.station.eye = scene.station.eye + scene.station.local.apply(scene.eye - s.position);
     scene.terminal = terminalPoint(scene.eye, scene.depot);
     if (s.body == moon) scene.dust = dustVolume(s, scene.eye);
     if (walking) {

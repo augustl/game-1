@@ -236,7 +236,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.corridor.gates[2], 0}, {s.corridor.gates[3], 0},
         {{cloudBase, cloudTop, skyWidth}, skyHeight},
         {{double(s.ground.secured),double(s.ground.shutter.open),double(s.ground.airstair.open)},s.ground.stairDragMetres},
-        {{0,double(s.ground.parking),double(s.dock.clamps > 0)},double(s.ground.engines)},
+        {{0,double(s.ground.parking),double(s.station.mode != Capture::Free || s.dock.clamps > 0)},double(s.ground.engines)},
         access,
         {s.terminal, s.dock.extension},
         {s.terminalX, dockStop}, {s.terminalZ, depotFace},
@@ -276,9 +276,22 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     // The ship and warehouse passes use different tails on the camera block.
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
-    Float4 camera[flightSlots + dustSlots]{};
+    constexpr int stationSlots = 5 + 2 * std::size(yard);
+    static_assert(stationSlots == 19);
+    Float4 camera[flightSlots + dustSlots + stationSlots]{};
     std::copy_n(base, bay ? std::size(base) : flightSlots, camera);
     if (!bay) {
+        auto *port = camera + flightSlots + dustSlots;
+        const auto &v = s.station;
+        port[0] = {v.eye, double(v.number)};
+        port[1] = {v.local.v, v.local.w};
+        port[2] = {v.ship.v, v.ship.w};
+        port[3] = {v.relative.point, double(v.display)};
+        port[4] = {v.carriage, v.clamp};
+        for (size_t i = 0; i < std::size(yard); ++i) {
+            port[5 + 2*i] = {yard[i].centre, double(yard[i].kind)};
+            port[6 + 2*i] = {yard[i].half, 0};
+        }
         auto *dust = camera + flightSlots;
         dust[0] = {s.dust.low, double(s.dust.count)};
         dust[1] = {s.dust.high, 0};

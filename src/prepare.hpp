@@ -1,5 +1,5 @@
 #pragma once
-#include "ground.hpp"
+#include "station.hpp"
 #include <optional>
 
 enum class Warning { None, TooLow, NoBraking };
@@ -156,6 +156,19 @@ struct PlayerPose {
     double phoneRaise{};
     bool operator==(const PlayerPose &) const = default;
 };
+struct StationView {
+    int number{};
+    Vec eye{}; // Camera relative to the hard seal, in rotating station axes
+    Rotation local{}, ship{};
+    Relative relative{};
+    Capture mode{};
+    double gap{}, brake{}, clamp{};
+    Vec carriage{};
+    bool display{};
+    std::string_view status{};
+    bool operator==(const StationView &) const = default;
+};
+
 struct Scene {
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
@@ -213,6 +226,7 @@ struct Scene {
     Vec terminal{};
     Vec terminalX{}, terminalZ{};
     DockView dock{};
+    StationView station{};
     double padRange{};
     Lift bay{};
     std::array<Pallet, 2> pallets{};

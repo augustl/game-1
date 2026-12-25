@@ -60,6 +60,9 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w
     vec4 dustEast, dustUp; // surface frame, strike height in dustEast.w
     vec4 waves[128]; // centre, radius then inverse widths and density
+    vec4 portEye, portFrame, shipInPort; // local eye and station number, world and ship rotations
+    vec4 rearLens, carriage; // stern and camera enable, collar position and clamp travel
+    vec4 sections[14]; // pairs of centre with material, then half extents
 #endif
 };
 #define mapNormal terrainMap[0].xyz

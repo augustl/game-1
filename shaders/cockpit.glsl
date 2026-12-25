@@ -891,6 +891,10 @@ bool flightDeck(vec3 v,inout Panel hit) {
             vec2(0),stripArt,rubber);
     if(hit.t>=1.e6) return false;
     vec3 face=panelColor(hit);
+#ifdef VIEW_PLANET
+    if(rearLens.w>.5 && all(lessThan(abs(hit.pixel-vec2(640,592)),vec2(104,57))))
+        face=sternMonitor(hit.pixel);
+#endif
     // The atlas coordinates follow each face as the pilot looks around.
     // Warm dust gathers on paint and leaves the bright legends readable.
     if(hit.pixel.x>=0.) {

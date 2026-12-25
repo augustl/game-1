@@ -1,6 +1,7 @@
 #include "flight.hpp"
 #include "freight.hpp"
 #include "ground.hpp"
+#include "station.hpp"
 #include <algorithm>
 
 static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Phase phase, bool walking = false) {
@@ -439,7 +440,8 @@ State update(State s, Controls c) {
         return s;
     }
     if (c.reset) {
-        State initial = s.job == Job::Practice ? State{.content = s.content} : dispatch(s.content);
+        State initial = s.job == Job::Orbit ? orbitalStart(s.tick, s.content) :
+                        s.job == Job::Practice ? State{.content = s.content} : dispatch(s.content);
         initial.tick = s.tick;
         initial.mode = s.mode;
         initial.solar = s.solar;
@@ -478,6 +480,17 @@ State update(State s, Controls c) {
     bool steeringInput = taxiMode ? s.ground.taxiStick != Stick{} : stickPosition(s) != Stick{};
     player.grip = std::clamp(player.grip + (steeringInput ? 2 : -1), 0, 30);
     const auto &type = s.ship.type;
+    if (s.body == moon && s.phase == Phase::Flying &&
+        followCollar(s, !s.phone.held && c.clicks[size_t(Switch::Dock)])) {
+        // The contact interlock cuts thrust. The levers and reverser still move.
+        c.thrustAxes = {};
+        s.output = {};
+        fireEngines(s, c);
+        s.load = 0;
+        s.rider = sway(s.rider, s.tick);
+        s.pilot = feelLoad(s.pilot, {});
+        return s;
+    }
     fireEngines(s, c);
     auto &out = s.output;
     const double mainN = out.main * (out.main < 0 ? type.reverseN : type.mainN);
@@ -544,7 +557,10 @@ State update(State s, Controls c) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
         s.velocity = s.velocity + (a + applied + gravity(next, s.body)) * (.5 * dt);
+        Vec previous = s.position;
         s.position = next;
+        if (s.body == moon) stationContact(s, previous, startAttitude);
+        if (s.phase == Phase::Crashed) return s;
         sequenceRoute(s);
         return s;
     }
@@ -595,6 +611,7 @@ State update(State s, Controls c) {
     const bool locked = startRetraction == 0 && retraction == 0;
     bool safe = !obstacle && locked && s.impactSink <= safeSink && s.impactDrift <= safeDrift &&
                 s.impactTilt <= safeTilt;
+    s.collar = {};
     s.phase = safe ? Phase::Parked : Phase::Crashed;
     if (!safe) {
         s.output = {};

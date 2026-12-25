@@ -4,6 +4,8 @@
 
 **Run `./run --receiving` to start at the North Ridge dock.** The pump is aboard, the bridge is connected and you have 27 kg of fuel. Start with [unloading](#unload-and-take-a-return-job).
 
+**Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Look up and click **DOCK**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **DOCK** again in the cab to release.
+
 ## From Bay 04 to Pad 01
 
 1. Press **T** to check your work phone. The pump is at **A-12-2**. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load the pump](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
@@ -64,6 +66,8 @@ Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out o
 
 In T3 Code, import **Copy local assets** from [t3.json](t3.json) once per project. Before the agent starts in a new worktree, the script uses `rsync` to copy untracked files under `assets/` from the project root, including ignored files. Run it again in an existing worktree to fill in missing files. It leaves existing files alone.
 
+Run `./run --orbit-smoke` to capture the instruments, approach, capture stroke and release under `build/orbit-*.png`.
+
 Run `./run --dust-smoke` to compare liftoff on the apron and on loose soil. Check the headlight beams, then compare touchdown and settling at North Ridge. The script writes `build/dust-*.png` and measures chase view frame time.
 
 Run `./run --weather-smoke` to capture practice weather from the pad to orbit under `build/`. It also checks the sharpness and movement of a snowy ridge during a slow camera pan. Use `./test -V` to see the content, flight replay, display stall, freight and audio test results. The replays expect the shipped Dispatch 17 settings. Headless tests need C99 and C++20 compilers, threads and CMake 3.21 or later. The repository includes the [TOML reader](third_party/tomlc99/toml.c).
@@ -72,7 +76,7 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 ### Check Vulkan on a Mac
 
-**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same cockpit, chase, crater, dust, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
+**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same station, cockpit, chase, crater, dust, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
 
 Open `build/visual/comparison.png` to see Metal on the left and Vulkan on the right. The check fails on low contrast or large colour differences across a frame. It averages 8 × 8 pixel blocks to tolerate small driver differences. Check the full-size images under `build/visual/` for fine details or errors shared by both builds.
 

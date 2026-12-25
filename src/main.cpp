@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "station.hpp"
 #include "freight.hpp"
 #include "playback.hpp"
 #include "simulation.hpp"
@@ -802,6 +803,33 @@ static void playerViews(Display &d) {
     render(d,prepare(settle(start,phoneTicks/2)),{},"reach.png");
 }
 
+static void stationViews(Display &d) {
+    auto s = orbitalStart();
+    render(d, prepare(s), {}, "orbit-cab.png");
+    render(d, prepare(s, View::Chase), {}, "orbit-chase.png");
+    s.cabLook.y = -1.03;
+    render(d, prepare(s), {}, "orbit-switch.png");
+    s.cabLook = {.0,.31,1.85};
+    Controls arm;
+    arm.clicks.set(size_t(Switch::Dock));
+    s = update(s,arm);
+    for (int i=0;i<70;++i) s = update(s,{.thrustAxes={0,0,1}});
+    render(d, prepare(s), {}, "orbit-panel.png");
+    for (int i=0;i<4800 && s.collar.mode == Capture::Armed;++i) s = update(s,{});
+    check(s.collar.mode == Capture::Drawing);
+    s.orbit = {-48*rad,-12*rad,1.65};
+    render(d, prepare(s, View::Chase), {}, "orbit-catch.png");
+    s = settle(s,strokeTicks/2);
+    render(d, prepare(s, View::Chase), {}, "orbit-slide.png");
+    s = settle(s,strokeTicks/2);
+    check(s.collar.mode == Capture::Locked);
+    render(d, prepare(s), {}, "orbit-seal.png");
+    render(d, prepare(s, View::Chase), {}, "orbit-locked.png");
+    s = settle(update(s,arm),strokeTicks);
+    check(s.collar.mode == Capture::Free);
+    render(d, prepare(s, View::Chase), {}, "orbit-release.png");
+}
+
 static void renderSmoke(Display &d) {
     auto properties = SDL_GetGPUDeviceProperties(d.gpu);
     std::printf("Device: %s\n", SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"));
@@ -811,6 +839,8 @@ static void renderSmoke(Display &d) {
         render(d, scene, {}, (dir + name).c_str());
     };
     auto s = dispatch();
+    capture(prepare(orbitalStart()), "station-cab.png");
+    capture(prepare(orbitalStart(), View::Chase), "station.png");
     capture(prepare(s), "cockpit.png");
     capture(prepare(s, View::Chase), "chase.png");
     capture(lunarView(195, -490, 255, 37, 38), "crater.png");
@@ -1206,8 +1236,9 @@ static void run(std::string_view option) {
     openingShift();
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    open(d, option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
+    open(d, option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--orbit-smoke") return stationViews(d);
     if (option == "--render-smoke") return renderSmoke(d);
     if (option == "--dust-smoke") return dustViews(d);
     if (option == "--departure-smoke") {
@@ -1219,7 +1250,7 @@ static void run(std::string_view option) {
     if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
-    State start = option == "--practice" ? State{} : option == "--pad" ? dispatch() :
+    State start = option == "--orbit" ? orbitalStart() : option == "--practice" ? State{} : option == "--pad" ? dispatch() :
                   option == "--receiving" ? receiving() :
                   opening(option == "--forklift" ? Job::Warehouse : Job::Dispatch);
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});

@@ -224,6 +224,19 @@ void navUnit(Canvas &p, const Scene &s) {
     const auto &a = s.hud;
     p.plate(949, 289, 240, 110, 8, rubber);
     p.box(955, 295, 228, 98, lcd);
+    if (s.station.display) {
+        const auto &v = s.station;
+        bool sliding = attached(v.mode);
+        double speed = v.relative.velocity.z;
+        p.text(967, 305, fmt("L%02.0f", v.number), 16, paper);
+        p.text(1172, 305, v.status, 16, v.mode == Capture::Free ? amber : mint, 1);
+        p.text(967, 337, sliding ? "SEAL" : "GAP", 13, dim);
+        p.text(1172, 334, fmt("%.2f M", sliding ? length(v.relative.point) : v.gap), 16, paper, 1);
+        p.text(967, 368, "CLOSE", 13, dim);
+        p.text(1172, 365, fmt("%+.2f M/S", std::abs(speed)<.005 ? 0 : speed), 15,
+               speed > captureSpeed ? alarm : mint, 1);
+        return;
+    }
     if (a.taxiDisplay) {
         p.text(966, 305, s.steering == Steering::Taxi ? "TAXI" : "IDLE", 14, paper);
         p.text(1173, 305, s.ground.parking ? "PARK SET" : "PARK FREE", 12, amber, 1);
@@ -281,6 +294,14 @@ void phoneDock(Canvas &p, const Phone &phone, bool docked) {
 void attitude(Canvas &p, const Scene &s) {
     auto &a = s.hud;
     bezel(p, 518, 492, 244, 204);
+    if (s.station.display) {
+        p.text(537, 512, "AFT CAM", 12, paper);
+        p.text(742, 512, s.station.status, 12, mint, 1);
+        const double speed = s.station.relative.velocity.z;
+        p.text(640, 661, fmt("CLOSE %+.2f M/S", std::abs(speed)<.005 ? 0 : speed),
+               13, speed > captureSpeed ? alarm : mint, .5);
+        return;
+    }
     p.text(635, 515, fmt("HDG %03.0f", std::fmod(std::round(a.heading) + 360, 360)), 10, paper, .5);
     const Director *fd = !a.taxiDisplay && a.director ? &*a.director : nullptr;
     p.text(536, 515, s.computer.inertial ? "INERT" : s.job == Job::Practice ? "PLANET" : "MOON", 9, dim);
@@ -407,6 +428,33 @@ void arrow(Canvas &p, double x, double y, double dx, double dy, double size) {
     p.line(x, y, u, v, mint, 2.4);
     for (double k : {-4., 4.})
         p.line(u, v, u - 6 * dx + k * dy, v - 6 * dy - k * dx, mint, 2.4);
+}
+
+void alignment(Canvas &p, const Relative &r) {
+    bezel(p, 315, 498, 191, 199);
+    p.text(409, 519, "PORT    M   M/S", 10, dim, .5);
+    const Color offset = std::hypot(r.point.x, r.point.y) > captureRadius ? amber : mint;
+    const Color drift = std::hypot(r.velocity.x, r.velocity.y) > crossSpeed ? amber : paper;
+    auto field = [&](double x, double y, double n, Color color) {
+        auto text = fmt("%+.2f", std::abs(n)<.005 ? 0 : n);
+        p.text(x, y, text, std::min(11., 67./text.size()), color, 1);
+    };
+    p.text(332, 543, "X", 11, dim);
+    p.text(332, 565, "Y", 11, dim);
+    field(411, 543, r.point.x, offset);
+    field(411, 565, r.point.y, offset);
+    field(489, 543, r.velocity.x, drift);
+    field(489, 565, r.velocity.y, drift);
+    p.line(332, 586, 489, 586, hair);
+    const Color angle = length(r.angle)>captureAngle ? amber : mint;
+    int y = 598;
+    for (auto [axis, value] : std::array<std::pair<const char *, double>, 3>{
+             {{"PITCH",r.angle.x}, {"ROLL",-r.angle.z}, {"YAW",-r.angle.y}}}) {
+        p.text(332, y, axis, 10, dim);
+        field(489, y, value/rad, angle);
+        y += 22;
+    }
+    p.text(410, 665, "ERROR DEG", 9, dim, .5);
 }
 
 void motionMonitor(Canvas &p, const Instruments &h) {
@@ -738,17 +786,22 @@ void flightDeck(Canvas &p, const Scene &s) {
 
     liftPlacard(p, s);
     engineMonitor(p, s);
-    motionMonitor(p, a);
+    if (s.station.display) alignment(p, s.station.relative);
+    else motionMonitor(p, a);
     attitude(p, s);
     if (a.fuelFraction) fuelGauge(p, *a.fuelFraction);
     bezel(p, 774, 503, 155, 194);
-    p.text(850, 524, "STOP M", 10, dim, .5);
-    p.text(850, 544, a.stop ? fmt(*a.stop < 10000 ? "%.1f" : "%.0f", *a.stop) : "---", 14,
+    const bool docking = s.station.display;
+    const Vec rates = docking ? s.station.relative.spin * (1/rad) : s.rates;
+    p.text(850, 524, docking ? "FINE STOP M" : "STOP M", 10, dim, .5);
+    auto stop = docking ? std::optional<double>(s.station.brake) : a.stop;
+    p.text(850, 544, stop ? fmt(*stop < 10000 ? "%.1f" : "%.0f", *stop) : "---", 14,
            a.warning == Warning::None ? paper : alarm, .5);
-    p.text(850, 572, "RATE DEG/S", 9, dim, .5);
+    p.text(850, 572, docking ? "REL DEG/S" : "RATE DEG/S", 9,
+           docking && length(s.station.relative.spin)>captureSpin ? amber : dim, .5);
     int i = 0;
     for (auto item : std::array<std::pair<const char *, double>, 3>{
-             {{"P", s.rates.x}, {"R", -s.rates.z}, {"Y", -s.rates.y}}}) {
+             {{"P", rates.x}, {"R", -rates.z}, {"Y", -rates.y}}}) {
         double y = 591 + i++ * 18;
         p.text(798, y, item.first, 10, mint);
         p.text(904, y, fmt("%+.1f", std::abs(item.second) < .05 ? 0 : item.second), 11, paper, 1);
@@ -873,7 +926,8 @@ void barcode(Canvas &p, double x, double y, double width, double height, std::st
 void handset(Canvas &p, const Phone &phone) {
     const bool reassigned = phone.assignment == Assignment::GroundCrew;
     const bool bay = reassigned || phone.assignment == Assignment::Loading;
-    const bool test = phone.assignment == Assignment::Practice;
+    const bool trial = phone.assignment == Assignment::DockTrial;
+    const bool test = trial || phone.assignment == Assignment::Practice;
     constexpr Color yellow{.97, .66, .11, 1}, navy{.045, .15, .33, 1}, grey{.71, .74, .72, 1};
     constexpr Color ink{.07, .105, .12, 1}, white{.93, .96, .91, 1}, lcdWhite{.84, .87, .82, 1};
     p.plate(4, 9, 340, 653, 29, {0, 0, 0, .6});
@@ -936,7 +990,12 @@ void handset(Canvas &p, const Phone &phone) {
         p.text(40, y + height / 2 - 6, key, 10, navy);
         p.text(127, y + height / 2 - 6, value, 11, ink);
     };
-    if (test) {
+    if (trial) {
+        row(0, "UNIT", "PORT SERVICES");
+        row(1, "SITE", "L01 / LUNAR");
+        row(2, "TASK", "CLAMP TEST");
+        row(3, "CARGO", "TEST LOAD");
+    } else if (test) {
         row(0, "UNIT", "FLIGHT TEST");
         row(1, "SITE", "PAD 01");
         row(2, "GRAVITY", "1.00 G");
@@ -1172,8 +1231,9 @@ static void departurePanels(Canvas &p, const Scene &s) {
     const std::string_view states[] = {g.secured ? "LOCKED" : s.clearForks ? "FREE" : "FORKS",
         travel(g.shutter,"SHUT"), travel(g.airstair,"SHUT"),
         g.parking ? "SET" : "FREE",
-        dock.approach.contact ? s.dock.status : "NO LINK",
-        g.engines ? "ARMED" : "SAFE"};
+        s.station.display || s.station.mode == Capture::Armed ? s.station.status :
+            dock.approach.contact ? s.dock.status : "NO LINK",
+        attached(s.station.mode) ? "INHIBIT" : g.engines ? "ARMED" : "SAFE"};
     p.oy = 720;
     p.box(0,0,960,210,rubber);
     for (int j = 0; j < 4; ++j) {
@@ -1210,7 +1270,9 @@ static void departurePanels(Canvas &p, const Scene &s) {
             p.text(1025+90*j,y+47,actions[i*2+j],19,paper,.5);
     }
     char line[48];
-    if (dock.approach.contact) {
+    if (s.station.display) {
+        p.text(840,179,fmt("L%02.0f  /  ORBIT",s.station.number),13,paper,.5);
+    } else if (dock.approach.contact) {
         std::snprintf(line,sizeof line,"BRIDGE  %.0F KPA", DockView::bridgeKPa);
         p.text(840,179,line,13,amber,.5);
     }

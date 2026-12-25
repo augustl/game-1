@@ -4,6 +4,20 @@ Select **RCS** beside the stick before leaving Pad 01. The manoeuvring jets let 
 
 The pilot has to allow time to brake, and a hard landing can destroy the ship. In flight there is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
 
+## Orbital docking
+
+**Run `./run --orbit` to start 16 m from the extended carriage at L01.** The MF-10 has a full fuel cell, a test load and its gear up. You start slightly high and to the right, moving with the station at about 467 m/s. The aft camera looks straight back at the target. The instruments measure the motion of the rear flange relative to the rotating port.
+
+1. Right-drag up to **SERVICES**. Click **DOCK** and check for **ARMED**. Tap the right button to look forward. Arming the latch leaves the ship in free flight.
+2. Leave the throttle at zero. Hold **S** for about 0.6 seconds to back in. Aim for **CLOSE +0.55 m/s**. Release S and coast for about 29 seconds. Use **Shift+W** to slow down or **Shift+S** to speed up. **FINE STOP M** estimates the distance needed to stop with Shift+W while aligned.
+3. Watch **GAP** count down. **X** and **Y** give the offset in metres and drift in m/s. Positive means right and up. The first approach starts high because backing in also changes your orbit and brings the stern lower. If needed, pulse **Shift+A/D** sideways, **Left Ctrl** down or **Space** up at low throttle. Counter each correction to stop drifting.
+4. At contact, **DRAW** means the shoes have caught the flange. Press **V** to watch the 2.5 m slide centre the ship over five seconds. **LOCKED** holds the ship in the moving port. A contact interlock cuts thrust while the jaws hold the ship.
+5. From the cab, click **DOCK** again to release. This also works partway through the draw. The slide pushes out and lets go at 0.32 m/s. You retain orbital velocity. **R** resets the approach at L01’s current position.
+
+The carriage fits the [same freight port](freight.md#standard-docking-ports) as the warehouses. The jaws can catch a radial offset of up to 1.25 m and an angular error of up to 6°. Approach at no more than 0.8 m/s with at most 0.24 m/s of transverse drift and 2°/s of relative rotation. A gentle unarmed or off-centre contact can bounce off the shoes. A hard strike can destroy the ship.
+
+L01 and L02 orbit 12 km above the lunar reference sphere, half an orbit apart. One revolution takes about 36 minutes. Both stations are present on lunar flights. Within 500 m the docking instruments take over the main displays. This experiment covers mechanical docking and release. The shutters stay closed. Station interiors, freight transfer and guidance from the surface are future work.
+
 ## The company freighter
 
 **The MF-10 starts at 0% throttle on both worlds.** On Dispatch 17, [taxi to the pad](freight.md#disconnect-and-taxi) and arm the engines first. Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.

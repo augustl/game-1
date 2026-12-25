@@ -493,6 +493,12 @@ static void playerMotion() {
 }
 
 int main() {
+    auto trial = orbitalStart();
+    trial.cabLook.y = -1.03;
+    click(trial, Switch::Dock);
+    CHECK(trial.collar.mode == Capture::Armed);
+    click(trial, Switch::Dock);
+    CHECK(trial.collar.mode == Capture::Free);
     playerMotion();
     bridgeWalls();
     bridgeCycle();

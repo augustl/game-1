@@ -1,6 +1,6 @@
 # Playable milestones
 
-**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now runs through unloading, a signed receipt and a choice of return jobs. Keep the phone, warehouse markings and instruments as the player’s sources of information. Build orbital flight when a delivery needs it.
+**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now runs through unloading, a signed receipt and a choice of return jobs. Keep the phone, warehouse markings and instruments as the player’s sources of information. The [orbital docking trial](flight.md#orbital-docking) runs separately from the shift.
 
 ## Opening shift
 
@@ -45,7 +45,9 @@ Give the pilot enough fuel for the return burn. Show the predicted flight path, 
 
 ## 5. Station rendezvous and docking
 
-**Take a shipment to a station in low lunar orbit, dock and undock by hand.** Show relative velocity, when to brake and how to line up with the port. The pilot must bring the docking hardware into contact.
+**The final approach and release are playable with `./run --orbit`.** The pilot backs into a moving station using the aft camera and relative motion instruments. At contact a short slide can take up the remaining alignment error. Both lunar stations accept the MF-10.
+
+Next, start on the surface, match the station’s orbit and reach the port with fuel left for the return. Test the seal and pressure interlocks before opening the shutters. Add a way to move and restrain freight in free fall, then try a delivery and a return load.
 
 ## 6. Solar system
 

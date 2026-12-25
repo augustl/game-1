@@ -64,6 +64,14 @@ Keep flight in double precision relative to the current body. A local floor can 
 
 The moon is stationary today, so a parked ship has zero velocity in the flight simulation. Keep that assumption inside the flight code. When pads move, landing checks and instruments will need the ship's velocity relative to the surface at contact. A ship moving with the pad must still read zero drift. The warehouse and work order need no orbital calculations.
 
+## Orbital docking
+
+**Calculate contact and display readings in the same rotating port frame.** `stationAt` derives the station pose and velocity from the simulation tick and lunar gravity. `relativeMotion` measures the centre of the rear flange. It includes the motion of the stern as the ship turns and subtracts the motion of the rotating station at that point.
+
+The pilot flies until the flange reaches the extended carriage. On capture, the snapshot records the initial translation, rotation and rates. A cubic curve carries the ship to the seal and matches the port velocity. Release starts from the current motion and ends with a small outward velocity. The ship resumes free flight on the next tick. The station follows a prescribed orbit throughout.
+
+`prepare` gives the cockpit and chase view the same carriage position and clamp travel. The station model and collision sweep share module bounds. The sweep approximates the hull and engine pods with several overlapping boxes.
+
 ## From input to image
 
 | Operation | Inputs | Result |
