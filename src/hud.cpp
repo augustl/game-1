@@ -1530,7 +1530,8 @@ void help(Canvas &p, const HelpPage &page) {
     p.line(640, 197, 640, compact ? 493 : 521, metal);
     helpColumn(p, 174, page.left, compact);
     helpColumn(p, 667, page.right, compact);
-    if (compact) p.text(174, 518, page.note, 11, amber);
+    if (compact) p.text(174, page.detail.empty() ? 518 : 502, page.note, 11, amber);
+    if (!page.detail.empty()) p.text(174, 527, page.detail, 11, dim);
     p.box(134, 554, 1012, 75, rubber);
     int x = 174;
     for (Binding item : {page.utility, {"ESC", "PAUSE"}, {"R", "RESET"}, {"F5", "NEW RUN"}}) {

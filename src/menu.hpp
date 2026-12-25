@@ -52,6 +52,6 @@ struct HelpPage {
     std::string_view title;
     HelpColumn left, right;
     Binding utility{"T", "PHONE"};
-    std::string_view note{};
+    std::string_view note{}, detail{};
 };
 HelpPage helpPage(const Scene &scene);

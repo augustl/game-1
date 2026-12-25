@@ -62,6 +62,7 @@ HelpPage helpPage(const Scene &s) {
                     {"RIGHT DRAG", "LOOK OR ORBIT"}, {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"},
                     {"MAST", "UPPER CAMERA"}, {"L TIP", "LEFT FORK CAMERA"},
                     {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}}}};
+    constexpr auto views = "1   FORWARD    2   OVERHEAD PANEL    3   FLIGHT COMPUTER    RIGHT TAP   FORWARD";
     if (!s.ground.engines)
         return {"MF-10 / GROUND OPERATIONS",
                 {"DRIVING", {
@@ -71,7 +72,8 @@ HelpPage helpPage(const Scene &s) {
                 {"LEFT MONITOR / OVERHEAD", {
                     {"HOLD REAR BAY", "CAMERAS"}, {"HATCH", "BESIDE AIRSTAIR"},
                     {"AIRSTAIR", "POSITION ONLY"}, {"ORBIT", "STATION LATCH"},
-                    {"PARK", "PARKING BRAKE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "ARM / ISOLATE ENGINES"}}}};
+                    {"PARK", "PARKING BRAKE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "ARM / ISOLATE ENGINES"}}},
+                {"T", "PHONE"}, views};
     const bool gimbal = s.steering == Steering::Gimbal, taxi = s.steering == Steering::Taxi;
     return {taxi ? "MF-10 / TAXI" : gimbal ? "MF-10 / GIMBAL" : "MF-10 / RCS",
             {"THRUST", {
@@ -84,7 +86,7 @@ HelpPage helpPage(const Scene &s) {
                 {"Q / E", taxi ? "DISCONNECTED" : gimbal ? "ROLL" : "YAW"},
                 {"M", "STICK / IMPULSE"}, {"RIGHT DRAG", "LOOK OR ORBIT"},
                 {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"}, {"V", "CAB / CHASE VIEW"}}},
-            {"T", "PHONE"}, s.phase == Phase::Parked
-            ? "F6   SERVICE LIFT WHEN UNDOCKED    F3   DEV MENU    RIGHT CONSOLE   FLIGHT COMPUTER"
+            {"T", "PHONE"}, views, s.phase == Phase::Parked
+            ? "F6   SERVICE LIFT WHEN UNDOCKED    F3   DEVELOPER MENU"
             : "LAND UNDER 3 M/S DOWN   2 M/S DRIFT   12 DEG TILT      F3   DEVELOPER MENU"};
 }

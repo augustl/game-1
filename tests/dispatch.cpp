@@ -1,4 +1,5 @@
 #include "prepare.hpp"
+#include "simulation.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -368,6 +369,27 @@ static void approaches() {
 }
 
 static void freeLook() {
+    // A preset replaces earlier drags, then yields to free look on the next tick.
+    Exchange e;
+    e.latest = std::make_shared<Snapshot>(Snapshot{dispatch(), Clock::now()});
+    double remainder = 0;
+    send(e, {.panX=50, .zoomWheel=4}, true, false);
+    send(e, {.pilotView=PilotView::Overhead}, true, false);
+    simulateFrame(e, remainder, dt);
+    auto overhead = readSnapshot(e)->state;
+    REQUIRE(overhead.cabLook.x == 0 && overhead.cabLook.y < -1 && overhead.cabLook.zoom == 1);
+    REQUIRE(cockpitHit(prepare(overhead), 150, 0) == Switch::Parking);
+    REQUIRE(cockpitHit(prepare(overhead), 350, 0) == Switch::Engines);
+    send(e, {.panX=20}, true, false);
+    simulateFrame(e, remainder, dt * 2);
+    REQUIRE(readSnapshot(e)->state.cabLook.x > 0);
+    auto computer = update(overhead, {.pilotView=PilotView::Computer});
+    REQUIRE(computer.cabLook.x > 1 && computer.cabLook.y > 0 && computer.cabLook.zoom == 3);
+    REQUIRE((tabletHit(prepare(computer), 0, -115) == NavTap{NavKey::Tab, int(Page::Legs)}));
+    REQUIRE(update(computer, {.pilotView=PilotView::Forward}).cabLook == Look{});
+    for (auto other : {opening(), update(dispatch(), {.seat=true})})
+        REQUIRE(update(other, {.pilotView=PilotView::Computer}).cabLook == other.cabLook);
+
     for (auto start : {dispatch(), opening()}) {
         auto glance = update(start, {.panX = -320, .panY = 160});
         REQUIRE(fly(glance, 60).cabLook.x == glance.cabLook.x);

@@ -97,6 +97,15 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
         c.center = true;
         c.mouseX = c.mouseY = 0;
     };
+    auto pilotView = [&](PilotView view) {
+        if (shown.ground.place != Place::Pilot || shown.wash.active || shown.phone.held ||
+            shown.pilot.unconsciousTicks || shown.phase == Phase::Crashed) return;
+        ui.camera = View::Cab;
+        c.pilotView = view;
+        c.orbit = c.recenterView = false;
+        c.panX = c.panY = c.zoomWheel = 0;
+        if (ui.drag == SDL_BUTTON_RIGHT) ui.lookMotion = 5; // Releasing this drag is not a tap.
+    };
     auto menuPoint = [&](double x, double y) {
         int w, h;
         check(SDL_GetWindowSize(d.window, &w, &h));
@@ -216,8 +225,10 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             if (ui.drag && event.button.button == ui.drag) {
                 if (ui.drag == SDL_BUTTON_RIGHT && ui.lookMotion <= 4 &&
-                    event.button.timestamp - ui.lookStart <= SDL_MS_TO_NS(240))
-                    c.recenterView = true;
+                    event.button.timestamp - ui.lookStart <= SDL_MS_TO_NS(240)) {
+                    if (shown.ground.place == Place::Pilot) pilotView(PilotView::Forward);
+                    else c.recenterView = true;
+                }
                 if (ui.knob == Switch::WipeMode && !ui.stepped) c.clicks.set(size_t(ui.knob));
                 release();
                 changed = true;
@@ -277,6 +288,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             if (event.key.repeat) break;
             changed = true;
             switch (event.key.scancode) {
+            case SDL_SCANCODE_1: pilotView(PilotView::Forward); break;
+            case SDL_SCANCODE_2: pilotView(PilotView::Overhead); break;
+            case SDL_SCANCODE_3: pilotView(PilotView::Computer); break;
             case SDL_SCANCODE_F6:
                 if (shown.wash.active || canService(shown)) {
                     c.serviceBay = true;
@@ -572,6 +586,23 @@ static void checkMouse(Display &d) {
     input(SDL_EVENT_WINDOW_FOCUS_GAINED);
     if (ui.screen != Screen::Pause) throw std::runtime_error("Switching windows cancelled manual pause");
     ui.screen = Screen::Play;
+    auto preset = [&](SDL_Scancode key) {
+        SDL_Event event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.scancode = key;
+        check(SDL_PushEvent(&event));
+        Exchange e;
+        if (!poll(d, e, ui, s) || ui.camera != View::Cab || !e.pending.pilotView)
+            throw std::runtime_error("Pilot view key missed");
+        s = update(s, e.pending);
+    };
+    ui.camera = View::Chase;
+    preset(SDL_SCANCODE_2);
+    if (s.cabLook.y >= -1) throw std::runtime_error("Overhead view missed");
+    preset(SDL_SCANCODE_3);
+    if (s.cabLook.x <= 1 || s.cabLook.zoom != 3) throw std::runtime_error("Computer view missed");
+    preset(SDL_SCANCODE_1);
+    if (s.cabLook != Look{} || s.rate != rate) throw std::runtime_error("Forward view missed");
     for (auto camera : {View::Cab, View::Chase}) {
         ui.camera = camera;
         auto &view = camera == View::Cab ? s.cabLook : s.orbit;
@@ -586,12 +617,8 @@ static void checkMouse(Display &d) {
             throw std::runtime_error("Right release failed to hold the view");
         input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
         input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
-        if (ui.drag || view.x <= 0 || view.x >= glance || s.rate != rate)
-            throw std::runtime_error("Right tap failed to start the return");
-        for (int i = 0; i < 60; ++i)
-            s = update(s, {});
-        if (view != Look{} || s.rate != rate)
-            throw std::runtime_error("Look return failed or changed roll");
+        if (ui.drag || ui.camera != View::Cab || s.cabLook != Look{} || s.rate != rate)
+            throw std::runtime_error("Right tap failed to return to the forward cockpit view");
     }
 }
 
@@ -952,7 +979,7 @@ static void departureViews(Display &d) {
     s.ground.place = Place::Pilot;
     s.cabLook = {2.64,.18};
     render(d,prepare(s),{},"bay-aft.png");
-    s.cabLook = {0,-1.03};
+    s = update(s, {.pilotView=PilotView::Overhead});
     render(d,prepare(s),{},"bay-overhead.png");
     s.cabLook = {.21,-1.44};
     render(d,prepare(s),{},"bay-roof.png");
@@ -961,7 +988,7 @@ static void departureViews(Display &d) {
     render(d, prepare(s), {.screen = Screen::Help}, "bay-windshield-help.png");
     timeView(d, "Seated at berth", prepare(s));
     auto planned = update(s, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::East)}}});
-    planned.cabLook = {1.375, .202, 3};
+    planned = update(planned, {.pilotView=PilotView::Computer});
     render(d, prepare(planned), {}, "bay-flight-computer.png");
     s.orbit = {1.07,.12,1.24};
     render(d,prepare(s,View::Chase),{},"bay-connected.png");
@@ -1554,8 +1581,7 @@ static void smoke(Display &d) {
     if (!prepare(s).phoneDocked) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
     // Look down at the right console. A touch must never grab the stick.
-    auto nav = s;
-    nav.cabLook = {1.375, .202, 3};
+    auto nav = update(s, {.pilotView=PilotView::Computer});
     render(d, prepare(nav), {}, "flight-computer.png");
     event.button.x = w * .5f;
     event.button.y = h * .5f - 115 * panelScale(w, h);

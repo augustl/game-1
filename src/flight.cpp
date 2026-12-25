@@ -395,6 +395,14 @@ State update(State s, Controls c) {
         }
     }
     if (s.phase != Phase::Crashed) {
+        // Presets move the same head as free look. The next drag starts here.
+        if (c.pilotView && s.ground.place == Place::Pilot && !s.phone.held) {
+            switch (*c.pilotView) {
+            case PilotView::Forward: s.cabLook = {}; break;
+            case PilotView::Overhead: s.cabLook = {0, -1.03}; break;
+            case PilotView::Computer: s.cabLook = {1.375, .202, 3}; break;
+            }
+        }
         lookAround(s.cabLook, c, false, driving(s), s.phase, s.ground.place == Place::Foot);
         lookAround(s.orbit, c, true, driving(s), s.phase);
         if (c.reset && s.ground.startedAtBerth && s.job == Job::Dispatch && !s.ground.engines) {

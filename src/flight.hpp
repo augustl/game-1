@@ -78,6 +78,8 @@ struct Windscreen {
     bool operator==(const Windscreen &) const = default;
 };
 
+enum class PilotView { Forward, Overhead, Computer };
+
 struct Controls {
     Vec thrustAxes{}; // right, up, aft
     Vec rotation{};   // up arrow, Q, left arrow (positive inputs)
@@ -92,6 +94,7 @@ struct Controls {
     int wiperSteps{};
     double panX{}, panY{}, zoomWheel{};
     bool recenterView{}, orbit{};
+    std::optional<PilotView> pilotView{};
     std::optional<SolarClock> setSun{};
     std::optional<Weather> setWeather{};
     std::optional<Wind> setWind{};

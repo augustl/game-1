@@ -14,6 +14,11 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     // A look delta must never become a steering command on button release.
     if (p.look != c.look || c.center) p.mouseX = p.mouseY = 0;
     p.look = c.look;
+    if (c.pilotView) {
+        p.pilotView = c.pilotView;
+        p.panX = p.panY = p.zoomWheel = 0;
+        p.recenterView = p.orbit = false;
+    }
     if (c.look || c.panX || c.panY || c.zoomWheel || c.recenterView) p.orbit = c.orbit;
     p.panX += c.panX;
     p.panY += c.panY;
@@ -66,6 +71,7 @@ static void step(Exchange &e, State &state, uint64_t late) {
         e.pending.wiperSteps = 0;
         e.pending.panX = e.pending.panY = e.pending.zoomWheel = 0;
         e.pending.recenterView = false;
+        e.pending.pilotView.reset();
         e.pending.setSun.reset();
         e.pending.setWeather.reset();
         e.pending.setWind.reset();

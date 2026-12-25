@@ -22,7 +22,7 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Run `./run --receiving` to start at the North Ridge dock.** The pump is aboard, the bridge is connected and you have 27 kg of fuel. Start with [unloading](#unload-and-take-a-return-job).
 
-**Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Look up and click **ORBIT**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **ORBIT** again in the cab to release.
+**Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Press **2** and click **ORBIT**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **ORBIT** again in the cab to release.
 
 **Run `./run-web` to [play in a browser](#browser-demo).** Open <http://127.0.0.1:8742/> for the scenario menu or <http://127.0.0.1:8742/?start=pad> to fly straight away.
 
@@ -46,9 +46,11 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **W** fires the main engine. Thrust builds over a fraction of a second and fades briefly after release. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
 
-**Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. The arrow changes to a pointing glove over controls you can click. Tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
+**In the pilot seat, press 1 to look forward, 2 for the overhead panel or 3 for the flight computer.** A quick right-click returns to the forward view at normal zoom, even from the chase camera.
 
-**Dispatch 17 already has a route to Pad 02.** The magenta bars on the horizon guide your flight path. White numbers show ground speed and altitude, with targets in magenta below them. You fly every manoeuvre. Look right and down past the stick to use the [flight computer](docs/flight.md#flight-computer). On the moon, press F3 to try AR glasses.
+**Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. The arrow changes to a pointing glove over controls you can click. In the forklift, tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
+
+**Dispatch 17 already has a route to Pad 02.** The magenta bars on the horizon guide your flight path. White numbers show ground speed and altitude, with targets in magenta below them. You fly every manoeuvre. Press **3** to look down at the [flight computer](docs/flight.md#flight-computer). On the moon, press F3 to try AR glasses.
 
 Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector ahead of the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 

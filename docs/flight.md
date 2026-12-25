@@ -32,7 +32,7 @@ The two bars in the pad point towards the loading lane. Turn until they point do
 
 **Run `./run --orbit` to start 16 m from the extended carriage at L01.** The MF-10 has a full fuel cell, a test load and its gear up. You start slightly high and to the right, moving with the station at about 467 m/s. The aft camera looks straight back at the target. The instruments measure the motion of the rear flange relative to the rotating port.
 
-1. Right-drag up to **SERVICES**. Click **ORBIT** and check for **ARMED**. Tap the right button to look forward. Arming the latch leaves the ship in free flight.
+1. Press **2** to see **SERVICES** overhead. Click **ORBIT** and check for **ARMED**. Tap the right button to look forward. Arming the latch leaves the ship in free flight.
 2. Leave the throttle at zero. Hold **S** for about 0.6 seconds to back in. Aim for **CLOSE +0.55 m/s**. Release S and coast for about 29 seconds. Use **Shift+W** to slow down or **Shift+S** to speed up. **FINE STOP M** estimates the distance needed to stop with Shift+W while aligned.
 3. Watch **GAP** count down. **X** and **Y** give the offset in metres and drift in m/s. Positive means right and up. The first approach starts high because backing in also changes your orbit and brings the stern lower. If needed, pulse **Shift+A/D** sideways, **Left Ctrl** down or **Space** up at low throttle. Counter each correction to stop drifting.
 4. At contact, **DRAW** means the shoes have caught the flange. Press **V** to watch the 2.5 m slide centre the ship over five seconds. **LOCKED** holds the ship in the moving port. A contact interlock cuts thrust while the jaws hold the ship.
@@ -215,9 +215,10 @@ Press F1 to pause and check the controls. F1 or Esc closes help. Press Esc durin
 | Q / E | Yaw in RCS, roll in GIMBAL |
 | Scroll wheel or minus / plus | Change main and lift throttle by up to 5 percentage points per wheel event or 5 per keypress |
 | Hold Shift | Use fine horizontal jets and 20% rotation input. Adjust throttle in 1 point steps |
+| 1 / 2 / 3 | Look forward / up at the overhead panel / down at the flight computer |
 | Right-drag | Look around the cab or orbit the ship in chase view. Release to keep the angle |
 | Hold right mouse button and scroll | Zoom between 1× and 3× without changing throttle |
-| Tap right mouse button | Return to the normal viewing angle and zoom |
+| Tap right mouse button | Return to view 1 and normal zoom, even from chase view |
 | V | Switch between the cockpit and chase views |
 | Esc / F1 | Pause menu / show controls |
 | R | Reset the current flight or advance past the crash report |
@@ -284,7 +285,7 @@ The [28 V meter](ship-systems.md#accessory-power) shows how much current the equ
 
 ## Flight computer
 
-**Dispatch 17 starts with North Ridge 02 active.** To change the route, right-drag until you see the screen beside the right armrest. Scroll up while holding the right button to zoom. Release it and click the screen. Flight continues while you work. Tap the right button to look forward again.
+**Dispatch 17 starts with North Ridge 02 active.** Press **3** to look down at the screen beside the right armrest. Click the screen to change the route. Flight continues while you work. Tap the right button to look forward again.
 
 During taxi, the upper display shows ground speed and distance along the lane. The main display shows [the lane and sill alignment](freight.md#back-into-a-dock). Select RCS and arm **THRUST** for departure. The flight director follows the active waypoint. The work phone keeps the original assignment.
 
