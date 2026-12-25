@@ -17,7 +17,7 @@ struct Director {
     double brakeDistance{}, brakeFuel{};
     double fixRight{}, fixAhead{};
     std::optional<double> seconds{};
-    bool brake{}, landing{};
+    bool brake{}, landing{}, reverseAvailable{};
     bool operator==(const Director &) const = default;
 };
 struct Corridor {
@@ -183,6 +183,8 @@ struct SystemView {
 };
 
 struct Scene {
+    Maintenance maintenance{};
+    std::array<OilReading,2> oil{};
     Wash wash{};
     Lance gun{};
     View camera{};

@@ -67,7 +67,7 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 **Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** A crash costs the pilot the keys and leads to a forklift shift. A pilot can earn credits during the shift. Buying a ship is still planned.
 
-The [wash bay experiment](freight.md#wash-the-mf-10) has a lift and a working lance. Next, let the pilot drive into the service lock, close the pressure doors and bring the bay up to pressure before getting out. Try [inspection jobs](freight.md#cleaning-and-inspection-ideas) later.
+The [service lock](freight.md#service-the-main-and-lift-drives) has a lift, a wash lance and replaceable drive parts. Keep the service record and the spare parts with the ship and depot when saving a shift. Next, let the pilot drive into the service lock, close the pressure doors and bring the bay up to pressure before getting out. Try [inspection jobs](freight.md#cleaning-and-inspection-ideas) later.
 
 Try company shifts with assigned routes, a fuel allowance and a rack of empty cells to return. Give the pilot a chance to buy a modest used ship, even one with less capacity than the company vehicle.
 

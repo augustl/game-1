@@ -2,6 +2,8 @@
 
 **Run `./run` to take Dispatch 17 from Central to North Ridge and get paid.** Load the MF-10, fly 2 km across the moon, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
 
+**Run `./run --maintenance` to troubleshoot a low oil pressure warning.** Check the two rows above the level lift placard. Press **F6** to start on the lift beside the main drive. Click the striped latch and try **TEST**. Right-drag to look down at the parts rack. The [service guide](docs/freight.md#service-the-main-and-lift-drives) covers the full repair.
+
 **Run `./run --wash` to clean a dusty MF-10 in the [service lock](docs/freight.md#wash-the-mf-10).** Aim with the mouse. Hold the right button to foam the cargo door. Let it soak for two seconds, then hold the left button to rinse. Drive the lift with **WASD** and raise or lower it with **E/Q**. Press **V** to see the lift from outside.
 
 **Try `./run --approach` for the last two minutes of a [lunar transfer](docs/flight.md#fly-between-worlds).** Leave the engines idle and watch the planet fill the windscreen. You will skim the clouds at about 9 km and climb back into space. Press **V** to look around the ship. For the whole 17-minute coast from the moon, run `./run --transfer`. Both starts give you full control and unlimited fuel.
@@ -82,7 +84,7 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 ### Check Vulkan on a Mac
 
-**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same wash bay, transfer, station, cockpit, chase, crater, dust, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
+**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same maintenance, wash bay, transfer, station, cockpit, chase, crater, dust, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
 
 Open `build/visual/comparison.png` to see Metal on the left and Vulkan on the right. The check fails on low contrast or large colour differences across a frame. It averages 8 × 8 pixel blocks to tolerate small driver differences. Check the full-size images under `build/visual/` for fine details or errors shared by both builds.
 

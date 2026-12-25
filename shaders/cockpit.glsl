@@ -831,9 +831,9 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
 // The panel bank is fixed to the hull. Coordinates are metres from the
 // pilot's eye in the resting view, before the pilot turns their head.
 bool flightDeck(vec3 v,inout Panel hit) {
-    if(atSeat() && (v.z>=0. || v.y>.04 || v.y<1.02*v.z)) return false;
+    if(atSeat() && (v.z>=0. || v.y>.18 || v.y<1.02*v.z)) return false;
     vec3 eyeLocal=cabinEye.xyz;
-    if(!crosses(eyeLocal,v,vec3(.09,-.31,-.93),vec3(1.15,.39,.40))) return false;
+    if(!crosses(eyeLocal,v,vec3(.09,-.31,-.93),vec3(1.15,.45,.40))) return false;
     vec3 shell=vec3(.19,.23,.25), rubber=vec3(.057,.071,.078);
     housing(hit,eyeLocal,v,vec3(0,-.427,-.938),vec3(1.99,.48,.32),vec2(0),
             vec4(90,32,1100,255),shell);
@@ -847,6 +847,8 @@ bool flightDeck(vec3 v,inout Panel hit) {
             vec4(515,490,250,211),shell);
     housing(hit,eyeLocal,v,vec3(.333,-.376,-.836),vec3(.233,.292,.165),vec2(-.12,.14),
             vec4(771,501,161,201),shell);
+    housing(hit,eyeLocal,v,vec3(-.612,.038,-.803),vec3(.326,.102,.126),vec2(.21,.05),
+            vec4(108,292,268,79),rubber);
     // Hood placard, fuel gauge and phone cradle.
     housing(hit,eyeLocal,v,vec3(-.612,-.104,-.803),vec3(.326,.179,.143),vec2(.21,.05),
             vec4(111,376,239,124),shell);

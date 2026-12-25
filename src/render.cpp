@@ -133,7 +133,7 @@ void open(Display &d, bool fixedSize) {
         info.fragment_shader = handle;
         if (extra) {
             info.num_sampler_bindings = extra;
-            info.sampler_bindings = bindings + (extra == 2 ? 1 : 0);
+            info.sampler_bindings = bindings + (extra == 1 ? 3 : extra == 2 ? 1 : 0);
         }
         state = SDL_CreateGPURenderState(d.renderer, &info);
         check(state);
@@ -143,7 +143,7 @@ void open(Display &d, bool fixedSize) {
     load(WEATHER_SHADER, d.weatherShader, d.weather, 2);
     load(PLANET_SHADER, d.shader, d.world, 3);
     load(CHASE_SHADER, d.chaseShader, d.chase, 4);
-    load(WASH_SHADER, d.washShader, d.wash);
+    load(WASH_SHADER, d.washShader, d.wash, 1);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, 2);
 }
 
@@ -189,6 +189,16 @@ static void washView(Display &d, const Scene &s, int w, int h) {
     auto *r = d.renderer;
     auto *target = sceneTarget(d,w,h,practicePixels);
     const Wash &wash = s.wash;
+    auto artwork = instrumentFaces(s);
+    check(SDL_SetRenderTarget(r, d.faces));
+    check(SDL_RenderGeometry(r,nullptr,artwork.data(),int(artwork.size()),nullptr,0));
+    check(SDL_SetRenderTarget(r, nullptr));
+    auto &m = s.maintenance;
+    auto wear = [](const std::optional<Part> &part) { return part ? part->wear : -1.; };
+    auto loop = [&](int i) {
+        auto &o = m.loops[i];
+        return Float4{{double(o.cover)/coverTicks, wear(o.filter), wear(o.pump)}, o.litres/sumpLitres};
+    };
     Float4 camera[] = {
         {s.eye, wash.ticks * dt},
         {s.viewRight, double(target ? target->w : w)},
@@ -197,12 +207,17 @@ static void washView(Display &d, const Scene &s, int w, int h) {
         {wash.platform, double(wash.spraying)},
         {s.gun.tip, double(wash.rinse)},
         {s.gun.aim, s.gun.reach},
-        {{freightPort.width*.5,freightPort.height,deck}, wash.film->drainedWater}
+        {{freightPort.width*.5,freightPort.height,deck}, wash.film->drainedWater},
+        loop(0), loop(1),
+        {{wear(m.rack[0]), wear(m.rack[1]), wear(m.rack[2])}, wear(m.rack[3])},
+        {{double(wash.hands), wear(m.hand), double(m.carrying == Tool::Pump)}, trayZ},
+        {{double(m.loops[0].stroke)/24, double(m.loops[1].stroke)/24, cabinet(1).x}, cabinet(1).y},
+        {{double(m.loops[0].testTicks>0),double(m.loops[1].testTicks>0),0},0}
     };
     if (target) check(SDL_SetRenderTarget(r, target));
     check(SDL_SetGPURenderStateFragmentUniforms(d.wash, 0, camera, sizeof camera));
     check(SDL_SetGPURenderState(r, d.wash));
-    check(SDL_RenderTexture(r, d.film, nullptr, nullptr));
+    check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
     check(SDL_SetGPURenderState(r, nullptr));
     if (target) {
         check(SDL_SetRenderTarget(r, nullptr));
@@ -285,7 +300,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{double(s.headlights), double(s.floods), s.tint}, s.gearExtension},
         {s.worldToShip.v, s.worldToShip.w},
         {s.sunlight, double(s.cabinLight)},
-        {{s.stickX, s.stickY, s.wash.dust}, 0},
+        {{s.stickX, s.stickY, s.wash.dust}, double(s.maintenance.loops[0].cover)/coverTicks},
         {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
         {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke},
         {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
@@ -316,7 +331,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {person.hips,person.phoneRaise}, {person.chest,0}, {person.head,0}, {person.facing,0},
         {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
         {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},
-        {{apronRadius, taxiHalfWidth, s.system.detail}, 0},
+        {{apronRadius, taxiHalfWidth, s.system.detail}, double(s.maintenance.loops[1].cover)/coverTicks},
         {s.system.home, practice.radius}, {s.system.satellite, moon.radius},
         {}, {}, {}, {}, // terrain frame and detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass

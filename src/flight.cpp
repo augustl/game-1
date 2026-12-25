@@ -168,11 +168,12 @@ static void fireEngines(State &s, Controls c) {
     }
     // Accept X on release. Let the old burn die away before moving the vanes.
     if (main && !r.ticksLeft)
-        out.main = follow(out.main, r.reverseSelected ? -s.actualThrottle : s.actualThrottle, .24);
+        out.main = follow(out.main, (r.reverseSelected ? -1 : 1) *
+                          std::min(s.actualThrottle, powerLimit(s.maintenance.loops[0])), .24);
     else
         out.main = follow(out.main, 0, .05);
     if (r.ticksLeft && out.main == 0) --r.ticksLeft;
-    out.lift = nextLift(out.lift, s.actualThrottle, axes.y > 0);
+    out.lift = nextLift(out.lift, std::min(s.actualThrottle, powerLimit(s.maintenance.loops[1])), axes.y > 0);
 
     // Jets are on or off. Integrate each full-power fine pulse within this tick.
     const double duty = c.fine ? .2 : 1.;
@@ -338,6 +339,7 @@ State update(State s, Controls c) {
         service(s, c);
         return s;
     }
+    actuateCovers(s.maintenance);
     ++s.tick;
     if (c.restart) {
         auto fresh = opening(Job::Dispatch, s.content);
@@ -401,6 +403,7 @@ State update(State s, Controls c) {
         }
     }
     if (inBay(s)) {
+        for (auto &o : s.maintenance.loops) circulate(o, 0, false, dt);
         // The parked ship keeps accessory power when the pilot stands up.
         s.cockpit = operate(s, {});
         if (c.reset && !s.ground.shift && s.job == Job::Warehouse) {
@@ -493,6 +496,7 @@ State update(State s, Controls c) {
         c.thrustAxes = {};
         s.output = {};
         fireEngines(s, c);
+        for (auto &o : s.maintenance.loops) circulate(o, 0, false, dt);
         s.load = 0;
         s.rider = sway(s.rider, s.tick);
         s.pilot = feelLoad(s.pilot, {});
@@ -516,6 +520,8 @@ State update(State s, Controls c) {
     out.lift *= fraction;
     out.jets = out.jets * fraction;
     out.steering = rcsDelta * (fraction / (type.angularAccel * dt));
+    circulate(s.maintenance.loops[0], std::abs(out.main), s.ground.engines, dt);
+    circulate(s.maintenance.loops[1], out.lift, s.ground.engines, dt);
     if (s.body == moon && (out.lift > 0 || out.main != 0)) scatterDust(s);
     // Equal principal moments with a squared radius of gyration of 12 m².
     // The landing gear resists torque while parked.

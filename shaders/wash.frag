@@ -1,8 +1,10 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-layout(set=2,binding=0) uniform sampler2D film;
+layout(set=2,binding=0) uniform sampler2D labels;
+layout(set=2,binding=1) uniform sampler2D film;
 layout(set=3,binding=0,std140) uniform Service {
     vec4 eye,viewX,viewY,viewZ,platform,tip,aim,portSize;
+    vec4 oil[2],rack,tools,strokes,testing;
 };
 layout(location=0) out vec4 color;
 #define VIEW_CHASE 1
@@ -76,6 +78,10 @@ void liftRig() {
         rod(base+vec3(0,.88,0),base+vec3(0,1.3,0),.218,orange);
         rod(base+vec3(0,1.09,0),base+vec3(0,1.13,0),.226,white);
         rod(base+vec3(0,1.54,0),base+vec3(0,1.65,0),.146,gold);
+    }
+    if(tools.x>.5) {
+        partsTray(base);
+        return;
     }
     vec3 a=aim.xyz,b=normalize(cross(a,vec3(0,1,0))),c=cross(b,a);
     vec3 end=tip.xyz,grip=end-a*.49;

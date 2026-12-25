@@ -1,6 +1,7 @@
 #pragma once
 #include "content.hpp"
 #include "wash.hpp"
+#include "maintenance.hpp"
 #include "freighter.hpp"
 #include "warehouse.hpp"
 #include "navigation.hpp"
@@ -92,6 +93,7 @@ struct Controls {
     std::optional<Weather> setWeather{};
     std::optional<Wind> setWind{};
     std::vector<NavTap> taps{};
+    std::vector<Touch> serviceTouches{};
 };
 
 struct Pilot {
@@ -248,6 +250,7 @@ struct State {
     Ship ship{.owner = content.order->owner};
     double fuelKg{}; // Included in ship.massKg. Practice has an unlimited supply.
     Wash wash{};
+    Maintenance maintenance{};
     Pilot pilot{};
     SeatedBody rider{};
     uint64_t impactTick{};

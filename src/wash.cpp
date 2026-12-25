@@ -152,11 +152,16 @@ void moveLift(Wash &w, const Controls &c) {
         if (x<low || x>high) rate=0;
         x = std::clamp(x,low,high);
     };
-    // The wheeled chassis stays outside the MF-10 clearance rectangle.
+    // Keep the chassis outside the hull and both exhaust assemblies.
     bool alongside = p.z > -12.25 && p.z < 2.96;
-    move(p.x,v.x,alongside && p.x>0 ? 8.15 : -13.,alongside && p.x<0 ? -8.15 : 13.);
+    // The basket fits between the two reversers behind the cargo doors.
+    if (alongside && p.z > 0 && std::abs(p.x)<2.)
+        move(p.x,v.x,-1.92,1.92);
+    else
+        move(p.x,v.x,alongside && p.x>0 ? 8.15 : -13.,alongside && p.x<0 ? -8.15 : 13.);
     bool across = std::abs(p.x)<8.15;
-    move(p.z,v.z,across && p.z>0 ? 2.96 : -17.,across && p.z<0 ? -12.25 : 7.);
+    double aft = std::abs(p.x)<=1.92 ? 1.24 : 2.96;
+    move(p.z,v.z,across && p.z>0 ? aft : -17.,across && p.z<0 ? -12.25 : 7.);
     move(p.y,v.y,.69,7.65);
 }
 } // namespace
@@ -189,6 +194,7 @@ void service(State &s, const Controls &c) {
     Wash &w = s.wash;
     if (c.serviceBay || c.reset) {
         bool reset = w.active && c.reset;
+        for (auto &o : s.maintenance.loops) o.testTicks = 0;
         auto film = w.film && !reset ? std::make_shared<Coating>(*w.film) : std::make_shared<Coating>();
         // The shortcut skips the drying cycle. Only the mud that reached
         // the drain leaves the ship. Wet streaks settle back on the paint.
@@ -196,15 +202,25 @@ void service(State &s, const Controls &c) {
             float soil = t.soil + t.mud + std::min(float(w.dust), std::max(0.f, 1.f - t.soil));
             t = {.soil = reset ? .93f : soil};
         }
-        w = {.film = film, .active = reset || !w.active};
+        if (reset) {
+            w = {.film = film, .active = true};
+        } else {
+            w.film = film;
+            w.active = !w.active;
+            w.dust = 0;
+            w.flowing = w.spraying = false;
+            w.velocity = {};
+        }
         return;
     }
     ++w.ticks;
+    if (c.seat) w.hands = !w.hands;
+    maintain(s,c);
     w.yaw += c.panX*.0026;
     w.pitch = std::clamp(w.pitch-c.panY*.0026,-1.42,1.45);
     moveLift(w,c);
     w.rinse = c.rinse;
-    w.spraying = c.rinse || c.foam;
+    w.spraying = !w.hands && (c.rinse || c.foam);
     if (w.ticks % 4 || (!w.spraying && !w.flowing)) return;
     auto film = std::make_shared<Coating>(*w.film);
     if (w.spraying) spray(*film, w);

@@ -143,6 +143,20 @@ For the first compatibility test, unload one marked pallet from the smallest shi
 
 Later, try dispatch services with different contracts, a worker bringing cargo to the apron, powered deck rollers and checks for load balance. If border control selects a shipment for inspection, let the pilot present the paperwork or open the hold before unloading.
 
+## Service the main and lift drives
+
+**Run `./run --maintenance` to inspect a company ship with a low pressure warning.** Check the [oil panel](flight.md#oil-warnings) above the lift placard. The main drive has a restricted filter and half a litre of oil left. The lift drive has its own supply. The pilot can still fly.
+
+**F6** puts you on the service lift at the main hatch for this experiment. The lock isolates both drives and supplies power for testing. For a ship from a regular flight, use the [same shortcut as washing](#wash-the-mf-10), press **F** to put the lance away and drive up between the reversers. Raise the basket to the two hatches beside the upper fleet number. Use **Shift** to creep. Right-drag to look. Release the mouse button to free the pointer.
+
+1. Click the striped latch below **01 MAIN DRIVE**. The cover swings up. Read the sight glass and check the hours below the filter and pump.
+2. Click **TEST**. The electric pump runs for five seconds. Read the pressure at the top right. Wait for **TEST OFF** before removing the filter. A running pump can empty the reservoir through the open socket.
+3. Click the used filter. Look down at the front rail and click a spare **FILTER**. The old element stays in the rack. Look back up and click the empty socket to fit the replacement. Pump cartridges work the same way. A used part keeps its wear and hours.
+4. Press the orange **+** plunger once per 250 ml of oil. Give the plunger time to return between strokes. Six strokes fill this ship from 0.50 to 2.00 litres if no oil escaped.
+5. Press **TEST** again. Expect about 4 bar on this pump. Click the latch to close the cover. Move right with **D** to check **02 LIFT DRIVE**, or press **F6** to return to the pilot seat.
+
+The rack carries two spare filters and two spare pumps. You can move parts between drives. You can also leave a socket empty, put a worn part back or fly with a hatch open. The bay has a metered oil supply. Ordering replacements and saving the service history between runs are future work.
+
 ## Wash the MF-10
 
 **Run `./run --wash` to start on a mobile lift behind a dirty ship.** You can also wash the ship you flew. Lunar exhaust throws dust onto the hull. Press **V** to inspect the paint after landing.
@@ -154,7 +168,7 @@ Later, try dispatch services with different contracts, a worker bringing cargo t
 3. Drive with **WASD** relative to where you look. Hold **Shift** to creep. Use **E** to raise the platform and **Q** to lower it. The lift slows as it rises. Drive around the engine pods to reach the nose. Raise the lift at either end to spray over the crown.
 4. Press **V** for an outside view or **H** for controls. **R** puts a fresh coat of dust on the ship and resets the lift. **F6** returns you to the pilot seat with the same freight and fuel. The shortcut skips drying. Grit still in the water settles back onto the paint.
 
-The lift stays outside a rectangular clearance around the ship. The spray reaches ten metres. Small fittings share the surface behind them, so a bolt or rail can look wet along with the panel. Cleaning is optional. No customer checks the paint yet.
+The lift can approach the hatches between the reversers. Back out past both reversers before moving around the ship. **F** switches between the lance and handling parts. The spray reaches ten metres. Small fittings share the surface behind them, so a bolt or rail can look wet along with the panel. Cleaning is optional. No customer checks the paint yet.
 
 ## Cleaning and inspection ideas
 

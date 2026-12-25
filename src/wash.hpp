@@ -21,7 +21,7 @@ struct Wash {
     std::shared_ptr<const Coating> film{};
     double dust{}; // Additional dry fallout since the last visit.
     bool active{}, rinse{}, spraying{};
-    bool flowing{};
+    bool flowing{}, hands{};
     int ticks{};
     Vec platform{.45,.69,5.4}, velocity{};
     double yaw{}, pitch{.12};

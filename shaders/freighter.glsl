@@ -477,6 +477,7 @@ void truckCab(float h,float headlights,float hazard) {
     }
 }
 
+#include "service.glsl"
 void ship(float h,float y,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
     if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.8))) return;
     loadingFace(h,y);
@@ -504,6 +505,7 @@ void ship(float h,float y,bool locked,float retracted,float thrust,vec4 lamps,fl
     if(inRay(vec3(0,2.7,h-9.18),vec3(3.,1.85,1.82)))
         truckCab(h,headlights,lamps.y);
     cargoRoof(h);
+    serviceDoors(h);
     box(vec3(0,4.48,h-3.),vec3(2.64,.083,2.8),steel,0);
     box(vec3(0,4.87,h-.17),vec3(1.72,.25,.08),dark,0);
     box(vec3(0,4.87,h-.08),vec3(1.29,.065,.04),workLight,0);

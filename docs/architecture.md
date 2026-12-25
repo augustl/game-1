@@ -64,6 +64,12 @@ Keep flight in double precision relative to the current body. A local floor can 
 
 A parked lunar ship has zero velocity relative to the moon. Its inertial velocity includes the moon’s orbital motion. Both stations and depots travel with the moon. The warehouse and work order need no orbital calculations.
 
+## Drive maintenance
+
+**Use the same [oil circuits](../src/maintenance.cpp) for flight, instrument readings and the service lock.** Apply the pressure and temperature limits to the throttle target before computing spool response, fuel use and force. Accumulate wear on delivered thrust after the fuel limit. The shop test runs only the electric pump. A missing filter can leak even with the drive idle.
+
+Each cartridge owns its hours and wear. Exchanges move the cartridge between a socket, one hand and a rack slot. The [maintenance tests](../tests/maintenance.cpp) project the controls through the lift camera, exchange parts and check what changes in the cockpit. They also run the oil model across the inspection interval without stepping the whole solar system.
+
 ## Dirt and runoff
 
 **The simulation owns the dirt on the ship.** In flight, [exhaust strikes](../src/dust.cpp) add a single amount of new dust. The chase view adds it to the dry deposits from the last wash. Opening the [service lock](freight.md#wash-the-mf-10) folds that amount into the surface cells.

@@ -16,9 +16,10 @@ static std::optional<double> liftStop(const State &s, double sink, double vertic
     if (sink <= 0) return 0;
     double throttle = s.actualThrottle, lift = s.output.lift;
     double distance = 0, impulse = 0;
-    while (throttle != s.throttle || lift != s.throttle) {
+    const double limit = powerLimit(s.maintenance.loops[1]);
+    while (throttle != s.throttle || lift != std::min(s.throttle, limit)) {
         throttle = nextThrottle(throttle, s.throttle);
-        lift = nextLift(lift, throttle, true);
+        lift = nextLift(lift, std::min(throttle, limit), true);
         const double braking = verticalAccel * lift - gravity;
         if (braking * dt >= sink) break;
         distance += (sink - .5 * braking * dt) * dt;
@@ -321,9 +322,10 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
     // A conservative surface speed schedule. Slow for turns and stop inside the pad.
     double remaining = std::max(0., d.range - padRadius * .5);
     d.targetSpeed = d.landing ? 0 : std::min(60., std::sqrt(3 * remaining + (pad ? 0 : 100)));
-    const double decel = s.ship.type.reverseN / s.ship.massKg;
+    const double decel = s.ship.type.reverseN * powerLimit(s.maintenance.loops[0]) / s.ship.massKg;
     double deploy = (s.reverser.reverseSelected ? s.reverser.ticksLeft : reverserTravel) * dt;
-    d.brakeDistance = h.speed * deploy + .5 * h.speed * h.speed / decel;
+    d.reverseAvailable = decel > 0;
+    if (d.reverseAvailable) d.brakeDistance = h.speed * deploy + .5 * h.speed * h.speed / decel;
     d.brakeFuel = h.speed * s.ship.massKg / exhaustSpeed;
     d.brake = h.speed > d.targetSpeed + .5;
     double closing = d.range < .1 ? 0 : dot(s.velocity, unit(target - here * dot(here, target)));
@@ -453,6 +455,11 @@ static SystemView systemView(const State &s, Vec eye) {
 Scene prepare(const State &s, View camera) {
     if (s.wash.active) {
         Scene view{};
+        view.maintenance = s.maintenance;
+        for (int i=0; i<2; ++i) {
+            const auto &loop = s.maintenance.loops[i];
+            view.oil[i] = readOil(loop, loop.testTicks > 0);
+        }
         view.wash = s.wash;
         view.camera = camera;
         view.gun = lance(s.wash);
@@ -590,7 +597,7 @@ Scene prepare(const State &s, View camera) {
     if (!unlimited(s.job)) h.fuelFraction = s.fuelKg / cellCapacityKg;
     const Vec liftAxis = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
     const double verticalAccel = type.liftN * dot(s.attitude.apply(liftAxis), vertical) / s.ship.massKg;
-    h.canLift = s.ground.engines && h.fuelFraction != 0 && verticalAccel * s.throttle > localGravity;
+    h.canLift = s.ground.engines && h.fuelFraction != 0 && verticalAccel * std::min(s.throttle, powerLimit(s.maintenance.loops[1])) > localGravity;
     h.stop = liftStop(s, -h.climb, verticalAccel, localGravity);
     if (!h.stop)
         h.warning = Warning::NoBraking;
@@ -614,7 +621,10 @@ Scene prepare(const State &s, View camera) {
     bool white = cab.strobe && s.tick % 120 < 10;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
     const Vec sunlight = sunDirection(s.solar);
-    Scene scene{.wash = s.wash,
+    Scene scene{.maintenance = s.maintenance,
+            .oil = {readOil(s.maintenance.loops[0], s.ground.engines),
+                    readOil(s.maintenance.loops[1], s.ground.engines)},
+            .wash = s.wash,
             .camera = camera,
             .hud = h,
             .eye = s.position + s.attitude.apply(offset + up * gearRide.heave),

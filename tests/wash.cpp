@@ -61,7 +61,7 @@ void checkRig() {
     auto s = washStart();
     auto cab = prepare(s);
     auto raised = run(s, 720, {.thrustAxes = {0,0,-1}, .rotation = {0,-1,0}});
-    CHECK(raised.wash.platform.y == 7.65 && raised.wash.platform.z == 2.96);
+    CHECK(raised.wash.platform.y == 7.65 && raised.wash.platform.z == 1.24);
     CHECK(prepare(raised).eye.y > 9);
     CHECK(prepare(raised, View::Chase).eye != prepare(raised).eye);
     CHECK(cab.eye.y < 2.4);

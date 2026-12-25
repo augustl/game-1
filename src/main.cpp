@@ -45,7 +45,19 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (ui.paused || ui.help) break;
-            if (shown.wash.active || ui.scrubbing) break;
+            if (shown.wash.active) {
+                if (shown.wash.hands && event.button.button == SDL_BUTTON_LEFT &&
+                    ui.camera == View::Cab && !ui.drag) {
+                    int w, h;
+                    check(SDL_GetWindowSize(d.window, &w, &h));
+                    auto hit = serviceHit(shown, (2.*event.button.x-w)/h, (h-2.*event.button.y)/h);
+                    if (hit.tool != Tool::None) c.serviceTouches.push_back(hit);
+                    changed = true;
+                }
+                if (shown.wash.hands && event.button.button == SDL_BUTTON_RIGHT) ui.drag = SDL_BUTTON_RIGHT;
+                break;
+            }
+            if (ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
                 auto p = menuPoint(event.button.x, event.button.y);
                 if (devPanel(shown.body).contains(p.x, p.y)) {
@@ -121,6 +133,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             break;
         case SDL_EVENT_MOUSE_MOTION:
             if (shown.wash.active) {
+                if (shown.wash.hands && ui.drag != SDL_BUTTON_RIGHT) break;
                 c.panX += event.motion.xrel;
                 c.panY += event.motion.yrel;
                 changed = true;
@@ -881,6 +894,35 @@ static void stationViews(Display &d) {
     render(d, prepare(s, View::Chase), {}, "orbit-release.png");
 }
 
+static void maintenanceViews(Display &d, const std::string &dir) {
+    auto s = maintenanceStart();
+    auto shot = [&](const char *name) { render(d, prepare(s), {}, (dir+name).c_str()); };
+    auto click = [&](Tool tool) { s = update(s, {.serviceTouches = {{tool,0}}}); };
+    shot("oil.png");
+    s = update(s, {.serviceBay = true});
+    shot("covers.png");
+    click(Tool::Cover);
+    for(int i=0; i<coverTicks; ++i) s = update(s,{});
+    click(Tool::Test);
+    shot("open.png");
+    click(Tool::Filter);
+    s = update(s, {.panY = 282});
+    shot("rack.png");
+    click(Tool::RackFilter);
+    s = update(s, {.panY = -282});
+    click(Tool::Filter);
+    for (int j=0; j<6; ++j) {
+        click(Tool::Fill);
+        for (int i=0; i<24; ++i) s = update(s,{});
+    }
+    click(Tool::Test);
+    shot("refill.png");
+    click(Tool::Cover);
+    for (int i=0; i<coverTicks; ++i) s = update(s,{});
+    s = update(s, {.serviceBay = true});
+    shot("oil-ok.png");
+}
+
 static void washViews(Display &d, const std::string &dir) {
     auto s = washStart();
     auto shot = [&](const char *name, View view = View::Cab) {
@@ -912,6 +954,7 @@ static void renderSmoke(Display &d) {
         render(d, scene, {}, (dir + name).c_str());
     };
     auto s = dispatch();
+    maintenanceViews(d,dir);
     washViews(d,dir);
     capture(prepare(transferStart()), "transfer.png");
     capture(prepare(transferStart(openingShift(),true), View::Chase), "arrival.png");
@@ -1312,8 +1355,9 @@ static void run(std::string_view option) {
     openingShift();
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    open(d, option == "--wash-smoke" || option == "--transfer-smoke" || option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
+    open(d, option == "--maintenance-smoke" || option == "--wash-smoke" || option == "--transfer-smoke" || option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--maintenance-smoke") return maintenanceViews(d,"");
     if (option == "--wash-smoke") return washViews(d,"");
     if (option == "--transfer-smoke") return transferViews(d);
     if (option == "--orbit-smoke") return stationViews(d);
@@ -1328,7 +1372,7 @@ static void run(std::string_view option) {
     if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
-    State start = option == "--wash" ? washStart() : option == "--transfer" || option == "--approach" ?
+    State start = option == "--maintenance" ? maintenanceStart() : option == "--wash" ? washStart() : option == "--transfer" || option == "--approach" ?
                   transferStart(openingShift(), option == "--approach") :
                   option == "--orbit" ? orbitalStart() : option == "--practice" ? State{} : option == "--pad" ? dispatch() :
                   option == "--receiving" ? receiving() :
@@ -1341,7 +1385,7 @@ static void run(std::string_view option) {
     auto lastInput = Clock::time_point{};
     auto shown = readSnapshot(e);
     while (poll(d, e, ui, shown->state)) {
-        capturePointer(d, ui, shown->state.wash.active);
+        capturePointer(d, ui, shown->state.wash.active && !shown->state.wash.hands);
         Cues sounds;
         auto snapshot = readSnapshot(e, &sounds);
         if (shown->state.ground.place != snapshot->state.ground.place ||

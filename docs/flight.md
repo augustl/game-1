@@ -80,6 +80,24 @@ Independent engines can fire together. Each firing engine draws from the same fu
 
 **Press V to watch the engines in flight.** Right-drag to see the ship from the side. The main and lift plumes grow and fade with delivered thrust. The small white jets vent opposite the force they apply. Strafe right to see both port jets fire. In RCS, yaw fires a pair at opposite corners. When you release the controls, the jets stop and the ship keeps turning.
 
+## Oil warnings
+
+**Check the MAIN and LIFT rows above the lift placard.** Each drive has its own electric pump, filter and two-litre reservoir. The instruments show oil pressure in bar and temperature in degrees Celsius. Arming THRUST powers the pumps before a burn. Isolating thrust removes pressure and extinguishes the pressure warnings.
+
+| Lamp | What the instrument detected |
+| --- | --- |
+| OIL P | Pressure below 1.6 bar with the pump powered |
+| FILT | More than 1.2 bar lost across the filter |
+| HOT | Oil above 120 °C. This takes priority over FILT. |
+| FAIL | Seized pump |
+| DOOR | The service cover is off its seat |
+
+**Investigate low pressure before a long burn.** Low oil level, a blocked filter, a worn pump and hot oil can all reduce pressure. A clean filter can clear FILT while the pressure remains low. A missing filter gives zero pressure and leaks oil. Low pressure or excess heat limits output. A seized or missing pump stops that drive. Main drive trouble affects both forward and reverse thrust. The small jets remain independent.
+
+**Inspect the parts every ten hours of operation.** The [service hatches](freight.md#service-the-main-and-lift-drives) show total drive hours and the time each part has run. The clock counts delivered thrust, including reverse and spool-down. A hard burn uses more oil and loads the filter faster than a gentle burn. Hot, poorly lubricated pumps wear faster. Cooling restores viscosity but leaves the damage in place. Replacing a part leaves the drive hour meter alone.
+
+The landing and reverse stop estimates use the power available now. A prolonged burn can worsen the fault during braking. The intervals, pressures and temperatures are prototype values for the MF-10.
+
 ## Lunar dust
 
 **Expect less visibility when you land on loose soil.** The lift engines throw dust out from beneath each bell. A tilted main engine or a thrust reverser can also kick up dust if the exhaust strikes the ground. The amount depends on delivered thrust, nozzle angle, distance to the ground and the surface under each jet.

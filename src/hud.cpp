@@ -399,6 +399,75 @@ void liftPlacard(Canvas &p, const Scene &s) {
             screw(p, x, y);
 }
 
+// Independent pressure switches and temperature senders in each oil circuit.
+void oilMonitor(Canvas &p, const Scene &s) {
+    p.plate(108,292,268,79,5,rubber);
+    p.text(118,300,"OIL",10,paper);
+    p.text(185,300,"BAR",10,dim,1);
+    p.text(228,300,"C",10,dim,1);
+    p.text(297,300,"ENGINE",10,paper,.5);
+    for (int i=0; i<2; ++i) {
+        const auto &v = s.oil[i];
+        double y = 320 + 24*i;
+        p.text(115,y,i ? "LIFT" : "MAIN",9,paper);
+        p.text(186,y,fmt("%.1f",v.bar),10,v.lowPressure ? alarm : mint,1);
+        p.text(228,y,fmt("%.0f",s.maintenance.loops[i].temperature),10,v.hot ? alarm : mint,1);
+        auto lamp = [&](int x, int w, std::string_view label, bool on, Color ink) {
+            p.plate(x,y-4,w,19,3,on ? ink : metal);
+            p.text(x+w*.5,y+1,label,9,on ? black : dim,.5);
+        };
+        lamp(235,43,v.seized ? "FAIL" : "OIL P",v.lowPressure || v.seized,alarm);
+        lamp(281,41,v.hot ? "HOT" : "FILT",v.hot || v.restriction,v.hot ? alarm : amber);
+        lamp(325,43,"DOOR",v.open,amber);
+    }
+}
+
+// The lock uses its own sheet for lettering behind the physical parts.
+void cabinetLabels(Canvas &p, const Scene &s) {
+    const auto &m = s.maintenance;
+    constexpr Color enamel{.79,.81,.75,1};
+    for (int i=0; i<2; ++i) {
+        auto &o = m.loops[i];
+        p.ox = 920*i;
+        p.box(0,0,900,500,metal);
+        p.box(18,18,864,66,black);
+        p.text(40,38,i ? "02 LIFT" : "01 MAIN",27,paper);
+        p.text(574,39,fmt("RUN %.2f H",o.hours),24,amber,1);
+        p.text(864,38,o.testTicks ? fmt("%.1f BAR",s.oil[i].bar) : "TEST OFF",29,
+               o.testTicks ? (s.oil[i].lowPressure ? alarm : mint) : dim,1);
+        p.box(18,95,864,316,rubber);
+        p.text(136,112,"OIL",25,paper,.5);
+        p.text(405,112,"FILTER",25,paper,.5);
+        p.text(658,112,"PUMP",25,paper,.5);
+        p.text(823,112,"TEST",22,paper,.5);
+        p.text(823,370,"5 S",20,paper,.5);
+        p.text(136,365,"250 ML",21,amber,.5);
+        auto tag = [&](int x, const std::optional<Part> &part) {
+            p.text(x,381,part ? fmt("%.2f H",part->hours) : "EMPTY",21,
+                   !part ? alarm : part->hours >= inspectionHours ? amber : paper,.5);
+        };
+        tag(405,o.filter);
+        tag(658,o.pump);
+        p.text(42,435,fmt("%.2f L  /  2 L",o.litres),22,paper);
+        p.text(863,435,"CHECK  10 H",22,paper,1);
+        p.box(0,510,900,500,enamel);
+        p.box(34,552,832,80,black);
+        p.text(450,571,i ? "02   LIFT DRIVE" : "01   MAIN DRIVE",40,paper,.5);
+        p.text(450,684,"OIL SERVICE",48,black,.5);
+        p.box(73,801,754,78,amber);
+        p.text(450,823,"ISOLATE BEFORE OPENING",32,black,.5);
+        p.text(450,926,"LATCH",24,black,.5);
+    }
+    p.ox = 0;
+    p.box(0,1015,1000,64,black);
+    for (int j=0; j<4; ++j) {
+        const auto &part = m.rack[j];
+        double x = 140 + j*240;
+        p.text(x,1021,j%2 ? "PUMP" : "FILTER",18,paper,.5);
+        p.text(x,1051,part ? fmt("%.2f H",part->hours) : "EMPTY",17,amber,.5);
+    }
+}
+
 void engineMonitor(Canvas &p, const Scene &s) {
     const auto &h = s.hud;
     const auto &e = h.engines;
@@ -748,8 +817,8 @@ void flightComputer(Canvas &p, const Scene &s) {
         if (auto d = h.director) {
             item(0, "TARGET GND", fmt("%.1f M/S", d->targetSpeed), magenta);
             item(1, "TARGET ALT", metres(d->targetHeight), magenta);
-            item(2, "FULL REV STOP", metres(d->brakeDistance));
-            item(3, "REV FUEL", fmt("%.2f KG", d->brakeFuel));
+            item(2, "FULL REV STOP", d->reverseAvailable ? metres(d->brakeDistance) : "---");
+            item(3, "REV FUEL", d->reverseAvailable ? fmt("%.2f KG", d->brakeFuel) : "---");
             item(4, "AT CLOSING SPD", d->seconds ? fmt("%.0f S", *d->seconds) : "---");
         } else item(0, "NO ACTIVE LEG", "----");
     } else if (c.page == Page::Data) {
@@ -813,6 +882,7 @@ void flightDeck(Canvas &p, const Scene &s) {
 
     liftPlacard(p, s);
     engineMonitor(p, s);
+    oilMonitor(p, s);
     if (s.station.display) alignment(p, s.station.relative);
     else motionMonitor(p, a);
     attitude(p, s);
@@ -1397,6 +1467,10 @@ void groundHelp(Canvas &p, const Scene &s) {
 std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     Canvas p{{}, faceScale};
     p.v.reserve(46000);
+    if (s.wash.active) {
+        cabinetLabels(p,s);
+        return std::move(p.v);
+    }
     if (s.liftCameras) liftCab(p, s);
     if (s.camera == View::Cab && (!s.warehouseView || s.ground.place == Place::Foot))
         flightDeck(p, s);
@@ -1444,10 +1518,12 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
             p.text(400,215,"SERVICE LOCK   /   MOBILE LIFT",16,paper);
             p.text(400,280,"WASD   DRIVE       SHIFT   CREEP",12,paper);
             p.text(400,317,"E   RAISE          Q   LOWER",12,paper);
-            p.text(400,354,"MOUSE   AIM        V   CHANGE VIEW",12,paper);
-            p.text(400,391,"RIGHT   FOAM       LEFT   RINSE",12,paper);
+            p.text(400,354,"F   LANCE / HANDS     V   CHANGE VIEW",12,paper);
+            p.text(400,391,s.wash.hands ? "RIGHT DRAG   LOOK     LEFT   HANDLE PART"
+                                       : "RIGHT   FOAM          LEFT   RINSE",12,paper);
             p.text(400,428,"R   RESET          F6   RETURN TO SHIP",12,paper);
-            p.text(400,486,"H   RESUME",12,paper);
+            p.text(400,465,"PARTS RACK ON THE FRONT RAIL",12,amber);
+            p.text(400,502,"H   RESUME",12,paper);
         } else if (s.warehouseView || !s.ground.engines)
             groundHelp(p, s);
         else
