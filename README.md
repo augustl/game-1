@@ -1,5 +1,9 @@
 # Dock & Stock
 
+**[CC BY-NC-ND 4.0](LICENSE)** · © 2026 August Lilleaas. You may share unchanged copies for noncommercial purposes with attribution and make private, noncommercial modifications. The license does not permit commercial use or public distribution of adapted versions.
+
+The [Creative Commons license](https://creativecommons.org/licenses/by-nc-nd/4.0/) covers the original code, shaders, game data, artwork and documentation in this repository. Third-party materials keep their own licenses, including the [MIT license for tomlc99](third_party/tomlc99/toml.h).
+
 **Run `./run` to take Dispatch 17 from Central to North Ridge and get paid.** Load the MF-10, fly 2 km across the moon, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
 
 The game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **P** before switching if you want to pause.
