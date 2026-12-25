@@ -57,6 +57,33 @@ void checkFlow() {
     std::printf("Dirt lifted by a 0.4 s rinse, dry %.2f, pre-soaked %.2f\n", unassisted, cleaned);
 }
 
+void checkRedeposition() {
+    // Start with the bottom two metres spotless. The lance points above them.
+    auto start = washStart();
+    auto film = std::make_shared<Coating>(*start.wash.film);
+    for (int i = 0; i < 20 * Coating::width; ++i) film->cells[i] = {};
+    start.wash.film = film;
+    auto soaked = run(run(start, 60, {.foam = true}), 240);
+    auto rinse = run(soaked, 48, {.rinse = true});
+    CHECK(amount(rinse, 0, 10).soil == 0);
+    auto trail = run(rinse, 160);
+    auto bottom = amount(trail, 10, 18);
+    CHECK(bottom.suspended > 0 && bottom.soil > 1);
+    auto dry = run(trail, 1200);
+    CHECK(amount(dry, 10, 18).suspended == 0);
+    CHECK(amount(dry, 10, 18).soil >= bottom.soil);
+    CHECK(dry.wash.film->cells[14 * Coating::width + 40].soil == 0);
+    auto out = update(dry, {.serviceBay = true});
+    CHECK(amount(out, 10, 18).soil == amount(dry, 10, 18).soil);
+    CHECK(std::abs(amount(start).soil - amount(dry).soil - amount(dry).suspended -
+                   dry.wash.film->drainedMud) < .005);
+
+    // Point the jet at the streak. It should lift the deposited grit again.
+    auto lower = update(dry, {.panY = 100});
+    auto cleaned = run(run(lower, 240, {.rinse = true}), 600);
+    CHECK(amount(cleaned, 10, 18).soil < .5 * amount(dry, 10, 18).soil);
+}
+
 void checkRig() {
     auto s = washStart();
     auto cab = prepare(s);
@@ -102,6 +129,7 @@ void checkService() {
 
 int main() {
     checkFlow();
+    checkRedeposition();
     checkRig();
     checkService();
 }

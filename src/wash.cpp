@@ -129,8 +129,14 @@ bool runoff(Coating &f) {
         if (i%width==0 || i%width==width-1) offset = 0;
         auto pour = [&](int column, float fraction) {
             auto &below = f.cells[i-width+column];
+            // Some grit sticks as the stream crosses each 10 cm of paint.
+            // Foam keeps more in suspension. Clear water carries no grit.
+            float incoming = mud * fraction;
+            float exposed = std::max(0.f, 1.f - below.soil);
+            float deposit = incoming * .065f * exposed / (1 + 3 * below.foam);
+            below.soil += deposit;
             below.water += out*fraction;
-            below.mud += mud*fraction;
+            below.mud += incoming - deposit;
             below.foam += soap*fraction;
         };
         pour(0,.85f);

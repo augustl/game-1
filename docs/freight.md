@@ -164,7 +164,7 @@ The rack carries two spare filters and two spare pumps. You can move parts betwe
 **F6** is a playtest shortcut. Sit in the pilot seat, come to a stop, disconnect the freight bridge, close both doors and put the phone away. Press **F6** to try the wash bay with the current ship. The flight clock stops. The enclosed service lock already has air. Driving through the pressure doors and cycling the lock are future work.
 
 1. Aim with the mouse. Hold the right button to cover a panel with foam. Try leaving a strip of bare dirt beside it.
-2. Give the foam a couple of seconds to soften the dirt. Hold the left button to rinse. Compare the clean strip with the bare one. Work up from the bottom in overlapping passes. Follow the brown streaks down and give the sill a final rinse.
+2. Give the foam a couple of seconds to soften the dirt. Hold the left button to rinse. Dirty water from the upper panels can leave streaks on paint you already cleaned. Finish with a rinse from the top down to the sill.
 3. Drive with **WASD** relative to where you look. Hold **Shift** to creep. Use **E** to raise the platform and **Q** to lower it. The lift slows as it rises. Drive around the engine pods to reach the nose. Raise the lift at either end to spray over the crown.
 4. Press **V** for an outside view or **H** for controls. **R** puts a fresh coat of dust on the ship and resets the lift. **F6** returns you to the pilot seat with the same freight and fuel. The shortcut skips drying. Grit still in the water settles back onto the paint.
 

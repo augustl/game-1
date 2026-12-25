@@ -74,7 +74,9 @@ Each cartridge owns its hours and wear. Exchanges move the cartridge between a s
 
 **The simulation owns the dirt on the ship.** In flight, [exhaust strikes](../src/dust.cpp) add a single amount of new dust. The chase view adds it to the dry deposits from the last wash. Opening the [service lock](freight.md#wash-the-mf-10) folds that amount into the surface cells.
 
-The [wash simulation](../src/wash.cpp) traces the spray fan against a simplified hull. Six strips of 10 cm cells cover the ends, sides and engine pods. Each cell stores bonded dirt, water, detergent, suspended grit and the softened fraction. The roof and side share a strip. Runoff moves towards the sill, with a little sideways flow. Process the bottom row first so water can travel at most one row per step. Evaporation leaves sediment. Only flow out of the bottom row takes dirt off the ship.
+The [wash simulation](../src/wash.cpp) traces the spray fan against a simplified hull. Six strips of 10 cm cells cover the ends, sides and engine pods. Each cell stores bonded dirt, water, detergent, suspended grit and the softened fraction. The roof and side share a strip.
+
+Runoff carries grit towards the sill, with a little sideways flow. Some grit sticks to exposed paint as the water passes. Foam keeps more grit in suspension. Evaporation deposits the rest. Process the bottom row first so water can travel at most one row per step. Only flow out of the bottom row takes dirt off the ship.
 
 While the surface changes, the simulation copies the film at 30 Hz. Other ticks share the last immutable array. The renderer uploads a new texture when the array changes. Keep the surface coordinates in [the material shader](../shaders/grime.glsl) in sync with the spray model. The [wash tests](../tests/wash.cpp) check dirt conservation, soaking, roof access and the return to flight.
 
