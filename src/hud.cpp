@@ -702,6 +702,8 @@ void cabinFittings(Canvas &p, const Scene &s) {
     p.ox = selector.x;
     p.oy = selector.y;
     p.box(0, 0, selector.w, selector.h, metal);
+    for (double y : {6., 132.})
+        for (double x : {6., 168.}) screw(p, x, y);
     p.plate(7, 7, 36, 124, 5, rubber);
     p.box(18, 12, 14, 114, black);
     for (int i = 0; i < 3; ++i) {

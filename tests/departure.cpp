@@ -1,4 +1,5 @@
 #include "prepare.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -522,7 +523,30 @@ static void playerMotion() {
     s = update(s,{.phone=PhoneAction::Toggle});
     run(s,phoneTicks);
     CHECK(prepare(s).phoneDocked && prepare(s).player == rest);
-    CHECK(rest.right.hand.x > .4);
+    CHECK(std::abs(rest.right.elbow.y - .077 - armPadTop) < .001);
+    CHECK(length(rest.right.hand - stickPivot) < .11);
+    CHECK(length(rest.right.elbow - rest.right.shoulder) < .33);
+    CHECK(length(rest.right.hand - rest.right.elbow) < .33);
+    for (double x : {-1., 0., 1.}) {
+        for (double y : {-1., 0., 1.}) {
+            auto moving = s;
+            moving.stickX = x;
+            moving.stickY = y;
+            auto arm = prepare(moving).player.right;
+            CHECK(std::abs(arm.elbow.y - .077 - armPadTop) < .001);
+            CHECK(std::abs(arm.elbow.z - rest.right.elbow.z) < .04);
+            CHECK(length(arm.hand - arm.elbow) < .33);
+            // The sleeve and glove must clear the sightline to every label.
+            for (int row : {-1, 0, 1}) {
+                Vec ray = unit(selectorCentre + selectorUp * (row * selectorPitch) + right * .02);
+                // Find the closest point on the finite sleeve in the plane normal to the ray.
+                Vec elbow = cross(ray, arm.elbow);
+                Vec sleeve = cross(ray, arm.hand) - elbow;
+                double t = std::clamp(-dot(elbow, sleeve) / dot(sleeve, sleeve), 0., 1.);
+                CHECK(length(elbow + sleeve * t) > .066);
+            }
+        }
+    }
     s = update(s,{.mouseX=90});
     CHECK(prepare(s).player.right.hand.x > rest.right.hand.x + .01);
     s = update(s,{.center=true});

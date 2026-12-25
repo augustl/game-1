@@ -288,6 +288,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {}, {}, {}, {}, // towers
         {}, {}, // nozzles
         {selectorCentre, double(s.steering)},
+        {stickPivot, armPadTop},
         {buildings[0].centre, 0},
         {buildings[0].halfSize, 0},
         {buildings[1].centre, 0},
@@ -367,9 +368,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {cellSocket, double(s.socket)}, {cartonHalf, double(s.carried)},
         {{s.baySeconds, double(s.ground.place == Place::Foot), double(s.carriedCell.has_value())}, double(s.phone.held)},
         {monitorFront, monitorWidth}, {monitorNormal, monitorHeight}};
-    // camera.glsl shares the first 101 vectors. The warehouse tail starts
+    // camera.glsl shares the first 102 vectors. The warehouse tail starts
     // at truck and ends at monitorNormal. Flight uses dust and station instead.
-    constexpr int flightSlots = 101;
+    constexpr int flightSlots = 102;
     static_assert(std::size(base) == flightSlots + 32);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl

@@ -88,23 +88,22 @@ bool crosses(vec3 o,vec3 r,vec3 centre,vec3 extent) {
 // Side stick on the right armrest. Rotate the ray into the grip's frame
 // around the gimbal so the shaft, thumb rest and hat move together.
 bool sideStick(vec3 v,inout Panel grip) {
-    if(atSeat() && (v.x<.22 || v.y>-.16 || v.z>-.08)) return false;
     vec3 o=toShip(cabinEye.xyz),r=toShip(v);
-    if(!crosses(o,r,vec3(.50,-.51,-.27),vec3(.19,.27,.26))) return false;
-    vec3 pivot=vec3(.423,-.547,-.381);
+    if(!crosses(o,r,vec3(.36,-.49,-.35),vec3(.17,.25,.30))) return false;
+    vec3 pivot=armrest.xyz;
     vec3 plastic=vec3(.12,.147,.16);
-    mounted(grip,upright,o,r,vec3(.407,-.304,-.552),vec3(.168,.302,.171),
+    mounted(grip,upright,o,r,vec3(.346,-.317,pivot.y-.017),vec3(.222,.47,.139),
             vec2(0),alloy*.66);
-    mounted(grip,upright,o,r,pivot.xzy,vec3(.121,.115,.018),vec2(0),gasket);
-    // Three-detent slide switch beside the grip. Local up points forward.
-    mat3 face=mat3(1,0,0, 0,0,-1, 0,1,0);
+    mounted(grip,upright,o,r,pivot.xzy,vec3(.121,.115,.027),vec2(0),gasket);
+    // Match the face axes used by cockpitHit.
+    mat3 face=mat3(1,0,0, 0,.6,-.8, 0,.8,.6);
     vec3 a=(o-selector.xyz)*face,b=r*face;
     float before=grip.t;
-    housing(grip,a,b,vec3(0,0,-.004),vec3(.212,.188,.104),vec2(0),vec4(0),alloy*.72);
-    housing(grip,a,b,vec3(0),vec3(.19,.15,.006),vec2(0),vec4(780,935,174,138),gasket);
-    vec3 tab=vec3(-.068,(1.-selector.w)*.05,.012);
-    housing(grip,a,b,tab,vec3(.048,.032,.015),vec2(0),vec4(0),gasket);
-    housing(grip,a,b,tab+vec3(.004,0,.002),vec3(.039,.008,.003),vec2(0),vec4(0),safety);
+    housing(grip,a,b,vec3(0,0,-.004),vec3(.172,.14,.122),vec2(0),vec4(0),alloy*.72);
+    housing(grip,a,b,vec3(0),vec3(.15,.12,.006),vec2(0),vec4(780,935,174,138),gasket);
+    vec3 tab=vec3(-.053,(1.-selector.w)*.04,.012);
+    housing(grip,a,b,tab,vec3(.038,.028,.015),vec2(0),vec4(0),gasket);
+    housing(grip,a,b,tab+vec3(.004,0,.002),vec3(.031,.008,.003),vec2(0),vec4(0),safety);
     if(grip.t<before) {
         grip.normal=face*grip.normal;
         grip.paint=panelColor(grip);
@@ -114,7 +113,7 @@ bool sideStick(vec3 v,inout Panel grip) {
     vec3 y=normalize(vec3(.31*stick.x,1.,.27*fore));
     vec3 x=normalize(cross(y,vec3(-.56,0,.83)));
     mat3 basis=mat3(x,y,cross(x,y));
-    float armrest=grip.t;
+    float support=grip.t;
     o=(o-pivot)*basis;
     r=r*basis;
     // Ribbed rubber gaiter and handle.
@@ -137,7 +136,7 @@ bool sideStick(vec3 v,inout Panel grip) {
     housing(grip,o,r,vec3(-.029,.169,.050),vec3(.007,.025,.006),vec2(0,.37),vec4(0),alloy);
     housing(grip,o,r,vec3(.015,.150,.040),vec3(.024,.004,.008),vec2(0,.37),vec4(0),safety);
     if(grip.t>=1.e6 || (atSeat() && grip.t>1.)) { grip=noPanel(); return false; }
-    if(grip.t<armrest) grip.normal=basis*grip.normal;
+    if(grip.t<support) grip.normal=basis*grip.normal;
     return true;
 }
 
@@ -505,8 +504,10 @@ void seat(inout Panel seatHit,vec3 o,vec3 r) {
         mounted(seatHit,rear,o,r,vec3(.264*k,-.49,-.164),vec3(.113,.47,.153),
                 vec2(-.29*k,.16),alloy*.7);
     }
-    mounted(seatHit,upright,o,r,vec3(.365,.01,-.52),vec3(.106,.412,.23),
+    mounted(seatHit,upright,o,r,vec3(.35,.01,armrest.w-.046),vec3(.126,.412,.17),
             vec2(0),alloy*.47);
+    mounted(seatHit,upright,o,r,vec3(.344,.025,armrest.w),vec3(.16,.326,.048),
+            vec2(0),gasket);
     if(seatHit.t==previous) return;
     vec3 hit=o+r*seatHit.t;
     vec3 c=seatHit.paint;

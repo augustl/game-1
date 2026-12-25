@@ -144,11 +144,12 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     const auto q = s.cabinToView;
     const Vec ray = Rotation{q.w, q.v * (-1)}.apply({x, -y, -focalLength * cockpitScale * s.zoom});
     Vec origin = cockpitRest.apply(s.cabinEye), direction = cockpitRest.apply(ray);
-    if (direction.y < 0) {
+    if (dot(direction, selectorNormal) < 0) {
         Vec p = origin - selectorCentre;
-        p = p - direction * (p.y / direction.y);
-        if (std::abs(p.x) <= selectorWidth / 2 && std::abs(p.z) < 1.5 * selectorPitch)
-            return Switch(int(Switch::Taxi) + int(1.5 + p.z / selectorPitch));
+        p = p - direction * (dot(p, selectorNormal) / dot(direction, selectorNormal));
+        double row = 1.5 - dot(p, selectorUp) / selectorPitch;
+        if (std::abs(p.x) <= selectorWidth / 2 && row >= 0 && row < 3)
+            return Switch(int(Switch::Taxi) + int(row));
     }
     Vec n = unit({0,-1,1}), axis = unit({0,1,1});
     if (dot(direction,n) < 0) {

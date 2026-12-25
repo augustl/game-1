@@ -368,10 +368,10 @@ static void checkSwitches(Display &d, State s) {
         s = update(s, e.pending);
     };
     click(1187, 510, Switch::Glovebox);
-    s.cabLook = {1.21, .51, 2};
+    s.cabLook = {.55, .51, 2};
     for (int i = 0; i < 3; ++i) {
         auto scene = prepare(s);
-        Vec label = selectorCentre + forward * ((1-i) * selectorPitch) + right * .03;
+        Vec label = selectorCentre + selectorUp * ((1-i) * selectorPitch) + right * .02;
         Vec point = s.attitude.apply(label - cockpitRest.apply(scene.cabinEye));
         double scale = focalLength * scene.zoom / dot(point, scene.viewForward);
         click(640 + scale * dot(point, scene.viewRight), 360 - scale * dot(point, scene.viewUp),
@@ -730,8 +730,11 @@ static void departureViews(Display &d) {
     render(d,prepare(s),{},"bay-exit.png");
     s.cabLook = {0,.86};
     render(d,prepare(s),{},"bay-pedals.png");
-    s.cabLook = {1.21,.51,2};
+    s.cabLook = {.55,.51,2};
     render(d,prepare(s),{},"bay-selector.png");
+    auto turned = s;
+    turned.ground.taxiStick = {-1,-1};
+    render(d,prepare(turned),{},"bay-selector-stop.png");
     auto driving = s;
     driving.ground.parking = false;
     render(d,prepare(update(driving,{.mouseY=-150})),{},"bay-drive.png");

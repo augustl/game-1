@@ -94,9 +94,12 @@ constexpr double buttonWidth = .128, buttonHeight = .052, buttonStep = .060, foc
 // Each design pixel on the dashboard switch strip covers 1.5 mm.
 constexpr Vec stripCentre{-.102, -.14, -.845};
 constexpr double stripScale = .0015;
-// The selector lies flat beside the stick. The forward stop is TAXI.
-constexpr Vec selectorCentre{.581, -.528, -.245};
-constexpr double selectorPitch = .05, selectorWidth = .19;
+// The grip and elbow pad share the seat frame. The nose slopes up ahead of the grip.
+constexpr Vec stickPivot{.382, -.572, -.242};
+constexpr double armPadTop = -.552;
+constexpr Vec selectorCentre{.32, -.54, -.476};
+constexpr Vec selectorNormal{0, .8, .6}, selectorUp{0, .6, -.8};
+constexpr double selectorPitch = .04, selectorWidth = .15;
 constexpr TouchArea selector{780, 935, 174, 138};
 constexpr TouchArea strip{354, 421, 412, 66};
 constexpr TouchArea rocker(int i) { return {5. + i * 44, 6, 40, 54}; }

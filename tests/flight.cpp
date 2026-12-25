@@ -605,10 +605,10 @@ void cockpit() {
     Vec q = zoomed.cabinToView.apply(gloveButton - zoomed.cabinEye);
     CHECK(cockpitHit(zoomed, -q.x * focal * 3 / q.z, q.y * focal * 3 / q.z) ==
           Switch::Glovebox);
-    s.cabLook = {1.21, .51, 3};
+    s.cabLook = {.55, .51, 3};
     auto armrest = prepare(s);
     for (int i = 0; i < 3; ++i) {
-        Vec key = selectorCentre + forward * ((1 - i) * selectorPitch);
+        Vec key = selectorCentre + selectorUp * ((1 - i) * selectorPitch);
         Vec ray = s.attitude.apply(key - cockpitRest.apply(armrest.cabinEye));
         double k = focal * armrest.zoom / dot(ray, armrest.viewForward);
         double x = k * dot(ray, armrest.viewRight), y = -k * dot(ray, armrest.viewUp);

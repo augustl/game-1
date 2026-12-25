@@ -8,6 +8,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 towers[4]; // Pad crews, or wind in practice.
     vec4 nozzles[2]; // port and starboard thrust directions: main xy, lift xz
     vec4 selector; // stick selector centre in ship space and detent index
+    vec4 armrest; // stick pivot in ship space, w height of elbow pad
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
     vec4 cabinEye;   // xyz from the resting eye, w fuel gauge fitted

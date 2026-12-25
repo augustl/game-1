@@ -89,7 +89,8 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
             a.ankle.y += .23 * ease(liftFoot);
         }
         a.toe = a.ankle + body.apply({0,.075 * seated,-.14});
-        a.knee = blend(knee,body.apply({side * .18,-.61,-.342}) - lean,seated);
+        // The pilot's knees line up with the pedals inside the armrests.
+        a.knee = blend(knee,body.apply({side * (truck ? .18 : .155),-.61,-.342}) - lean,seated);
         a.shoulder = p.chest + body.apply(torso.apply({side * .202,.059,0}));
         Vec hand = body.apply({side * .298,-.79,-.031}) - s.player.step * (.19 * swing);
         Vec grip;
@@ -105,7 +106,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
             Vec axis = unit({.31 * stick.x,1,.27 * fore});
             Vec across = unit(cross(axis,{-.56,0,.83}));
             grip = side < 0 ? Vec{-.169,-.482,-.24}
-                            : Vec{.423,-.547,-.381} + axis * .098 + cross(across,axis) * .025;
+                            : stickPivot + axis * .098 + cross(across,axis) * .025;
         }
         a.hand = blend(hand,body.apply(grip) - lean,ease((t - .24) / .76));
         if (side > 0 && walking && (s.bay.carried >= 0 || s.bay.carriedCell))
@@ -121,6 +122,11 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         bend = bend - reach * (dot(bend, reach) / std::max(.001,dot(reach, reach)));
         double fold = std::sqrt(std::max(.001,.30 * .30 - .25 * dot(reach,reach)));
         a.elbow = a.shoulder + reach * .5 + bend * (fold / std::max(.001, length(bend)));
+        if (!truck && side > 0) {
+            // Settle the sleeve on the pad. Let the elbow slide with the wrist.
+            Vec rest{.332, armPadTop + .077, grip.z + .307};
+            a.elbow = blend(a.elbow, body.apply(rest) - lean, ease((t - .60) / .40));
+        }
     }
     return {eye,gaze,zoom,truck ? 0. : seated,p};
 }

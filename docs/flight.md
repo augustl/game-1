@@ -1,6 +1,6 @@
 # Flight and world design
 
-Select **RCS** beside the stick before leaving Pad 01. The manoeuvring jets let you control thrust and rotation independently. In empty space, you can turn the ship around and keep travelling in the same direction. To slow down, apply thrust against your direction of travel.
+Select **RCS** ahead of the stick before leaving Pad 01. The manoeuvring jets let you control thrust and rotation independently. In empty space, you can turn the ship around and keep travelling in the same direction. To slow down, apply thrust against your direction of travel.
 
 The pilot has to allow time to brake, and a hard landing can destroy the ship. In flight there is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
 
@@ -110,7 +110,7 @@ Look low across the apron to see the ship cast a shadow through the dust. Headli
 
 ## Steering modes
 
-**Look down to the right and click a label beside the stick.** The orange tab slides forward for TAXI, to the middle for RCS or aft for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The overhead STICK window repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.
+**Look down to the right and click a label on the sloped panel just ahead of the stick.** The orange tab slides up for TAXI, to the middle for RCS or down for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The overhead STICK window repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.
 
 Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you move it. The two flight shortcuts start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press H to check the controls.
 
