@@ -12,11 +12,11 @@ Press **T** to raise or lower the phone with your left hand. In the pilot seat, 
 
 **To check a shipment, stand within 3 m of the document.** Tap **SCAN**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
 
-A successful scan records the document for that job. You can do it at either depot. To report collection, return to **WORK ORDER** and tap **CONFIRM PICKUP**. This optional report records your word. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. H opens an optional control reference. All job information is available without sound.
+A successful scan records the document for that job. You can do it at either depot. To report collection, return to **WORK ORDER** and tap **CONFIRM PICKUP**. This optional report records your word. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
 
 ## Bay 04
 
-**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. `./run --forklift` starts here with the same ship, phone and order as `./run`.
+**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. Choose **Dispatch 17** or run `./run --forklift` to start here.
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
@@ -39,7 +39,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | Tap right mouse button | Reset the viewing angle and zoom |
 | V | Switch between the cab and chase views |
 | T | Check the work order and waybill |
-| H / P | Show controls / pause |
+| F1 / Esc | Show controls / pause menu |
 | R / F5 | Reset the bay / restart the lunar flight |
 
 Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Back up until both fork tips clear the striped threshold at the warehouse end of the bridge. Lower the forks and brake to a stop.
@@ -204,9 +204,9 @@ The rack carries two spare filters and two spare pumps. You can move parts betwe
 1. Aim with the mouse. Hold the right button to cover a panel with foam. Try leaving a strip of bare dirt beside it.
 2. Give the foam a couple of seconds to soften the dirt. Hold the left button to rinse. Dirty water from the upper panels can leave streaks on paint you already cleaned. Finish with a rinse from the top down to the sill.
 3. Drive with **WASD** relative to where you look. Hold **Shift** to creep. Use **E** to raise the platform and **Q** to lower it. The lift slows as it rises. Drive around the engine pods to reach the nose. Raise the lift at either end to spray over the crown.
-4. Press **V** for an outside view or **H** for controls. **R** puts a fresh coat of dust on the ship and resets the lift. **F6** returns you to the pilot seat with the same freight and fuel. The shortcut skips drying. Grit still in the water settles back onto the paint.
+4. Press **V** for an outside view or **F1** for controls. **R** puts a fresh coat of dust on the ship and resets the lift. **F6** returns you to the pilot seat with the same freight and fuel. The shortcut skips drying. Grit still in the water settles back onto the paint.
 
-The lift can approach the hatches between the reversers. Back out past both reversers before moving around the ship. **F** switches between the lance and handling parts. The spray reaches ten metres. Small fittings share the surface behind them, so a bolt or rail can look wet along with the panel. Cleaning is optional. No customer checks the paint yet.
+The lift can approach the hatches between the reversers. Back out past both reversers before moving around the ship. **F** switches between the lance and handling parts. **F1** shows the controls for the tool in your hands. The spray reaches ten metres. Small fittings share the surface behind them, so a bolt or rail can look wet along with the panel. Cleaning is optional. No customer checks the paint yet.
 
 ## Cleaning and inspection ideas
 

@@ -351,7 +351,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const bool bay = s.warehouseView || s.lookingIntoBay;
     auto *pass = bay ? (s.bayWithCockpit ? d.interior : d.warehouse)
                      : (s.camera == View::Chase ? d.chase : d.world);
-    const bool scanner = s.player.phoneRaise == 1 && scanning(s.phone) && s.ground.place == Place::Foot && !ui.paused && !ui.help;
+    const bool scanner = s.player.phoneRaise == 1 && scanning(s.phone) && s.ground.place == Place::Foot && ui.screen == Screen::Play;
     const bool localMoon = bay || (s.body == moon && s.system.detail == 1);
     auto *target = sceneTarget(d, w, h, localMoon ? 1920 * 1080 : practicePixels, scanner);
     const int width = target ? target->w : w, height = target ? target->h : h;

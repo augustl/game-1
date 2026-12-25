@@ -1,4 +1,5 @@
 #include "hud.hpp"
+#include "menu.hpp"
 #include "freight.hpp"
 #include <algorithm>
 #include <array>
@@ -166,39 +167,6 @@ void radar(Canvas &p, double x, double y, const Instruments &h) {
     p.line(x, y, x + h.driftRight * dv, y - h.driftAhead * dv, mint, 2.4);
     p.line(x - 5, y + 4, x, y - 4, paper, 2);
     p.line(x + 5, y + 4, x, y - 4, paper, 2);
-}
-
-void help(Canvas &p, double x, double y, Steering steering) {
-    const bool gimbal = steering == Steering::Gimbal, taxi = steering == Steering::Taxi;
-    p.box(x - 365, y - 242, 730, 484, black);
-    p.line(x - 365, y - 242, x + 365, y - 242, mint, 3);
-    const char *title = taxi ? "FLIGHT CONTROLS / TAXI" :
-                        gimbal ? "FLIGHT CONTROLS / GIMBAL" : "FLIGHT CONTROLS / RCS";
-    p.text(x - 330, y - 205, title, 18, paper);
-    const char *rows[][2] = {
-        {"SPACE / CTRL", "LIFT 1.25G / DOWN 0.1G"},
-        {"W / S A D", "MAIN 5.5G / JETS 0.1G"},
-        {"X", "REVERSERS 1.25G / MAIN IDLE"},
-        {"WHEEL / - +", "THROTTLE / MAIN AND LIFT ONLY"},
-        {"SHIFT", "FINE JETS AND ROTATION"},
-        {"C", "RCS / GIMBAL NEEDS THRUST"},
-        {"LEFT DRAG / ARROWS", taxi ? "DRIVE AND STEER ON GROUND" : gimbal ? "PITCH AND YAW" : "PITCH AND ROLL"},
-        {"Q E", taxi ? "DISCONNECTED" : gimbal ? "ROLL" : "YAW"},
-        {"M", "STICK / MOUSE IMPULSE"},
-        {"RIGHT DRAG / WHEEL", "LOOK OR ORBIT / ZOOM"},
-        {"TAP RIGHT MOUSE / V", "RESET / CAB OR CHASE"},
-        {"T / R / F5", "PHONE / RESET / NEW RUN"},
-        {"LOOK RIGHT / CLICK", "FLIGHT COMPUTER"},
-        {"F3", "DEVELOPER MENU"}};
-    int j = 0;
-    for (auto &row : rows) {
-        double v = y - 157 + 20 * j++;
-        p.text(x - 330, v, row[0], 11, mint);
-        p.text(x - 69, v, row[1], 11, paper);
-    }
-    p.text(x - 330, y + 135, "LAND UNDER 3 M/S DOWN   2 M/S DRIFT   12 DEG TILT", 11, amber);
-    p.text(x - 330, y + 162, "P   PAUSE        RADAR   AMBER PAD   GREEN DRIFT", 11, dim);
-    p.text(x, y + 206, "H   RESUME", 11, mint, .5);
 }
 
 constexpr Color rubber{.044, .055, .062, 1}, metal{.19, .22, .24, 1}, edge{.36, .4, .41, 1};
@@ -1540,67 +1508,89 @@ static void departurePanels(Canvas &p, const Scene &s) {
     p.oy = 0;
 }
 
-struct Binding {
-    const char *control;
-    const char *action;
-};
-
-void helpColumn(Canvas &p, double x, const char *heading, const Binding (&rows)[7]) {
-    p.text(x, 197, heading, 14, amber);
+void helpColumn(Canvas &p, double x, const HelpColumn &column, bool compact) {
+    p.text(x, 197, column.heading, 14, amber);
     double y = 237;
-    for (auto row : rows) {
+    for (auto row : column.rows) {
         p.line(x, y - 14, x + 439, y - 14, metal, 1);
-        p.text(x, y, row.control, 13, mint);
-        p.text(x + 163, y, row.action, 13, paper);
-        y += 43;
+        p.text(x, y, row.control, 12, mint);
+        p.text(x + 172, y, row.action, 13, paper);
+        y += compact ? 39 : 43;
     }
 }
 
-void groundHelp(Canvas &p, const Scene &s) {
-    const bool foot = s.ground.place == Place::Foot;
-    const bool lift = !foot && s.warehouseView;
-    const char *title = foot ? "DEPOT / ON FOOT" : lift ? "WAREHOUSE / FORKLIFT" : "MF-10 / GROUND OPERATIONS";
+void help(Canvas &p, const HelpPage &page) {
     p.box(134, 91, 1012, 538, { .014, .029, .042, 1 });
     p.box(134, 91, 1012, 4, amber);
-    p.text(174, 126, title, 20, paper);
-    p.plate(983, 118, 123, 36, 5, rubber);
-    p.text(1045, 130, "H  CLOSE", 13, mint, .5);
+    p.text(174, 126, page.title, 20, paper);
+    p.plate(915, 118, 191, 36, 5, rubber);
+    p.text(1010, 130, "F1 / ESC  CLOSE", 12, mint, .5);
     p.line(174, 172, 1106, 172, edge);
-    p.line(640, 197, 640, 521, metal);
-    if (foot) {
-        helpColumn(p, 174, "MOVEMENT", {
-            {"W A S D", "WALK"}, {"SHIFT", "WALK SLOWLY"}, {"RIGHT DRAG", "LOOK AROUND"},
-            {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "FACE FORWARD"},
-            {"LEFT CLICK", "USE / PICK / PLACE"}, {"F", "SIT IN NEARBY SEAT"}});
-        helpColumn(p, 667, "CARGO AND ACCESS", {
-            {"LEVER DOWN", "SECURE PALLET"}, {"LEVER UP", "RELEASE PALLET"},
-            {"HATCH LOCK", "OUTSIDE HANDLE"}, {"STAIR LOCK", "INSIDE HANDLE"},
-            {"AIRSTAIR", "OPEN / SHUT STEPS"}, {"DOCK", "CONNECT / RELEASE"}, {"BAY", "DEPOT CAMERA"}});
-    } else if (lift) {
-        helpColumn(p, 174, "DRIVING", {
-            {"W / S", "FORWARD / REVERSE"}, {"A / D", "STEER REAR WHEELS"},
-            {"SPACE", "BRAKE"}, {"E", "RAISE FORKS"}, {"Q", "LOWER FORKS"},
-            {"F", "GET OUT WHEN STOPPED"}, {"V", "CAB / CHASE VIEW"}});
-        helpColumn(p, 667, "VIEW", {
-            {"RIGHT DRAG", "LOOK OR ORBIT"}, {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"},
-            {"MAST", "UPPER CAMERA"}, {"L TIP", "LEFT FORK CAMERA"},
-            {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}});
-    } else {
-        helpColumn(p, 174, "DRIVING", {
-            {"STICK", "SELECT TAXI BY SEAT"}, {"LEFT DRAG", "DRIVE AND STEER"},
-            {"WASD / ARROWS", "MOVE STICK"}, {"SPACE", "BRAKE"},
-            {"RIGHT DRAG", "LOOK UP AT SWITCHES"}, {"F", "LEAVE SEAT"}, {"V", "CAB / CHASE VIEW"}});
-        helpColumn(p, 667, "LEFT MONITOR / OVERHEAD", {
-            {"HOLD REAR BAY", "CAMERAS"}, {"HATCH", "BESIDE AIRSTAIR"},
-            {"AIRSTAIR", "POSITION ONLY"}, {"ORBIT", "STATION LATCH"},
-            {"PARK", "PARKING BRAKE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "ARM / ISOLATE ENGINES"}});
-    }
+    bool compact = !page.note.empty();
+    p.line(640, 197, 640, compact ? 493 : 521, metal);
+    helpColumn(p, 174, page.left, compact);
+    helpColumn(p, 667, page.right, compact);
+    if (compact) p.text(174, 518, page.note, 11, amber);
     p.box(134, 554, 1012, 75, rubber);
     int x = 174;
-    for (Binding item : {Binding{"T", "PHONE"}, {"P", "PAUSE"}, {"R", "RESET"}, {"F5", "NEW RUN"}}) {
+    for (Binding item : {page.utility, {"ESC", "PAUSE"}, {"R", "RESET"}, {"F5", "NEW RUN"}}) {
         p.text(x, 585, item.control, 13, mint);
-        p.text(x + 46, 585, item.action, 13, paper);
+        p.text(x + 54, 585, item.action, 13, paper);
         x += 248;
+    }
+}
+
+void menus(Canvas &p, const Overlay &ui, double w, double h) {
+    p.ox = p.oy = 0;
+    const bool title = ui.screen == Screen::Title;
+    const auto first = menuButton(title, 0, w, h);
+    const double left = first.x;
+    if (title) {
+        Color shade{.012, .028, .046, .96}, clear{.012, .028, .046, 0};
+        double x = left + first.w - 45;
+        p.box(0, 0, x, h, shade);
+        p.quad(p.point(x, 0, shade), p.point(x+260, 0, clear),
+               p.point(x+260, h, clear), p.point(x, h, shade));
+        const double top = first.y - 92;
+        p.text(left, top, "DOCK & STOCK", 36, paper);
+        for (int i = 0; i < 3; ++i)
+            p.line(left+3+9*i, top+64, left+8+9*i, top+54, amber, 4);
+        p.text(left+40, top+54, "PRE-PRE-PRE-ALPHA", 10, amber);
+        p.line(left+224, top+59, left+first.w, top+59, hair, 1);
+    } else {
+        p.box(0, 0, w, h, {0, .012, .024, .62});
+        p.box(left-36, first.y-88, first.w+72, 264, black);
+        p.box(left-36, first.y-88, first.w+72, 3, amber);
+        p.text(left, first.y-55, "PAUSED", 22, paper);
+        p.text(left+first.w, first.y-49, "ESC / RESUME", 10, dim, 1);
+        p.text(w/2, first.y+135, "EXITING DISCARDS THIS SESSION", 10, amber, .5);
+    }
+    for (int i = 0; i < buttonCount(title); ++i) {
+        auto [x,y,bw,bh] = menuButton(title, i, w, h);
+        const bool selected = ui.selection == i;
+        const bool primary = i == 0;
+        const double cy = y + bh/2;
+        Color ink = selected ? black : primary ? amber : paper;
+        if (selected)
+            p.box(x, y, bw, bh, ui.pressed == i ? orange : amber);
+        else if (primary || !title || i == quitButton) {
+            p.box(x, y, bw, bh, rubber);
+            p.box(x, y, 3, bh, primary ? amber : edge);
+        } else
+            p.line(x, y+bh, x+bw, y+bh, {.37, .48, .53, .45}, 1);
+        if (title && i < quitButton) {
+            const auto &item = scenarios[i];
+            const double size = primary ? 17 : 12.5;
+            p.text(x+15, cy-size/2, item.name, size, ink);
+            p.text(x+bw-38, cy-5, item.location, 10, selected ? black : dim, 1);
+        } else {
+            const char *label = title ? "QUIT" : primary ? "RESUME" : "EXIT TO MAIN MENU";
+            p.text(x+15, cy-6.5, label, 13, ink);
+        }
+        if (selected || primary) {
+            p.line(x+bw-21, cy-5, x+bw-16, cy, ink, 2);
+            p.line(x+bw-16, cy, x+bw-21, cy+5, ink, 2);
+        }
     }
 }
 } // namespace
@@ -1643,6 +1633,10 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
+    if (ui.screen == Screen::Title) {
+        menus(p, ui, w, h);
+        return std::move(p.v);
+    }
     if (s.player.phoneRaise > 0) {
         auto centre = handsetOffset(s.player.phoneRaise);
         p.box(-p.ox, -p.oy, w, h, {0, 0, 0, float(.26 * s.player.phoneRaise)});
@@ -1654,7 +1648,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.line(-24, 506, 0, 438, metal, 27);
         p.plate(-16, 410, 31, 58, 11, rubber);
         for (int i=0; i<3; ++i) p.line(-11, 434 + i*6, 9, 437 + i*6, metal, 3);
-    } else if (!s.wash.active) {
+    } else if (!s.wash.active && ui.screen == Screen::Play) {
         p.ox = 0;
         p.oy = h - 53;
         p.plate(16, 0, 62, 37, 6, glass);
@@ -1663,33 +1657,22 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.box(52, 10, 11, 16, black);
         p.box(56, 27, 3, 2, black);
     }
+    if (ui.screen == Screen::Play) {
+        p.ox = s.wash.active || s.player.phoneRaise > 0 ? 16 : 84;
+        p.oy = h - 53;
+        p.plate(0, 0, 98, 37, 6, glass);
+        p.text(12, 13, "F1", 11, paper);
+        p.text(43, 13, "HELP", 11, dim);
+    }
     if (s.visionLoss > 0) tunnelVision(p, w, h, s.visionLoss);
     if (s.crashFade > 0) {
         p.ox = p.oy = 0;
         p.box(0, 0, w, h, {0, 0, 0, float(s.crashFade)});
     }
-    if (ui.dev && !ui.paused && !ui.help && !s.phone.held) developerMenu(p, s, w);
+    if (ui.dev && ui.screen == Screen::Play && !s.phone.held) developerMenu(p, s, w);
     p.ox = w * .5 - 640;
     p.oy = h * .5 - 360;
-    if (ui.help) {
-        if (s.wash.active) {
-            p.box(360,180,560,360,black);
-            p.text(400,215,"SERVICE LOCK   /   MOBILE LIFT",16,paper);
-            p.text(400,280,"WASD   DRIVE       SHIFT   CREEP",12,paper);
-            p.text(400,317,"E   RAISE          Q   LOWER",12,paper);
-            p.text(400,354,"F   LANCE / HANDS     V   CHANGE VIEW",12,paper);
-            p.text(400,391,s.wash.hands ? "RIGHT DRAG   LOOK     LEFT   HANDLE PART"
-                                       : "RIGHT   FOAM          LEFT   RINSE",12,paper);
-            p.text(400,428,"R   RESET          F6   RETURN TO SHIP",12,paper);
-            p.text(400,465,"PARTS RACK ON THE FRONT RAIL",12,amber);
-            p.text(400,502,"H   RESUME",12,paper);
-        } else if (s.warehouseView || !s.ground.engines)
-            groundHelp(p, s);
-        else
-            help(p, 640, 360, s.steering);
-    } else if (ui.paused) {
-        p.box(480, 332, 320, 56, black);
-        p.text(640, 354, "PAUSED   /   P TO RESUME", 11, paper, .5);
-    }
+    if (ui.screen == Screen::Help) help(p, helpPage(s));
+    else if (ui.screen == Screen::Pause) menus(p, ui, w, h);
     return std::move(p.v);
 }

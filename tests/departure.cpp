@@ -1,4 +1,4 @@
-#include "prepare.hpp"
+#include "menu.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -318,6 +318,7 @@ static void emptyHatch() {
 static State board() {
     auto s = opening();
     CHECK(driving(s) && prepare(s).warehouseView && s.job == Job::Dispatch);
+    CHECK(helpPage(prepare(s, View::Chase)).title == "WAREHOUSE / FORKLIFT");
     CHECK(!prepare(s).orderClosed && s.ship.massKg == freighter.referenceKg - palletKg);
     s = update(s,{.phone=PhoneAction::Toggle});
     s = update(s,{.phone=PhoneAction::Waybill});
@@ -342,6 +343,7 @@ static State board() {
     auto truck = s.bay.lifts[Central].truck;
     s = update(s,{.seat=true});
     CHECK(s.ground.place == Place::Foot && s.phone.page == PhonePage::Waybill);
+    CHECK(helpPage(prepare(s)).title == "ON FOOT");
     CHECK(driving(update(s,{.seat=true})));
     for(int i=0;i<1000 && s.ground.feet.z > -5.64;++i) run(s,1,forward);
     click(s,Switch::CloseHatch);
@@ -432,11 +434,13 @@ static State board() {
     visit = update(visit,{.tintDelta=.74});
     visit = update(visit, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::West)}, {NavKey::Execute}}});
     auto seated = prepare(visit);
+    CHECK(helpPage(seated).title == "MF-10 / GROUND OPERATIONS");
     CHECK(seated.computer.active.legs[0] == Fix::West && seated.hud.taxiDisplay);
     visit = update(visit,{.seat=true});
     CHECK(visit.ground.place == Place::Foot);
     run(visit,seatTicks);
     auto standing = prepare(visit);
+    CHECK(helpPage(standing).title == "ON FOOT");
     CHECK(standing.tint == .74 && standing.cabinLight == seated.cabinLight);
     CHECK(standing.cover > seated.cover && standing.blade != seated.blade);
     CHECK(standing.hud.fuelFraction == seated.hud.fuelFraction && !standing.phoneDocked);
@@ -486,6 +490,7 @@ static void depart() {
     auto aft = s;
     aft.cabLook = {2.8, .1};
     CHECK(prepare(aft).lookingIntoBay);
+    CHECK(helpPage(prepare(aft)).title == "MF-10 / GROUND OPERATIONS");
     auto unsecured = s;
     unsecured.ground.secured = false;
     atPanel(unsecured);
@@ -521,7 +526,15 @@ static void depart() {
     CHECK(s.ground.engines && s.cockpit.steering == Steering::Taxi);
     CHECK(!prepare(s).hud.taxiDisplay && prepare(s).hud.director->fix == Fix::Ridge);
     CHECK(!s.ground.stairDragMetres);
+    // Visit the lift and change tools without changing the job or restarting.
+    auto lift = update(s, {.serviceBay=true});
+    CHECK(helpPage(prepare(lift)).right.heading == "WASH LANCE");
+    lift = update(lift, {.seat=true});
+    CHECK(helpPage(prepare(lift, View::Chase)).right.heading == "PARTS AND TOOLS");
+    s = update(lift, {.serviceBay=true});
+    CHECK(helpPage(prepare(s)).title == "MF-10 / TAXI");
     press(s, Switch::Rcs);
+    CHECK(helpPage(prepare(s)).title == "MF-10 / RCS");
     s=update(s,{.wheel=3});
     run(s,480,up);
     CHECK(s.phase==Phase::Flying && s.fuelKg<openingShift().fuelKg);

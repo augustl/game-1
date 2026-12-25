@@ -120,7 +120,7 @@ Look low across the apron to see the ship cast a shadow through the dust. Headli
 
 **Look down to the right and click a label on the sloped panel just ahead of the stick.** The orange tab slides up for TAXI, to the middle for RCS or down for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The overhead STICK window repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.
 
-Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you move it. The two flight shortcuts start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press H to check the controls.
+Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you move it. The two flight shortcuts start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press F1 to check the controls.
 
 | Mode | Vertical stick or up / down | Horizontal stick or left / right | Q / E | When you can steer |
 | --- | --- | --- | --- | --- |
@@ -195,7 +195,7 @@ The prototype uses one clearance measurement to detect contact. It then checks t
 
 ## Controls
 
-Press H for help. Help pauses the simulation. The ship also pauses when the window loses focus. Press P to resume. All thrust directions are relative to the ship.
+Press F1 to pause and check the controls. F1 or Esc closes help. Press Esc during flight to pause or return to the main menu. The simulation keeps running when you switch apps. All thrust directions are relative to the ship.
 
 | Input | Action |
 | --- | --- |
@@ -208,7 +208,7 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Click a cockpit switch | Operate the switch |
 | Hold left mouse button on a knob and drag up / down | Increase / decrease the setting |
 | Hold left mouse button elsewhere and move vertically / horizontally | Pitch / roll in RCS, pitch / yaw in GIMBAL |
-| Release the button or press Esc during a drag | Free the pointer and centre the stick |
+| Release the left button | Free the pointer and centre the stick |
 | Arrow keys | Move the stick without the mouse |
 | C | Select RCS from TAXI or toggle [RCS and GIMBAL](#steering-modes) |
 | M | Switch between virtual stick and impulse mode |
@@ -219,7 +219,7 @@ Press H for help. Help pauses the simulation. The ship also pauses when the wind
 | Hold right mouse button and scroll | Zoom between 1× and 3× without changing throttle |
 | Tap right mouse button | Return to the normal viewing angle and zoom |
 | V | Switch between the cockpit and chase views |
-| P / H | Pause / show controls |
+| Esc / F1 | Pause menu / show controls |
 | R | Reset the current flight or advance past the crash report |
 | F3 or backtick | Open or close the [developer lighting menu](#developer-lighting-menu) |
 | F5 | Start a new lunar dispatch |

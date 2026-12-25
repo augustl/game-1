@@ -47,8 +47,10 @@ struct Display {
     Display(const Display &) = delete;
     Display &operator=(const Display &) = delete;
 };
+enum class Screen { Play, Title, Pause, Help };
 struct Overlay {
-    bool paused{}, help{}, dev{}, scrubbing{}, unfocused{};
+    Screen screen{};
+    bool dev{}, scrubbing{}, unfocused{};
     View camera{};
     Switch knob{Switch::None};
     Switch heldButton{Switch::None};
@@ -57,6 +59,7 @@ struct Overlay {
     Uint64 lookStart{};
     float lookMotion{};
     Uint8 drag{}; // The mouse button that owns the current drag, or zero.
+    int selection{}, pressed{-1};
 };
 
 enum class WindowMode { Play, Capture, Benchmark };

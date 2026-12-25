@@ -215,6 +215,12 @@ The crew follows a repeating animation. `prepare` takes the walking pose and shi
 
 Use simpler interior mapping for the rows of offices. Each pane projects the view onto a desk and a partition behind the glass. These rooms only work from outside. Both types of window fade to lit panes at a distance. Zooming in keeps the detail visible for longer.
 
+## Game UI and sessions
+
+**The main thread owns the menus. Only a playable session starts a simulation worker.** The [title view](../src/menu.cpp) prepares a parked MF-10 with a slow camera pan. Its clock animates the lights and tower crew independently of any freight job. Each [scenario](../src/menu.hpp) has one starting function shared by its menu button and command-line flag.
+
+Pause and help suspend simulation ticks and mute game audio. The display uses the current scene to choose the controls for the shared F1 panel. Exiting to the title screen stops the worker and discards its snapshots and pending input. The window, GPU resources and sound samples stay loaded.
+
 ## The two-loop experiment
 
 The prototype keeps SDL events, window operations, preparation and presentation on the main thread. A worker owns the simulation. A monotonic clock schedules updates. Tick numbers measure simulation time.

@@ -1,0 +1,90 @@
+#include "menu.hpp"
+
+Scene titleView(double seconds) {
+    // Animate a parked display ship independently of any playable shift.
+    State s = dispatch();
+    s.tick = uint64_t(seconds / dt);
+    s.solar.hour = 17.25;
+    s.cockpit.nav = s.cockpit.beacon = s.cockpit.floods = true;
+    const double heading = -116 * rad;
+    s.attitude = turn(up * heading);
+    s.orbit.x = heading - (21.5 + 25 + 4 * std::sin(seconds * .065)) * rad;
+    s.orbit.y = 9 * rad - chaseElevation(false);
+    s.orbit.zoom = 1.38;
+    auto scene = prepare(s, View::Chase);
+    // Leave the left side of the frame clear for the scenario list.
+    scene.viewForward = unit(scene.viewForward - scene.viewRight * .34 + scene.viewUp * .17);
+    scene.viewRight = unit(cross(scene.viewForward, up));
+    scene.viewUp = cross(scene.viewRight, scene.viewForward);
+    return scene;
+}
+
+HelpPage helpPage(const Scene &s) {
+    // Follow the operator, even when looking into another vehicle or using a chase camera.
+    if (s.wash.active) {
+        const HelpColumn lift{"MOBILE LIFT", {
+            {"W / S", "FORWARD / REVERSE"}, {"A / D", "MOVE LEFT / RIGHT"},
+            {"SHIFT", "CREEP"}, {"E", "RAISE PLATFORM"}, {"Q", "LOWER PLATFORM"},
+            {"V", "BASKET / OUTSIDE"}, {"F", s.wash.hands ? "TAKE LANCE" : "STOW LANCE"}}};
+        if (s.wash.hands)
+            return {"SERVICE LOCK / MAINTENANCE", lift,
+                    {"PARTS AND TOOLS", {
+                        {"RIGHT DRAG", "LOOK AROUND"}, {"LEFT CLICK", "USE / PICK / FIT"},
+                        {"LATCH", "OPEN / SHUT COVER"}, {"TEST", "RUN PUMP FOR 5 S"},
+                        {"+", "ADD 250 ML OF OIL"}, {"FRONT RAIL", "SPARE PARTS RACK"},
+                        {"SOCKET", "FIT / REMOVE PART"}}},
+                    {"F6", "BACK TO SHIP"}};
+        return {"SERVICE LOCK / WASH BAY", lift,
+                {"WASH LANCE", {
+                    {"MOUSE", "AIM LANCE"}, {"HOLD RIGHT", "SPRAY FOAM"},
+                    {"HOLD LEFT", "RINSE WITH WATER"}, {"RELEASE", "STOP SPRAY"},
+                    {"RANGE", "10 METRES"}, {"SOAK", "ABOUT 2 SECONDS"},
+                    {"RUNOFF", "CARRIES DIRT DOWN"}}},
+                {"F6", "BACK TO SHIP"}};
+    }
+    if (s.ground.place == Place::Foot)
+        return {"ON FOOT",
+                {"MOVEMENT", {
+                    {"W A S D", "WALK"}, {"SHIFT", "WALK SLOWLY"}, {"RIGHT DRAG", "LOOK AROUND"},
+                    {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "FACE FORWARD"},
+                    {"LEFT CLICK", "USE / PICK / PLACE"}, {"F", "SIT IN NEARBY SEAT"}}},
+                {"CARGO AND ACCESS", {
+                    {"LEVER DOWN", "SECURE PALLET"}, {"LEVER UP", "RELEASE PALLET"},
+                    {"HATCH LOCK", "OUTSIDE HANDLE"}, {"STAIR LOCK", "INSIDE HANDLE"},
+                    {"AIRSTAIR", "OPEN / SHUT STEPS"}, {"DOCK", "CONNECT / RELEASE"}, {"BAY", "DEPOT CAMERA"}}}};
+    if (s.ground.place == Place::Forklift)
+        return {"WAREHOUSE / FORKLIFT",
+                {"DRIVING", {
+                    {"W / S", "FORWARD / REVERSE"}, {"A / D", "STEER REAR WHEELS"},
+                    {"SPACE", "BRAKE"}, {"E", "RAISE FORKS"}, {"Q", "LOWER FORKS"},
+                    {"F", "GET OUT WHEN STOPPED"}, {"V", "CAB / CHASE VIEW"}}},
+                {"VIEW", {
+                    {"RIGHT DRAG", "LOOK OR ORBIT"}, {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"},
+                    {"MAST", "UPPER CAMERA"}, {"L TIP", "LEFT FORK CAMERA"},
+                    {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}}}};
+    if (!s.ground.engines)
+        return {"MF-10 / GROUND OPERATIONS",
+                {"DRIVING", {
+                    {"STICK", "SELECT TAXI BY SEAT"}, {"LEFT DRAG", "DRIVE AND STEER"},
+                    {"WASD / ARROWS", "MOVE STICK"}, {"SPACE", "BRAKE"},
+                    {"RIGHT DRAG", "LOOK UP AT SWITCHES"}, {"F", "LEAVE SEAT"}, {"V", "CAB / CHASE VIEW"}}},
+                {"LEFT MONITOR / OVERHEAD", {
+                    {"HOLD REAR BAY", "CAMERAS"}, {"HATCH", "BESIDE AIRSTAIR"},
+                    {"AIRSTAIR", "POSITION ONLY"}, {"ORBIT", "STATION LATCH"},
+                    {"PARK", "PARKING BRAKE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "ARM / ISOLATE ENGINES"}}}};
+    const bool gimbal = s.steering == Steering::Gimbal, taxi = s.steering == Steering::Taxi;
+    return {taxi ? "MF-10 / TAXI" : gimbal ? "MF-10 / GIMBAL" : "MF-10 / RCS",
+            {"THRUST", {
+                {"W / S", "MAIN 5.5G / JET 0.1G"}, {"A / D", "STRAFE LEFT / RIGHT"},
+                {"SPACE / CTRL", "LIFT 1.25G / DOWN"}, {"X", "SET REVERSE AT IDLE"},
+                {"WHEEL / - +", "MAIN + LIFT THROTTLE"}, {"SHIFT", "FINE JETS AND TURNS"},
+                {"C", "RCS / GIMBAL ON BURN"}}},
+            {"STICK AND VIEW", {
+                {"DRAG / ARROWS", taxi ? "DRIVE AND STEER" : gimbal ? "PITCH AND YAW" : "PITCH AND ROLL"},
+                {"Q / E", taxi ? "DISCONNECTED" : gimbal ? "ROLL" : "YAW"},
+                {"M", "STICK / IMPULSE"}, {"RIGHT DRAG", "LOOK OR ORBIT"},
+                {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"}, {"V", "CAB / CHASE VIEW"}}},
+            {"T", "PHONE"}, s.phase == Phase::Parked
+            ? "F6   SERVICE LIFT WHEN UNDOCKED    F3   DEV MENU    RIGHT CONSOLE   FLIGHT COMPUTER"
+            : "LAND UNDER 3 M/S DOWN   2 M/S DRIFT   12 DEG TILT      F3   DEVELOPER MENU"};
+}

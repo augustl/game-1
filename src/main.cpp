@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "menu.hpp"
 #include "transfer.hpp"
 #include "station.hpp"
 #include "freight.hpp"
@@ -21,9 +22,51 @@ static PointerHit windowHit(const Scene &scene, int w, int h, double x, double y
     return pointerHit(scene,(x - w*.5)/k,(y - h*.5)/k);
 }
 
+static int windowMenuHit(bool title, int w, int h, double x, double y) {
+    if (!w || !h) return -1;
+    double scale = panelScale(w, h);
+    return menuHit(title, w / scale, h / scale, x / scale, y / scale);
+}
+
+static void fullscreen(Display &d) {
+    if (!SDL_SetWindowFullscreen(d.window, !(SDL_GetWindowFlags(d.window) & SDL_WINDOW_FULLSCREEN)))
+        SDL_Log("Could not switch fullscreen mode: %s", SDL_GetError());
+}
+
+// Return a choice only on Enter or on a click released over its original button.
+static int menuInput(Display &d, Overlay &ui, const SDL_Event &event) {
+    if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+        int count = buttonCount(ui.screen == Screen::Title);
+        switch (event.key.scancode) {
+        case SDL_SCANCODE_UP: ui.selection = (ui.selection + count - 1) % count; break;
+        case SDL_SCANCODE_DOWN: ui.selection = (ui.selection + 1) % count; break;
+        case SDL_SCANCODE_KP_ENTER:
+        case SDL_SCANCODE_RETURN: return ui.selection;
+        default: break;
+        }
+    }
+    bool motion = event.type == SDL_EVENT_MOUSE_MOTION;
+    if (motion || ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
+                   && event.button.button == SDL_BUTTON_LEFT)) {
+        int w, h;
+        check(SDL_GetWindowSize(d.window, &w, &h));
+        int hit = windowMenuHit(ui.screen == Screen::Title, w, h, motion ? event.motion.x : event.button.x,
+                                motion ? event.motion.y : event.button.y);
+        if (hit >= 0) ui.selection = hit;
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) ui.pressed = hit;
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            int pressed = ui.pressed;
+            ui.pressed = -1;
+            if (hit == pressed) return hit;
+        }
+    }
+    return -1;
+}
+
 static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
                      int w, int h, double x, double y) {
-    if (ui.paused || ui.help || ui.drag || ui.scrubbing || !w || !h) return false;
+    if (ui.screen == Screen::Pause) return windowMenuHit(false, w, h, x, y) >= 0;
+    if (ui.screen == Screen::Help || ui.drag || ui.scrubbing || !w || !h) return false;
     if (s.wash.active)
         return s.wash.hands && ui.camera == View::Cab && serviceHit(s,(2*x-w)/h,(h-2*y)/h).tool != Tool::None;
     if (ui.dev) {
@@ -63,13 +106,35 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             return false;
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
             ui.unfocused = true;
+            ui.pressed = -1;
             release();
         }
         if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) ui.unfocused = false;
         if (ui.unfocused) continue;
+        const auto key = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
+                             ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
+        if (key == SDL_SCANCODE_F11) {
+            fullscreen(d);
+            continue;
+        }
+        if (ui.screen == Screen::Help) {
+            if (key == SDL_SCANCODE_ESCAPE || key == SDL_SCANCODE_F1) ui.screen = Screen::Play;
+            continue;
+        }
+        if (ui.screen == Screen::Pause) {
+            int choice = key == SDL_SCANCODE_ESCAPE ? 0 : menuInput(d, ui, event);
+            if (choice == 1) {
+                ui.screen = Screen::Title;
+                return true;
+            }
+            if (choice == 0) {
+                ui.screen = Screen::Play;
+                ui.pressed = -1;
+            }
+            continue;
+        }
         switch (event.type) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            if (ui.paused || ui.help) break;
             if (shown.wash.active) {
                 if (shown.wash.hands && event.button.button == SDL_BUTTON_LEFT &&
                     ui.camera == View::Cab && !ui.drag) {
@@ -209,12 +274,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             if (event.key.repeat) break;
             changed = true;
             switch (event.key.scancode) {
-            case SDL_SCANCODE_F11:
-                if (!SDL_SetWindowFullscreen(d.window, !(SDL_GetWindowFlags(d.window) & SDL_WINDOW_FULLSCREEN)))
-                    SDL_Log("Could not switch fullscreen mode: %s", SDL_GetError());
-                break;
             case SDL_SCANCODE_F6:
-                if (!ui.paused && !ui.help && (shown.wash.active || canService(shown))) {
+                if (shown.wash.active || canService(shown)) {
                     c.serviceBay = true;
                     release();
                     ui = {};
@@ -222,7 +283,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 break;
             case SDL_SCANCODE_F3:
             case SDL_SCANCODE_GRAVE:
-                if (!shown.wash.active && !inBay(shown) && !shown.phone.held && !ui.help && !ui.paused) {
+                if (!shown.wash.active && !inBay(shown) && !shown.phone.held) {
                     ui.dev = !ui.dev;
                     release();
                 }
@@ -233,24 +294,15 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 c.phone = PhoneAction::Toggle;
                 break;
             case SDL_SCANCODE_ESCAPE:
-                if (ui.help)
-                    ui.help = false;
-                else if (ui.drag || ui.scrubbing)
-                    release();
-                else if (ui.dev)
-                    ui.dev = false;
-                else
-                    ui.paused = !ui.paused;
-                break;
-            case SDL_SCANCODE_P:
-                ui.paused = !ui.paused;
-                ui.help = false;
-                break;
-            case SDL_SCANCODE_H:
-                ui.help = !ui.help;
+            case SDL_SCANCODE_F1:
+                release();
+                ui.dev = false;
+                ui.selection = 0;
+                ui.pressed = -1;
+                ui.screen = key == SDL_SCANCODE_F1 ? Screen::Help : Screen::Pause;
                 break;
             case SDL_SCANCODE_F:
-                if (!ui.help && !ui.paused && !shown.wash.active) {
+                if (!shown.wash.active) {
                     ui.camera = View::Cab;
                     c.seat = true;
                     release();
@@ -294,9 +346,13 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
         }
     }
+    if (ui.screen != Screen::Play) {
+        send(e, {.center = true}, changed, true);
+        return true;
+    }
     if (ui.unfocused) {
         // Keep single presses from before the switch, but release held axes and the wash lance.
-        send(e, c, changed, ui.paused || ui.help);
+        send(e, c, changed, false);
         return true;
     }
     const bool *key = SDL_GetKeyboardState(nullptr);
@@ -307,7 +363,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                   double(key[SDL_SCANCODE_Q] - key[SDL_SCANCODE_E]),
                   double(key[SDL_SCANCODE_LEFT] - key[SDL_SCANCODE_RIGHT])};
     c.fine = key[SDL_SCANCODE_LSHIFT] || key[SDL_SCANCODE_RSHIFT];
-    if (ui.paused || ui.help || (shown.phone.held && !scanning(shown.phone)) || shown.pilot.unconsciousTicks ||
+    if ((shown.phone.held && !scanning(shown.phone)) || shown.pilot.unconsciousTicks ||
         shown.phase == Phase::Crashed || c.phone == PhoneAction::Toggle)
         release();
     if (shown.wash.active) {
@@ -318,13 +374,12 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     c.look = ui.drag == SDL_BUTTON_RIGHT;
     if (c.look || c.thrustAxes != Vec{}) ui.heldButton = Switch::None;
     c.heldButton = ui.heldButton;
-    if (ui.paused || ui.help) c = {.center = true};
-    send(e, c, changed, ui.paused || ui.help);
+    send(e, c, changed, false);
     return true;
 }
 
 static void capturePointer(Display &d, const Overlay &ui, bool wash = false) {
-    bool relative = !ui.unfocused && (ui.drag || (wash && !ui.paused && !ui.help));
+    bool relative = !ui.unfocused && (ui.drag || (wash && ui.screen == Screen::Play));
     if (SDL_GetWindowRelativeMouseMode(d.window) != relative)
         check(SDL_SetWindowRelativeMouseMode(d.window, relative));
 }
@@ -347,7 +402,7 @@ static void checkMouse(Display &d) {
         check(SDL_PushEvent(&event));
         Exchange e;
         if (!poll(d, e, ui, s)) throw std::runtime_error("Mouse check interrupted");
-        if (e.paused != ui.paused) throw std::runtime_error("Focus changed the simulation pause");
+        if (e.paused != (ui.screen != Screen::Play)) throw std::runtime_error("Focus changed the simulation pause");
         capturePointer(d, ui);
         if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
             throw std::runtime_error("Mouse capture did not follow the drag");
@@ -365,14 +420,14 @@ static void checkMouse(Display &d) {
     input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
     input(SDL_EVENT_WINDOW_FOCUS_LOST);
     input(SDL_EVENT_MOUSE_WHEEL);
-    if (ui.paused || ui.drag || s.throttle || s.stickX)
+    if (ui.screen == Screen::Pause || ui.drag || s.throttle || s.stickX)
         throw std::runtime_error("Focus loss paused play or left controls active");
     input(SDL_EVENT_WINDOW_FOCUS_GAINED);
-    ui.paused = true;
+    ui.screen = Screen::Pause;
     input(SDL_EVENT_WINDOW_FOCUS_LOST);
     input(SDL_EVENT_WINDOW_FOCUS_GAINED);
-    if (!ui.paused) throw std::runtime_error("Switching windows cancelled manual pause");
-    ui.paused = false;
+    if (ui.screen != Screen::Pause) throw std::runtime_error("Switching windows cancelled manual pause");
+    ui.screen = Screen::Play;
     for (auto camera : {View::Cab, View::Chase}) {
         ui.camera = camera;
         auto &view = camera == View::Cab ? s.cabLook : s.orbit;
@@ -677,7 +732,7 @@ static void departureViews(Display &d) {
     auto s = opening();
     render(d,prepare(s),{},"bay-start.png");
     timeView(d, "Dispatch 17 forklift cab", prepare(s));
-    render(d, prepare(s), {.help = true}, "bay-start-help.png");
+    render(d, prepare(s), {.screen = Screen::Help}, "bay-start-help.png");
     s.ground.place = Place::Foot;
     s.ground.feet = {-2.18,0,-4.6};
     s.cabLook.y = .07;
@@ -692,7 +747,7 @@ static void departureViews(Display &d) {
     s.ground.feet = {-1.14,0,hatch+1.10};
     s.cabLook = {-.34,.24};
     render(d,prepare(s),{},"bay-buttons.png");
-    render(d, prepare(s), {.help = true}, "bay-buttons-help.png");
+    render(d, prepare(s), {.screen = Screen::Help}, "bay-buttons-help.png");
     timeView(d, "Exterior buttons", prepare(s));
     s.ground.shutter = {};
     s.ground.feet = {-1.11,0,hatch+1.18};
@@ -759,7 +814,7 @@ static void departureViews(Display &d) {
     render(d,prepare(s),{},"bay-roof.png");
     s.cabLook = {};
     render(d,prepare(s),{},"bay-windshield.png");
-    render(d, prepare(s), {.help = true}, "bay-windshield-help.png");
+    render(d, prepare(s), {.screen = Screen::Help}, "bay-windshield-help.png");
     timeView(d, "Seated at berth", prepare(s));
     auto planned = update(s, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::East)}}});
     planned.cabLook = {1.375, .202, 3};
@@ -1151,7 +1206,7 @@ static void renderSmoke(Display &d) {
     // The cursor changes at the real button, even with the pressure lock on.
     if (!pointing({},approach,wall,1280,720,880,550) ||
         pointing({},approach,wall,1280,720,950,300) ||
-        pointing({.paused=true},approach,wall,1280,720,880,550))
+        pointing({.screen = Screen::Pause},approach,wall,1280,720,880,550))
         throw std::runtime_error("Incorrect pointer at the rear console");
     auto brakeOff = approach;
     brakeOff.ground.parking = false;
@@ -1304,7 +1359,7 @@ static void smoke(Display &d) {
         if (!poll(d, input, ui, s) || input.pending.phone != expected)
             throw std::runtime_error("Phone input missed its control, expected " +
                 std::to_string(int(expected)) + ", got " + std::to_string(int(input.pending.phone)) +
-                (ui.paused ? " while paused" : ""));
+                (ui.screen == Screen::Pause ? " while paused" : ""));
         s = update(s, input.pending);
         if (expected == PhoneAction::Toggle) s = settle(s, phoneTicks);
     };
@@ -1424,7 +1479,7 @@ static void smoke(Display &d) {
         if (!poll(d, wheel, controls, s) || wheel.pending.wheel != expected)
             throw std::runtime_error("Throttle wheel expected " + std::to_string(expected) +
                                      ", got " + std::to_string(wheel.pending.wheel) +
-                                     (controls.paused ? " while paused" : ""));
+                                     (controls.screen == Screen::Pause ? " while paused" : ""));
     }
     render(d, prepare(update(s, {.thrustAxes = up})), {}, "throttle.png");
     render(d, prepare(update(s, {.panX = 180, .panY = 45})), {}, "side.png");
@@ -1549,7 +1604,7 @@ static void smoke(Display &d) {
     }
     render(d, prepare(s), {}, "blackout.png");
     if (!s.pilot.unconsciousTicks) throw std::runtime_error("Sustained burn did not cause blackout");
-    render(d, prepare({}), {.help = true}, "help.png");
+    render(d, prepare({}), {.screen = Screen::Help}, "help.png");
 
     timeView(d, "Ship chase", prepare(dispatch(), View::Chase));
     timeView(d, "Forklift chase", prepare(opening(), View::Chase));
@@ -1605,65 +1660,62 @@ static void smoke(Display &d) {
         throw std::runtime_error("No liftoff during GPU check");
 }
 
-static void run(std::string_view option) {
-    Display d;
-    // Keep keyboard and mouse input from other apps out of scripted checks.
-    const bool capture = option == "--departure-smoke" || option == "--weather-smoke" ||
-                         option == "--maintenance-smoke" || option == "--wash-smoke" ||
-                         option == "--transfer-smoke" || option == "--orbit-smoke" ||
-                         option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke";
-    auto mode = option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play;
-    if (!open(d, mode)) return;
-    std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
-    if (option == "--lunar-bench") return lunarBenchmark(d);
-    if (option == "--maintenance-smoke") return maintenanceViews(d,"");
-    if (option == "--wash-smoke") return washViews(d,"");
-    if (option == "--transfer-smoke") return transferViews(d);
-    if (option == "--orbit-smoke") return stationViews(d);
-    if (option == "--render-smoke") return renderSmoke(d);
-    if (option == "--dust-smoke") return dustViews(d);
-    if (option == "--departure-smoke") {
-        int w, h;
-        check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
-        std::printf("Output %d x %d\n", w, h);
-        return departureViews(d);
-    }
-    if (option == "--weather-smoke") return checkWeatherViews(d);
-    if (option == "--smoke") return smoke(d);
-    if (!loading(d, LoadStage::World)) return;
-    openingShift();
-    Exchange e;
-    State start = option == "--maintenance" ? maintenanceStart() : option == "--wash" ? washStart() : option == "--transfer" || option == "--approach" ?
-                  transferStart(openingShift(), option == "--approach") :
-                  option == "--orbit" ? orbitalStart() : option == "--practice" ? State{} : option == "--pad" ? dispatch() :
-                  option == "--receiving" ? receiving() :
-                  opening();
-    e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
-    openCursors(d);
-    Overlay ui;
-    Playback audio;
-    if (!loading(d, LoadStage::Audio)) return;
-    open(audio);
-    if (!loading(d, LoadStage::FirstFrame)) return;
-#ifdef __APPLE__
-    // Cocoa resizes the window again when it finishes entering its fullscreen Space.
-    SDL_SyncWindow(d.window);
-#endif
-    // Let the driver build the first frame before starting the simulation clock.
-    render(d, prepare(start), ui);
+static void firstFrame(Display &d) {
     SDL_PumpEvents();
-    ui.unfocused = SDL_GetKeyboardFocus() != d.window;
     int x{}, y{}, width{}, height{};
     SDL_GetWindowPosition(d.window, &x, &y);
     SDL_GetWindowSize(d.window, &width, &height);
     std::printf("First frame ready (%.0f ms, %dx%d at %d,%d, %s, %s).\n", double(SDL_GetTicks()),
                 width, height, x, y,
                 SDL_GetWindowFlags(d.window) & SDL_WINDOW_FULLSCREEN ? "fullscreen" : "windowed",
-                ui.unfocused ? "background" : "focused");
+                SDL_GetKeyboardFocus() == d.window ? "focused" : "background");
+}
+
+static int mainMenu(Display &d, bool startup) {
+    Overlay ui{.screen = Screen::Title};
+    capturePointer(d, ui);
+    if (d.arrow) check(SDL_SetCursor(d.arrow));
+    auto began = Clock::now();
+    for (;;) {
+        auto frame = Clock::now();
+        render(d, titleView(std::chrono::duration<double>(frame - began).count()), ui);
+        if (startup) {
+            firstFrame(d);
+            startup = false;
+        }
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                return quitButton;
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) ui.pressed = -1;
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F11)
+                fullscreen(d);
+            int choice = menuInput(d, ui, event);
+            if (choice >= 0) return choice;
+        }
+        // The slow pan needs only 30 frames per second.
+        std::this_thread::sleep_until(frame + std::chrono::milliseconds(33));
+    }
+}
+
+// A session owns its simulation thread. Returning joins it before the next
+// scenario starts, while the display and decoded sounds stay loaded.
+static bool playScenario(Display &d, Playback &audio, State start, bool startup) {
+    Exchange e;
+    e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
+    Overlay ui;
+    // Let the driver build the first frame before starting the simulation clock.
+    render(d, prepare(start), ui);
+    if (startup) firstFrame(d);
+    ui.unfocused = SDL_GetKeyboardFocus() != d.window;
     std::jthread physics(simulate, std::ref(e));
     auto lastInput = Clock::time_point{};
     auto shown = readSnapshot(e);
     while (poll(d, e, ui, shown->state)) {
+        if (ui.screen == Screen::Title) {
+            play(audio, {}, {});
+            return true;
+        }
         capturePointer(d, ui, shown->state.wash.active && !shown->state.wash.hands);
         Cues sounds;
         auto snapshot = readSnapshot(e, &sounds);
@@ -1684,7 +1736,7 @@ static void run(std::string_view option) {
             if (SDL_GetCursor() != cursor) check(SDL_SetCursor(cursor));
         }
         auto listener = prepareAudio(snapshot->state, scene);
-        if (ui.paused || ui.help) listener.volume = 0;
+        if (ui.screen != Screen::Play) listener.volume = 0;
         play(audio, listener, sounds);
         render(d, scene, ui);
         if (snapshot->lastInput > lastInput) {
@@ -1692,6 +1744,148 @@ static void run(std::string_view option) {
             double ms = std::chrono::duration<double, std::milli>(Clock::now() - lastInput).count();
             SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "input to present %.2f ms", ms);
         }
+    }
+    return false;
+}
+
+static void menuSmoke(Display &d) {
+    render(d, titleView(0), {.screen = Screen::Title}, "menu.png");
+    render(d, titleView(24), {.screen = Screen::Title, .selection=4}, "menu-pan.png");
+    render(d, titleView(72), {.screen = Screen::Title, .selection=quitButton}, "menu-quit.png");
+    int w, h;
+    check(SDL_GetWindowSize(d.window, &w, &h));
+    auto click = [&](bool title, int i) {
+        double k = panelScale(w,h);
+        auto area = menuButton(title, i, w/k, h/k);
+        for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+            SDL_Event event{};
+            event.type = type;
+            event.button.button = SDL_BUTTON_LEFT;
+            event.button.x = float((area.x + area.w/2)*k);
+            event.button.y = float((area.y + area.h/2)*k);
+            check(SDL_PushEvent(&event));
+        }
+    };
+    auto key = [](SDL_Scancode code) {
+        SDL_Event event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.scancode = code;
+        check(SDL_PushEvent(&event));
+    };
+    for (int i = 0; i <= quitButton; ++i) {
+        click(true, i);
+        if (mainMenu(d, false) != i) throw std::runtime_error("Wrong title button");
+        if (i < quitButton) render(d, prepare(scenarios[i].start()), {});
+    }
+    key(SDL_SCANCODE_DOWN);
+    key(SDL_SCANCODE_RETURN);
+    if (mainMenu(d, false) != 1) throw std::runtime_error("Keyboard selection failed");
+
+    State s = opening();
+    Exchange e;
+    Overlay ui;
+    auto pump = [&] {
+        if (!poll(d, e, ui, s)) throw std::runtime_error("Menu check interrupted");
+    };
+    pump();
+    render(d, prepare(s), ui, "menu-playing.png");
+    render(d, prepare(dispatch()), {.screen = Screen::Help}, "menu-flight.png");
+    render(d, prepare(receiving()), {.screen = Screen::Help}, "menu-taxi.png");
+    render(d, prepare(update(s, {.seat=true})), {.screen = Screen::Help}, "menu-walking.png");
+    render(d, prepare(washStart()), {.screen = Screen::Help}, "menu-wash.png");
+    auto service = update(maintenanceStart(), {.serviceBay=true});
+    render(d, prepare(service), {.screen = Screen::Help}, "menu-maintenance.png");
+    key(SDL_SCANCODE_H);
+    key(SDL_SCANCODE_P);
+    pump();
+    if (ui.screen == Screen::Help || e.paused) throw std::runtime_error("Old shortcut still active");
+    key(SDL_SCANCODE_F1);
+    pump();
+    if (ui.screen != Screen::Help || !e.paused) throw std::runtime_error("F1 failed to pause");
+    render(d, prepare(s), ui, "menu-help.png");
+    key(SDL_SCANCODE_ESCAPE);
+    pump();
+    if (ui.screen == Screen::Help || e.paused) throw std::runtime_error("Escape failed to close help");
+    key(SDL_SCANCODE_F1);
+    pump();
+    key(SDL_SCANCODE_F1);
+    pump();
+    if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("F1 failed to close help");
+    ui.drag = SDL_BUTTON_RIGHT;
+    capturePointer(d, ui);
+    key(SDL_SCANCODE_ESCAPE);
+    key(SDL_SCANCODE_T);
+    key(SDL_SCANCODE_R);
+    pump();
+    if (ui.drag || ui.screen != Screen::Pause || !e.paused || e.pending.reset || e.pending.phone != PhoneAction::None)
+        throw std::runtime_error("Pause leaked input");
+    capturePointer(d, ui);
+    if (SDL_GetWindowRelativeMouseMode(d.window)) throw std::runtime_error("Pause kept the pointer");
+    render(d, prepare(s), ui, "menu-pause.png");
+    click(false, 0);
+    pump();
+    if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("Resume failed");
+    key(SDL_SCANCODE_ESCAPE);
+    pump();
+    key(SDL_SCANCODE_ESCAPE);
+    pump();
+    if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("Escape failed to resume");
+    key(SDL_SCANCODE_ESCAPE);
+    click(false, 1);
+    pump();
+    if (ui.screen != Screen::Title) throw std::runtime_error("Exit to menu failed");
+}
+
+static void run(std::string_view option) {
+    Display d;
+    // Keep keyboard and mouse input from other apps out of scripted checks.
+    const bool capture = option == "--menu-smoke" || option == "--departure-smoke" || option == "--weather-smoke" ||
+                         option == "--maintenance-smoke" || option == "--wash-smoke" ||
+                         option == "--transfer-smoke" || option == "--orbit-smoke" ||
+                         option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke";
+    auto mode = option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play;
+    if (!open(d, mode)) return;
+    std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--menu-smoke") return menuSmoke(d);
+    if (option == "--lunar-bench") return lunarBenchmark(d);
+    if (option == "--maintenance-smoke") return maintenanceViews(d,"");
+    if (option == "--wash-smoke") return washViews(d,"");
+    if (option == "--transfer-smoke") return transferViews(d);
+    if (option == "--orbit-smoke") return stationViews(d);
+    if (option == "--render-smoke") return renderSmoke(d);
+    if (option == "--dust-smoke") return dustViews(d);
+    if (option == "--departure-smoke") {
+        int w, h;
+        check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
+        std::printf("Output %d x %d\n", w, h);
+        return departureViews(d);
+    }
+    if (option == "--weather-smoke") return checkWeatherViews(d);
+    if (option == "--smoke") return smoke(d);
+    if (!loading(d, LoadStage::World)) return;
+    openingShift();
+    openCursors(d);
+    Playback audio;
+    if (!loading(d, LoadStage::Audio)) return;
+    open(audio);
+    if (!loading(d, LoadStage::FirstFrame)) return;
+#ifdef __APPLE__
+    // Cocoa resizes the window again when it finishes entering its fullscreen Space.
+    SDL_SyncWindow(d.window);
+#endif
+    int choice = -1;
+    for (int i = 0; i < quitButton; ++i)
+        if (scenarios[i].flag == option) choice = i;
+    bool startup = true;
+    for (;;) {
+        if (choice < 0) {
+            choice = mainMenu(d, startup);
+            if (choice == quitButton) return;
+            startup = false;
+        }
+        if (!playScenario(d, audio, scenarios[choice].start(), startup)) return;
+        startup = false;
+        choice = -1;
     }
 }
 

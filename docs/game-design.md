@@ -24,6 +24,12 @@ Give every restriction a cause the player can discover, such as a physical obstr
 
 Changing seats leaves the forklift, ship, cargo and order where the player left them. Getting out of the forklift never ends a shift or starts a new job. Keep the same distinction when adding [save and resume](roadmap.md#3-complete-a-lunar-freight-job).
 
+## Separate game controls from the work
+
+**Game UI helps the player run the game. The character uses equipment to do the job.** The main menu, pause, accessibility settings and control references belong outside the simulation. They can use screen space and pause time. A small hint such as **F1 Help** can tell the player how to open them.
+
+Use the same help layout for every activity. Select the controls from the current seat, tool and control mode. The starting scenario and camera direction have no say in that choice. Help can explain how to use the forklift or where to find a switch. Leave the pickup bin on the waybill and the actual fork height on the truck. The player reads them and decides what to do next.
+
 ## Let the player see what happened
 
 **Keep job instructions and feedback in the world.** The [work phone](freight.md#the-work-phone) holds offers, scans and receipts. Ship instruments show measurements. A warehouse lamp shows what the warehouse detected. Avoid floating mission text, portraits and generic readiness lights. Keep important cues readable without sound or colour alone.
