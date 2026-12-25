@@ -31,6 +31,8 @@ constexpr std::array depots{
     DepotSite{"north-ridge.pad02", "north-ridge.tower", "NORTH RIDGE 02", "PAD 02", Fix::Ridge, 90 * rad}
 };
 constexpr double routeLength = waypoint(depots[NorthRidge].fix).north, padRadius = 24;
+// The paved apron extends beyond the marked landing area.
+constexpr double apronRadius = 44, taxiHalfWidth = 9.44;
 inline Rotation padFrame(Depot site) {
     return turn(right * (-waypoint(depots[site].fix).north / moon.radius));
 }

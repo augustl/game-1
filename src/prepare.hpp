@@ -124,10 +124,27 @@ struct DockView {
     bool operator==(const DockView &) const = default;
 };
 
+struct DustWave {
+    Vec centre{}; // metres from the eye in local surface axes
+    double radius{}, width{}, thickness{}, density{};
+    bool operator==(const DustWave &) const = default;
+};
+struct DustVolume {
+    std::array<DustWave, dustSources * dustIntervals> waves{};
+    int count{};
+    Vec east{}, vertical{};
+    double ground{}; // local height of the first strike
+    Vec low{}, high{}; // bounds in local surface axes
+    bool operator==(const DustVolume &) const = default;
+};
+
+DustVolume dustVolume(const State &s, Vec eye);
+
 struct Scene {
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
     double reverserExtension{}, exhaustSeconds{};
+    DustVolume dust{};
     Vec vents[4]{}; // Port fore/aft, then starboard fore/aft. Outboard, signed vertical, end.
     Instruments hud;
     Vec eye, viewRight, viewUp, viewForward;

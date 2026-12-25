@@ -476,6 +476,7 @@ State update(State s, Controls c) {
     out.lift *= fraction;
     out.jets = out.jets * fraction;
     out.steering = rcsDelta * (fraction / (type.angularAccel * dt));
+    if (s.body == moon && (out.lift > 0 || out.main != 0)) scatterDust(s);
     // Equal principal moments with a squared radius of gyration of 12 m².
     // The landing gear resists torque while parked.
     Vec delta{};

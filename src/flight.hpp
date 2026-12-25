@@ -197,6 +197,20 @@ struct Ground {
     bool operator==(const Ground &) const = default;
 };
 
+// Pool the grains ejected by each bell over a quarter second. Keep the
+// impact positions fixed on the moon while the vehicle moves away.
+constexpr int dustTicks = 30, dustIntervals = 16, dustSources = 4;
+struct Ejecta {
+    Vec origin{};
+    double amount{}, time{};
+    bool operator==(const Ejecta &) const = default;
+};
+struct DustInterval {
+    uint64_t start{};
+    Ejecta jets[dustSources]{};
+    bool operator==(const DustInterval &) const = default;
+};
+
 struct State {
     uint64_t tick{};
     Job job{Job::Practice};
@@ -225,6 +239,7 @@ struct State {
     Reverser reverser{};
     EngineOutput output{};
     std::array<Nozzles, 2> nozzles{}; // Port, starboard
+    std::array<DustInterval, dustIntervals> dust{};
     bool primaryThrustRequested{};
     Mouse mode{Mouse::Stick};
     double stickX{}, stickY{}; // Raw travel. Keep small motions until the pilot crosses the axis filter.
@@ -254,4 +269,5 @@ Vec localWind(const State &s);
 double bladeTravel(int ticks);
 double nextThrottle(double position, double setting);
 double nextLift(double output, double throttle, bool firing);
+void scatterDust(State &s);
 State update(State s, Controls c);

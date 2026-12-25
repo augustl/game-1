@@ -32,6 +32,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 overhead, tyres, axleSpin;
+    vec4 paving; // apron radius and paved taxi half-width
     vec4 terrainMap[3]; // projection frame, width, texture size and elevation at the eye
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
@@ -53,6 +54,10 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 badge, rack, socket; // w is occupancy of both rack slots and the socket
     vec4 carton; // half extents, carried parcel ID
     vec4 handling; // time, on foot, carrying a cell, phone in hand
+#elif defined(VIEW_PLANET) || defined(VIEW_CHASE) || defined(VIEW_DUST)
+    vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w
+    vec4 dustEast, dustUp; // surface frame, strike height in dustEast.w
+    vec4 waves[128]; // centre, radius then inverse widths and density
 #endif
 };
 #define mapNormal terrainMap[0].xyz

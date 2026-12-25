@@ -19,6 +19,10 @@ float noise(vec2 p) {
 }
 
 vec3 atB(vec3 p) { return vec3(p.x,dot(p,route.xyz),dot(p.yz,vec2(-route.z,route.y))); }
+vec3 toShip(vec3 v) {
+    return vec3(v.x,mat2(restUp.y,restUp.z,-restUp.z,restUp.y)*v.yz);
+}
+
 vec3 shipDirection(vec3 d) {
     vec3 q=worldToShip.xyz;
     return d+2.*cross(q,cross(q,d)+worldToShip.w*d);

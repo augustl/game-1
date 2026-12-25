@@ -50,6 +50,14 @@ Independent engines can fire together. Each firing engine draws from the same fu
 
 **Press V to watch the engines in flight.** Right-drag to see the ship from the side. The main and lift plumes grow and fade with delivered thrust. The small white jets vent opposite the force they apply. Strafe right to see both port jets fire. In RCS, yaw fires a pair at opposite corners. When you release the controls, the jets stop and the ship keeps turning.
 
+## Lunar dust
+
+**Expect less visibility when you land on loose soil.** The lift engines throw dust out from beneath each bell. A tilted main engine or a thrust reverser can also kick up dust if the exhaust strikes the ground. The amount depends on delivered thrust, nozzle angle, distance to the ground and the surface under each jet.
+
+Each depot has a paved apron 88 m across. The landing circle is still 48 m across. The paving continues along the taxi lane to the dock. A thin layer of dust remains on these surfaces. The same burn here lifts about 30% as much dust as it does on loose ground. The extra paving leaves the landing and docking limits unchanged.
+
+Look low across the apron to see the ship cast a shadow through the dust. Headlights, floods and pad lights illuminate the grains at night. After cutoff, the grains continue outwards and fall back in a few seconds. The ship can fly clear while the dust still obscures the pad.
+
 ## Steering modes
 
 **Look down to the right and click a label beside the stick.** The orange tab slides forward for TAXI, to the middle for RCS or aft for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The overhead STICK window repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.

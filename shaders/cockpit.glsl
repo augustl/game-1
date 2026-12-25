@@ -4,9 +4,6 @@ vec3 toCabin(vec3 v) {
     vec3 q=-cabin.xyz;
     return v+2.*cross(q,cross(q,v)+cabin.w*v);
 }
-vec3 toShip(vec3 v) {
-    return vec3(v.x,mat2(restUp.y,restUp.z,-restUp.z,restUp.y)*v.yz);
-}
 
 const vec3 gasket=vec3(.031,.041,.051), alloy=vec3(.25,.30,.32);
 const vec3 enamel=vec3(.62,.63,.57), safety=vec3(.93,.54,.105);

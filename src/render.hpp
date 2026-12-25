@@ -21,6 +21,8 @@ struct Display {
     SDL_GPURenderState *bake{};
     Vec mapCentre{}, detailCentre{};
     double mapWidth{};
+    SDL_GPUShader *dustShader{};
+    SDL_GPURenderState *dust{};
     SDL_GPUShader *weatherShader{};
     SDL_GPURenderState *weather{};
     SDL_GPUShader *shader{}, *chaseShader{}, *bayShader{};

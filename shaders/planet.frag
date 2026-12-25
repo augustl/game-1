@@ -68,6 +68,7 @@ vec3 terrainNormal(vec3 vertical,float t) {
 }
 
 #include "exterior.glsl"
+#include "dust.glsl"
 
 #ifndef VIEW_CHASE
 #include "cockpit.glsl"
@@ -289,7 +290,9 @@ void main() {
     c*=max(.4,1.-.08*dot(uv,uv));
 #ifdef VIEW_CHASE
     c=chaseView(c,shipDirection(d),t);
+    t=min(scene.t,pane.t);
 #endif
+    if(dustLow.w>0.) c=scatterLight(c,d,t);
     if(weather.z>0.) c=fallingRain(c,d);
 #ifndef VIEW_CHASE
     Panel shell=cabinShell(c,v,1.e6);

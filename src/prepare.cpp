@@ -623,6 +623,7 @@ Scene prepare(const State &s, View camera) {
         }
     }
     scene.terminal = terminalPoint(scene.eye, scene.depot);
+    if (s.body == moon) scene.dust = dustVolume(s, scene.eye);
     if (walking) {
         scene.warehouseView = true;
         scene.viewRight = look.apply(right);

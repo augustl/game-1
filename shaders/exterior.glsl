@@ -135,6 +135,22 @@ vec3 ground(vec3 d,float t) {
 #ifndef VIEW_WAREHOUSE
     if(practiceWorld) c=landscape(hit,d,fine,rock,grain,t);
 #endif
+    // The marked landing area sits inside a wider ring of sealed slabs.
+    // Dust collectors run around the outside edge, clear of the gear.
+    if(!practiceWorld && local.y>0. && r>=site.w && r<paving.x) {
+        float w=length(aa)*.65;
+        float joint=grid(p+1.,4.,.022,aa);
+        float panel=hash(floor((p+1.)/4.));
+        c=vec3(.28,.29,.295)*(.86+.19*panel+.14*grain);
+        c*=1.-.43*joint;
+        float rim=paving.x-r;
+        if(rim<1.6) {
+            float rib=abs(fract(atan(p.y,p.x)*96./6.2831853)-.5);
+            c*=.31+.65*smoothstep(.385,.47,rib);
+            c+=vec3(.18)*stripe(fract(rim*5.)-.5,.15,w*5.);
+        }
+        c=mix(c,amber,.76*stripe(rim-1.93,.11,w));
+    }
     if(local.y>0. && r<site.w) c=deck(p,aa,grain,second);
     if(local.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<(practiceWorld?450.:100.)) {
         float lane=stripe(abs(p.x)-3.,.09,aa.x);

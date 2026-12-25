@@ -2,6 +2,7 @@
 #include "freight.hpp"
 #include "hud.hpp"
 #include "weather.hpp"
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 
@@ -16,6 +17,8 @@ Display::~Display() {
     if (chaseShader) SDL_ReleaseGPUShader(gpu, chaseShader);
     if (world) SDL_DestroyGPURenderState(world);
     if (shader) SDL_ReleaseGPUShader(gpu, shader);
+    if (dust) SDL_DestroyGPURenderState(dust);
+    if (dustShader) SDL_ReleaseGPUShader(gpu, dustShader);
     if (weather) SDL_DestroyGPURenderState(weather);
     if (weatherShader) SDL_ReleaseGPUShader(gpu, weatherShader);
     if (bake) SDL_DestroyGPURenderState(bake);
@@ -128,6 +131,7 @@ void open(Display &d, bool fixedSize) {
         check(state);
     };
     load(HEIGHT_SHADER, d.heightShader, d.bake);
+    load(DUST_SHADER, d.dustShader, d.dust);
     load(WEATHER_SHADER, d.weatherShader, d.weather, 2);
     load(PLANET_SHADER, d.shader, d.world, 3);
     load(CHASE_SHADER, d.chaseShader, d.chase, 3);
@@ -179,7 +183,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto pose = [&](const Pallet &p) {
         return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
     };
-    Float4 camera[] = {
+    Float4 base[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
         {s.viewUp, double(height)},
@@ -237,6 +241,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
+        {{apronRadius, taxiHalfWidth, 0}, 0},
         {}, {}, {}, {}, // terrain frame and detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass
         {s.bay.truck.position, s.bay.truck.heading},
@@ -260,8 +265,23 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {badge, double(s.counter.rack[0].has_value())}, {rack(0), double(s.counter.rack[1].has_value())},
         {cellSocket, double(s.socket)}, {cartonHalf, double(s.carried)},
         {{s.baySeconds, double(s.ground.place == Place::Foot), double(s.carriedCell.has_value())}, double(s.phone.held)}};
-    constexpr auto flightSlots = std::size(camera) - warehouseSlots;
+    constexpr auto flightSlots = std::size(base) - warehouseSlots;
+    // The ship and warehouse passes use different tails on the camera block.
+    constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
+    static_assert(dustSlots == 132); // camera.glsl
+    Float4 camera[flightSlots + dustSlots]{};
+    std::copy_n(base, bay ? std::size(base) : flightSlots, camera);
     if (!bay) {
+        auto *dust = camera + flightSlots;
+        dust[0] = {s.dust.low, double(s.dust.count)};
+        dust[1] = {s.dust.high, 0};
+        dust[2] = {s.dust.east, s.dust.ground};
+        dust[3] = {s.dust.vertical, 0};
+        for (int i = 0; i < s.dust.count; ++i) {
+            const auto &w = s.dust.waves[i];
+            dust[4 + i*2] = {w.centre, w.radius};
+            dust[5 + i*2] = {{1 / w.width, 1 / w.thickness, w.density}, 0};
+        }
         for (int i = 0; i < 2; ++i) {
             const auto &bell = s.nozzles[i];
             camera[10 + i] = {{bell.main.x, bell.main.y, bell.lift.x}, bell.lift.z};
@@ -355,8 +375,17 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_SetRenderTarget(r, nullptr));
     }
 
+    // The airless moon can reuse the practice sky target as a volume atlas.
+    if (!bay && s.dust.count) {
+        check(SDL_SetRenderTarget(r, d.atmosphere));
+        check(SDL_SetGPURenderStateFragmentUniforms(d.dust, 0, camera, sizeof camera));
+        check(SDL_SetGPURenderState(r, d.dust));
+        check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
+        check(SDL_SetGPURenderState(r, nullptr));
+        check(SDL_SetRenderTarget(r, nullptr));
+    }
     if (target) check(SDL_SetRenderTarget(r, target));
-    check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, bay ? sizeof camera : flightSlots * sizeof(Float4)));
+    check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, bay ? sizeof base : sizeof camera));
     check(SDL_SetGPURenderState(r, pass));
     check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
     check(SDL_SetGPURenderState(r, nullptr));

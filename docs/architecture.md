@@ -127,6 +127,16 @@ The GPU [bakes terrain](../shaders/height.frag) into one 2048 × 2048 texture wh
 
 The height maps supply slopes for lighting. The renderer fades fine surface texture as the view widens or the ground recedes. Blue haze increases with the amount of sunlit air along the path. Thin air at high altitude has less effect.
 
+### Lunar dust
+
+**The simulation records exhaust strikes on the surface.** The [dust model](../src/dust.cpp) groups each bell’s strikes into quarter-second intervals and retains four seconds of history. It weights each position and time by the amount of material lifted. The flight controls and fuel model run before this step. No render history is needed.
+
+Preparation expands each group into a ring. The centre of the sheet rises at an initial 2.65 m/s and falls under lunar gravity. The ring spreads at 10 m/s and thickens to represent a range of launch speeds. These speeds and the relative dust yield of paving are tuning values. The model approximates nearby ground with a tangent plane after launch. It does not track individual impacts, depletion or deposits on the ship.
+
+The [lighting pass](../shaders/dust.frag) reuses the practice sky texture for twelve horizontal slices of the plume. It samples dust toward the sun, tests shadows from the hull and depot buildings, and adds light from the ship and pad lamps. The [flight views](../shaders/dust.glsl) integrate that volume up to the nearest visible surface. With no airborne dust the renderer skips the pass.
+
+### Rendering costs
+
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 
 Drawing a new image and uploading all its assets have different costs. Start by rebuilding the small scene description each frame. Measure preparation time, uploads and GPU time separately before adding caches or comparing consecutive scenes.

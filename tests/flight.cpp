@@ -235,6 +235,70 @@ void exhaust() {
     for (auto vent : firing({}, up).vents) CHECK(vent == Vec{});
 }
 
+void lunarDust() {
+    auto s = dispatch();
+    CHECK(!prepare(burn(s, up, 40)).dust.count); // Zero throttle.
+    s.throttle = s.actualThrottle = .2;
+    CHECK(!prepare(burn(s, forward, 10)).dust.count); // Level main exhaust.
+    CHECK(!prepare(burn(airborne(0), up, 10)).dust.count); // Atmosphere.
+    auto empty = s;
+    empty.fuelKg = 0;
+    CHECK(!prepare(burn(empty, up, 10)).dust.count);
+    auto reverse = s;
+    reverse.reverser.reverseSelected = true;
+    CHECK(prepare(burn(reverse, forward, 10)).dust.count == 2);
+
+    auto away = s;
+    away.phase = Phase::Flying;
+    away.position.y += 50;
+    CHECK(!prepare(burn(away, up, 10)).dust.count);
+    away.position.y -= 45;
+    auto high = prepare(burn(away, up, 10)).dust;
+    auto pad = prepare(burn(s, up, 10)).dust;
+    CHECK(pad.count == 2 && high.count == 2);
+    CHECK(high.waves[0].density < pad.waves[0].density);
+    away.attitude = turn(right * (180 * rad));
+    CHECK(!prepare(burn(away, up, 10)).dust.count);
+
+    auto launch = [&](Depot site, double x, double z) {
+        auto start = s;
+        start.attitude = terminalFrame(site);
+        start.position = unit(start.attitude.apply({x, moon.radius, z})) * (moon.radius + eyeHeight);
+        return prepare(burn(start, up, 10)).dust.waves[0].density;
+    };
+    for (Depot site : {Central, NorthRidge}) {
+        // The same attitude over a curved surface changes bell clearance slightly.
+        CHECK(near(launch(site, 32, 0), pad.waves[0].density, .0001));
+        CHECK(near(launch(site, 0, 54), pad.waves[0].density, .0001));
+        CHECK(launch(site, 64, 0) > 3 * pad.waves[0].density);
+    }
+
+    // A short burn leaves a pair of expanding rings. Neither a change of
+    // view nor moving the ship carries the strike points along with it.
+    auto pulse = burn(burn(s, up, 8), {}, 40);
+    CHECK(!pulse.output.lift);
+    auto here = prepare(pulse);
+    CHECK(here.dust.count == 2);
+    CHECK(near(length(here.dust.waves[0].centre - here.dust.waves[1].centre), 6.24, .001));
+    auto centre = [](const Scene &view) {
+        const auto &dust = view.dust;
+        Vec q = dust.waves[0].centre;
+        return view.eye + dust.east * q.x + dust.vertical * q.y + cross(dust.east, dust.vertical) * q.z;
+    };
+    CHECK(length(centre(here) - centre(prepare(pulse, View::Chase))) < 1e-6);
+    auto later = burn(pulse, {}, 120);
+    later.position = later.position + right * 8;
+    auto cloud = prepare(later);
+    CHECK(cloud.dust.count == 2);
+    CHECK(near(cloud.dust.waves[0].radius - here.dust.waves[0].radius, 10));
+    CHECK(near(centre(here).x, centre(cloud).x, .001));
+    CHECK(centre(cloud).y > centre(here).y);
+    auto falling = prepare(burn(pulse, {}, 310));
+    CHECK(falling.dust.count == 2 && centre(falling).y < centre(cloud).y);
+    CHECK(!prepare(burn(pulse, {}, 480)).dust.count);
+    CHECK(!prepare(update(pulse, {.reset = true})).dust.count);
+}
+
 void reversers() {
     auto s = airborne(500);
     s.velocity = forward * 42;
@@ -1008,6 +1072,7 @@ int main() {
     engineResponse();
     thrusters();
     exhaust();
+    lunarDust();
     reversers();
     approaches();
     instruments();

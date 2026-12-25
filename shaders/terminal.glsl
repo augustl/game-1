@@ -100,7 +100,7 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
     float stop=terminalX.w,wall=terminalZ.w,w=portSize.x,h=portSize.y;
     vec3 shell=vec3(.59,.63,.61),rail=vec3(.97,.47,.035),steelGrey=vec3(.22,.27,.30);
     vec3 rubber=vec3(.065,.083,.099),lamp=vec3(1.7,1.88,2.);
-    structure(o,v,vec3(0,.003,42.),vec3(9.44,.025,31.),steelGrey,3,distance,c);
+    structure(o,v,vec3(0,.003,42.),vec3(paving.y,.025,31.),steelGrey,3,distance,c);
     float depth=(99.-wall)*.5;
     structure(o,v,vec3(0,12.,wall+depth),vec3(16.,.27,depth),steelGrey,0,distance,c);
     structure(o,v,vec3(0,6.,99.),vec3(16.,6.,.24),shell,1,distance,c);

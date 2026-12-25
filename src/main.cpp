@@ -716,6 +716,62 @@ static Scene lunarView(double east, double z, double height, double azimuth, dou
     return prepare(s, View::Chase);
 }
 
+static State dustLift(double east = 0, double z = 0) {
+    auto s = dispatch();
+    Vec normal = unit({east, moon.radius, z});
+    s.position = normal * (moon.radius + groundHeight(normal, moon) + eyeHeight);
+    s.orbit = {10 * rad, -18 * rad};
+    s.throttle = .20;
+    for (int i = 0; i < 300; ++i) s = update(s, {up});
+    return s;
+}
+
+static void dustViews(Display &d) {
+    auto s = dustLift();
+    render(d, prepare(s, View::Chase), {}, "dust-pad.png");
+    render(d, prepare(s), {}, "dust-cab.png");
+    s.orbit = {1.2, .35};
+    render(d, prepare(s, View::Chase), {}, "dust-above.png");
+    s = dustLift(69);
+    auto wild = dustLift(200, -1000);
+    wild.orbit = {-.68, -.24};
+    render(d, prepare(wild, View::Chase), {}, "dust-rim.png");
+    auto side = prepare(s, View::Chase);
+    render(d, side, {}, "dust-loose.png");
+    timeView(d, "Dust in chase view", side);
+    s.cabLook.y = .33;
+    render(d, prepare(s), {}, "dust-chin.png");
+    s.solar.hour = 1;
+    s.cockpit.floods = s.cockpit.headlights = true;
+    render(d, prepare(s, View::Chase), {}, "dust-night.png");
+    s.orbit = {2.5, -.23};
+    render(d, prepare(s, View::Chase), {}, "dust-beam.png");
+    s.solar.hour = 7.5;
+    s.cockpit.floods = s.cockpit.headlights = false;
+    s.orbit = {1.1, .25};
+    for (int i = 0; i < 120; ++i) s = update(s, {});
+    render(d, prepare(s, View::Chase), {}, "dust-coast.png");
+    // Descend at North Ridge with a nearly level lift setting, then cut
+    // the engines. Keep the same camera while the last grains settle.
+    auto landing = dispatch();
+    landing.attitude = padFrame(NorthRidge);
+    landing.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + 3);
+    landing.velocity = padNormal(NorthRidge) * -1.25;
+    landing.phase = Phase::Flying;
+    landing.throttle = landing.actualThrottle = landing.output.lift = .13;
+    landing.orbit = {1.7, -.22};
+    landing.cockpit.floods = true;
+    for (int i = 0; i < 480 && landing.phase == Phase::Flying; ++i)
+        landing = update(landing, {up});
+    if (landing.phase != Phase::Parked) throw std::runtime_error("Dust check missed touchdown");
+    render(d, prepare(landing, View::Chase), {}, "dust-touchdown.png");
+    for (int i = 0; i < 495; ++i) {
+        landing = update(landing, {});
+        if (i == 90) render(d, prepare(landing, View::Chase), {}, "dust-settling.png");
+    }
+    render(d, prepare(landing, View::Chase), {}, "dust-settled.png");
+}
+
 static void renderSmoke(Display &d) {
     auto properties = SDL_GetGPUDeviceProperties(d.gpu);
     std::printf("Device: %s\n", SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"));
@@ -729,6 +785,10 @@ static void renderSmoke(Display &d) {
     capture(prepare(s, View::Chase), "chase.png");
     capture(lunarView(195, -490, 255, 37, 38), "crater.png");
     capture(lunarView(630, -980, 6, 0, 3), "floor.png");
+    auto lift = dustLift(69);
+    capture(prepare(lift, View::Chase), "dust.png");
+    lift.cabLook.y = .33;
+    capture(prepare(lift), "dust-cab.png");
     capture(prepare(State{}), "weather.png");
     capture(prepare(opening()), "warehouse.png");
     auto scan = receiving();
@@ -784,6 +844,7 @@ static void freightViews(Display &d) {
 }
 
 static void smoke(Display &d) {
+    dustViews(d);
     freightViews(d);
     departureViews(d);
     State s = dispatch();
@@ -1105,9 +1166,10 @@ static void run(std::string_view option) {
     openingShift();
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    open(d, option == "--render-smoke" || option == "--smoke");
+    open(d, option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
     if (option == "--render-smoke") return renderSmoke(d);
+    if (option == "--dust-smoke") return dustViews(d);
     if (option == "--departure-smoke") {
         int w, h;
         check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
