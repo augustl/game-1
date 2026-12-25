@@ -29,9 +29,9 @@ float dustDensity(vec3 point) {
     float flow=r-weather.x*10.;
     float h=point.y-dustEast.w;
     float grain=noise(fan*.84+vec2(flow*.095,h*.53));
-    float streak=noise(fan*2.73+vec2(flow*.21,h*1.11));
-    float gaps=smoothstep(.21,.81,.73*grain+.27*streak);
-    return density*(.035+3.9*gaps*gaps);
+    float streak=noise(fan*2.73+vec2(flow*.21,h*1.11)+grain*2.);
+    float gaps=smoothstep(.16,.9,.58*grain+.42*streak);
+    return density*(.33+2.7*gaps*gaps);
 }
 
 void main() {
@@ -76,7 +76,17 @@ void main() {
         float backlit=.52+.32*phase+.92*pow(phase,12.);
         source+=vec3(1.,.89,.74)*backlit*(shade?.05:.16+.84*exp(-.78*depth));
     }
-    source+=.79*exteriorLights(p);
+    source+=.79*workLights(p);
+    // The coloured lamps illuminate only the dust close to their lenses.
+    vec3 side=vec3(abs(p.x),p.yz);
+    vec3 front=side-podLamp();
+    vec3 aft=side+lampOrigin()-vec3(6.25,3.324,-2.59);
+    float r2=min(dot(front,front),dot(aft,aft));
+    source+=(signals.x*markerHue(p.x)+signals.w*vec3(1.2))/(1.+r2*.65);
+    vec3 beacon=p+lampOrigin()-vec3(0,6.12,-3.8);
+    source+=signals.z*vec3(1.5,.035,.012)/(1.+dot(beacon,beacon)*.5);
+    vec3 blink=side-headlamp()+vec3(0,.23,0);
+    source+=signals.y*amber/(1.+dot(blink,blink)*.54);
     for(int k=0;k<4;k++) {
         vec3 v=padLamps[k].xyz-p;
         if(dot(padLamps[k].xyz,padLamps[k].xyz)>0.)

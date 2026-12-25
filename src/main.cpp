@@ -1051,13 +1051,21 @@ static Scene lunarView(double east, double z, double height, double azimuth, dou
     return prepare(s, View::Chase);
 }
 
-static State dustLift(double east = 0, double z = 0) {
+static State dustLift(double east = 0, double z = 0, int ticks = 300) {
     auto s = dispatch();
     Vec normal = unit({east, moon.radius, z});
     s.position = normal * (moon.radius + groundHeight(normal, moon) + eyeHeight);
     s.orbit = {10 * rad, -18 * rad};
     s.throttle = .20;
-    for (int i = 0; i < 300; ++i) s = update(s, {up});
+    for (int i = 0; i < ticks; ++i) s = update(s, {up});
+    return s;
+}
+
+static State dustApproach(int ticks = 300) {
+    auto s = dustLift(69, 0, ticks);
+    s.solar.hour = 1;
+    s.cockpit.nav = s.cockpit.headlights = true;
+    s.orbit = {158.5 * rad, -21 * rad, 1.65};
     return s;
 }
 
@@ -1103,6 +1111,9 @@ static void lunarBenchmark(Display &d) {
     timeView(d, "Aisle facing the pilot seat", prepare(walk));
     timeView(d, "Pad 01 cockpit", prepare(dispatch()));
     timeView(d, "Liftoff in dust", prepare(dustLift(69), View::Chase));
+    auto approach = dustApproach();
+    timeView(d, "Headlights through dust", prepare(approach, View::Chase));
+    timeView(d, "Dust from the pilot seat", prepare(approach));
     timeView(d, "Crater", lunarView(195, -490, 255, 37, 38));
     timeView(d, "North Ridge cockpit", prepare(receiving()));
     // Exercise a full cabin redraw on every frame as well as the parked case.
@@ -1138,6 +1149,18 @@ static void dustViews(Display &d) {
     render(d, prepare(s, View::Chase), {}, "dust-night.png");
     s.orbit = {2.5, -.23};
     render(d, prepare(s, View::Chase), {}, "dust-beam.png");
+    auto approach = dustApproach();
+    render(d, prepare(approach, View::Chase), {.hideHud=true}, "dust-inbound.png");
+    render(d, prepare(approach), {}, "dust-headlights.png");
+    approach.cabLook.y = .33;
+    render(d, prepare(approach), {}, "dust-headlights-down.png");
+    auto low = dustApproach(228);
+    low.orbit = {159 * rad, -20 * rad, 2.15};
+    render(d, prepare(low, View::Chase), {.hideHud=true}, "dust-low.png");
+    low.orbit = {132 * rad, -10 * rad, 1.71};
+    render(d, prepare(low, View::Chase), {.hideHud=true}, "dust-quarter.png");
+    low.cockpit.headlights = false;
+    render(d, prepare(low, View::Chase), {.hideHud=true}, "dust-lights-off.png");
     s.solar.hour = 7.5;
     s.cockpit.floods = s.cockpit.headlights = false;
     s.orbit = {1.1, .25};

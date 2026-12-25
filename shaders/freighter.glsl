@@ -292,7 +292,9 @@ void enginePod(float side,float h,float thrust,float nav,float extension) {
     tube(tank+vec3(0,0,.095),.30,0.,.09,orange);
     for(int j=-1;j<=1;j+=2)
         box(jetBlock(side,float(j),h),vec3(.32),steel,11);
-    tube(tank+vec3(0,.414,.14),.104,0.,.09,mix(dark,side<0.?red:green,nav));
+    vec3 lens=mix(dark,side<0.?red:green,nav);
+    tube(tank+vec3(0,.414,.14),.104,0.,.09,lens);
+    tube(tank-vec3(0,0,5.78),.115,0.,.10,lens);
 }
 
 // Clip a ray against a closed convex part. Keep the normal of the entry

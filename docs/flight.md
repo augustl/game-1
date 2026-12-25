@@ -114,7 +114,9 @@ The landing and reverse stop estimates use the power available now. A prolonged 
 
 Each depot has a paved apron 88 m across. The landing circle is still 48 m across. The paving continues along the taxi lane to the dock. A thin layer of dust remains on these surfaces. The same burn here lifts about 30% as much dust as it does on loose ground. The extra paving leaves the landing and docking limits unchanged.
 
-Look low across the apron to see the ship cast a shadow through the dust. Headlights, floods and pad lights illuminate the grains at night. After cutoff, the grains continue outwards and fall back in a few seconds. The ship can fly clear while the dust still obscures the pad.
+Look low across the apron to see the ship cast a shadow through the dust. After cutoff, the grains continue outwards and fall back in a few seconds. The ship can fly clear while the dust still obscures the pad.
+
+For a night launch, turn on **HEAD** and **NAV**, then press **V** and orbit the camera to face the nose. Look from just above the ship to see the two beams cross the sheets of dust. Lower the camera into the plume to see the red and green lights on the engine pods through the dust. Once the grains settle, the lamps still light the ground but the beams disappear.
 
 ## Steering modes
 

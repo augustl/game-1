@@ -39,26 +39,39 @@ mat3 terminalToShip() {
     return mat3(x,cross(z,x),z);
 }
 
+// Lamp positions in freighter.glsl are measured from the loading sill.
+// The pilot looks out from the seat. Chase view uses the ship pivot.
+vec3 lampOrigin() {
+    return console.y>.5?vec3(0,gear.z,-portSize.w):vec3(0,3.46,-9.15);
+}
+vec3 headlamp() { return vec3(1.82,1.92,-10.67)-lampOrigin(); }
+const vec2 beamSlope=vec2(.065,-.11);
+
 // Illuminate the nearest visible surface in metres relative to the ship.
 // In vacuum there is no visible cone between a lamp and the surface.
-vec3 exteriorLights(vec3 p) {
-    float dist2=dot(p,p);
+vec3 workLights(vec3 p) {
     vec3 light=vec3(0.);
     if(drive.y>0. && p.y<-2.) {
         vec3 exhaustOffset=vec3(abs(p.x)-3.12,p.y+2.13,p.z);
         light+=drive.y*vec3(.34,.87,1.76)/(1.+dot(exhaustOffset,exhaustOffset)*.42);
-    }
-    if(systems.x>.5 && p.z<-1.6) {
-        vec3 beam=p-vec3(sign(p.x)*2.1,-1.,-1.6);
-        float axis=dot(normalize(beam),normalize(vec3(.08*sign(p.x),-.135,-1)));
-        float spot=smoothstep(.93,.996,axis)+.36*smoothstep(.85,.976,axis);
-        light+=vec3(.69,.77,.81)*spot/(1.+dist2/1740.);
     }
     if(systems.y>.5 && p.y<-.8) {
         // Four broad pools overlap under the load deck.
         vec3 q=vec3(abs(p.x)-3.,p.y+.8,abs(p.z)-2.);
         float pool=smoothstep(.06,.72,-normalize(q).y);
         light+=vec3(.85,.82,.69)*pool/(1.+dot(q,q)/175.);
+    }
+    return light;
+}
+
+vec3 exteriorLights(vec3 p) {
+    vec3 light=workLights(p);
+    float dist2=dot(p,p);
+    if(systems.x>.5 && p.z<headlamp().z) {
+        vec3 beam=vec3(abs(p.x),p.yz)-headlamp();
+        float axis=dot(normalize(beam),normalize(vec3(beamSlope,-1.)));
+        float spot=smoothstep(.93,.996,axis)+.36*smoothstep(.85,.976,axis);
+        light+=vec3(.69,.77,.81)*spot/(1.+dist2/1740.);
     }
     vec3 side=p.x<0.?vec3(.82,.025,.01):vec3(.015,.71,.32);
     float edge=smoothstep(1.,4.,abs(p.x));

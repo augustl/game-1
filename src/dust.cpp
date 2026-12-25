@@ -86,7 +86,7 @@ DustVolume dustVolume(const State &s, Vec eye) {
             if (!jet.amount) continue;
             double age = (s.tick - interval.start) * dt - jet.time;
             double height = age * (2.65 - .5 * moon.surfaceG * age);
-            double thickness = .46 + .95 * age;
+            double thickness = .46 + 1.47 * age;
             double radius = 10 * age;
             double width = 1.75 + .45 * radius;
             double fade = std::clamp((3.65 - age) / .85, 0., 1.);

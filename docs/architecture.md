@@ -195,7 +195,9 @@ The height maps supply slopes for lighting. The renderer fades fine surface text
 
 Preparation expands each group into a ring. The centre of the sheet rises at an initial 2.65 m/s and falls under lunar gravity. The ring spreads at 10 m/s and thickens to represent a range of launch speeds. These speeds and the relative dust yield of paving are tuning values. The model approximates nearby ground with a tangent plane after launch. It does not track individual impacts, depletion or deposits on the ship.
 
-The [lighting pass](../shaders/dust.frag) reuses the practice sky texture for twelve horizontal slices of the plume. It samples dust toward the sun, tests shadows from the hull and depot buildings, and adds light from the ship and pad lamps. The [flight views](../shaders/dust.glsl) integrate that volume up to the nearest visible surface. With no airborne dust the renderer skips the pass.
+The [lighting pass](../shaders/dust.frag) reuses the practice sky texture for twelve horizontal slices of the plume. It samples dust toward the sun, tests shadows from the hull and depot buildings, and adds light from the floods, engine exhaust, signal lights and pad lamps. With no airborne dust the renderer skips the pass.
+
+The headlights start narrower than a cell in this volume. The [flight views](../shaders/dust.glsl) evaluate the nearest beam at each dust sample along the ray, up to the nearest visible surface. The light scatters most strongly toward an observer facing the ship. Chase view also estimates the glow around each visible lens from the amount of dust along the sight line. Both effects use the same samples as the rest of the plume.
 
 ### Rendering costs
 

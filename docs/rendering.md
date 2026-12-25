@@ -35,6 +35,8 @@ done
 
 ## Measure a change
 
+**Check the dust from both sides of the windshield.** Run `./run --dust-smoke` and compare `build/dust-quarter.png` with `build/dust-lights-off.png`. Only the headlight setting changes. Check the beams and pod lights in `build/dust-low.png`, then check visibility from the seat in `build/dust-headlights.png`. Use the lunar benchmark for frame times.
+
 1. Run `./run --lunar-bench` before and after the change with other GPU work idle. Record the revision, GPU and printed output size. Keep the scene pixel budget fixed. On a high-density display a 1280 × 720 window can present 2560 × 1440 pixels while tracing 1920 × 1080 rays.
 2. Compare the median of three runs per view. [`timeFrames`](../src/main.cpp) warms up six frames, waits for GPU idle, times 30 frames with vertical sync off and waits again. This measures rendering throughput, including CPU rendering work and presentation. It excludes simulation and scene preparation. Individual passes need separate timing.
 3. Compare parked views with pans. A parked view repeats one prepared scene. A pan forces a cabin redraw every frame. Neither exercises a moving ship crossing a terrain map boundary. For a hitch, time the first doorway crossing, view switch or map refresh separately. For input delay, use [`./run --smoke`](../README.md#build-and-test).
