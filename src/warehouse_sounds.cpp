@@ -49,6 +49,9 @@ void warehouseSamples(Samples &samples) {
     loop(Sound::Valve, [&](double t, double low, double mid, double high) {
         return .67*low + .6*mid + .31*high + .028*sinHz(241,t) + .014*sinHz(723,t);
     });
+    loop(Sound::Leak, [&](double t, double, double mid, double high) {
+        return (.3*mid + 1.25*high)*(1 + .07*sinHz(42,t)) + .038*sinHz(2759,t);
+    });
     loop(Sound::Scrape, [&](double t, double low, double mid, double high) {
         double grit = .54 + std::abs(mid) + .16*sinHz(23.5,t);
         return grit*(.78*high + .56*mid + .09*sinHz(1478,t+.0004*sinHz(19,t))) + .66*low;

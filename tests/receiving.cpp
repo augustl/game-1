@@ -16,7 +16,7 @@ static void press(State &s, Switch sw) {
 
 static State unload(State s, Depot site, int index) {
     CHECK(atBerth(s) && s.ground.secured && !prepare(s).orderClosed);
-    const auto mass = s.ship.massKg;
+    const auto mass = s.ship.massKg - (s.bay.carried >= 0 ? 2 : 0);
     const Depot other = site == Central ? NorthRidge : Central;
     const auto parked = s.bay.lifts[other];
     s = update(s, {.seat = true});
@@ -103,10 +103,7 @@ static void tap(State &s, TouchArea area) {
     const auto scene = prepare(s);
     const auto centre = handsetOffset(scene.player.phoneRaise);
     auto hit = pointerHit(scene, centre.x + area.x + area.w/2 - 170, centre.y + area.y + area.h/2 - 328);
-    if (s.phone.page == PhonePage::Gigs && !paid(s.phone) &&
-        (action == PhoneAction::AcceptParcel || action == PhoneAction::AcceptPallet))
-        CHECK(!hit.interactive());
-    else CHECK(hit.phone == action && hit.interactive());
+    CHECK(hit.phone == action && hit.interactive());
     s = update(s, {.phone = action});
 }
 
@@ -150,7 +147,11 @@ static void checkScanner() {
     CHECK(!paid(s.phone) && s.phone.notice == "WRONG DEPOT");
     tap(s, gigsTab);
     tap(s, acceptButton(1));
-    CHECK(s.phone.order == s.content.order);
+    CHECK(s.phone.order == s.content.offers[1] && !s.phone.verified && !s.phone.pickedUp);
+    CHECK(s.bay.pallets[0].position == palletStand && s.computer.active == directRoute(NorthRidge));
+    tap(s, gigsTab);
+    tap(s, dispatchButton);
+    CHECK(s.phone.order == s.content.order && s.phone.verified && s.phone.pickedUp);
     s = receiving();
     s = update(s, {.seat = true});
     read(s, {0,0,-6.3}, {0,deck+1.02,hatch-.16});
@@ -162,8 +163,88 @@ static void checkScanner() {
     run(s, doorTime);
     read(s, {0,0,-6.3}, {0,deck+1.02,hatch-.16});
     CHECK(s.phone.verified);
+    // A verified slip and a different load in the right bin do not pay.
+    s.bay.pallets[6].position = inbound;
     sign(s);
     CHECK(!paid(s.phone) && s.phone.notice == "CHECK BIN A-12-1");
+}
+
+static void sideLanes() {
+    for (size_t i=0; i<stock.size(); ++i) {
+        const auto &tag = stock[i];
+        State s = tag.depot == Central ? opening() : receiving();
+        auto &p = s.bay.pallets[2+i];
+        const auto original = p.position;
+        const auto mass = s.ship.massKg;
+        auto &lift = s.bay.lifts[tag.depot];
+        Vec intoLane = right * std::copysign(1.,p.position.x);
+        s.ground.place = Place::Foot;
+        read(s, original - intoLane*2.5, original + up*1.02 - intoLane*.725);
+        CHECK(!s.phone.verified && s.phone.scanCode == tag.code && s.phone.notice == tag.description);
+        toggle(s);
+        s.ground.place = Place::Forklift;
+        lift.truck.position = original - intoLane*forkReach;
+        lift.truck.heading = p.angle;
+        run(s, 140, {}, -1);
+        CHECK(p.support == Support::Forks && grossKg(p) == tag.kg);
+        CHECK(tag.kind != Freight::Ballast || lift.lift < .65);
+        CHECK(tag.kind != Freight::Filters || lift.lift > .73);
+        run(s, 135, forward * -1);
+        run(s, 220, up);
+        run(s, 240, {}, 1);
+        CHECK(p.support == Support::Floor && length(p.position-original) > .4 && !p.leaking);
+        CHECK(s.ship.massKg == mass && s.phone.order == s.content.order);
+    }
+}
+
+static void cylinders() {
+    auto s = opening();
+    auto &lift = s.bay.lifts[Central];
+    auto &gas = s.bay.pallets[2];
+    lift.truck.position = {-3.75,0,3.5};
+    lift.truck.heading = -90*rad;
+    lift.lift = .85;
+    for (double speed : {1., 1.8}) {
+        lift.truck.speed = speed;
+        run(s,1,forward);
+        CHECK(!lift.truck.speed && gas.leaking == (speed > 1.25));
+    }
+    const double empty = s.ship.massKg;
+    run(s,610);
+    CHECK(grossKg(gas) == 860 && s.ship.massKg == empty);
+
+    // Put an unlisted load through the hatch with Dispatch still open.
+    s = opening();
+    lift.truck.position = {0,0,hatch+3.9};
+    lift.lift = deck+slot+.18;
+    gas.support = Support::Forks;
+    gas.position = lift.truck.position + forward*forkReach + up*(lift.lift-slot);
+    gas.angle = 0;
+    auto rushed = s;
+    run(rushed,490,forward);
+    CHECK(rushed.bay.pallets[2].leaking);
+    run(s,237,forward);
+    run(s,180,up);
+    run(s,180,{},1);
+    CHECK(gas.support == Support::Ship && !gas.leaking && s.ship.massKg == empty+960);
+    CHECK(s.bay.pallets[0].position == palletStand && !s.phone.verified);
+
+    for (bool secured : {true,false}) {
+        auto r = dispatch();
+        r.bay = s.bay;
+        r.ship.massKg = s.ship.massKg;
+        r.ground.secured = secured;
+        Vec normal = padNormal(NorthRidge);
+        r.position = normal * (moon.radius + eyeHeight + .001);
+        r.attitude = padFrame(NorthRidge);
+        r.velocity = normal * -2.;
+        r.phase = Phase::Flying;
+        run(r,1);
+        CHECK(r.phase == Phase::Parked && r.bay.pallets[2].leaking == !secured);
+        run(r,610);
+        CHECK(std::abs(r.ship.massKg - empty - (secured ? 960 : 860)) < .001);
+        CHECK(r.phone.order == r.content.order && !paid(r.phone));
+    }
 }
 
 static State receipt(State s) {
@@ -445,6 +526,14 @@ static void valve(State s) {
     CHECK(s.ground.place == Place::Foot);
     click(s, {-1.11,0,hatch+1.05}, palletGrip(false), Switch::PalletLever);
     CHECK(s.ground.secured);
+    // Carry a second order across the same sill and collect both payments.
+    accept(s,1);
+    Vec feet{-5.85,0,-1.25};
+    read(s,feet,shelf(1));
+    CHECK(s.phone.verified);
+    toggle(s);
+    click(s,feet,shelf(1),Switch::ShelfMiddle);
+    CHECK(s.bay.carried == 1);
     depart(s);
     const auto leftBehind = s.bay.lifts[NorthRidge];
     flyLeg(s, true);
@@ -452,7 +541,16 @@ static void valve(State s) {
     CHECK(leftBehind == s.bay.lifts[NorthRidge] && onDeck(s.bay));
     s = unload(s, Central, 1);
     sign(s);
-    CHECK(paid(s.phone) && s.phone.balance == 780);
+    CHECK(!paid(s.phone) && s.phone.notice == "CHECK DESK TRAY");
+    toggle(s);
+    click(s, {6.49,0,-1.35}, tray - up * cartonHalf.y, Switch::Tray);
+    sign(s);
+    CHECK(paid(s.phone) && s.phone.balance == 545);
+    tap(s,gigsTab);
+    tap(s,acceptButton(0));
+    CHECK(s.phone.order->item == Item::Valve && s.phone.verified && !paid(s.phone));
+    sign(s);
+    CHECK(paid(s.phone) && s.phone.balance == 965);
     const auto old = s.phone.order;
     const auto stock = s.bay.pallets;
     accept(s,0);
@@ -471,12 +569,15 @@ static void valve(State s) {
     CHECK(!paid(s.phone) && s.phone.notice == "CHECK BIN B-24-3");
     s.bay.pallets[1] = {outbound,0,Support::Floor,NorthRidge};
     sign(s);
-    CHECK(paid(s.phone) && s.phone.balance == 1200 && s.phone.offers[0]->target == Central);
+    CHECK(paid(s.phone) && s.phone.balance == 1385 && s.phone.offers[0]->target == Central);
 }
 
 int main() {
     checkScanner();
+    sideLanes();
+    cylinders();
     auto s = receipt(unload(receiving(), NorthRidge, 0));
+    CHECK(!s.phone.dispatch);
     swapCell(s);
     parcel(s);
     valve(s);

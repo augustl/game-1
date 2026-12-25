@@ -356,7 +356,17 @@ static Cockpit operate(const State &s, const Controls &input) {
     return cab;
 }
 
+static void ventCargo(State &s) {
+    for (auto &p : s.bay.pallets) {
+        if (!p.leaking || p.lostGasKg >= gasKg) continue;
+        double loss = std::min(gasKg - p.lostGasKg, gasKg * dt / blowdownSeconds);
+        p.lostGasKg += loss;
+        if (p.support == Support::Ship) s.ship.massKg -= loss;
+    }
+}
+
 State update(State s, Controls c) {
+    ventCargo(s);
     if ((s.wash.active || (c.serviceBay && canService(s))) && !c.restart) {
         service(s, c);
         return s;
@@ -450,9 +460,11 @@ State update(State s, Controls c) {
             if (blockedHatch || (s.ground.airstair.travel && truck.position.z < hatch + swingReach + 3.2 &&
                                  std::abs(truck.position.x - stairX) < 1.8)) {
                 moved = s.bay;
+                for (auto &p : moved.pallets)
+                    if (p.site == site && p.support == Support::Forks) shock(p, std::abs(speed));
                 truck.speed = truck.torque = 0;
             }
-            s.ship.massKg += (int(onDeck(moved)) - int(onDeck(s.bay))) * palletKg;
+            s.ship.massKg += deckKg(moved) - deckKg(s.bay);
             s.bay = moved;
             double angle = lift.truck.heading - heading;
             Vec deltaV = right * (speed * std::sin(angle)) +
@@ -653,6 +665,9 @@ State update(State s, Controls c) {
     Rotation toSeat{s.attitude.w, s.attitude.v * (-1)};
     Vec impactDelta = seatAccel * hi - toSeat.apply(impact - rolling);
     s.rider = sway(s.rider, s.tick, impactDelta);
+    // A free rack slams into its stops. Tied down, it rides the oleos.
+    for (auto &p : s.bay.pallets)
+        if (p.support == Support::Ship) shock(p, length(impactDelta) * (s.ground.secured ? .32 : 1.));
     const bool locked = startRetraction == 0 && retraction == 0;
     bool safe = !obstacle && locked && s.impactSink <= safeSink && s.impactDrift <= safeDrift &&
                 s.impactTilt <= safeTilt;

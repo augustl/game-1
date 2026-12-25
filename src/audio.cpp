@@ -72,6 +72,10 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             if (c.clicks[i] || (Switch(i) == Switch::WipeMode && c.wiperSteps))
                 at(Cue::Switch, switchPosition(Switch(i),a));
     }
+    for (size_t i=0; i<b.bay.pallets.size(); ++i) {
+        const auto &p = b.bay.pallets[i];
+        if (p.leaking && !a.bay.pallets[i].leaking) at(Cue::Rupture,p.position + up*1.57);
+    }
     if (driving(a) && driving(b)) {
         const Depot site = nearestDepot(b.position);
         const auto &old = a.bay.lifts[site], &now = b.bay.lifts[site];
@@ -180,16 +184,26 @@ static void warehouseLoops(AudioScene &out, const State &s, const Scene &scene, 
     const bool hall = out.room == Room::Warehouse;
     // The depot's extraction fans carry into the hold through the open doors.
     float through = hall ? 1.f : float(scene.dock.door)*aperture;
-    if (!through || out.room == Room::Outside) return;
-    auto source = [&](Sound sound, Vec point, float gain, float rate, float cutoff) {
+    if (out.room == Room::Outside) return;
+    auto source = [&](Sound sound, Vec point, float gain, float rate, float cutoff, float path = 1) {
         Vec delta = point - out.ear;
         float range = float(std::max(.3,length(delta)));
         float side = float(dot(delta,out.earRight))/range;
         float behind = std::max(0.f,-float(dot(delta,out.gaze))/range);
-        out.loops[size_t(sound)] = {through*gain/(1+.32f*range),rate,
-                                    cutoff/(1+.09f*range+1.3f*behind),.68f*side};
+        auto &layer = out.loops[size_t(sound)];
+        float volume = path*gain/(1+.32f*range);
+        if (volume > layer.gain)
+            layer = {volume,rate,cutoff/(1+.09f*range+1.3f*behind),.68f*side};
     };
-    source(Sound::Fans,{0,6,4},.127f,1,3200);
+    for (const auto &p : s.bay.pallets) {
+        if (!p.leaking || p.lostGasKg >= gasKg || !present(p,scene.depot)) continue;
+        bool crossesDoor = hall == (p.support == Support::Ship);
+        float path = crossesDoor ? float(scene.dock.door)*aperture : 1.f;
+        float pressure = float(1 - p.lostGasKg/gasKg);
+        source(Sound::Leak,p.position+up*1.57,1.2f*std::sqrt(pressure),.7f+.45f*pressure,12000,path);
+    }
+    if (!through) return;
+    source(Sound::Fans,{0,6,4},.127f,1,3200,through);
     if (!driving(s)) return;
 
     const auto &lift = s.bay.lifts[scene.depot];
@@ -330,6 +344,8 @@ static void trigger(Mixer &m, const Cues &events, bool local) {
     point(Cue::Deck, Sound::Thump, .78f, .86f);
     point(Cue::Deck, Sound::Clank, .58f, .73f);
     point(Cue::MastStop, Sound::Rattle, .46f, .83f);
+    point(Cue::Rupture, Sound::Clank, .91f, 1.42f);
+    point(Cue::Rupture, Sound::Thump, 1.f, 1.21f);
     point(Cue::Bump, Sound::Thump, 1.f, .72f);
     point(Cue::Bump, Sound::Clank, .62f, .88f);
     point(Cue::Joint, Sound::Thump, .19f, 1.24f);

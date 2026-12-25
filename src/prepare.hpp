@@ -72,6 +72,7 @@ constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
 constexpr TouchArea scanTab{30, 548, 136, 44}, gigsTab{174, 548, 136, 44};
 constexpr TouchArea pickupButton{30, 492, 280, 41};
 constexpr TouchArea viewfinder{36, 224, 268, 208}, readButton{30, 487, 280, 46};
+constexpr TouchArea dispatchButton{38, 501, 264, 38};
 constexpr TouchArea acceptButton(int i) { return {38, 303. + i * 145, 264, 38}; }
 PhoneAction phoneHit(double x, double y, const Phone &phone = {});
 
@@ -258,7 +259,7 @@ struct Scene {
     StationView station{};
     SystemView system{};
     Lift bay{};
-    std::array<Pallet, 2> pallets{};
+    Pallets pallets{};
     Counter counter{};
     int carried{-1};
     bool socket{true};

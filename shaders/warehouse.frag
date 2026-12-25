@@ -102,8 +102,8 @@ void room(vec3 d) {
         c*=.68+.32*(1.-smoothstep(7.,9.6,x));
         vec2 v=yaw(truck.w)*(q-truck.xz);
         c*=.27+.73*smoothstep(.8,1.7,length(v*vec2(1.,.68)));
-        if(loadPose.y>=0.) c*=.44+.56*smoothstep(.67,1.52,length((q-loadPose.xz)*vec2(.82,1.)));
-        if(returnPose.y>=0.) c*=.44+.56*smoothstep(.67,1.52,length((q-returnPose.xz)*vec2(.82,1.)));
+        for(int i=0;i<int(cargoCount.x);++i)
+            c*=.44+.56*smoothstep(.67,1.52,length(q-skids[2*i].xz));
 
     } else if(t==farSide.y) {
         c=dark;
@@ -176,15 +176,17 @@ void hangar() {
             box(vec3(x,lampY,z),vec3(.52,.035,1.37),light,0);
         }
     }
-    // Repeated bays along the loading lane. The nearest stack occludes the next.
+    // Service wall and guard rail behind the staging lanes.
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
         if(!inRay(vec3(k*10.6,6.,0.),vec3(3.8,6.,21.))) continue;
         for(int j=0;j<6;j++) {
             float z=float(j)*5.-10.;
             if(!inRay(vec3(k*10.6,6.,z),vec3(3.6,6.,2.5))) continue;
-            box(vec3(k*11.62,1.35,z),vec3(2.02,1.32,2.42),j%3==0?orange:steel,1);
-            box(vec3(k*11.62,4.04,z),vec3(2.02,1.32,2.42),j%2==i?teal:dark*2.,1);
+            box(vec3(k*10.24,3.25,z),vec3(.14,3.25,2.51),steel*.65,1);
+            box(vec3(k*9.97,3.25,z-2.37),vec3(.19,3.25,.13),steel,0);
+            box(vec3(k*9.98,2.55,z),vec3(.08,.17,2.5),orange,0);
+            box(vec3(k*9.84,4.72,z),vec3(.11,.13,2.5),dark,0);
             box(vec3(k*13.9,6.,z),vec3(.31,6.,.33),steel,0);
             box(vec3(k*10.6,7.,z),vec3(3.35,.28,.24),gold,0);
             box(vec3(k*8.,6.72,z),vec3(.79,.11,.18),dark,0);
@@ -204,10 +206,49 @@ void hangar() {
     plate(socket.xyz+vec3(0,.56,.055),vec2(.47,.081),legend(5));
 }
 
-void pallet(int index) {
+void gasRack(float remaining) {
+    // Five cylinders behind the steel straps. A burst disk exposes a
+    // red flag and the sight gauge on both ends falls as the rack vents.
+    vec3 origin=ro,ray=dir;
+    float before=scene.t;
+    frame(origin.xzy,ray.xzy);
+    for(int i=-2;i<=2;i++) {
+        vec3 top=vec3(.35*i,0,1.39);
+        tube(top,.163,0.,1.13,vec3(.79,.105,.035));
+        tube(top+vec3(0,0,.08),.092,0.,.14,steel);
+        tube(top+vec3(0,0,.09),.065,0.,.1,gold);
+    }
+    tube(vec3(0,0,1.599),.109,.044,.07,gold);
+    if(scene.t<before) scene.n=scene.n.xzy;
+    frame(origin,ray);
+    for(int k=-1;k<=1;k+=2) {
+        float z=.64*k;
+        box(vec3(0,.49,z),vec3(.94,.083,.041),steel,2);
+        box(vec3(0,1.37,z),vec3(.94,.066,.041),steel,0);
+        box(vec3(-.51,.96,z),vec3(.12,.30,.04),dark,0);
+        float fill=remaining<0.?1.:remaining;
+        box(vec3(-.51,.75+.22*fill,z*1.08),vec3(.067,.01+.22*fill,.016),teal*2.,0);
+        box(vec3(-.51,.696,z*1.08),vec3(.09,.036,.019),remaining<0.?white:red,0);
+        float last=scene.t;
+        box(vec3(.51,.97,z),vec3(.166,.18,.052),dark,0);
+        if(scene.t<last && abs(scene.n.z)>.98) {
+            vec2 q=(ro+dir*scene.t).xy-vec2(.51,.97);
+            float r=abs(q.x)+abs(q.y);
+            if(r<.16) scene.c=r>.14?white:vec3(.035,.59,.26);
+            if(abs(q.x)<.085 && abs(q.y)<.03) scene.c=dark;
+        }
+    }
+}
+
+void pallet(vec4 info) {
+    int index=int(info.y),kind=int(info.z);
     box(vec3(0,.22,0),vec3(1.02,.04,.71),steel,0);
-    box(vec3(0,.89,0),vec3(.97,.63,.68),teal,1);
-    box(vec3(0,1.52,0),vec3(1.01,.058,.715),white,0);
+    if(kind==1) gasRack(info.w);
+    else {
+        vec3 tint=kind==2?steel:kind==3?white:kind==4?orange:teal;
+        box(vec3(0,.89,0),vec3(.97,.63,.68),tint,1);
+    }
+    box(vec3(0,1.52,0),vec3(1.01,.058,.715),kind==1?dark:white,0);
     for(int k=-1;k<=1;k+=2) {
         box(vec3(0,1.02,k*.695),vec3(.366,.245,.014),dark,0);
         float last=scene.t;
@@ -223,7 +264,10 @@ void pallet(int index) {
         box(vec3(x*.9,.09,0),vec3(.1,.09,.7),gold,0);
         if(i==0) continue;
         box(vec3(x*.72,.9,0),vec3(.06,.69,.73),gold,0);
-        box(vec3(x*.94,.91,0),vec3(.05,.63,.71),dark,0);
+        if(kind==1) {
+            box(vec3(x*.94,1.37,0),vec3(.05,.066,.71),steel,0);
+            box(vec3(x*.94,.49,0),vec3(.05,.083,.71),steel,2);
+        } else box(vec3(x*.94,.91,0),vec3(.05,.63,.71),dark,0);
     }
 }
 
@@ -436,6 +480,41 @@ float softNoise(vec2 p) {
                mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 
+// Trace the expanding spray only inside its bounds and in front of
+// the nearest surface. Use the pressure drop as the animation clock.
+vec3 gasMist(vec3 c,vec3 eye,vec3 ray,float depth) {
+    if(cargoCount.y==0.) return c;
+    for(int j=1;j<=2;j++) {
+        int index=int(cargoCount[j])-1;
+        if(index<0) break;
+        vec4 pose=skids[index*2],info=skids[index*2+1];
+        vec3 o=eye-pose.xyz-vec3(0,1.599,0);
+        vec3 centre=o-vec3(0,1.1,0);
+        float mid=-dot(centre,ray),span=1.85-dot(centre,centre)+mid*mid;
+        if(span<=0.) continue;
+        float lo=max(0.,mid-sqrt(span)),hi=min(depth,mid+sqrt(span));
+        if(lo>=hi) continue;
+        float pressure=info.w,travel=17.*(1.-pressure);
+        float reach=min(2.25,travel*3.)*sqrt(pressure);
+        float stepSize=(hi-lo)/18.,density=0.;
+        for(int k=0;k<18;k++) {
+            vec3 p=o+ray*(lo+(float(k)+.5)*stepSize);
+            if(p.y<=0. || p.y>=reach) continue;
+            vec2 drift=vec2(pose.w,info.x);
+            vec2 q=p.xz-drift*p.y*.19;
+            float radius=.048+.26*p.y;
+            float r=length(q)/radius;
+            if(r>1.6) continue;
+            vec2 flow=vec2(dot(q,drift)+.59*q.x-.36*q.y,p.y-travel);
+            float ripple=softNoise(flow*5.4)+.46*softNoise(flow.yx*13.);
+            float edge=1.-smoothstep(.08,.55+.73*ripple,r);
+            density+=edge*(.36+ripple)*(1.-smoothstep(.25*reach,reach,p.y))/radius;
+        }
+        c=mix(c,vec3(.85,.92,1.),1.-exp(-density*stepSize*sqrt(pressure)*1.45));
+    }
+    return c;
+}
+
 // Shadow ray to a broad fixture. Soften the outline as the gap between
 // the casting object and the receiving surface grows.
 float visibility(vec3 o,vec3 ray,vec3 halfSize) {
@@ -457,10 +536,14 @@ float shadow(vec3 p,vec3 ray) {
     vec3 vehiclePos=local(p-truck.xyz,truck.w),v=local(ray,truck.w);
     float amount=visibility(vehiclePos-vec3(0,.66,0),v,vec3(.84,.5,1.1));
     amount*=visibility(vehiclePos-vec3(0,2.6,0),v,vec3(.85,.1,.99));
-    if(returnPose.y>=0.) amount*=visibility(local(p-returnPose.xyz,returnPose.w)-vec3(0,.85,0),
-                       local(ray,returnPose.w),vec3(1.,.72,.71));
-    if(loadPose.y>=0.) amount*=visibility(local(p-loadPose.xyz,loadPose.w)-vec3(0,.85,0),
-                       local(ray,loadPose.w),vec3(1.,.72,.71));
+    for(int i=0;i<int(cargoCount.x);++i) {
+        vec4 pose=skids[2*i];
+        vec3 q=p-pose.xyz-vec3(0,.85,0);
+        if(q.y>1. || dot(q.xz,q.xz)>16.) continue;
+        float sn=skids[2*i+1].x;
+        mat2 m=mat2(pose.w,-sn,sn,pose.w);
+        amount*=visibility(vec3(m*q.xz,q.y),vec3(m*ray.xz,ray.y),vec3(1.,.71,.72));
+    }
     float h=equipment.z;
     if(p.z<h+3.) {
         amount*=visibility(p-vec3(0,5.05,h-3.),ray,vec3(2.79,.58,2.8));
@@ -591,22 +674,27 @@ void hold(vec3 d) {
 }
 
 void loadingFloor(vec3 origin,vec3 d,bool cab,bool outside) {
-    // The mast and a carried pallet can hide entire rows of shelving.
+    // The mast and a carried pallet can hide the loads beyond them.
     vec3 offset=local(origin-truck.xyz,truck.w);
     frame(offset,local(d,truck.w));
     float previous=scene.t;
     // Omit the hidden undercarriage only once the eye is inside the guard.
     if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab && abs(offset.x)<.5);
     if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
-    for(int i=0;i<2;++i) {
-        vec4 pose=i==0?loadPose:returnPose;
-        if(pose.y<0.) continue;
-        frame(local(origin-pose.xyz,pose.w),local(d,pose.w));
-        float before=scene.t;
-        if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet(i);
-        if(scene.t<before) scene.n.xz=yaw(-pose.w)*scene.n.xz;
-    }
     frame(origin,d);
+    for(int i=0;i<int(cargoCount.x);++i) {
+        vec4 pose=skids[2*i],info=skids[2*i+1];
+        if(!inRay(pose.xyz+vec3(0,.8,0),vec3(1.27,.8,1.27))) continue;
+        mat2 m=mat2(pose.w,-info.x,info.x,pose.w);
+        vec3 q=origin-pose.xyz,r=d;
+        q.xz=m*q.xz;
+        r.xz=m*r.xz;
+        frame(q,r);
+        float before=scene.t;
+        if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet(info);
+        if(scene.t<before) scene.n.xz=scene.n.xz*m;
+        frame(origin,d);
+    }
     if(outside) {
         hangar();
         // Only the mating face is exposed inside the sealed bridge.
@@ -676,6 +764,7 @@ void main() {
             crewBay(equipment.z,equipment.y);
             looseItems(lens,ray);
             c=scene.c*(.69+.4*abs(scene.n.z)+.26*max(0.,scene.n.y));
+            c=gasMist(c,lens,ray,scene.t);
         }
         float grey=clamp(dot(c,vec3(.28,.58,.14)),0.,1.);
         color=vec4(vec3(floor(sqrt(grey)*31.+.5)/31.),1.);
@@ -701,7 +790,7 @@ void main() {
     hold(d);
 
     // Fixed exposure and one broad key. Store the 5-bit level in red.
-    float level=dot(scene.c,vec3(.28,.58,.14));
+    float level=dot(gasMist(scene.c,origin,d,scene.t),vec3(.28,.58,.14));
     float facing=max(0.,dot(scene.n,normalize(vec3(.34,.7,.65))));
     float value=clamp(level*(.60+.58*facing),0.,1.);
     color=vec4(floor(value*31.+.5)/255.,0.,0.,1.);
@@ -801,6 +890,7 @@ void main() {
         vec3 lens=terminal.xyz+(fromGear-toShip(cabinEye.xyz))*terminalToShip();
         c=apronView(lens,d);
     } else c=illuminate(origin,d);
+    c=gasMist(c,origin,d,min(scene.t,panel.t));
     color=vec4(c*(1.-.105*dot(uv,uv)),1.);
 }
 #endif

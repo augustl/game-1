@@ -35,9 +35,9 @@ For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) b
 
 ## 3. Complete a lunar freight job
 
-**Playable on both legs.** Scan the pump’s paperwork, load it and fly to North Ridge. Dock, unload with the local forklift and scan the receiver’s ID for a signed receipt. Try the [return jobs](freight.md#choose-a-return-load) with either a pallet or a hand-carried carton. Use `./run --receiving` to skip to the first unloading.
+**Playable on both legs.** Scan the pump’s paperwork, load it and fly to North Ridge. Dock, unload with the local forklift and scan the receiver’s ID for a signed receipt. Try the [return jobs](freight.md#choose-a-return-load) with a pallet, a hand-carried carton or both. Use `./run --receiving` to skip to the first unloading.
 
-The app offers one active job at a time. Each signed exchange posts a fresh waybill for the trip back. Depots replace spent cells left in the rack when the bridge stows. Stock, fuel and credits last until reset or exit.
+The phone keeps a separate scan and pickup report for each open job. Drivers can also move [unassigned stock](freight.md#side-lane-stock) between depots. Each signed exchange posts a fresh waybill for the trip back. Depots replace spent cells left in the rack when the bridge stows. Stock, fuel and credits last until reset or exit.
 
 **Next, save with the pallet on the forks, again with it secured and once more after payment.** Verify that resuming preserves both depots, the carried item, fuel, scan history and completed jobs. Try moving a carton to the wrong shelf, closing the app mid-transfer and collecting an old receipt twice.
 

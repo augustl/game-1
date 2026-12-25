@@ -6,7 +6,7 @@
 // The simulation keeps short cues until the display collects them. Multiple
 // identical cues in a stalled frame sound once when the display catches up.
 enum class Cue { Switch, ButtonDown, ButtonUp, HatchStop, StairStop, Bolt,
-                 Pickup, SetDown, Deck, MastStop, Bump, Joint, Carton, Cell, ConcreteStep, MetalStep,
+                 Pickup, SetDown, Deck, MastStop, Bump, Joint, Carton, Cell, ConcreteStep, MetalStep, Rupture,
                  Reset, Ignite, Lift, Release, Hydraulic, Lock, Touchdown, Impact, Count };
 struct Cues {
     std::bitset<size_t(Cue::Count)> flags;
@@ -17,7 +17,7 @@ Cues soundCues(const State &before, const State &after, const Controls &input);
 void collect(Cues &pending, Cues incoming);
 
 enum class Sound { Cabin, Pump, Drive, Lift, Turbine, Exhaust, Wind, Rain, Servo, Compressor,
-                   Fans, Motor, Tyres, Hoist, Valve, Scrape,
+                   Fans, Motor, Tyres, Hoist, Valve, Scrape, Leak,
                    Ignition, Switch, Vent, Lock, Clank, Thump, Rattle, Count };
 // Each door has its own playhead on the servo recording.
 constexpr size_t hatchLoop = size_t(Sound::Ignition), stairLoop = hatchLoop+1, loopCount = stairLoop+1;

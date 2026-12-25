@@ -51,6 +51,17 @@ bool onDeck(const Warehouse &w) {
     return std::any_of(w.pallets.begin(), w.pallets.end(), [](auto &p) { return p.support == Support::Ship; });
 }
 
+double deckKg(const Warehouse &w) {
+    double mass = 0;
+    for (const auto &p : w.pallets)
+        if (p.support == Support::Ship) mass += grossKg(p);
+    return mass;
+}
+
+void shock(Pallet &p, double speed) {
+    if (p.tag && p.tag->kind == Freight::Gas && speed > 1.25) p.leaking = true;
+}
+
 bool carrying(const Warehouse &w, Depot site) {
     for (const auto &p : w.pallets)
         if (p.site == site && p.support == Support::Forks) return true;
@@ -74,13 +85,14 @@ static bool entersWall(Vec p, double margin) {
     return std::abs(p.x) + margin > 9.5 || p.z + margin > 15;
 }
 
-static bool blocked(const Warehouse &w, Depot site) {
+static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int &hit) {
     const auto &lift = w.lifts[site];
     Vec fork = tines(lift), tip = fork + facing(lift.truck.heading);
     if (entersWall(lift.truck.position, 1.45) || entersWall(tip, .7) || lift.truck.position.z < hatch + 1.06)
         return true;
     if (overDeck(lift) && (lift.lift < deck + .08 || std::abs(tip.x) > 1.5)) return true;
-    for (const auto &p : w.pallets) {
+    for (int i = 0; i < int(w.pallets.size()); ++i) {
+        const auto &p = w.pallets[i];
         if (!present(p, site)) continue;
         if (p.support == Support::Forks) {
             if (entersWall(p.position, 1.2)) return true;
@@ -90,14 +102,17 @@ static bool blocked(const Warehouse &w, Depot site) {
             }
         } else {
             Vec delta = p.position - lift.truck.position;
-            if (std::hypot(delta.x, delta.z) < 1.94) return true;
-            if (overPallet(lift, p) && lift.lift > p.position.y + slot && lift.lift < p.position.y + 1.66)
+            if (std::hypot(delta.x, delta.z) < 1.94 ||
+                (overPallet(lift, p) && lift.lift > p.position.y + slot && lift.lift < p.position.y + 1.66)) {
+                hit = i;
                 return true;
+            }
             // Keep the lifted skid clear of other loads, even with the tines above them.
-            for (const auto &load : w.pallets)
-                if (load.site == site && load.support == Support::Forks &&
-                    std::hypot(load.position.x - p.position.x, load.position.z - p.position.z) < 2.1)
-                    return true;
+            if (carried && std::hypot(carried->position.x - p.position.x,
+                                      carried->position.z - p.position.z) < 2.1) {
+                hit = i;
+                return true;
+            }
         }
     }
     return false;
@@ -114,21 +129,31 @@ static double floorHeight(double z) {
 Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double steer, double lever,
                 bool brake, double gravity, double seconds) {
     auto &lift = w.lifts[site];
-    bool loaded = carrying(w, site);
+    double payloadKg = 0;
+    for (const auto &p : w.pallets)
+        if (p.site == site && p.support == Support::Forks) payloadKg = grossKg(p);
+    bool loaded = payloadKg > 0;
     const Vehicle previousTruck = lift.truck;
     Warehouse next = w;
     auto &truck = next.lifts[site].truck;
-    truck = roll(previousTruck, forklift, forklift.massKg + (loaded ? palletKg : 0), gravity,
+    truck = roll(previousTruck, forklift, forklift.massKg + payloadKg, gravity,
                  loaded ? 1.8 : 2.8, pedal, steer, brake, seconds);
+    Pallet *carried = nullptr;
     for (auto &p : next.pallets) {
         if (p.site != site || p.support != Support::Forks) continue;
         double angle = truck.heading - previousTruck.heading;
         p.position = truck.position + turn(up * (-angle)).apply(p.position - previousTruck.position);
         p.angle += angle;
+        carried = &p;
     }
-    if (!blocked(next, site))
+    int hit = -1;
+    if (!blocked(next, site, carried, hit))
         w = next;
     else {
+        const double speed = std::abs(previousTruck.speed);
+        if (hit >= 0) shock(w.pallets[hit], speed);
+        for (auto &p : w.pallets)
+            if (p.site == site && p.support == Support::Forks) shock(p, speed);
         lift.truck.speed = lift.truck.torque = 0;
         lift.truck.steering = truck.steering;
         lift.truck.braking = truck.braking;
@@ -136,7 +161,8 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
     }
 
     // A loaded carriage rises more slowly. Closing the valve takes a few cm.
-    double rate = lever > 0 ? (loaded ? .55 : .70) : (loaded ? .64 : .59);
+    double rate = lever > 0 ? .70 / (1 + (.70 / .55 - 1) * payloadKg / palletKg)
+                            : (loaded ? .64 : .59);
     double response = lever == 0 ? .062 : (loaded && lever > 0 ? .16 : .105);
     double previous = lift.liftSpeed;
     lift.liftSpeed += (lever * rate - previous) * (1 - std::exp(-seconds / response));
@@ -163,7 +189,7 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
         const double surface = inHold(p) ? deck : 0;
         p.position.y = std::max(surface, height - slot);
         if (height <= surface + slot) p.support = inHold(p) ? Support::Ship : Support::Floor;
-        else payload = {palletKg, p.position.y + .8, dot(p.position - lift.truck.position, facing(lift.truck.heading))};
+        else payload = {grossKg(p), p.position.y + .8, dot(p.position - lift.truck.position, facing(lift.truck.heading))};
     }
     if (height != travelTo) lift.liftSpeed = 0;
     lift.lift = height;

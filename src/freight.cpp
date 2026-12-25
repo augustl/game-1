@@ -82,11 +82,14 @@ void sign(State &s, Depot site) {
             }
         }
         if (job.item != Item::Pump) postExchange(s, job);
+        else {
+            p.dispatch.reset();
+            s.job = Job::Arrived;
+        }
         p.signedReceipt = true;
         p.balance += job.credits;
         p.page = PhonePage::Job;
         p.notice.clear();
-        s.job = Job::Arrived;
     }
 }
 
@@ -128,7 +131,10 @@ void scan(State &s) {
             if (reads(local.apply(eye - load.position) * side, local.apply(ray) * side,
                       centre * side, .34, .235, 3.) &&
                 clearView(w, site, eye, load.position + turn(up * -load.angle).apply(centre))) {
-                document(i == 0 ? Item::Pump : Item::Valve);
+                if (load.tag) {
+                    p.scanCode = load.tag->code;
+                    p.notice = load.tag->description;
+                } else document(i == 0 ? Item::Pump : Item::Valve);
                 return;
             }
         }
@@ -219,14 +225,21 @@ void usePhone(State &s, PhoneAction action) {
     if (action == PhoneAction::Pickup && p.page == PhonePage::Job && p.verified && !paid(p))
         p.pickedUp = true;
     if (action == PhoneAction::Gigs) p.page = PhonePage::Gigs;
-    if (p.page == PhonePage::Gigs && paid(p) &&
-        (action == PhoneAction::AcceptPallet || action == PhoneAction::AcceptParcel)) {
-        auto offer = p.offers[action == PhoneAction::AcceptParcel ? 1 : 0];
-        if (!offer) return;
-        p.order = offer;
-        p.signedReceipt = p.verified = p.pickedUp = false;
-        p.page = PhonePage::Job;
-        p.notice.clear();
-        p.scanCode.clear();
-    }
+    if (p.page != PhonePage::Gigs) return;
+    auto next = action == PhoneAction::ResumeDispatch ? p.dispatch :
+                action == PhoneAction::AcceptPallet ? p.offers[0] :
+                action == PhoneAction::AcceptParcel ? p.offers[1] : nullptr;
+    if (!next) return;
+    // Each exchange replaces its listing on signature. A fresh waybill
+    // must never inherit a matched document from the previous run.
+    if (!paid(p)) p.parked[int(p.order->item)] = {true, p.verified, p.pickedUp};
+    auto &progress = p.parked[int(next->item)];
+    p.order = next;
+    p.signedReceipt = false;
+    p.verified = progress.verified;
+    p.pickedUp = progress.pickedUp;
+    progress = {};
+    p.page = PhonePage::Job;
+    p.notice.clear();
+    p.scanCode.clear();
 }

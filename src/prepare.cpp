@@ -69,6 +69,7 @@ PhoneAction phoneHit(double x, double y, const Phone &phone) {
     if (page == PhonePage::Scanner && (readButton.contains(x, y) || viewfinder.contains(x, y)))
         return PhoneAction::Read;
     if (page == PhonePage::Gigs) {
+        if (phone.dispatch && dispatchButton.contains(x,y)) return PhoneAction::ResumeDispatch;
         if (acceptButton(0).contains(x, y)) return PhoneAction::AcceptPallet;
         if (acceptButton(1).contains(x, y)) return PhoneAction::AcceptParcel;
     }
@@ -964,7 +965,7 @@ PointerHit pointerHit(const Scene &s, double x, double y) {
             return {};
         if (action == PhoneAction::AcceptParcel || action == PhoneAction::AcceptPallet) {
             const auto &offer = s.phone.offers[action == PhoneAction::AcceptParcel ? 1 : 0];
-            if (!offer || !paid(s.phone)) return {};
+            if (!offer) return {};
         }
         return {.phone = action};
     }

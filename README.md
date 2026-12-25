@@ -60,6 +60,8 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 
 `./run --forklift` starts the same delivery in Bay 04. You can board the ship and fly. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
 
+**Every warehouse pallet is fair game.** Run `./run --forklift` and look left of the pump for the [compressed gas rack](docs/freight.md#side-lane-stock). Scan it, load it or see what happens when you hit it with raised forks. The phone keeps Dispatch open while you take other jobs.
+
 **Try `./run --forklift` to hear the warehouse.** The electric motor changes pitch as you drive. Raise the forks with **E** to hear the pump and lower them with **Q** to hear the return valve. After setting a pallet on the ship, lift the forks slightly off the deck before reversing to avoid scraping it.
 
 **With the local sound pack installed, listen for the ship as you approach it in the warehouse.** The hum carries through the open doors and fades as you drive away. Each button clicks at its position on the panel. Hold **SHUT** until the motor stops, then let go to hear the button spring back.
@@ -73,9 +75,9 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 1. Click the white handle on the airstair to unlock it. Press **OPEN** under **AIRSTAIR** and step down. Unlock the hatch with its yellow handle outside and press **OPEN** under **HATCH**. Click the striped lever beside the pallet to release the load.
 2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
 3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
-4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take either a valve block or a carton of core samples to Central.
+4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take a valve block, a carton of core samples or both to Central.
 5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The phone has no link to the ship.
-6. At Central, deliver the load and scan **S. Ito’s staff ID**. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.
+6. At Central, deliver the freight and scan **S. Ito’s staff ID** once per order. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.
 
 ## Edit the opening shift
 
@@ -100,6 +102,8 @@ Run `./run --menu-smoke` to check scenario selection, pause and help. Inspect th
 Run `./run --transfer-smoke` to capture the lunar departure, both sides of the change of origin, cruise, atmosphere and low pass under `build/transfer-*.png`.
 
 Run `./run --orbit-smoke` to capture the instruments, approach, capture stroke and release under `build/orbit-*.png`.
+
+Run `./run --freight-smoke` to capture the work phone, receiving desk and side lanes. Compare the gas rack before impact, during the leak and after it empties in `build/stock-*.png`.
 
 Run `./run --dust-smoke` to compare liftoff on the apron and on loose soil. Check the headlight beams, then compare touchdown and settling at North Ridge. The script writes `build/dust-*.png` and measures chase view frame time.
 

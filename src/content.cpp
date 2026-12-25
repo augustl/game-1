@@ -1,5 +1,6 @@
 #include "content.hpp"
 #include "freighter.hpp"
+#include "warehouse.hpp"
 #include <toml.h>
 #include <algorithm>
 #include <cstdlib>
@@ -32,6 +33,8 @@ std::string label(toml_table_t *table, const char *name) {
 
 std::string waybill(toml_table_t *table) {
     auto id = label(table, "waybill");
+    for (const auto &item : stock)
+        if (id == item.code) throw std::runtime_error("Reserved waybill " + id);
     if (id == "STOCK" || id == otherCartons[0] || id == otherCartons[1])
         throw std::runtime_error("Reserved waybill " + id);
     return id;

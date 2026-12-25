@@ -45,7 +45,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
 #ifdef VIEW_WAREHOUSE
-    vec4 truck,loadPose;
+    vec4 truck,cargoCount; // skid count, then two one-based venting skid indices
     vec4 equipment;      // fork height, deck height, hatch z, reach
     vec4 mastEye;        // high lens position, cab view enabled
     vec4 forkEye;        // low lens position, ship restraints engaged
@@ -57,7 +57,6 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 spins;
     vec4 service,boarding,berthEye,stairPanel,lever;
     vec4 baySettings; // zoom, forklift brake lights, depot, projection scale
-    vec4 returnPose;
     vec4 inbound, outbound, shelf, tray; // w holds the three shelf IDs and the tray ID
     vec4 badge, rack, socket; // w is occupancy of both rack slots and the socket
     vec4 carton; // half extents, carried parcel ID
@@ -68,6 +67,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 outsideButtons, insideButtons; // hatch and stair push depths, OPEN then SHUT
     vec4 hatchLock,stairLock; // closed spindle position and lever angle
     vec4 gripSize,doorLamps; // depths and length, lock and fault pairs
+    vec4 skids[20]; // centre and cos yaw, then sin yaw, document, kind and remaining gas (-1 intact)
 #elif defined(VIEW_PLANET) || defined(VIEW_TERRAIN) || defined(VIEW_CABIN) || defined(VIEW_CHASE) || defined(VIEW_DUST)
     vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w
     vec4 dustEast, dustUp; // surface frame, strike height in dustEast.w

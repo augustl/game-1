@@ -1182,12 +1182,14 @@ void handset(Canvas &p, const Phone &phone) {
             p.text(42, y + 55, offer->target == Central ? "N RIDGE 02 > CENTRAL 01" :
                                                          "CENTRAL 01 > N RIDGE 02", 10, navy);
             p.text(42, y + 72, "PICK " + std::string(pickBin(*offer)), 10, navy);
-            button(acceptButton(i), job == offer.get() ? "CURRENT" :
-                   done ? (i ? "TAKE / PARCEL" : "TAKE / PALLET") : "ON DUTY", done);
+            bool accepted = phone.parked[int(offer->item)].accepted;
+            button(acceptButton(i), job == offer.get() ? "OPEN CURRENT" :
+                   accepted ? "RESUME ORDER" : i ? "TAKE / PARCEL" : "TAKE / PALLET", true);
         }
-        const bool available = phone.offers[0] || phone.offers[1];
-        p.text(170, 514, !available ? "NO OPEN LISTINGS" :
-               done ? "SELF SERVICE / ONE LOAD" : "FINISH CURRENT ORDER", 10, navy, .5);
+        if (phone.dispatch)
+            button(dispatchButton, job == phone.dispatch.get() ? "OPEN DISPATCH" : "RESUME DISPATCH", true);
+        else if (!phone.offers[0] && !phone.offers[1])
+            p.text(170, 514, "NO OPEN LISTINGS", 10, navy, .5);
     } else if (bill) {
         row(0, "CARGO", job->cargo);
         row(1, "PACK", job->item == Item::Samples ? "1 CARTON" : "1 PALLET");
@@ -1253,8 +1255,11 @@ void handset(Canvas &p, const Phone &phone) {
 void stationery(Canvas &p, const Scene &s) {
     const Color ink{.037,.061,.071,1}, sheet{.93,.91,.82,1}, yellow{1,.69,.08,1};
     auto form = [&](int i, std::string_view ref, std::string_view title) {
-        p.ox = 1284 + 178 * (i%2);
-        p.oy = 4 + 116 * (i/2);
+        // Three columns of five sleeves fit above the flight computer.
+        p.ox = (1284 + 119 * (i%3)) / .625;
+        p.oy = (2 + 71 * (i/3)) / .625;
+        const auto scale = p.scale;
+        p.scale *= .625;
         p.box(0,0,170,110,sheet);
         p.box(0,0,170,19,ink);
         p.text(8,5,title,9,sheet);
@@ -1264,6 +1269,7 @@ void stationery(Canvas &p, const Scene &s) {
         barcode(p,10,45,150,45,ref,ink);
         p.text(9,95,"LM / 086   REV 03",7,ink);
         p.box(134,95,26,7,ink);
+        p.scale = scale;
     };
     form(0,s.dispatchOrder->waybill,"FREIGHT NOTE");
     form(1,s.consignments[0] ? s.consignments[0]->waybill : "STOCK","FREIGHT NOTE");
@@ -1271,6 +1277,7 @@ void stationery(Canvas &p, const Scene &s) {
     form(3,s.consignments[1] ? s.consignments[1]->waybill : "STOCK","EXPRESS");
     form(4,otherCartons[1],"EXPRESS");
     form(5,clerk(s.depot),"STAFF ID");
+    for (int i=0; i<int(stock.size()); ++i) form(6+i,stock[i].code,stock[i].description);
     p.ox = 1284;
     p.oy = 620;
     auto sign = [&](int row, std::string_view name, Color ground, Color type) {

@@ -218,14 +218,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
                    0}, double(s.ground.secured)};
-    auto pose = [&](const Pallet &p) {
-        if (!s.showWarehouse && p.support != Support::Ship) return Float4{{0,-100,0},0};
-        return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
-    };
     const auto &person = s.player;
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[s.depot];
-    Float4 base[] = {
+    constexpr int flightSlots = 108, baySlots = 39;
+    static_assert(std::tuple_size_v<Pallets> == 10); // camera.glsl
+    const Float4 prefix[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
         {s.viewUp, double(height)},
@@ -297,7 +295,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {}, {}, {}, {}, // terrain frame and detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass
         {s.showWarehouse ? s.bay.truck.position : Vec{0,-100,0}, s.bay.truck.heading},
-        pose(s.pallets[0]),
+        {}, // cargo count
         {{s.bay.lift, deck, hatch}, forkReach},
         {lift.mast, double(s.warehouseView && s.ground.place != Place::Foot && s.camera == View::Cab)},
         {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
@@ -312,7 +310,6 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {stairPanel, s.buttonDepth[dockButton]},
         {leverPivot, leverThrow},
         {{s.zoom, double(s.bay.truck.braking), double(s.depot)}, 360. / s.bayFocal},
-        pose(s.pallets[1]),
         {inbound, double(s.counter.shelf[0])}, {s.depot == Central ? palletStand : outbound, double(s.counter.shelf[1])},
         {shelf(1), double(s.counter.shelf[2])}, {tray, double(s.counter.tray)},
         {badge, double(s.counter.rack[0].has_value())}, {rack(0), double(s.counter.rack[1].has_value())},
@@ -328,10 +325,27 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{handleDepth(s.ground.shutter),handleDepth(s.ground.airstair),handleLength},0},
         {{double(s.ground.shutter.locked()),double(s.ground.airstair.locked()),
           double(s.ground.shutter.sealFault)},double(s.ground.airstair.sealFault)}};
-    // camera.glsl shares the first 108 vectors. The warehouse tail starts
-    // at truck and ends at the door lamps. Flight uses dust and station instead.
-    constexpr int flightSlots = 108;
-    static_assert(std::size(base) == flightSlots + 40);
+    static_assert(std::size(prefix) == flightSlots + baySlots);
+    Float4 base[std::size(prefix) + 2 * std::tuple_size_v<Pallets>]{};
+    std::copy_n(prefix, std::size(prefix), base);
+    auto &cargo = base[flightSlots+1];
+    // Both forklift and ship cameras see the same skids. Pack only those
+    // at this depot or on the deck, keeping the original document index.
+    int count = 0;
+    for (int i = 0; i < int(s.pallets.size()); ++i) {
+        const auto &p = s.pallets[i];
+        if (p.support != Support::Ship && (!s.showWarehouse || p.site != s.depot)) continue;
+        auto *entry = base + flightSlots + baySlots + 2 * count++;
+        entry[0] = {p.position, std::cos(p.angle)};
+        const int form = p.tag ? 6 + (i - 2) : i; // After the two orders, three cartons and staff ID.
+        const auto kind = p.tag ? p.tag->kind : Freight::General;
+        entry[1] = {{std::sin(p.angle), double(form), double(kind)},
+                    p.leaking ? 1 - p.lostGasKg / gasKg : -1};
+        // One-based indices of the two possible gas jets. Skip all
+        // volume work when neither rack is venting.
+        if (p.leaking && p.lostGasKg < gasKg) (cargo.y ? cargo.z : cargo.y) = float(count);
+    }
+    cargo.x = float(count);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
     constexpr int stationSlots = 5 + 2 * std::size(yard);

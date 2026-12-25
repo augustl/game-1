@@ -1,6 +1,6 @@
 # Freight operations
 
-**Deliver the pump to North Ridge, get the receiver’s signature and choose a return job.** Dispatch 17 starts in Central’s Bay 04. Three pallets stay aboard the MF-10. The fourth is the pump on your waybill.
+**Dispatch 17 pays for a pump at North Ridge. You choose what goes aboard.** In Central’s Bay 04, you can load the pump, take [other stock](#side-lane-stock) or leave empty. Three pallets stay aboard the MF-10. The forklift can reach the fourth position.
 
 Landing on Pad 02 with the pump aboard ends the opening challenge. The order stays open until the receiver signs. If you crash before that landing, a crew rescues you. You restart in Bay 04 with the original order and can fly again immediately. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening flight.
 
@@ -8,11 +8,28 @@ Landing on Pad 02 with the pump aboard ends the opening challenge. The order sta
 
 **Read the job and scan its paperwork on the phone. Check equipment at the machine.** The phone has no connection to the ship or bridge. It cannot tell whether you loaded a pallet, locked it down or changed the route.
 
-Press **T** to raise or lower the phone with your left hand. In the pilot seat, lowering it returns it to the dash. The phone goes with you when you stand up. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The app handles one order at a time. The simulation keeps running while you use it.
+Press **T** to raise or lower the phone with your left hand. In the pilot seat, lowering it returns it to the dash. The phone goes with you when you stand up. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The simulation keeps running while you use it.
+
+**Tap GIGS at any time to take or resume an order.** The phone remembers each job’s scan and pickup report separately. You can leave Dispatch open, haul another load and come back for the pump. Switching orders leaves the flight computer alone.
 
 **To check a shipment, stand within 3 m of the document.** Tap **SCAN**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
 
 A successful scan records the document for that job. You can do it at either depot. To report collection, return to **WORK ORDER** and tap **CONFIRM PICKUP**. This optional report records your word. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
+
+## Side lane stock
+
+**Every pallet on the warehouse floor can move.** Each depot has four extra loads facing the centre lane. Drive squarely into the pockets from the aisle. You can clear space for a turn, block your own unloading bin or take somebody else’s freight across the moon. The clerk pays only for the item on the order.
+
+| Load | Central | North Ridge | Gross mass |
+| --- | --- | --- | --- |
+| Compressed gas | CT-441 | NR-384 | 960 kg |
+| Iron ballast | CT-442 | NR-383 | 1,680 kg |
+| Filters | CT-443 | NR-382 | 180 kg |
+| Cable | CT-444 | NR-381 | 580 kg |
+
+Try lifting the filters and then the ballast. The heavier load slows the carriage and the truck. Once the load rests on the deck, the extra mass also affects takeoff and braking.
+
+**Look left of the pump for the red gas rack.** Hit it hard with raised forks, slam it into the end of the hold or land hard with the rack loose. A ruptured disc exposes a red flag. The rack hisses and sprays for five seconds as the gauge falls. The empty rack still weighs 860 kg. Scanning its label always reads the original shipping weight. Check the gauge on the rack for the remaining pressure.
 
 ## Bay 04
 
@@ -62,7 +79,7 @@ The buttons spring back when you let go. The click comes from the button even if
 
 **Check the six lamps beside the inside buttons.** Each column covers one door. Green **CLOSED** means the door reached its stop. Green **LOCKED** means the bolts engaged. If the hatch is shut but unlocked, go back down the steps to turn its handle. An amber **SEAL FAULT** records a failed pressure test.
 
-The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
+The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds its actual mass to the ship when it settles on the deck. The pump and valve block each weigh 720 kg.
 
 Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Your right hand rests on the stick and moves with it, even when you raise the phone with your left hand. Press **F** to stand up at any time. The ship continues to move. You can check the [cargo monitors](ship-systems.md#cargo-monitors) from the seat or the rear aisle.
 
@@ -109,6 +126,8 @@ Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear p
 | Valve block | B-24-3 | A-12-1 | 420 credits |
 | Core samples | C-06-2 | Yellow desk tray | 185 credits |
 
+**Take both jobs on one flight for 605 credits.** Open each order before scanning its freight. Load the valve block and carry the samples aboard by hand. At Central, deliver both items and scan the receiver’s ID once with each order open. Either order can go first.
+
 Check the fuel remaining at the rear socket before picking up a carton. You can [change the cartridge](fuel-cells.md#exchange-a-cartridge) while docked.
 
 **For the valve block**, scan the document, drive round the delivered pump to the orange bin and pick up the pallet. Reverse enough to swing left into the centre lane. Straighten up before entering the bridge. Load and secure the pallet as at Central.
@@ -135,7 +154,7 @@ The MF-10 uses four dual-wheel assemblies. The electric wheel motors taper off a
 
 The forklift uses a four-wheel model with rear steering. The drive and suspension functions also accept a front-steering layout. Each tyre follows its own path. A spring and damper at each wheel model the small amount of give in the solid tyres. The cab pitches as the truck accelerates, brakes or crosses a 4 mm floor joint. Raising the load increases weight transfer during braking and turns.
 
-The current tuning assumes a 3,200 kg truck, a 720 kg pallet and a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. The model limits tyre forces using local gravity and assumes continuous ground contact. It does not simulate tipping, wheel lift or a battery charge cycle.
+The current tuning assumes a 3,200 kg truck on a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. The model limits tyre forces using local gravity and assumes continuous ground contact. It does not simulate tipping, wheel lift or a battery charge cycle.
 
 **Later, try a moon buggy between warehouses too far apart to walk and too close for a flight.** Start with front steering, longer suspension travel and a lower grip setting for loose dust. Test the same trip with a load and check the stopping distance before setting a speed limit.
 

@@ -1553,6 +1553,32 @@ static void freightViews(Display &d) {
     take.clicks.set(size_t(hit));
     s = update(s,take);
     capture("in-hand.png");
+
+    s = opening();
+    s.ground.place = Place::Foot;
+    face({-4.98,0,3.5}, {-7.55,1.02,3.5});
+    capture("stock-gas.png");
+    tap(PhoneAction::Toggle);
+    tap(PhoneAction::Scanner);
+    tap(PhoneAction::Read);
+    if (s.phone.scanCode != "CT-441" || s.phone.verified) throw std::runtime_error("Stock tag mismatch");
+    capture("stock-scan.png");
+    tap(PhoneAction::Gigs);
+    capture("gigs-dispatch.png");
+    s = opening();
+    auto &lift = s.bay.lifts[Central];
+    lift.truck.position = {-2.5,0,3.5};
+    lift.truck.heading = -90 * rad;
+    lift.lift = .85;
+    for (int i=0; i<330 && !s.bay.pallets[2].leaking; ++i) s = update(s, {.thrustAxes=forward});
+    if (!s.bay.pallets[2].leaking) throw std::runtime_error("Expected a broken valve");
+    s = settle(s, 83);
+    capture("stock-strike.png");
+    s.ground.place = Place::Foot;
+    face({-4.6,0,5.67}, {-7.55,1.42,3.5});
+    capture("stock-vent.png");
+    s = settle(s, 610);
+    capture("stock-empty.png");
 }
 
 static void smoke(Display &d) {
@@ -2036,7 +2062,7 @@ static void menuSmoke(Display &d) {
 static void run(std::string_view option) {
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    const bool capture = option == "--menu-smoke" || option == "--departure-smoke" || option == "--weather-smoke" ||
+    const bool capture = option == "--menu-smoke" || option == "--freight-smoke" || option == "--departure-smoke" || option == "--weather-smoke" ||
                          option == "--maintenance-smoke" || option == "--wash-smoke" ||
                          option == "--transfer-smoke" || option == "--orbit-smoke" ||
                          option == "--render-smoke" || option == "--dust-smoke" ||
@@ -2045,6 +2071,7 @@ static void run(std::string_view option) {
     if (!open(d, mode)) return;
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
     if (option == "--menu-smoke") return menuSmoke(d);
+    if (option == "--freight-smoke") return freightViews(d);
     if (option == "--title-shots") return titleShots(d);
     if (option == "--lunar-bench") return lunarBenchmark(d);
     if (option == "--maintenance-smoke") return maintenanceViews(d,"");

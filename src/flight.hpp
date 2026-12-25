@@ -32,16 +32,22 @@ constexpr double safeSink = 3, safeDrift = 2, safeTilt = 12 * rad;
 
 enum class Phase { Parked, Flying, Crashed };
 enum class Mouse { Stick, Impulse };
-enum class PhoneAction { None, Toggle, Job, Waybill, Scanner, Gigs, Read, Pickup, AcceptPallet, AcceptParcel };
+enum class PhoneAction { None, Toggle, Job, Waybill, Scanner, Gigs, Read, Pickup, AcceptPallet, AcceptParcel, ResumeDispatch };
 enum class PhonePage { Job, Waybill, Scanner, Gigs };
 // Dispatch issues a work order at the start of a shift. The handset has no telemetry link.
 enum class Assignment { Practice, DockTrial, Transfer, Delivery };
+struct JobProgress {
+    bool accepted{}, verified{}, pickedUp{};
+    bool operator==(const JobProgress &) const = default;
+};
 struct Phone {
     Assignment assignment{Assignment::Practice};
     bool held{};
     PhonePage page{};
     std::shared_ptr<const WorkOrder> order{};
     Offers offers{};
+    std::shared_ptr<const WorkOrder> dispatch{};
+    std::array<JobProgress,3> parked{}; // Unfinished orders other than the one on screen.
     bool signedReceipt{};
     int64_t balance{};
     bool verified{}, pickedUp{};

@@ -141,6 +141,7 @@ credits = 40
     invalid("credits = 40", "credits = 40\nreturn_cargo = \"TOO LONG FOR THE PHONE\"", "return_cargo", custom);
     invalid("NR-3154", "RIDGE-000017", "Duplicate waybill", custom);
     invalid("NR-3154", "NR-120658", "Reserved waybill", custom);
+    invalid("NR-3154", "CT-441", "Reserved waybill", custom);
     invalid("NR-3154", "STOCK", "Reserved waybill", custom);
     invalid("ridge.parcel", "ridge.unknown", "Unknown item", custom);
     invalid("credits = 40", "credits = 10000", "credits", custom);
