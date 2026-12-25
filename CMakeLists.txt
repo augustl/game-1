@@ -24,7 +24,7 @@ target_compile_definitions(content PRIVATE SHIFT_FILE="${CMAKE_CURRENT_SOURCE_DI
 
 find_package(Threads REQUIRED)
 add_library(flight src/ground.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
-                   src/prepare.cpp src/simulation.cpp src/audio.cpp)
+                   src/prepare.cpp src/player.cpp src/simulation.cpp src/audio.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC content Threads::Threads)
 
@@ -97,7 +97,7 @@ if(BUILD_PLAYGROUND)
   fragment_shader(height height shaders/terrain.glsl shaders/lunar.glsl shaders/camera.glsl)
   fragment_shader(weather weather ${surface_shaders} shaders/regions.glsl)
   fragment_shader(dust dust shaders/camera.glsl shaders/cabin-light.glsl shaders/dust.glsl)
-  set(exterior_shaders shaders/dust.glsl shaders/moon.glsl shaders/exterior.glsl shaders/cabin-light.glsl shaders/depot.glsl shaders/terminal.glsl)
+  set(exterior_shaders shaders/player.glsl shaders/dust.glsl shaders/moon.glsl shaders/exterior.glsl shaders/cabin-light.glsl shaders/depot.glsl shaders/terminal.glsl)
   fragment_shader(planet planet ${surface_shaders} ${exterior_shaders} shaders/cockpit.glsl)
   fragment_shader(chase planet ${surface_shaders} ${exterior_shaders} shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl)
   fragment_shader(warehouse warehouse shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl

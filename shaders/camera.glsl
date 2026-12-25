@@ -32,6 +32,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 overhead, tyres, axleSpin;
+    vec4 hips, chest, helmet, facing; // hips.w is phone travel
+    vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
     vec4 paving; // apron radius and paved taxi half-width
     vec4 terrainMap[3]; // projection frame, width, texture size and elevation at the eye
     vec4 detailMap; // centre and width in kilometres, texture size
@@ -42,13 +44,13 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 mastEye;        // high lens position, cab view enabled
     vec4 forkEye;        // low lens position, ship restraints engaged
     vec4 monitor;        // active glass on the instrument sheet
-    vec4 driverLean;     // rotation about the hips
+    vec4 tools;          // lift speed, scanner half width and height in pixels
     vec4 chassisTilt;
     vec4 running;        // sprung height, tyre radius, steering rack, speed
     vec4 hubs[4];        // local centre and steering angle
     vec4 spins;
     vec4 service,boarding,berthEye,stairPanel;
-    vec4 baySettings; // zoom, forklift brake lights, depot
+    vec4 baySettings; // zoom, forklift brake lights, depot, projection scale
     vec4 returnPose;
     vec4 inbound, outbound, shelf, tray; // w holds the three shelf IDs and the tray ID
     vec4 badge, rack, socket; // w is occupancy of both rack slots and the socket

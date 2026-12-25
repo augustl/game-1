@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 root = Path("visual")
-scenes = ("cockpit", "chase", "crater", "floor", "dust", "dust-cab", "weather", "warehouse", "scanner")
+scenes = ("cockpit", "chase", "crater", "floor", "dust", "dust-cab", "weather", "warehouse", "pilot", "empty-lift", "scanner")
 drivers = ("metal", "vulkan")
 sheet = Image.new("RGB", (1280, 24 + 360 * len(scenes)))
 draw = ImageDraw.Draw(sheet)
@@ -25,6 +25,13 @@ for row, scene in enumerate(scenes):
         if max(ImageStat.Stat(reduced).stddev) < 10:
             print(f"{path}: image lacks contrast")
             failed = True
+        # The lower left of the white staff badge used to show the
+        # operator's glove on both drivers, so a comparison missed it.
+        if scene == "scanner":
+            badge = frame.crop((545, 381, 588, 423)).convert("L")
+            if ImageStat.Stat(badge).mean[0] < 80:
+                print(f"{path}: the scanner cannot see the whole badge")
+                failed = True
         frames.append(reduced)
 
     diff = ImageChops.difference(*frames)

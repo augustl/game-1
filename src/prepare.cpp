@@ -1,4 +1,5 @@
 #include "prepare.hpp"
+#include "player.hpp"
 #include "freight.hpp"
 #include <algorithm>
 
@@ -104,7 +105,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         return Switch::None;
     if (s.warehouseView) {
         if (s.ground.place != Place::Foot) return Switch::None;
-        Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (.62 / (360 * s.zoom)));
+        Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (1. / (s.bayFocal * s.zoom)));
         Vec eye = s.berthEye;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
         if (ray.z > 0 && eye.z < stairPanel.z && eye.x < -1.5 && eye.x > -2.7 &&
@@ -364,16 +365,39 @@ static DockView dockView(const State &s, Depot site) {
             status, showAlignment};
 }
 
+static PlayerPose relativeTo(PlayerPose pose, Vec shift) {
+    pose.hips = pose.hips + shift;
+    pose.chest = pose.chest + shift;
+    pose.head = pose.head + shift;
+    for (auto *a : {&pose.left,&pose.right}) {
+        a->shoulder = a->shoulder + shift;
+        a->elbow = a->elbow + shift;
+        a->hand = a->hand + shift;
+        a->knee = a->knee + shift;
+        a->ankle = a->ankle + shift;
+        a->toe = a->toe + shift;
+    }
+    return pose;
+}
+
 Scene prepare(const State &s, View camera) {
-    // Hips to neck and neck to eyes. The neck counters most of the torso rotation.
-    Rotation torso = turn(s.rider.lean);
-    Rotation head = turn(s.rider.lean * .24);
-    Rotation look = turn(up * (-s.cabLook.x)) * turn(right * (-s.cabLook.y));
-    Vec offset = (torso.apply(up) - up) * .58 + (head.apply(up) - up) * .18 -
-                 up * s.rider.compression;
     const Depot site = nearestDepot(s.position);
     const auto &lift = s.bay.lifts[site];
-    auto freight = [&](Scene &scene) {
+    const Stick stick = s.cockpit.steering == Steering::Taxi && s.phase == Phase::Parked
+                            ? s.ground.taxiStick : stickPosition(s);
+    const Ride chassis = ride(lift.truck, forklift);
+    const auto player = playerView(s, lift, chassis, stick);
+    if (s.player.move.remaining || s.player.phoneLift) camera = View::Cab;
+    auto prepareBay = [&](Scene &scene) {
+        scene.player = player.pose;
+        scene.chassis = chassis;
+        scene.bayFocal = std::lerp(360. / .62, focalLength * cockpitScale, player.pilotWeight);
+        if (scene.warehouseView || scene.lookingIntoBay) {
+            Vec carriage = lift.truck.position + up * lift.lift;
+            Rotation yaw = turn(up * -lift.truck.heading);
+            scene.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
+                                           carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
+        }
         scene.depot = site;
         scene.bay = lift;
         scene.pallets = s.bay.pallets;
@@ -387,19 +411,17 @@ Scene prepare(const State &s, View camera) {
     };
     if (driving(s)) {
         Scene bay{};
-        freight(bay);
         bay.warehouseView = true;
+        prepareBay(bay);
         bay.ground = s.ground;
         bay.dock = dockView(s, site);
         bay.clearForks = forksClear(lift);
         bay.camera = camera;
         bay.job = s.job;
-        bay.zoom = s.cabLook.zoom;
         bay.phone = s.phone;
+        bay.zoom = player.zoom;
         bay.rescued = s.phone.assignment == Assignment::GroundCrew;
         bay.baySeconds = s.tick * dt;
-        bay.driverLean = torso;
-        bay.chassis = ride(lift.truck, forklift);
         bay.loadStatus = loadStatus(s.bay, site);
         if (bay.loadStatus == LoadStatus::OnDeck && s.ground.secured)
             bay.loadStatus = LoadStatus::Secured;
@@ -409,25 +431,19 @@ Scene prepare(const State &s, View camera) {
         if (camera == View::Chase) {
             chaseView(bay, s, yaw);
             bay.berthEye = bay.eye;
+            bay.player = relativeTo(player.pose, player.eye - bay.eye);
             return bay;
         }
-        Vec carriage = lift.truck.position + up * lift.lift;
-        bay.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
-                                      carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
-        Rotation cab = yaw * bay.chassis.tilt;
-        bay.eye = lift.truck.position + up * bay.chassis.heave + cab.apply(Vec{0, 2.15, .35} + offset);
-        bay.berthEye = bay.eye;
-        auto view = cab * head * look * turn(right * (-18 * rad));
+        bay.eye = bay.berthEye = player.eye;
+        auto view = player.gaze;
         bay.viewRight = view.apply(right);
         bay.viewUp = view.apply(up);
         bay.viewForward = view.apply(forward);
         return bay;
     }
     const bool walking = s.ground.place == Place::Foot;
-    if (walking) {
-        camera = View::Cab;
-        offset = s.ground.feet + up * 1.65 - pilotEye;
-    }
+    if (walking) camera = View::Cab;
+    Vec offset = player.eye - pilotEye;
     const double radius = s.body.radius;
     const Vec vertical = unit(s.position);
     const Vec nose = s.attitude.apply(forward);
@@ -491,13 +507,11 @@ Scene prepare(const State &s, View camera) {
 
     // Look down slightly through the windscreen.
     const Rotation rest = cockpitRest;
-    const Rotation gaze = walking ? look : head * look * rest;
+    const Rotation gaze = player.gaze;
     Ride gearRide = ride(s.ground.gear, undercarriage);
     const Rotation view = s.attitude * gearRide.tilt * gaze;
     // The panel bank stays in the resting cockpit frame as the pilot looks around.
     const Rotation toView = Rotation{gaze.w, gaze.v * (-1)} * rest;
-    const Stick stick = s.cockpit.steering == Steering::Taxi && s.phase == Phase::Parked
-                            ? s.ground.taxiStick : stickPosition(s);
     const auto &cab = s.cockpit;
     Gear gear = cab.retractionTicks == 0            ? Gear::Down
                 : cab.retractionTicks == gearTravel ? Gear::Up
@@ -534,9 +548,9 @@ Scene prepare(const State &s, View camera) {
             .phone = s.phone,
             .computer = s.computer,
             .glasses = s.pilot.glasses,
-            .phoneDocked = !s.phone.held,
+            .phoneDocked = !walking && !s.phone.held && !s.player.phoneLift,
             .orderClosed = false,
-            .zoom = s.cabLook.zoom,
+            .zoom = player.zoom,
             .cabinToView = toView,
             .cabinEye = Rotation{rest.w, rest.v * (-1)}.apply(offset),
             .cover = travel(cab.coverTicks, coverTravel),
@@ -576,7 +590,7 @@ Scene prepare(const State &s, View camera) {
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
     scene.ground = s.ground;
-    freight(scene);
+    scene.depot = site;
     scene.clearForks = forksClear(lift);
     scene.atPad = onFlightPad(s);
     scene.atDock = atBerth(s);
@@ -626,19 +640,25 @@ Scene prepare(const State &s, View camera) {
     if (s.body == moon) scene.dust = dustVolume(s, scene.eye);
     if (walking) {
         scene.warehouseView = true;
-        scene.viewRight = look.apply(right);
-        scene.viewUp = look.apply(up);
-        scene.viewForward = look.apply(forward);
+        scene.viewRight = gaze.apply(right);
+        scene.viewUp = gaze.apply(up);
+        scene.viewForward = gaze.apply(forward);
         scene.rescued = s.phone.assignment == Assignment::GroundCrew;
         scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay, site);
-        if (s.job == Job::Warehouse) scene.orderClosed = s.ground.secured && !s.ground.shutter.travel;
     }
-    // Only aft views at a berth need the live cargo aisle behind the seat.
+    // Keep the aisle in view while crossing the backrest.
     scene.lookingIntoBay = !walking && scene.atDock && camera == View::Cab &&
-                           scene.worldToShip.apply(scene.viewForward).z > .25;
+                           (s.player.move.remaining || scene.worldToShip.apply(scene.viewForward).z > .25);
+    prepareBay(scene);
+    if (walking && s.job == Job::Warehouse) scene.orderClosed = s.ground.secured && !s.ground.shutter.travel;
+    if (camera == View::Chase) {
+        // The exterior model places the headrest 2.29 m behind the nose.
+        Vec exteriorSeat{0, 3.46, -9.15};
+        Vec cameraOrigin = scene.chaseOffset + Vec{0,eyeHeight,-tailArm};
+        scene.player = relativeTo(player.pose, exteriorSeat + offset - cameraOrigin);
+    }
     if (walking || scene.lookingIntoBay) {
         scene.berthEye = pilotEye + offset;
-        scene.chassis = ride(lift.truck, forklift);
         scene.baySeconds = s.tick * dt;
     }
     return scene;

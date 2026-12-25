@@ -347,6 +347,12 @@ State update(State s, Controls c) {
     // Momentary controls spring back to neutral. Never cancel momentum or rotation.
     if (s.pilot.unconsciousTicks > 0) c = {.center = true, .reset = c.reset};
     usePhone(s, c.phone);
+    auto &player = s.player;
+    player.phoneLift = std::clamp(player.phoneLift + (s.phone.held ? 1 : -1), 0, phoneTicks);
+    if (player.move.remaining) {
+        --player.move.remaining;
+        if (!player.move.remaining) player.move = {};
+    }
     // Reading a job frees the pointer. Engines and inertia still work.
     if (s.phone.held) {
         c.center = true;
@@ -373,8 +379,20 @@ State update(State s, Controls c) {
         groundControls(s, c);
         handleFreight(s, c);
         Place before = s.ground.place;
+        Vec feet = s.ground.feet;
         walk(s, c);
-        if (before != s.ground.place) return s;
+        if (before != s.ground.place) {
+            player.step = {};
+            return s;
+        }
+        if (before == Place::Foot) {
+            Vec delta = s.ground.feet - feet;
+            delta.y = 0;
+            double distance = length(delta);
+            player.stride = std::fmod(player.stride + distance * (360 * rad / 1.42), 360 * rad);
+            Vec direction = distance > 0 ? unit(delta) : Vec{};
+            player.step = player.step * .88 + direction * .12;
+        }
     }
     if (inBay(s)) {
         // The parked ship keeps accessory power when the pilot stands up.
@@ -457,6 +475,8 @@ State update(State s, Controls c) {
     const Vec command = aim(s, c);
     s.ground.taxiStick = taxiMode ? Stick{std::clamp(-command.z, -1., 1.),
                                          std::clamp(-command.x, -1., 1.)} : Stick{};
+    bool steeringInput = taxiMode ? s.ground.taxiStick != Stick{} : stickPosition(s) != Stick{};
+    player.grip = std::clamp(player.grip + (steeringInput ? 2 : -1), 0, 30);
     const auto &type = s.ship.type;
     fireEngines(s, c);
     auto &out = s.output;

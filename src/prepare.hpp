@@ -140,6 +140,22 @@ struct DustVolume {
 
 DustVolume dustVolume(const State &s, Vec eye);
 
+// Joints relative to the camera, in warehouse or ship axes.
+struct Limb {
+    Vec shoulder, elbow, hand, knee, ankle, toe;
+    bool operator==(const Limb &) const = default;
+};
+// Handset centre in design pixels, relative to the centre of the view.
+inline Vec handsetOffset(double raised) {
+    double down = 1 - raised;
+    return {-156 * down, 742 * down * down, 0};
+}
+struct PlayerPose {
+    Vec hips, chest, head, facing;
+    Limb left, right;
+    double phoneRaise{};
+    bool operator==(const PlayerPose &) const = default;
+};
 struct Scene {
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
@@ -206,9 +222,9 @@ struct Scene {
     double shipFuel{};
     std::optional<double> carriedCell{};
     std::shared_ptr<const WorkOrder> dispatchOrder{};
-    double baySeconds{};
+    double baySeconds{}, bayFocal{360. / .62};
     std::optional<LiftCameras> liftCameras{};
-    Rotation driverLean{};
+    PlayerPose player{};
     Ride chassis{};
     LoadStatus loadStatus{};
     bool operator==(const Scene &) const = default;

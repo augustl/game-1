@@ -169,6 +169,21 @@ struct Nozzles {
 };
 
 enum class Place { Pilot, Forklift, Foot };
+constexpr int seatTicks = 102, phoneTicks = 45;
+struct SeatMove {
+    Place seat{};
+    Vec feet{};
+    Look standing{}, seated{};
+    int remaining{};
+    bool operator==(const SeatMove &) const = default;
+};
+struct Player {
+    SeatMove move{};
+    double stride{};
+    Vec step{}; // Smoothed direction in the warehouse, zero at rest.
+    int phoneLift{}, grip{};
+    bool operator==(const Player &) const = default;
+};
 struct Actuator {
     bool open{};
     int travel{};
@@ -223,6 +238,7 @@ struct State {
     uint64_t impactTick{};
     Warehouse bay{};
     Ground ground{};
+    Player player{};
     Phone phone{};
     Cockpit cockpit{};
     Computer computer{};

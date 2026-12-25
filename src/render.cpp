@@ -75,7 +75,7 @@ void open(Display &d, bool fixedSize) {
     SDL_SetRenderVSync(d.renderer, 1);
     check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
     d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
-                                int(tablet.x + tablet.w) * faceScale, 1080 * faceScale);
+                                1980 * faceScale, 1080 * faceScale);
     check(d.faces);
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
@@ -171,11 +171,13 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     }
     const bool bay = s.warehouseView || s.lookingIntoBay;
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
-    const bool scanner = scanning(s.phone) && s.ground.place == Place::Foot && !ui.paused && !ui.help;
+    const bool scanner = s.player.phoneRaise == 1 && scanning(s.phone) && s.ground.place == Place::Foot && !ui.paused && !ui.help;
     auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080, scanner)
                        : s.job == Job::Practice ? sceneTarget(d, w, h, practicePixels) : nullptr;
     const int width = target ? target->w : w, height = target ? target->h : h;
     const float scale = panelScale(width, height);
+    const double scannerWidth = scanner ? .5 * viewfinder.w * scale + 1 : 0;
+    const double scannerHeight = scanner ? .5 * viewfinder.h * scale + 1 : 0;
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
                    double(s.job != Job::Warehouse)}, double(s.ground.secured)};
@@ -183,6 +185,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto pose = [&](const Pallet &p) {
         return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
     };
+    const auto &person = s.player;
+    const auto &l = person.left, &rHand = person.right;
     Float4 base[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
@@ -241,16 +245,19 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
+        {person.hips,person.phoneRaise}, {person.chest,0}, {person.head,0}, {person.facing,0},
+        {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
+        {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},
         {{apronRadius, taxiHalfWidth, 0}, 0},
         {}, {}, {}, {}, // terrain frame and detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass
         {s.bay.truck.position, s.bay.truck.heading},
         pose(s.pallets[0]),
         {{s.bay.lift, deck, hatch}, forkReach},
-        {lift.mast, double(s.liftCameras.has_value())},
+        {lift.mast, double(s.warehouseView && s.ground.place != Place::Foot && s.camera == View::Cab)},
         {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
         {{forkScreen.x, forkScreen.y, forkScreen.w}, forkScreen.h},
-        {s.driverLean.v, s.driverLean.w},
+        {{s.bay.liftSpeed, scannerWidth, scannerHeight}, 0},
         {s.chassis.tilt.v, s.chassis.tilt.w},
         {{s.chassis.heave, forklift.radius, s.bay.truck.steering}, s.bay.truck.speed},
         {}, {}, {}, {}, {}, // forklift hubs and spin
@@ -258,7 +265,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{stairX, stepRun, buttonOffset}, capRadius},
         {s.berthEye, double(s.lookingIntoBay)},
         {stairPanel, 0},
-        {{s.zoom, double(s.bay.truck.braking), double(s.depot)}, 0},
+        {{s.zoom, double(s.bay.truck.braking), double(s.depot)}, 360. / s.bayFocal},
         pose(s.pallets[1]),
         {inbound, double(s.counter.shelf[0])}, {s.depot == Central ? palletStand : outbound, double(s.counter.shelf[1])},
         {shelf(1), double(s.counter.shelf[2])}, {tray, double(s.counter.tray)},
@@ -350,7 +357,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         }
     }
     if (bay) {
-        // The warehouse uses the slots after driverLean for running gear.
+        // The warehouse uses the slots after tools for running gear.
         const auto &truck = s.bay.truck;
         if (s.lookingIntoBay) {
             camera[1] = {s.worldToShip.apply(s.viewRight), double(width)};

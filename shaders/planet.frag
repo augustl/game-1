@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "instruments.glsl"
 #include "camera.glsl"
+#include "player.glsl"
 layout(set=2,binding=1) uniform sampler2D atmosphere;
 #include "surface.glsl"
 layout(location=0) out vec4 color;
@@ -128,6 +129,11 @@ vec3 chaseView(vec3 background,vec3 ray,float distance) {
     pane=scene;
     paneExit=0.;
     ship(0.,drive.z,accessState.w>.5,gear.w*(1.-systems.w),drive.x,signals,systems.x,vents[0].w);
+    if(pane.t<scene.t) {
+        Panel worker=playerHit(ray);
+        if(worker.t>pane.t && worker.t<min(paneExit,scene.t))
+            scene=Hit(worker.t,worker.paint,worker.normal);
+    }
     vec3 l=shipDirection(normalize(sun));
     vec3 p=camera+ray*scene.t;
     vec3 result=shadeExterior(background,ray,distance,l,p);
@@ -259,7 +265,8 @@ void main() {
     // Skip the glass, cabin and exterior for rays stopped by an instrument.
     vec3 panelLight;
     float panelDistance;
-    if(cabinFittings(v,panelLight,panelDistance)) {
+    Panel worker=playerHit(toShip(v));
+    if(cabinFittings(v,panelLight,panelDistance) && panelDistance<worker.t) {
         color=vec4(panelLight,1.);
         return;
     }
@@ -295,7 +302,8 @@ void main() {
     if(dustLow.w>0.) c=scatterLight(c,d,t);
     if(weather.z>0.) c=fallingRain(c,d);
 #ifndef VIEW_CHASE
-    Panel shell=cabinShell(c,v,1.e6);
+    Panel shell=cabinShell(c,v,worker.t);
+    if(worker.t<shell.t) shell=worker;
     c=shadeCabin(shell,toShip(v));
     if(dot(shell.normal,shell.normal)<.5 && (alongLeg.w>0. || legUp.w>.5)) c=guidance(c,d,t);
 #endif

@@ -94,9 +94,27 @@ static void changeSeat(State &s, Place place, Vec feet, double heading) {
     const double carriedKg = s.bay.carried >= 0 ? 2. : s.bay.carriedCell.value_or(0.);
     if (place == Place::Pilot) s.ship.massKg += carriedKg;
     if (s.ground.place == Place::Pilot) s.ship.massKg -= carriedKg;
+    auto &move = s.player.move;
+    const bool leaving = place == Place::Foot;
+    const Place seat = leaving ? (driving(s) ? Place::Forklift : Place::Pilot) : place;
+    Look next{heading};
+    if (move.remaining && move.seat == seat) {
+        // A second press retraces the part of the move already completed.
+        move.remaining = seatTicks - move.remaining;
+        next = leaving ? move.standing : move.seated;
+        if (leaving && canStand(s, move.feet)) feet = move.feet;
+        if (!leaving) {
+            move.standing = s.cabLook;
+            move.feet = s.ground.feet;
+        }
+    } else {
+        move = {seat, leaving ? feet : s.ground.feet, leaving ? next : s.cabLook,
+                leaving ? s.cabLook : next, seatTicks};
+    }
+    s.player.grip = 0;
     s.ground.place = place;
     s.ground.feet = feet;
-    s.cabLook = {heading};
+    s.cabLook = next;
     s.orbit = {};
     s.rider = {};
     s.stickX = s.stickY = 0;

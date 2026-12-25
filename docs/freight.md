@@ -8,7 +8,7 @@ Landing on Pad 02 with the pump aboard ends the opening challenge. The order sta
 
 **Read the job and scan its paperwork on the phone. Check equipment at the machine.** The phone has no connection to the ship or bridge. It cannot tell whether you loaded a pallet, locked it down or changed the route.
 
-Press **T** to pick up the phone or put it away. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The app handles one order at a time. The simulation keeps running while you use it.
+Press **T** to raise or lower the phone with your left hand. In the pilot seat, lowering it returns it to the dash. The phone goes with you when you stand up. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The app handles one order at a time. The simulation keeps running while you use it.
 
 **To check a shipment, stand within 3 m of the document.** Tap **SCAN**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
 
@@ -44,7 +44,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 
 Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Back up until both fork tips clear the striped threshold at the warehouse end of the bridge. Lower the forks and brake to a stop.
 
-**Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats.
+**Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats. Both cameras and gauges keep working while you stand beside the empty seat.
 
 Find the yellow pushbuttons on the left pillar of the cargo opening. Release the right mouse button to click. Press **LOCK** in the top pair. Look for green restraint flags on the ship. If they stay amber, check that the pallet is on the deck and the forks are clear. Press **SHUT** under **HATCH** and watch the shutter roll down. This completes the ground crew shift. On Dispatch 17 you still have to fly the load.
 
@@ -58,7 +58,7 @@ Find the yellow pushbuttons on the left pillar of the cargo opening. Release the
 
 The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
 
-Stand beside the pilot seat and press **F**. To get back up, connect the bridge at either depot with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
+Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Your right hand moves from your lap to the grip when you steer. To get back up, connect the bridge at either depot with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
 
 ## Disconnect and taxi
 

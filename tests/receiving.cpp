@@ -67,6 +67,7 @@ static State unload(State s, Depot site, int index) {
 
 static void face(State &s, Vec feet, Vec point) {
     CHECK(s.ground.place == Place::Foot);
+    run(s, s.player.move.remaining);
     s.ground.feet = feet;
     Vec v = point - feet - up * 1.65;
     s.cabLook = {std::atan2(v.x,-v.z), -std::atan2(v.y,std::hypot(v.x,v.z))};

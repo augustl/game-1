@@ -73,8 +73,9 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 int w, h;
                 check(SDL_GetWindowSize(d.window, &w, &h));
                 const double k = panelScale(w, h);
-                c.phone =
-                    phoneHit((event.button.x - w * .5) / k + 170, (event.button.y - h * .5) / k + 328, shown.phone.page);
+                auto centre = handsetOffset(prepare(shown).player.phoneRaise);
+                c.phone = phoneHit((event.button.x - w * .5) / k + 170 - centre.x,
+                                   (event.button.y - h * .5) / k + 328 - centre.y, shown.phone.page);
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
                 if (event.button.button == SDL_BUTTON_LEFT && !driving(shown)) {
@@ -772,6 +773,35 @@ static void dustViews(Display &d) {
     render(d, prepare(landing, View::Chase), {}, "dust-settled.png");
 }
 
+static State settle(State s, int ticks) {
+    for (int i=0; i<ticks; ++i) s = update(s, {});
+    return s;
+}
+
+static void playerViews(Display &d) {
+    auto lift = opening();
+    lift.cabLook.y = .88;
+    render(d,prepare(lift),{},"driver.png");
+    lift.orbit = {-135*rad,-29*rad,2.8};
+    render(d,prepare(lift, View::Chase),{},"driver-side.png");
+    auto step = update(lift,{.seat=true});
+    render(d,prepare(settle(step,seatTicks/2)),{},"step-down.png");
+    auto foot = settle(step,seatTicks);
+    foot.cabLook = {1.25,.1};
+    render(d,prepare(foot),{},"empty-lift.png");
+    foot.cabLook = {0,1.43};
+    render(d,prepare(foot),{},"boots.png");
+    auto pilot = receiving();
+    pilot.cabLook = {.26,.93};
+    render(d,prepare(pilot),{},"pilot.png");
+    auto steering = settle(update(pilot,{.mouseY=-150}),18);
+    render(d,prepare(steering),{},"pilot-grip.png");
+    auto aisle = update(pilot,{.seat=true});
+    render(d,prepare(settle(aisle,seatTicks/2)),{},"stand-up.png");
+    auto start = update(dispatch(),{.phone=PhoneAction::Toggle});
+    render(d,prepare(settle(start,phoneTicks/2)),{},"reach.png");
+}
+
 static void renderSmoke(Display &d) {
     auto properties = SDL_GetGPUDeviceProperties(d.gpu);
     std::printf("Device: %s\n", SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"));
@@ -791,13 +821,18 @@ static void renderSmoke(Display &d) {
     capture(prepare(lift), "dust-cab.png");
     capture(prepare(State{}), "weather.png");
     capture(prepare(opening()), "warehouse.png");
+    s.cabLook = {.26,.93};
+    capture(prepare(s), "pilot.png");
+    auto foot = settle(update(opening(),{.seat=true}),seatTicks);
+    foot.cabLook = {1.25,.1};
+    capture(prepare(foot), "empty-lift.png");
     auto scan = receiving();
     scan.ground.place = Place::Foot;
     scan.ground.feet = {5.28, 0, -1.2};
     scan.cabLook.y = .155;
     scan = update(scan, {.phone = PhoneAction::Toggle});
     scan = update(scan, {.phone = PhoneAction::Scanner});
-    capture(prepare(scan), "scanner.png");
+    capture(prepare(settle(scan, phoneTicks)), "scanner.png");
 }
 
 static void freightViews(Display &d) {
@@ -810,7 +845,10 @@ static void freightViews(Display &d) {
         s.cabLook = {std::atan2(v.x,-v.z), -std::atan2(v.y,std::hypot(v.x,v.z))};
     };
     auto capture = [&](const char *name) { render(d, prepare(s), {}, name); };
-    auto tap = [&](PhoneAction a) { s = update(s, {.phone = a}); };
+    auto tap = [&](PhoneAction a) {
+        s = update(s, {.phone = a});
+        if (a == PhoneAction::Toggle) s = settle(s, phoneTicks);
+    };
     face({0,0,-4.5},cellSocket);
     capture("cell.png");
     face({-2.5,0,12.5},{.8,2.5,1});
@@ -844,6 +882,7 @@ static void freightViews(Display &d) {
 }
 
 static void smoke(Display &d) {
+    playerViews(d);
     dustViews(d);
     freightViews(d);
     departureViews(d);
@@ -860,6 +899,7 @@ static void smoke(Display &d) {
                 std::to_string(int(expected)) + ", got " + std::to_string(int(input.pending.phone)) +
                 (ui.paused ? " while paused" : ""));
         s = update(s, input.pending);
+        if (expected == PhoneAction::Toggle) s = settle(s, phoneTicks);
     };
     SDL_Event event{};
     event.type = SDL_EVENT_KEY_DOWN;
@@ -1038,7 +1078,7 @@ static void smoke(Display &d) {
     render(d, prepare(s, View::Chase), {}, "bay.png");
     render(d, prepare(update(s, {.panX = -850, .panY = -60, .orbit = true}), View::Chase),
            {}, "bay-orbit.png");
-    render(d, prepare(update(s, {.phone = PhoneAction::Toggle})), {}, "shift.png");
+    render(d, prepare(settle(update(s, {.phone = PhoneAction::Toggle}),phoneTicks)), {}, "shift.png");
     auto driveFor = [&](int ticks, Controls input) {
         for (int i = 0; i < ticks; ++i)
             s = update(s, input);

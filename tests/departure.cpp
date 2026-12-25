@@ -257,6 +257,7 @@ static State board() {
     CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.page == PhonePage::Waybill && s.bay.lifts[Central].truck == truck);
     CHECK(s.fuelKg == openingShift().fuelKg && s.ground.parking);
     CHECK(s.computer.active == directRoute(NorthRidge) && prepare(s).hud.taxiDisplay);
+    run(s,seatTicks);
     auto visit = s;
     press(visit,Switch::Cabin);
     press(visit,Switch::Wipe);
@@ -267,11 +268,11 @@ static State board() {
     CHECK(seated.computer.active.legs[0] == Fix::West && seated.hud.taxiDisplay);
     visit = update(visit,{.seat=true});
     CHECK(visit.ground.place == Place::Foot);
-    run(visit,12);
+    run(visit,seatTicks);
     auto standing = prepare(visit);
     CHECK(standing.tint == .74 && standing.cabinLight == seated.cabinLight);
     CHECK(standing.cover > seated.cover && standing.blade != seated.blade);
-    CHECK(standing.hud.fuelFraction == seated.hud.fuelFraction && standing.phoneDocked);
+    CHECK(standing.hud.fuelFraction == seated.hud.fuelFraction && !standing.phoneDocked);
     Vec offset = visit.ground.feet + up * 1.65 - pilotEye;
     CHECK(length(standing.berthEye - pilotEye - offset) < 1e-8);
     CHECK(length(cockpitRest.apply(standing.cabinEye) - offset) < 1e-8);
@@ -436,7 +437,63 @@ static void touchdown() {
     CHECK(update(empty, {}).job == Job::Arrived);
 }
 
+static void playerMotion() {
+    for (State start : {opening(), receiving()}) {
+        bool lift = driving(start);
+        const auto before = prepare(start);
+        auto walk = update(start,{.seat=true});
+        auto eye = [](const Scene &v) { return v.warehouseView ? v.berthEye : v.eye; };
+        const Vec seated = lift ? before.berthEye : pilotEye;
+        CHECK(length(eye(prepare(walk)) - seated) < .001);
+        run(walk,seatTicks / 2);
+        auto middle = prepare(walk);
+        CHECK(middle == prepare(walk));
+        CHECK(length(middle.berthEye - seated) > .15);
+        CHECK(length(middle.berthEye - walk.ground.feet - up * 1.65) > .15);
+        auto reverse = update(walk,{.seat=true});
+        CHECK(length(prepare(reverse).berthEye - middle.berthEye) < .06);
+        run(reverse,seatTicks);
+        CHECK(!reverse.player.move.remaining);
+        CHECK(length(prepare(reverse).player.hips - before.player.hips) < .001);
+        run(walk,seatTicks);
+        auto onFoot = prepare(walk);
+        CHECK(onFoot.liftCameras && !onFoot.phoneDocked);
+        CHECK(length(onFoot.berthEye - walk.ground.feet - up * 1.65) < .001);
+        CHECK(onFoot.player.left.ankle.y < -1.55 && before.player.left.ankle.y > -1.2);
+        auto back = update(walk,{.seat=true});
+        run(back,seatTicks);
+        CHECK(back.ground.place == start.ground.place);
+        CHECK(length(prepare(back).eye - before.eye) < .001);
+        if (lift) {
+            auto chase = prepare(start, View::Chase);
+            CHECK(length(chase.eye + chase.player.hips - before.eye - before.player.hips) < .001);
+            run(walk,18,forward);
+            auto step = prepare(walk).player;
+            CHECK(std::abs(step.left.ankle.z - step.right.ankle.z) > .25);
+            run(walk,80);
+            CHECK(length(prepare(walk).player.left.ankle - onFoot.player.left.ankle) < .001);
+        }
+    }
+    auto s = dispatch();
+    auto rest = prepare(s).player;
+    s = update(s,{.phone=PhoneAction::Toggle});
+    run(s,phoneTicks / 2);
+    auto mid = prepare(s).player;
+    CHECK(mid.phoneRaise > .4 && mid.phoneRaise < .6);
+    run(s,phoneTicks);
+    auto held = prepare(s).player;
+    CHECK(held.phoneRaise == 1 && held.left.hand.y > mid.left.hand.y);
+    CHECK(held.right.hand == rest.right.hand);
+    s = update(s,{.phone=PhoneAction::Toggle});
+    run(s,phoneTicks);
+    CHECK(prepare(s).phoneDocked && prepare(s).player == rest);
+    s = update(s,{.mouseX=90});
+    run(s,20);
+    CHECK(prepare(s).player.right.hand.x > rest.right.hand.x + .2);
+}
+
 int main() {
+    playerMotion();
     bridgeWalls();
     bridgeCycle();
     emptyHatch();

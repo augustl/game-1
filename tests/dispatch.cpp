@@ -39,13 +39,15 @@ static void phone() {
     s = update(s, {.phone = phoneHit(225, 130)});
     REQUIRE(s.phone.page == PhonePage::Waybill && s.phone.held);
     s = update(s, {.phone = PhoneAction::Toggle});
+    REQUIRE(!prepare(s).phoneDocked);
+    s = fly(s, phoneTicks);
     REQUIRE(prepare(s).phoneDocked);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.page == PhonePage::Waybill && s.phone.held);
     s = update(s, {.phone = phoneHit(65, 130)});
     REQUIRE(s.phone.page != PhonePage::Waybill);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(prepare(s).phoneDocked && !s.phone.held);
+    REQUIRE(prepare(fly(s, phoneTicks)).phoneDocked && !s.phone.held);
     auto look = update(s, {.panX = 60});
     REQUIRE(prepare(look).cabinToView != prepare(s).cabinToView);
     s = update(s, {.wheel = 20});
@@ -56,7 +58,7 @@ static void phone() {
     s = update(s, {.phone = phoneHit(120, 560)});
     REQUIRE(s.phone.held && !prepare(s).phoneDocked);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(!s.phone.held && prepare(s).phoneDocked);
+    REQUIRE(!s.phone.held && prepare(fly(s, phoneTicks)).phoneDocked);
     REQUIRE(start == dispatch());
 }
 
@@ -429,7 +431,7 @@ static void liftCameras() {
     auto s = dispatch();
     REQUIRE(!prepare(s).liftCameras);
     s.job = Job::Warehouse;
-    REQUIRE(!prepare(s, View::Chase).liftCameras);
+    REQUIRE(prepare(s, View::Chase).liftCameras == prepare(s).liftCameras);
     auto start = prepare(s).liftCameras.value();
     REQUIRE(start.mast.y > s.bay.pallets[0].position.y + 1.58);
     REQUIRE(start.leftTip.x < s.bay.lifts[Central].truck.position.x && start.leftTip.y < s.bay.lifts[Central].lift);

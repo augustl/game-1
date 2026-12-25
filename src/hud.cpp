@@ -816,6 +816,8 @@ void forkMonitor(Canvas &p) {
 
 void liftCab(Canvas &p, const Scene &s) {
     forkMonitor(p);
+    p.ox = 1645 - 907;
+    p.oy = 400 - 460;
     p.plate(907, 460, 284, 208, 18, black);
     p.plate(910, 463, 278, 200, 16, orange);
     p.plate(917, 470, 264, 185, 12, rubber);
@@ -853,6 +855,7 @@ void liftCab(Canvas &p, const Scene &s) {
     p.box(1094, 588, 70, 39, paint);
     p.text(1129, 594, "DECK", 9, rubber, .5);
     p.text(1129, 609, fmt("%.0f CM", deck * 100), 10, rubber, .5);
+    p.ox = p.oy = 0;
 }
 
 // The same printed bars appear on the paper and in the waybill record.
@@ -1299,9 +1302,8 @@ void groundHelp(Canvas &p, const Scene &s) {
 std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     Canvas p{{}, faceScale};
     p.v.reserve(46000);
-    if (s.warehouseView && s.ground.place != Place::Foot)
-        liftCab(p, s);
-    else if (s.camera == View::Cab)
+    if (s.liftCameras) liftCab(p, s);
+    if (s.camera == View::Cab && (!s.warehouseView || s.ground.place == Place::Foot))
         flightDeck(p, s);
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
     if (s.job != Job::Practice) dockSign(p, s);
@@ -1313,11 +1315,17 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
-    if (s.phone.held) {
-        p.box(-p.ox, -p.oy, w, h, {0, 0, 0, .34});
-        p.ox += 470;
-        p.oy += 32;
+    if (s.player.phoneRaise > 0) {
+        auto centre = handsetOffset(s.player.phoneRaise);
+        p.box(-p.ox, -p.oy, w, h, {0, 0, 0, float(.26 * s.player.phoneRaise)});
+        p.ox += 470 + centre.x;
+        p.oy += 32 + centre.y;
         handset(p, s.phone);
+        // Only the gloved thumb wraps over the protective rim.
+        p.line(-24, 507, 1, 438, black, 35);
+        p.line(-24, 506, 0, 438, metal, 27);
+        p.plate(-16, 410, 31, 58, 11, rubber);
+        for (int i=0; i<3; ++i) p.line(-11, 434 + i*6, 9, 437 + i*6, metal, 3);
     } else {
         p.ox = 0;
         p.oy = h - 53;
