@@ -20,7 +20,7 @@ Use contiguous arrays for data processed together. Use C++ resource ownership to
 | --- | --- |
 | Engine | [Gravity and surface distance](../src/physics.hpp), [wheel and suspension physics](../src/vehicle.cpp) |
 | Game systems | [Starting a shift](../src/dispatch.cpp), [scanning and signing](../src/freight.cpp), [operating a forklift](../src/warehouse.cpp) |
-| Physical world | [Bodies, pads, buildings and named locations](../src/world.hpp), [terrain and its seed](../shaders/terrain.glsl), [control room geometry](../shaders/depot.glsl) |
+| Physical world | [Bodies, pads, buildings and named locations](../src/world.hpp), [practice terrain](../shaders/terrain.glsl), [lunar terrain](../shaders/lunar.glsl), [control room geometry](../shaders/depot.glsl) |
 | Content | [The delivery, return jobs and dispatcher roster](../data/shift.toml) |
 
 The [loader](../src/content.cpp) reads the file once at startup. It resolves names and rejects unknown fields, invalid labels and duplicate tower assignments. The simulation keeps the resolved settings through resets and rescue. The phone retains the issued order. The flight computer starts with a direct route to the assigned pad. Editing the route leaves the waybill and delivery destination unchanged. Taxi controls and dock sensors use the ship's physical location.
@@ -115,7 +115,13 @@ The shader integrates cloud density along the view and towards the sun. Short sh
 
 Weather uses the direction from the planet centre to sample 3D noise on a sphere. Rotating the sampling point moves each layer without a longitude seam. The simulation and shader share the shower calculation and noise lattice. The simulation samples rain at the ship once per tick and stores water along the wiper arc. Skipping a frame cannot undo a sweep.
 
-The practice landscape uses a fixed seed. [Terrain functions](../shaders/terrain.glsl) give the simulation the elevation for a direction from the planet centre. Both view passes search for the first surface crossing between the highest possible peak and sea level. Gravity and cloud layers still use the reference sphere.
+**Both worlds use fixed seeds.** The [simulation](../src/terrain.cpp) and the [height pass](../shaders/height.frag) evaluate the same terrain functions for a direction from the body centre. Flight uses the full detail at contact. Gravity and cloud layers still use the reference sphere.
+
+The [lunar surface](../shaders/lunar.glsl) combines ridges, five sizes of impact and nearby rocks. The depot footprints and blast wall stay at zero elevation. A graded slope joins each cut or embankment to the surrounding ground. The [lunar view](../shaders/moon.glsl) searches for the first surface crossing even when the camera is below zero elevation. The cockpit, chase view and view through the windscreen from the aisle share this search.
+
+Near the moon, the main texture covers squares 8.192 km and 40.96 km wide. The renderer widens these maps above 650 m and again above 12 km. A 256 m detail map follows the camera in 32 m steps. Each texel spans 50 cm. The shader blends out this detail between 54 and 88 m from the camera. It interpolates the packed height bytes in floating point because some hardware filters round the high byte and turn slopes into steps.
+
+On the practice planet, both view passes search for the first surface crossing between the highest possible peak and sea level.
 
 The GPU [bakes terrain](../shaders/height.frag) into one 2048 × 2048 texture when practice starts and after each 32 km of travel from the map centre. The texture stores heights over a 128 km square and a coarser 640 km square, plus the mountain belts that affect cloud formation. A separate 512 × 512 texture covers the nearest 2 km square and stores slopes for lighting. It follows the camera in steps of 256 m. The [surface search](../shaders/surface.glsl) blends between scales and evaluates the original terrain within 10 m of the camera and beyond the maps. Collision checks always use the original terrain.
 

@@ -338,8 +338,11 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
     ar.ring = pad && d.range < 800;
     if (d.landing) return;
     // Quantize along the route, never relative to the camera.
-    for (double m = 100 * std::floor((before - 35) / 100); m >= 100 && ar.count < 4; m -= 100)
-        ar.gates[ar.count++] = point(m) * (radius + eyeHeight + pathHeight(m, pad)) - scene.eye;
+    for (double m = 100 * std::floor((before - 35) / 100); m >= 100 && ar.count < 4; m -= 100) {
+        Vec normal = point(m);
+        double height = groundHeight(normal, s.body) + eyeHeight + pathHeight(m, pad);
+        ar.gates[ar.count++] = normal * (radius + height) - scene.eye;
+    }
 }
 
 static DockView dockView(const State &s, Depot site) {

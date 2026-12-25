@@ -20,6 +20,7 @@ struct Display {
     SDL_GPUShader *heightShader{};
     SDL_GPURenderState *bake{};
     Vec mapCentre{}, detailCentre{};
+    double mapWidth{};
     SDL_GPUShader *weatherShader{};
     SDL_GPURenderState *weather{};
     SDL_GPUShader *shader{}, *chaseShader{}, *bayShader{};

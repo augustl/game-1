@@ -706,6 +706,16 @@ static void departureViews(Display &d) {
     render(d,prepare(s,View::Chase),{},"bay-wheel.png");
 }
 
+static Scene lunarView(double east, double z, double height, double azimuth, double pitch) {
+    auto s = dispatch();
+    s.phase = Phase::Flying;
+    Vec normal = unit({east, moon.radius, z});
+    s.position = normal * (moon.radius + groundHeight(normal, moon) + eyeHeight + height);
+    s.attitude = turn(up * (-azimuth * rad));
+    s.orbit = {-21.5 * rad, pitch * rad - chaseElevation(s.job)};
+    return prepare(s, View::Chase);
+}
+
 static void renderSmoke(Display &d) {
     auto properties = SDL_GetGPUDeviceProperties(d.gpu);
     std::printf("Device: %s\n", SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"));
@@ -717,6 +727,8 @@ static void renderSmoke(Display &d) {
     auto s = dispatch();
     capture(prepare(s), "cockpit.png");
     capture(prepare(s, View::Chase), "chase.png");
+    capture(lunarView(195, -490, 255, 37, 38), "crater.png");
+    capture(lunarView(630, -980, 6, 0, 3), "floor.png");
     capture(prepare(State{}), "weather.png");
     capture(prepare(opening()), "warehouse.png");
     auto scan = receiving();
@@ -831,6 +843,13 @@ static void smoke(Display &d) {
     render(d, prepare(guided), {}, "guided-ar.png");
     guided.cabLook.x = -.38;
     render(d, prepare(guided), {}, "guided-look.png");
+    render(d, lunarView(0, -650, 74, 8, 14), {}, "valley.png");
+    render(d, lunarView(370, -780, 6, 55, 10), {}, "rim.png");
+    render(d, lunarView(-240, -380, 1, 92, 11), {}, "rocks.png");
+    render(d, lunarView(630, -980, 6, 0, 3), {}, "floor.png");
+    render(d, lunarView(-165, 170, 215, 14, 41), {}, "central.png");
+    render(d, lunarView(140, -1800, 220, -65, 46), {}, "north.png");
+    render(d, lunarView(0, 0, 8000, 0, 52), {}, "high.png");
     // Keep the camera fixed as the ship turns and the sun crosses the side glass.
     auto light = s;
     light.cockpit.cabinLight = false;
@@ -844,7 +863,8 @@ static void smoke(Display &d) {
     light.cabLook.x = 0;
     light.attitude = turn(up * (-154 * rad));
     render(d, prepare(light), {}, "side-sun.png");
-    light.position = sunDirection(light.solar) * -(moon.radius + eyeHeight);
+    Vec dark = sunDirection(light.solar) * -1;
+    light.position = dark * (moon.radius + groundHeight(dark, moon) + eyeHeight);
     light.attitude = turn(unit(cross(up, light.position)) * std::acos(dot(up, unit(light.position))));
     render(d, prepare(light), {}, "night.png");
     light.cockpit.floods = light.cockpit.headlights = true;

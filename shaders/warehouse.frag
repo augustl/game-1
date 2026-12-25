@@ -3,6 +3,7 @@
 #include "instruments.glsl"
 #include "camera.glsl"
 #include "cabin-light.glsl"
+#include "surface.glsl"
 #include "exterior.glsl"
 #include "cockpit.glsl"
 layout(location=0) out vec4 color;

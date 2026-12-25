@@ -16,6 +16,8 @@
 
 **Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument shows range and bearing. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
+**The route follows a valley between two graded depots.** Halfway to North Ridge, look right for a deep impact basin. Press **V** and right-drag to see the rim. **ALT M** shows clearance over the [local terrain](docs/flight.md#the-moon-and-practice-planet). It drops as you approach rising ground, even in level flight.
+
 **The MF-10 starts at 0% throttle.** Scroll up to 15% and hold **Space** to lift off from Pad 01. Watch **ACT** catch up to **SET**. The white mark shows how much lift you need to hover. On the practice planet, start at 85% instead. The throttle controls the main and lift engines. Manoeuvring jets work even at zero throttle.
 
 **W** fires the main engine. Thrust builds over a fraction of a second and fades briefly after release. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
@@ -66,7 +68,7 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 ### Check Vulkan on a Mac
 
-**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same cockpit, chase, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
+**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same cockpit, chase, crater, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
 
 Open `build/visual/comparison.png` to see Metal on the left and Vulkan on the right. The check fails on low contrast or large colour differences across a frame. It averages 8 × 8 pixel blocks to tolerate small driver differences. Check the full-size images under `build/visual/` for fine details or errors shared by both builds.
 

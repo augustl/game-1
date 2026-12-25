@@ -568,7 +568,7 @@ float sunThroughCabin(vec3 p,vec3 d) {
 vec3 groundReturn(vec3 d,vec3 n) {
     float slope=-dot(d,localUp.xyz);
     if(slope<=.01) return vec3(0);
-    float distance=eye.w/slope;
+    float distance=max(0.,eye.w-eyeGround)/slope;
     vec3 reflected=exteriorLights(d*distance);
     return reflected*(.10+.38*max(0.,dot(n,d)))*(1.-smoothstep(10.,65.,distance));
 }
@@ -599,7 +599,7 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
                          *28./(16.+dist2);
         }
     }
-    if(eye.w<65. && systems.x+systems.y+dot(signals,vec4(1))>0.) {
+    if(eye.w-eyeGround<65. && systems.x+systems.y+dot(signals,vec4(1))>0.) {
         outside+=groundReturn(normalize(vec3(0,-.25,-1)),n);
         for(int k=-1;k<=1;k+=2)
             outside+=groundReturn(normalize(vec3(k,-.65,-.52)),n);

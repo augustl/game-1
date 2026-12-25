@@ -139,11 +139,6 @@ inline Vec sunDirection(SolarClock clock) {
     return east * std::cos(angle) + up * std::sin(angle);
 }
 
-inline bool seesSun(Vec position, Body body, Vec direction) {
-    const double along = dot(position, direction);
-    return along >= 0 || length(position - direction * along) >= body.radius;
-}
-
 enum class Steering { Taxi, Rcs, Gimbal };
 enum class Wiper { Off, Interval, Medium, Fast };
 struct Cockpit {

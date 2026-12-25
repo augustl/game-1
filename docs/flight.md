@@ -250,6 +250,10 @@ STOP M estimates how much height the ship needs to arrest its descent with upwar
 
 Dispatch 17 starts on a stationary moon with a radius of 150 km and surface gravity of 0.16g. The two pads are 2 km apart along the surface. Each has its own local vertical. The planet in the sky is scenery.
 
+**Watch ALT M as you cross a crater rim.** It shows how far the landing gear is above the ground beneath the centre of the ship. The climb rate measures motion away from the centre of the moon. You can lose clearance while climbing. The AR gates follow the terrain at each gate. Check the ground between them yourself.
+
+The same craters, ridges and boulders appear on every flight. Halfway from Central to North Ridge, the basin east of the route drops more than 150 m below its western rim. Low sunlight casts the floor into shadow. Both depots sit on graded terraces that extend 110 m from the pads. A narrower strip supports the ends of the North Ridge blast wall.
+
 The practice planet has a radius of 600 km and surface gravity of 9.81 m/s². Its high density gives the pilot familiar weight and a short climb to orbital speed. The practice sky fades from blue to black as the air thins. The moon remains airless.
 
 Use metres, kilograms, seconds and double precision. Let R be the planet radius, g the surface gravity and **r** the displacement from the planet centre.
@@ -261,9 +265,9 @@ Use metres, kilograms, seconds and double precision. Let R be the planet radius,
 | Height of a point above the sphere | length(**r**) − R |
 | Gravitational acceleration | −μ **r** / length(**r**)³ |
 
-**On the practice planet, ALT M measures gear clearance above local terrain.** Choose Clear, climb to 1,400 m and look left for snow on the ridge. Climb above 3 km to see the lakes and coastline ahead. Forest cover varies with moisture, latitude and height. Low clouds build more readily on the windward side of mountain ranges.
+On the practice planet, choose Clear, climb to 1,400 m and look left for snow on the ridge. Climb above 3 km to see the lakes and coastline ahead. Forest cover varies with moisture, latitude and height. Low clouds build more readily on the windward side of mountain ranges.
 
-The practice pad has a level approach for 4 km. Away from it, touchdown uses the ground height beneath the ship centre. The gear does not follow individual slopes. Water supports the ship at sea level. The moon keeps its smooth sphere and surface grid.
+The practice pad has a level approach for 4 km. Water supports the ship at sea level. On both worlds, touchdown and taxi use one ground height beneath the ship centre. Individual wheels do not yet follow uneven ground.
 
 ## Journey times and gravity
 

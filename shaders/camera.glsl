@@ -5,7 +5,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 viewZ;      // w radius
     vec4 site;       // beacon x, z, height, pad radius
     vec4 route;      // destination normal, arc length (zero in practice)
-    vec4 towers[4]; // Pad crews, or wind and terrain maps in practice.
+    vec4 towers[4]; // Pad crews, or wind in practice.
     vec4 nozzles[2]; // port and starboard thrust directions: main xy, lift xz
     vec4 selector; // stick selector centre in ship space and detent index
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
@@ -32,6 +32,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 overhead, tyres, axleSpin;
+    vec4 terrainMap[3]; // projection frame, width, texture size and elevation at the eye
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
 #ifdef VIEW_WAREHOUSE
@@ -54,13 +55,12 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 handling; // time, on foot, carrying a cell, phone in hand
 #endif
 };
-// Practice uses the other tower slots for the terrain map.
-#define mapNormal towers[1].xyz
-#define mapWidth towers[1].w
-#define mapX towers[2].xyz
-#define mapSize towers[2].w
-#define mapY towers[3].xyz
-#define eyeGround towers[3].w // terrain in metres directly below the camera
+#define mapNormal terrainMap[0].xyz
+#define mapWidth terrainMap[0].w
+#define mapX terrainMap[1].xyz
+#define mapSize terrainMap[1].w
+#define mapY terrainMap[2].xyz
+#define eyeGround terrainMap[2].w // terrain in metres directly below the camera
 #define sun sunlight.xyz
 #define forceRain (weather.y==2.)
 #define forceFog (weather.y==3.)

@@ -131,7 +131,7 @@ void open(Display &d, bool fixedSize) {
     load(WEATHER_SHADER, d.weatherShader, d.weather, 2);
     load(PLANET_SHADER, d.shader, d.world, 3);
     load(CHASE_SHADER, d.chaseShader, d.chase, 3);
-    load(WAREHOUSE_SHADER, d.bayShader, d.warehouse);
+    load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, 2);
 }
 
 struct Float4 {
@@ -237,7 +237,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
-        {}, // detail map
+        {}, {}, {}, {}, // terrain frame and detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass
         {s.bay.truck.position, s.bay.truck.heading},
         pose(s.pallets[0]),
@@ -273,16 +273,25 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
             const double *arc = &s.glass.arc[4 * i];
             camera[flightSlots - 8 + i] = {{arc[0], arc[1], arc[2]}, arc[3]};
         }
-        // Project a local patch of the planet onto the tangent plane.
+    }
+    // A forklift camera lives in warehouse coordinates and cannot see the landscape.
+    if (s.ground.place != Place::Forklift) {
+        const bool lunar = s.body == moon;
+        const double altitude = length(s.eye) - s.body.radius;
+        // Widen the lunar maps above the local hills to cover the visible hemisphere.
+        const double mapWidth = !lunar ? 128. : altitude < 650 ? 8.192 : altitude < 12000 ? 32. : 68.;
         Vec normal = unit(s.eye);
-        constexpr double mapWidth = 128; // kilometres
-        bool refresh = length(normal - d.mapCentre) * s.body.radius > 32000;
-        if (refresh) d.mapCentre = normal;
+        bool refresh = d.mapWidth != mapWidth || length(normal - d.mapCentre) * s.body.radius > mapWidth * 250;
+        if (refresh) {
+            d.mapCentre = normal;
+            d.mapWidth = mapWidth;
+        }
+        auto *projection = camera + flightSlots - 12;
         Vec x = unit(cross(d.mapCentre, std::abs(d.mapCentre.z) < .9 ? forward : right));
-        camera[7] = {d.mapCentre, mapWidth};
-        camera[8] = {x, double(d.heights->w)};
+        projection[0] = {d.mapCentre, mapWidth};
+        projection[1] = {x, double(d.heights->w)};
         Vec y = cross(d.mapCentre, x);
-        camera[9] = {y, groundHeight(s.eye, s.body)};
+        projection[2] = {y, groundHeight(s.eye, s.body)};
         auto bake = [&](SDL_Texture *target) {
             check(SDL_SetRenderTarget(r, target));
             check(SDL_SetGPURenderStateFragmentUniforms(d.bake, 0, camera, flightSlots * sizeof(Float4)));
@@ -292,11 +301,10 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         };
         auto &detailMap = camera[flightSlots - 9];
         if (refresh) bake(d.heights);
-        // Keep the fine map on the same texel grid as it moves. The
-        // overlap covers every nearby sample up to the 700 m transition.
-        bool refreshDetail = refresh || length(normal - d.detailCentre) * s.body.radius > 256;
+        // Snap to the texel grid so overlapping detail stays still.
+        const double detailWidth = lunar ? .256 : 2.; // kilometres
+        bool refreshDetail = refresh || length(normal - d.detailCentre) * s.body.radius > detailWidth * 128;
         if (refreshDetail) d.detailCentre = normal;
-        constexpr double detailWidth = 2; // kilometres
         auto centre = [&](Vec axis) {
             double km = dot(axis, d.detailCentre) * s.body.radius * .001;
             double spacing = detailWidth / d.detail->w;
@@ -304,6 +312,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         };
         detailMap = {{centre(x), centre(y), detailWidth}, double(d.detail->w)};
         if (refreshDetail) bake(d.detail);
+        if (refreshDetail) check(SDL_SetRenderTarget(r, nullptr));
+    }
+    if (s.job == Job::Practice) {
         check(SDL_SetRenderTarget(r, d.atmosphere));
         check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, flightSlots * sizeof(Float4)));
         check(SDL_SetGPURenderState(r, d.weather));

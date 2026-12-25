@@ -1,6 +1,7 @@
 // The walking and seated cameras share one view of the sky, ground and depots.
 // Distances and directions here are planet-relative. Ship lights use local metres.
 #include "terminal.glsl"
+#include "moon.glsl"
 
 vec3 sky(vec3 d) {
     vec3 a=abs(d);
@@ -109,7 +110,7 @@ vec3 ground(vec3 d,float t) {
     vec2 p=local.xz;
     vec2 aa=max(vec2(.0001),fwidth(p)*.65);
     float r=length(p);
-    float footprint=practiceWorld?t*.68/(360.*console.x):0.;
+    float footprint=t*.68/(360.*console.x);
     float grain=mix(hash(floor(p*140.)),.5,smoothstep(.01,.10,footprint));
     float fine=filteredNoise(p,4.,footprint)*.27+filteredNoise(p,.93,footprint)*.33
               +filteredNoise(p,.16,footprint)*.4;
@@ -117,12 +118,25 @@ vec3 ground(vec3 d,float t) {
               +filteredNoise(p,.002,footprint)*.25;
     vec3 c=mix(vec3(.25,.238,.236),vec3(.56,.54,.51),rock);
     c+=.16*(fine-.5)+.08*(grain-.5);
-    c+=vec3(.115,.13,.145)*(grid(p,10.,.035,aa)+grid(p,100.,.13,aa)+grid(p,1000.,1.,aa));
+    // Use a continuous dust pattern across the boundary between the two depots.
+    if(!practiceWorld) {
+        vec2 q=hit.xz+.43*(hit.y-viewZ.w);
+        float dust=filteredNoise(q,.005,footprint)*.42+filteredNoise(q,.054,footprint)*.31
+                  +filteredNoise(q,.6,footprint)*.27;
+        float grit=filteredNoise(q,6.,footprint);
+        c=mix(vec3(.238,.226,.224),vec3(.66,.641,.61),dust);
+        c+=.12*(grit-.5)+.092*(grain-.5);
+        // Compacted fines on the apron, rough spoil at the cut edge.
+        if(local.y>0. && r<140.) {
+            float edge=r+3.*(fine-.5);
+            c=mix(c,vec3(.329,.335,.346)+.061*(grit-.5)+.12*(fine-.5),1.-smoothstep(97.,111.,edge));
+        }
+    }
 #ifndef VIEW_WAREHOUSE
     if(practiceWorld) c=landscape(hit,d,fine,rock,grain,t);
 #endif
     if(local.y>0. && r<site.w) c=deck(p,aa,grain,second);
-    if(local.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<450.) {
+    if(local.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<(practiceWorld?450.:100.)) {
         float lane=stripe(abs(p.x)-3.,.09,aa.x);
         c=mix(c,paint,.75*lane);
         c=mix(c,amber,.85*stripe(p.x,.14,aa.x)*step(.4,fract(p.y*.12)));
@@ -154,6 +168,10 @@ vec3 ground(vec3 d,float t) {
         }
     }
     vec3 lit=c*(vec3(.055,.073,.105)+.92*day*shade);
+    if(!practiceWorld && (local.y<0. || r>84.)) {
+        float blend=local.y<0.?1.:smoothstep(84.,110.,r);
+        lit=mix(lit,moonLight(hit,t,c,day,shade),blend);
+    }
 #ifndef VIEW_WAREHOUSE
     if(practiceWorld) {
         vec3 tint=mix(vec3(1.,.47,.23),vec3(1.,.99,.95),smoothstep(0.,.36,elevation));
@@ -194,7 +212,7 @@ vec3 ground(vec3 d,float t) {
             lit+=c*vec3(.65,.88,1.)*apron*(.15+.35*(1.-day)+1.34/(1.+dist2*.023));
             lit+=lamp*.16*exp(-dist2*.12);
         }
-        if(route.w>0. && q.x<14. && r>site.w && q.y<225.) {
+        if(route.w>0. && q.x<14. && r>site.w && q.y<100.) {
             float dist=length(vec2(q.x-8.,mod(p.y+6.,12.)-6.));
             lit+=lamp*(1.5*exp(-dist*4.)+.16*exp(-dist*.7));
         }
@@ -211,7 +229,7 @@ vec3 ground(vec3 d,float t) {
             }
         }
     }
-    return practiceWorld?lit:mix(lit,vec3(.38,.398,.43),.27*smoothstep(70.,2200.,t)*day);
+    return lit;
 }
 
 vec3 blastWall(vec3 hit,vec3 extent) {
@@ -269,6 +287,9 @@ vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
             bool tower=i==2;
             vec3 centre=buildings[2*i].xyz;
             vec3 extent=buildings[2*i+1].xyz;
+            // Sink the foot of the foundation into the curved graded terrace.
+            centre.y-=.2;
+            extent.y+=.2;
             vec3 a=(centre-ro)*inv-extent*abs(inv);
             vec3 b=(centre-ro)*inv+extent*abs(inv);
             float t=max(max(a.x,a.y),a.z);
@@ -348,6 +369,11 @@ float surfaceDistance(vec3 d) {
 }
 
 vec3 exterior(vec3 d,vec3 offset,inout float t,vec3 c,float landLight,float skyLight) {
+    if(!practiceWorld) {
+        t=moonHit(d,t);
+        landLight=t<1.e15?1.:0.;
+        skyLight=1.-landLight;
+    }
     if(landLight>0. && t<1.e15) c+=landLight*ground(d,t);
     if(skyLight>0.) c+=skyLight*sky(d);
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {

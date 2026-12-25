@@ -690,31 +690,85 @@ void towerCrew() {
     CHECK(prepare(State{}).towers[0] == TowerShift{});
 }
 
+// Both worlds use the same ground for the instruments, impact and chase camera.
+void terrainContact(State s, Vec normal, double h) {
+    s.phase = Phase::Flying;
+    s.position = normal * (s.body.radius + h + eyeHeight + .004);
+    s.attitude = turn(unit(cross(up, normal)) * std::acos(dot(up, normal)));
+    s.velocity = normal * -1.;
+    CHECK(near(prepare(s).hud.clearance, .004, .001));
+    auto parked = update(s, {});
+    CHECK(parked.phase == Phase::Parked);
+    CHECK(near(altitude(parked.position, s.body), h, .001));
+    CHECK(near(prepare(parked).hud.clearance, 0, .001));
+    for (int i = 0; i < 8; ++i) {
+        parked.orbit = {i * 45. * rad, -75 * rad};
+        Vec eye = prepare(parked, View::Chase).eye;
+        CHECK(length(eye) >= s.body.radius + groundHeight(eye, s.body) + 1.49);
+    }
+    s.velocity = normal * -4.;
+    CHECK(update(s, {}).phase == Phase::Crashed);
+}
+
+void lunarTerrain() {
+    // Keep the full taxi and warehouse footprints level in each local frame.
+    for (Depot site : {Central, NorthRidge}) {
+        for (double x : {-16., 0., 16.})
+            for (double z = 0; z <= 100; z += 5)
+                CHECK(groundHeight(terminalFrame(site).apply({x, moon.radius, z}), moon) == 0);
+        for (auto building : buildings)
+            for (double x : {-1., 1.})
+                for (double z : {-1., 1.}) {
+                    Vec corner = building.centre + Vec{x * building.halfSize.x, moon.radius,
+                                                       z * building.halfSize.z};
+                    CHECK(groundHeight(padFrame(site).apply(corner), moon) == 0);
+                }
+    }
+    for (double x = -ridgeWall.halfSize.x; x <= ridgeWall.halfSize.x; x += 10)
+        CHECK(groundHeight(padFrame(NorthRidge).apply({x, moon.radius, ridgeWall.centre.z}), moon) == 0);
+    CHECK(std::abs(groundHeight(up * -1, moon)) > .1);
+
+    // Sample the whole sphere, including the seams between projections.
+    // The height texture starts at -512 m and the ray search starts at 320 m.
+    for (int i = 0; i < 2048; ++i) {
+        double longitude = i * 137.508 * rad;
+        double y = (i + .5) / 1024 - 1;
+        double r = std::sqrt(1 - y*y);
+        Vec point = Vec{r * std::cos(longitude), y, r * std::sin(longitude)} * moon.radius;
+        double h = groundHeight(point, moon);
+        CHECK(h > -512 && h < 320);
+        CHECK(std::abs(groundHeight(point + right * .05, moon) - h) < .25);
+    }
+
+    // The eastern basin drops below the reference sphere. Neither altitude
+    // nor the camera's map resolution should change the height at a given fix.
+    Vec floor = unit({600, moon.radius, -1000}), rim = unit({200, moon.radius, -1000});
+    CHECK(groundHeight(floor, moon) < -100);
+    CHECK(groundHeight(rim, moon) > 40);
+    for (Vec normal : {floor, rim}) {
+        double h = groundHeight(normal, moon);
+        CHECK(near(groundHeight(normal * moon.radius, moon), h, .001));
+        terrainContact(dispatch(), normal, h);
+    }
+    Vec bottom = floor * (moon.radius + groundHeight(floor, moon) + eyeHeight);
+    CHECK(!seesSun(bottom, moon, sunDirection({})));
+    CHECK(seesSun(bottom, moon, floor));
+    auto s = dispatch();
+    s.pilot.glasses = true;
+    auto scene = prepare(s);
+    CHECK(scene.corridor.count == 4);
+    for (auto gate : scene.corridor.gates)
+        CHECK(near(clearance(scene.eye + gate, moon), 40, .001));
+}
+
 void practiceTerrain() {
     CHECK(groundHeight(up, practice) == 0);
     CHECK(groundHeight({3, 600, 0}, practice) == 0);
     Vec ridge = unit({-11, 600, -12});
     double peak = groundHeight(ridge, practice);
     CHECK(peak > 1800 && peak < 3700);
-    CHECK(groundHeight(ridge, moon) == 0);
     CHECK(near(groundHeight(ridge * radius, practice), peak, .001));
-    // Clearance and touchdown use the same terrain. Weather and gravity
-    // still measure height from the reference sphere.
-    auto s = airborne(0);
-    s.position = ridge * (radius + peak + eyeHeight + .004);
-    s.velocity = ridge * -1.;
-    CHECK(near(prepare(s).hud.clearance, .004, .001));
-    auto parked = update(s, {});
-    CHECK(parked.phase == Phase::Parked);
-    CHECK(near(altitude(parked.position, practice), peak, .001));
-    CHECK(near(prepare(parked).hud.clearance, 0, .001));
-    for (int i = 0; i < 8; ++i) {
-        parked.orbit = {i * 45. * rad, -75 * rad};
-        Vec eye = prepare(parked, View::Chase).eye;
-        CHECK(length(eye) >= radius + groundHeight(eye, practice) + 1.49);
-    }
-    s.velocity = ridge * -4.;
-    CHECK(update(s, {}).phase == Phase::Crashed);
+    terrainContact(airborne(0), ridge, peak);
 }
 
 void practiceWeather() {
@@ -876,7 +930,8 @@ void navigation() {
     tap(NavKey::Cancel);
     CHECK(s.computer.active.count == 2 && !s.computer.draft);
     s.phase = Phase::Flying;
-    s.position = fixNormal(Fix::East, moon.radius) * (moon.radius + 50);
+    Vec eastNormal = fixNormal(Fix::East, moon.radius);
+    s.position = eastNormal * (moon.radius + groundHeight(eastNormal, moon) + 50);
     s.velocity = forward * 22;
     auto coast = update(s, {});
     tap(NavKey::Glasses);
@@ -960,6 +1015,7 @@ int main() {
     cockpit();
     solarTime();
     towerCrew();
+    lunarTerrain();
     practiceTerrain();
     practiceWeather();
     practiceWind();

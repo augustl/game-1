@@ -70,3 +70,4 @@ constexpr Structure ridgeWall{{0, 60, -94}, {300, 60, 4}};
 constexpr Vec beacon{13, 22, 4.5}; // x and z offsets, mast height in metres
 
 double groundHeight(Vec position, Body body);
+bool seesSun(Vec position, Body body, Vec direction);
