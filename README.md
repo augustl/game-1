@@ -119,5 +119,6 @@ Run the `playground` executable in the build directory or its `Release` subdirec
 - [Ship systems](docs/ship-systems.md) describes an optional cold and dark start.
 - [Freight operations](docs/freight.md) follows a pallet from the warehouse to a signed receipt.
 - [Engine architecture](docs/architecture.md) explains how to run physics independently of rendering and test cockpit decisions without a GPU.
+- [Renderer notes](docs/rendering.md) trace each view through the shaders and explain how to measure and debug a change.
 
 See [project conventions](AGENTS.md) for writing and development guidance.

@@ -187,6 +187,8 @@ The [lighting pass](../shaders/dust.frag) reuses the practice sky texture for tw
 
 ### Rendering costs
 
+See the [renderer notes](rendering.md) for the shader variants, lunar measurements and checks to run when changing visibility or caching.
+
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 
 Drawing a new image and uploading all its assets have different costs. Start by rebuilding the small scene description each frame. Measure preparation time, uploads and GPU time separately before adding caches or comparing consecutive scenes.
