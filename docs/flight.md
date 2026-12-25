@@ -4,6 +4,22 @@ Select **RCS** beside the stick before leaving Pad 01. The manoeuvring jets let 
 
 The pilot has to allow time to brake, and a hard landing can destroy the ship. In flight there is no arbitrary speed limit, automatic braking or hidden damping. All travel stays within one hand-built solar system.
 
+## Fly between worlds
+
+**The moon orbits Home, the Earth-like practice planet. You can fly between them in either direction from any flight start.** You keep the ship, cargo, work order and fuel rules you started with. Each world has its own surface route on the flight computer.
+
+- Run `./run --transfer` for a 17½-minute coast. You start 35 km above the moon after the departure burn. Press **V** and right-drag around to the nose to watch the moon recede.
+- Run `./run --approach` for the same flight 180 km above Home. Leave the controls alone for about two minutes to pass 9.1 km above sea level. Keep coasting to leave the atmosphere again.
+- Both tests start at zero throttle with unlimited fuel. You can steer or change the trajectory at any time. Press **R** to repeat your chosen start.
+
+Above 24 km the top instrument shows **ALT** in kilometres above each reference sphere and **M/S IN** for closing speed. Positive means approaching. **PE KM** beside the horizon estimates the lowest altitude on the current orbit or flyby. It considers each body alone, so expect the estimate to change as the other body pulls on the ship. A negative value means the calculated path intersects the sphere. The closest point may already be behind you. Peaks can rise above zero.
+
+The horizon and ground-speed gauge change reference at 450 km above the moon. Watch the two closing speeds or select **INERTIAL** on the flight computer to follow the same measurement throughout the trip. The ship keeps its motion during the change.
+
+Try a small correction at the start of `--transfer`. Hold **Left Ctrl** for six seconds, then coast. In the test flight this lowered the pass from 9.1 km to 2.9 km. Eight seconds put the ship into terrain even though the predicted path cleared sea level.
+
+**Plan your own braking.** On the test pass you reach about 4.6 km/s. Wind can push the ship at low altitude. The prototype has no aerodynamic drag, heating or automatic capture into orbit. A normal freight cell may run out before you can stop.
+
 ## Orbital docking
 
 **Run `./run --orbit` to start 16 m from the extended carriage at L01.** The MF-10 has a full fuel cell, a test load and its gear up. You start slightly high and to the right, moving with the station at about 467 m/s. The aft camera looks straight back at the target. The instruments measure the motion of the rear flange relative to the rotating port.
@@ -244,7 +260,7 @@ Use **+ ADD WAYPOINT** to append a leg. To replace a waypoint, select its row, o
 
 The computer holds four legs. Pass within 24 m horizontally of East or West to advance. Land safely on a pad or taxi onto it and stop. A diversion leaves the work order unchanged. When you accept a return job, enter Central on the computer yourself. Practice starts without a route and has no North Ridge.
 
-**NAV** selects the velocity readout. Surface mode gives right, up and forward motion relative to the local ground. Inertial mode shows velocity along the world's fixed X, Y and Z axes. Each flight currently has one stationary world. The choice leaves the ship's motion, active route and ground instruments unchanged.
+**NAV** selects the velocity readout. Surface mode gives right, up and forward motion relative to the local ground. Inertial mode shows velocity along fixed X, Y and Z axes centred on Home. On the lunar pad it includes the moon’s orbital velocity. The choice leaves the ship's motion, active route and ground instruments unchanged.
 
 **PERF** shows the active speed and height targets, time to the waypoint at the current closing speed and an estimate of the distance and fuel to stop horizontally. The estimate assumes the nose points along the track and full reverse thrust starts as soon as the reversers deploy. Allow extra distance for engine response and lower throttle. The fuel figure excludes lift and steering.
 
@@ -270,7 +286,7 @@ STOP M estimates how much height the ship needs to arrest its descent with upwar
 
 ## The moon and practice planet
 
-Dispatch 17 starts on a stationary moon with a radius of 150 km and surface gravity of 0.16g. The two pads are 2 km apart along the surface. Each has its own local vertical. The planet in the sky is scenery.
+Dispatch 17 starts on a moon with a radius of 150 km and surface gravity of 0.16g. The two pads are 2 km apart along the surface. Each has its own local vertical. The planet in the sky is Home. The distance between the centres is 4,000 km. A lunar revolution takes about 7 hours 26 minutes.
 
 **Watch ALT M as you cross a crater rim.** It shows how far the landing gear is above the ground beneath the centre of the ship. The climb rate measures motion away from the centre of the moon. You can lose clearance while climbing. The AR gates follow the terrain at each gate. Check the ground between them yourself.
 
@@ -297,6 +313,6 @@ Aim for roughly 10–30 minutes of play on many transfers. Most jobs link the ho
 
 At 1g, a ship that accelerates for 15 minutes and brakes for 15 minutes covers about 7,940 km between stationary endpoints in empty space. Actual routes depend on the motion of both endpoints, gravity and time spent on approach. Fly representative routes before choosing the final distances or adding time acceleration during cruise.
 
-Start with prescribed orbits. Calculate the position and velocity of each body from simulation time. This keeps routes predictable and lets us place planets without mutual perturbations.
+The [transfer model](architecture.md#flight-between-worlds) calculates the moon’s position and velocity from simulation time. Home stays at the origin. Neither surface spins yet.
 
-For the ship, first try one dominant gravity source per region. Preserve position and velocity when changing reference frames. Account for the motion of a rotating pad. Test for sudden changes in acceleration and check that station orbits remain stable. Compare with gravity from several bodies if the transitions disrupt flight. Full N-body simulation and relativity are outside the first design.
+When adding surface rotation, account for the velocity of the pad at touchdown. Test for sudden changes in acceleration and check that station orbits remain stable. Full N-body simulation and relativity are outside the first design.

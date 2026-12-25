@@ -3,7 +3,9 @@
 #include "terminal.glsl"
 #include "moon.glsl"
 
-vec3 sky(vec3 d) {
+#include "globes.glsl"
+
+vec3 sky(vec3 d,bool cruise) {
     vec3 a=abs(d);
     vec2 p = a.z>max(a.x,a.y) ? d.xy/a.z : (a.x>a.y ? d.zy/a.x : d.xz/a.y);
     float dust = noise(d.xz*12.+d.y)*.55 + noise(d.xy*35.)*.3 + noise(d.xy*130.)*.15;
@@ -17,25 +19,15 @@ vec3 sky(vec3 d) {
         float star=exp(-dot(off,off)*(i==0 ? 125. : 46.));
         c+=vec3(.85,.92,1.)*star*smoothstep(.95-.04*band,1.,n)*(i==0 ? .94 : .48);
     }
-    if(route.w>0.) {
-        // The parent planet is a distant backdrop in this local flight.
-        vec3 axis=normalize(vec3(-.315,.159,-1.));
-        vec3 off=(d-axis)/.102;
-        float disc=length(off);
-        if(disc<1.) {
-            vec3 n=normalize(off-axis*sqrt(1.-disc*disc));
-            vec2 p=n.xy*3.4;
-            float land=noise(p)+.36*noise(p*4.)+.22*noise(p*11.);
-            vec3 globe=mix(vec3(.04,.24,.46),vec3(.37,.44,.31),smoothstep(.82,.91,land));
-            vec2 cloud=vec2(p.x,p.y*2.+noise(p*2.));
-            float vapor=noise(cloud)+.46*noise(cloud*4.)+.24*noise(cloud*10.);
-            globe=mix(globe,vec3(.94),smoothstep(.83,1.25,vapor));
-            globe+=vec3(.19,.4,.6)*pow(disc,9.);
-            c=globe*(.11+.97*smoothstep(-.04,.75,dot(n,sun)));
-        }
-        c+=vec3(.14,.36,.59)*exp(-abs(disc-1.)*47.);
-    }
-    if(localUp.w==0. || practiceWorld) return c;
+    if(cruise) {
+        bool homeFirst=length(homeSphere.xyz)>length(lunarSphere.xyz);
+        if(homeFirst) c=globe(c,d,homeSphere,true);
+        c=globe(c,d,lunarSphere,false);
+        if(!homeFirst) c=globe(c,d,homeSphere,true);
+    } else if(practiceWorld) {
+        return globe(c,d,lunarSphere,false);
+    } else c=globe(c,d,homeSphere,true);
+    if(localUp.w==0.) return c;
     vec3 skyBase=c;
     float r=length(d-normalize(sun));
     vec3 axis = normalize(sun);
@@ -391,7 +383,7 @@ vec3 exterior(vec3 d,vec3 offset,inout float t,vec3 c,float landLight,float skyL
         skyLight=1.-landLight;
     }
     if(landLight>0. && t<1.e15) c+=landLight*ground(d,t);
-    if(skyLight>0.) c+=skyLight*sky(d);
+    if(skyLight>0.) c+=skyLight*sky(d,false);
     if(eye.w<5000. && eye.y>0. && length(eye.xz)<5000.) {
         bool nearB=route.w>0. && eye.z<-.5*route.w;
         // Draw the farther depot first so the view through a window

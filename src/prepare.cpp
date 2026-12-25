@@ -1,5 +1,6 @@
 #include "prepare.hpp"
 #include "player.hpp"
+#include "transfer.hpp"
 #include "freight.hpp"
 #include <algorithm>
 
@@ -28,7 +29,7 @@ static std::optional<double> liftStop(const State &s, double sink, double vertic
     auto rest = stoppingDistance(sink, braking);
     if (!rest) return std::nullopt;
     impulse += lift * s.ship.type.liftN * sink / braking;
-    if (s.job != Job::Practice && impulse > s.fuelKg * exhaustSpeed) return std::nullopt;
+    if (!unlimited(s.job) && impulse > s.fuelKg * exhaustSpeed) return std::nullopt;
     return distance + *rest;
 }
 
@@ -243,7 +244,7 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
             }
         }
         // Swing above the apron as the tail approaches the warehouse.
-        if (s.job != Job::Practice) {
+        if (s.body == moon) {
             Vec local = terminalPoint(pivot, scene.depot);
             double aft = dot(arm, scene.terminalZ);
             double room = depotFace - .8 - local.z;
@@ -369,7 +370,7 @@ static DockView dockView(const State &s, Depot site) {
     else if (stroke > sealEqualized) status = b.connecting ? "OPENING" : "CLOSING";
     else if (stroke > extended) status = b.connecting ? "CLAMP" : "RELEASE";
     else if (stroke) status = b.connecting ? "EXTEND" : "RETRACT";
-    bool showAlignment = s.job != Job::Practice && a.gap < 25 && a.gap > -1 &&
+    bool showAlignment = s.body == moon && a.gap < 25 && a.gap > -1 &&
                          std::abs(a.offset) < 10 && s.ground.gear.speed <= 0;
     auto fraction = [stroke](int a, int b) {
         return std::clamp(double(stroke - a) / (b - a), 0., 1.);
@@ -422,6 +423,33 @@ static PlayerPose relativeTo(PlayerPose pose, Vec shift) {
     return pose;
 }
 
+static BodyReading reading(Motion motion, Body body) {
+    const auto [p,v] = motion;
+    double r = length(p);
+    // Osculating two-body periapsis. Ignore subsequent burns and the other
+    // body's gravity in this estimate, even for a hyperbolic approach.
+    double mu = body.surfaceG * body.radius * body.radius;
+    Vec h = cross(p,v);
+    double eccentricity = length(cross(v,h) * (1/mu) - unit(p));
+    return {r - body.radius, -dot(p,v)/r, dot(h,h)/(mu*(1+eccentricity)) - body.radius};
+}
+
+static SystemView systemView(const State &s, Vec eye) {
+    auto satellite = moonAt(s.tick);
+    auto ship = inertialMotion(s);
+    Vec home = s.body == moon ? (eye + satellite.position)*-1 : eye*-1;
+    double height = length(eye) - s.body.radius;
+    // Never sample the weather buffer outside the local scene. Both sides
+    // of the origin change use exactly the same two distant spheres.
+    double start = s.body == moon ? 30000. : 65000.;
+    double end = s.body == moon ? 80000. : 160000.;
+    double t = std::clamp((end-height)/(end-start),0.,1.);
+    return {home, home + satellite.position, t*t*(3-2*t),
+            reading(ship, practice),
+            reading({ship.position-satellite.position,ship.velocity-satellite.velocity}, moon),
+            height > 24000 && s.phase == Phase::Flying};
+}
+
 Scene prepare(const State &s, View camera) {
     const Depot site = nearestDepot(s.position);
     const auto &lift = s.bay.lifts[site];
@@ -460,6 +488,7 @@ Scene prepare(const State &s, View camera) {
         bay.clearForks = forksClear(lift);
         bay.camera = camera;
         bay.job = s.job;
+        bay.body = s.body;
         bay.phone = s.phone;
         bay.zoom = player.zoom;
         bay.rescued = s.phone.assignment == Assignment::GroundCrew;
@@ -504,23 +533,23 @@ Scene prepare(const State &s, View camera) {
             break;
         }
     }
-    const Vec target = s.job == Job::Practice ? up : padNormal(reference);
+    const Vec target = s.body == practice ? up : padNormal(reference);
     const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
-    h.taxiDisplay = !s.ground.engines && s.job != Job::Practice;
+    h.taxiDisplay = !s.ground.engines && s.body == moon;
     h.clearance = std::max(0., clearance(s.position, s.body) + gearRetraction(s.cockpit));
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
     h.bankTilt = tilt(s) / rad;
-    h.targetPad = s.job == Job::Practice ? Fix::Central : depots[reference].fix;
+    h.targetPad = s.body == practice ? Fix::Central : depots[reference].fix;
     h.padDistance = surfaceDistance(s.body, vertical, target);
-    h.atCentral = s.job != Job::Practice && surfaceDistance(s.body, vertical, up) <= padRadius;
+    h.atCentral = s.body == moon && surfaceDistance(s.body, vertical, up) <= padRadius;
     h.padRight = dot(across, home);
     h.padAhead = dot(ahead, home);
     h.driftRight = dot(across, s.velocity);
     h.driftAhead = dot(ahead, s.velocity);
-    h.referenceVelocity = s.computer.inertial ? s.velocity : Vec{h.driftRight, h.climb, h.driftAhead};
+    h.referenceVelocity = s.computer.inertial ? inertialMotion(s).velocity : Vec{h.driftRight, h.climb, h.driftAhead};
     // Suppress direction flicker below the display's 0.1 m/s precision.
     if (h.speed >= .05) {
         h.motion.x = h.driftRight / h.speed;
@@ -537,7 +566,7 @@ Scene prepare(const State &s, View camera) {
     h.lunarLift = levelLift(type.referenceKg, moon.surfaceG, type.liftN);
     h.terrestrialLift = levelLift(type.referenceKg, practice.surfaceG, type.liftN);
     h.localLift = levelLift(s.ship.massKg, localGravity, type.liftN);
-    if (s.job != Job::Practice) h.fuelFraction = s.fuelKg / cellCapacityKg;
+    if (!unlimited(s.job)) h.fuelFraction = s.fuelKg / cellCapacityKg;
     const Vec liftAxis = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
     const double verticalAccel = type.liftN * dot(s.attitude.apply(liftAxis), vertical) / s.ship.massKg;
     h.canLift = s.ground.engines && h.fuelFraction != 0 && verticalAccel * s.throttle > localGravity;
@@ -620,14 +649,14 @@ Scene prepare(const State &s, View camera) {
             .gearExtension = 1 - double(cab.retractionTicks) / gearTravel,
             .worldToShip = {s.attitude.w, s.attitude.v * (-1)},
             .solar = s.solar,
-            .weather = s.job == Job::Practice ? s.weather : Weather::Clear,
+            .weather = s.weather,
             .wind = s.wind,
             .windVelocity = localWind(s),
             .weatherSeconds = s.tick * dt,
             .rain = rainfall(s),
             .glass = cab.glass,
             .sunlight = sunlight,
-            .sunVisible = seesSun(s.position, s.body, sunlight),
+            .sunVisible = directSun(s, sunlight),
             .towerFlash = s.tick % 180 < 34,
             .visionLoss = visionLoss(s.pilot),
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
@@ -664,7 +693,7 @@ Scene prepare(const State &s, View camera) {
         }
         scene.phoneDocked = false;
     }
-    if (s.job != Job::Practice) {
+    if (s.body == moon) {
         Vec origin = up * (radius + eyeHeight);
         for (Depot site : {Central, NorthRidge}) {
             auto q = padFrame(site);
@@ -672,7 +701,7 @@ Scene prepare(const State &s, View camera) {
             scene.towers[site] = towerShift(s.tick, s.content.dispatcherOffsets[site], contact);
         }
     }
-    const Rotation pad = s.job == Job::Practice ? Rotation{} : padFrame(scene.depot);
+    const Rotation pad = s.body == practice ? Rotation{} : padFrame(scene.depot);
     const Vec centre = pad.apply(up) * radius;
     if (length(s.position - centre) < 100) {
         int i = 0;
@@ -682,6 +711,11 @@ Scene prepare(const State &s, View camera) {
                 scene.padLamps[i++] = scene.worldToShip.apply(lamp - s.position);
             }
         }
+    }
+    scene.system = systemView(s, scene.eye);
+    if (scene.system.showRanges) {
+        scene.hud.warning = Warning::None;
+        scene.hud.stop.reset(); // The local vertical lift estimate is for landing.
     }
     if (scene.station.number)
         scene.station.eye = scene.station.eye + scene.station.local.apply(scene.eye - s.position);

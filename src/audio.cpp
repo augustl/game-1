@@ -35,7 +35,7 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     const bool cab = scene.camera == View::Cab;
     const float height = float(std::max(0., altitude(s.position, s.body)));
     // Use the sky's 5.3 km scale height. Let the low end carry further than the hiss.
-    const float air = s.job == Job::Practice ? std::exp(-height / 5300.f) : 0;
+    const float air = s.body == practice ? std::exp(-height / 5300.f) : 0;
     const float outside = air < .001f ? 0 : std::sqrt(air);
     AudioScene result;
     result.inside = cab;

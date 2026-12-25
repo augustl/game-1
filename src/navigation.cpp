@@ -35,7 +35,7 @@ void operateComputer(State &s, NavTap tap) {
         return;
     case NavKey::Choose:
         if (tap.index < 0 || tap.index >= int(Fix::Gap)) return;
-        if (s.job == Job::Practice && Fix(tap.index) == Fix::Ridge) return;
+        if (s.body == practice && Fix(tap.index) == Fix::Ridge) return;
         r.legs[i] = Fix(tap.index);
         if (i == r.count) ++r.count;
         c.page = Page::Route;

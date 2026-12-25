@@ -47,7 +47,7 @@ State receiving(const Shift &content) {
 
 void recordLanding(State &s, Vec normal) {
     // Landing ends the opening challenge. The receiver still needs the goods.
-    if (s.job != Job::Dispatch || s.bay.pallets[0].support != Support::Ship) return;
+    if (s.body != moon || s.job != Job::Dispatch || s.bay.pallets[0].support != Support::Ship) return;
     if (surfaceDistance(s.body, normal, padNormal(s.content.destination)) <= padRadius)
         s.job = Job::Arrived;
 }

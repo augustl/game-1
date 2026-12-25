@@ -254,7 +254,7 @@ vec3 guidance(vec3 c,vec3 d,float depth) {
 #endif
 
 void main() {
-    shipLight=practiceWorld?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
+    shipLight=practiceWorld && localDetail>0.?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
     uv*=viewY.w/(720.*console.x);
 #ifdef VIEW_CHASE
@@ -277,7 +277,7 @@ void main() {
     float t=surfaceDistance(d);
     vec3 c=vec3(0);
     float landLight=t<1.e15?1.:0.,skyLight=1.-landLight;
-    if(practiceWorld) {
+    if(practiceWorld && localDetail>0.) {
         vec2 pixel=gl_FragCoord.xy/vec2(viewX.w,viewY.w)*layer.zw;
         vec4 land,skyAir;
         float fraction;
@@ -294,7 +294,8 @@ void main() {
         landLight=land.a*coverage;
         skyLight=skyAir.a*(1.-coverage);
     }
-    c=exterior(d,offset,t,c,landLight,skyLight);
+    if(localDetail>0.) c=exterior(d,offset,t,c,landLight,skyLight);
+    if(localDetail<1.) c=mix(sky(d,true),c,localDetail);
     if(portEye.w>0.) station(portEye.xyz,portRotate(portFrame,d),t,c);
     c*=max(.4,1.-.08*dot(uv,uv));
 #ifdef VIEW_CHASE

@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "transfer.hpp"
 #include "station.hpp"
 #include "freight.hpp"
 #include "playback.hpp"
@@ -47,14 +48,14 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             if (ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
                 auto p = menuPoint(event.button.x, event.button.y);
-                if (devPanel(shown.job).contains(p.x, p.y)) {
+                if (devPanel(shown.body).contains(p.x, p.y)) {
                     if (event.button.button == SDL_BUTTON_LEFT) {
                         ui.scrubbing = solarTrack.contains(p.x, p.y);
                         auto hit = solarHit(c.setSun.value_or(shown.solar), p.x, p.y, false);
                         if (hit) {
                             c.setSun = hit;
                             changed = true;
-                        } else if (shown.job != Job::Practice && glassesKey.contains(p.x, p.y)) {
+                        } else if (shown.body == moon && glassesKey.contains(p.x, p.y)) {
                             c.taps.push_back({NavKey::Glasses});
                             changed = true;
                         } else if (auto weather = weatherHit(p.x, p.y)) {
@@ -148,7 +149,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             if (ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
                 auto p = menuPoint(event.wheel.mouse_x, event.wheel.mouse_y);
-                if (devPanel(shown.job).contains(p.x, p.y)) break;
+                if (devPanel(shown.body).contains(p.x, p.y)) break;
             }
             // One detent can arrive as several lines. Preserve fractional trackpad motion.
             double steps = std::clamp(event.wheel.y, -1.f, 1.f);
@@ -803,6 +804,39 @@ static void playerViews(Display &d) {
     render(d,prepare(settle(start,phoneTicks/2)),{},"reach.png");
 }
 
+static void transferViews(Display &d) {
+    auto s = transferStart();
+    auto capture = [&](const char *name) {
+        auto scene = prepare(s);
+        std::printf("%s at %.1f s, home %.1f km, moon %.1f km, local %.2f\n",name,
+                    s.tick*dt,scene.system.planet.altitude*.001,scene.system.lunar.altitude*.001,
+                    scene.system.detail);
+        std::string stem = std::string("transfer-") + name;
+        render(d, scene, {}, (stem + ".png").c_str());
+        render(d, prepare(s, View::Chase), {}, (stem + "-ship.png").c_str());
+    };
+    capture("outbound");
+    s.orbit = {132*rad,-14*rad};
+    render(d,prepare(s,View::Chase),{},"transfer-lunar.png");
+    s.orbit = {};
+    for (int i=0;i<20000 && s.body==moon;++i) {
+        auto next = update(s,{});
+        if (next.body != s.body) capture("before");
+        s = next;
+    }
+    if (s.body!=practice) throw std::runtime_error("No lunar departure");
+    capture("after");
+    s.orbit = {132*rad,-14*rad};
+    render(d,prepare(s,View::Chase),{},"transfer-moon.png");
+    s.orbit = {};
+    for (auto [height,name] : std::array<std::pair<double,const char *>,5>{
+            {{1000000,"cruise"},{180000,"arrival"},{110000,"blend"},{65000,"air"},{9300,"pass"}}}) {
+        while (s.tick<1100/dt && altitude(s.position,s.body)>height) s = update(s,{});
+        if (s.tick>=1100/dt || s.phase!=Phase::Flying) throw std::runtime_error("Missed flyby");
+        capture(name);
+    }
+}
+
 static void stationViews(Display &d) {
     auto s = orbitalStart();
     render(d, prepare(s), {}, "orbit-cab.png");
@@ -839,6 +873,8 @@ static void renderSmoke(Display &d) {
         render(d, scene, {}, (dir + name).c_str());
     };
     auto s = dispatch();
+    capture(prepare(transferStart()), "transfer.png");
+    capture(prepare(transferStart(openingShift(),true), View::Chase), "arrival.png");
     capture(prepare(orbitalStart()), "station-cab.png");
     capture(prepare(orbitalStart(), View::Chase), "station.png");
     capture(prepare(s), "cockpit.png");
@@ -1236,8 +1272,9 @@ static void run(std::string_view option) {
     openingShift();
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    open(d, option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
+    open(d, option == "--transfer-smoke" || option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--transfer-smoke") return transferViews(d);
     if (option == "--orbit-smoke") return stationViews(d);
     if (option == "--render-smoke") return renderSmoke(d);
     if (option == "--dust-smoke") return dustViews(d);
@@ -1250,7 +1287,9 @@ static void run(std::string_view option) {
     if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
-    State start = option == "--orbit" ? orbitalStart() : option == "--practice" ? State{} : option == "--pad" ? dispatch() :
+    State start = option == "--transfer" || option == "--approach" ?
+                  transferStart(openingShift(), option == "--approach") :
+                  option == "--orbit" ? orbitalStart() : option == "--practice" ? State{} : option == "--pad" ? dispatch() :
                   option == "--receiving" ? receiving() :
                   opening(option == "--forklift" ? Job::Warehouse : Job::Dispatch);
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});

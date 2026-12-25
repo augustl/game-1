@@ -34,7 +34,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 overhead, tyres, axleSpin;
     vec4 hips, chest, helmet, facing; // hips.w is phone travel
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
-    vec4 paving; // apron radius and paved taxi half-width
+    vec4 paving; // apron radius, taxi half-width, local detail weight
+    vec4 homeSphere, lunarSphere; // camera-relative centres and radii, metres
     vec4 terrainMap[3]; // projection frame, width, texture size and elevation at the eye
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
@@ -65,6 +66,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 sections[14]; // pairs of centre with material, then half extents
 #endif
 };
+#define localDetail paving.z
 #define mapNormal terrainMap[0].xyz
 #define mapWidth terrainMap[0].w
 #define mapX terrainMap[1].xyz

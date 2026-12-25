@@ -14,13 +14,13 @@ bool hatchClear(const Warehouse &w, Depot site) {
 }
 
 bool onFlightPad(const State &s) {
-    if (s.job == Job::Practice) return true;
+    if (s.body == practice) return true;
     Vec at = unit(s.position);
     return surfaceDistance(moon, at, up) <= padRadius || surfaceDistance(moon, at, padNormal(NorthRidge)) <= padRadius;
 }
 
 Approach approach(const State &s) {
-    if (s.job == Job::Practice) return {};
+    if (s.body == practice) return {};
     const Depot site = nearestDepot(s.position);
     const Rotation frame = terminalFrame(site);
     Vec nose = s.attitude.apply(forward);
@@ -40,10 +40,10 @@ bool atBerth(const State &s) {
 // Both docks have fixed buffers under the sill. Back up against them to
 // make electrical contact. The bellows travel between the buffers.
 bool blockedByTerminal(const State &s, Vec position) {
-    if (s.job == Job::Practice) return false;
+    if (s.body == practice) return false;
     const Depot site = nearestDepot(s.position);
     Vec p = terminalPoint(position, site);
-    if (p.z < dockStop - 11 || p.z > 110 || std::abs(p.x) > 27 || p.y > 15) return false;
+    if (p.z < dockStop - 11 || p.z > 110 || std::abs(p.x) > 27 || p.y > 15 || p.y < -15) return false;
     Rotation frame = terminalFrame(site);
     Vec nose = s.attitude.apply(forward);
     double x = std::abs(dot(nose, frame.apply(right)));

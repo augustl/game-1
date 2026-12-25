@@ -54,7 +54,7 @@ struct TouchArea {
 };
 // Anchor the developer panel at the right to leave the tower in view.
 constexpr double devLeft(double width) { return width - 356; }
-constexpr TouchArea devPanel(Job job) { return {16, 16, 324, job == Job::Practice ? 330. : 228.}; }
+constexpr TouchArea devPanel(Body body) { return {16, 16, 324, body == practice ? 330. : 228.}; }
 constexpr TouchArea solarTrack{36, 79, 284, 28};
 constexpr TouchArea weatherPreset(int i) { return {32. + 74 * i, 229, 70, 33}; }
 constexpr TouchArea windPreset(int i) { return {32. + 74 * i, 297, 70, 33}; }
@@ -169,6 +169,19 @@ struct StationView {
     bool operator==(const StationView &) const = default;
 };
 
+struct BodyReading {
+    double altitude{}, closing{}, periapsis{};
+    bool operator==(const BodyReading &) const = default;
+};
+
+struct SystemView {
+    Vec home, satellite; // Centres in metres relative to the camera
+    double detail{}; // Weight of the local terrain and atmosphere pass
+    BodyReading planet, lunar;
+    bool showRanges{};
+    bool operator==(const SystemView &) const = default;
+};
+
 struct Scene {
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
@@ -227,6 +240,7 @@ struct Scene {
     Vec terminalX{}, terminalZ{};
     DockView dock{};
     StationView station{};
+    SystemView system{};
     double padRange{};
     Lift bay{};
     std::array<Pallet, 2> pallets{};

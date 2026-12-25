@@ -237,6 +237,21 @@ void navUnit(Canvas &p, const Scene &s) {
                speed > captureSpeed ? alarm : mint, 1);
         return;
     }
+    if (s.system.showRanges) {
+        p.text(965, 305, "KM", 11, dim);
+        p.text(1091, 305, "ALT", 11, dim, 1);
+        p.text(1174, 305, "M/S IN", 11, dim, 1);
+        auto range = [&](int y, const char *name, BodyReading body) {
+            p.text(965, y, name, 12, paper);
+            auto km = fmt("%.0f",body.altitude*.001);
+            p.text(1091, y, km, std::min(13.,67./km.size()), mint, 1);
+            auto speed = fmt("%+.0f",body.closing);
+            p.text(1174, y, speed, std::min(13.,76./speed.size()), mint, 1);
+        };
+        range(334, "HOME", s.system.planet);
+        range(364, "MOON", s.system.lunar);
+        return;
+    }
     if (a.taxiDisplay) {
         p.text(966, 305, s.steering == Steering::Taxi ? "TAXI" : "IDLE", 14, paper);
         p.text(1173, 305, s.ground.parking ? "PARK SET" : "PARK FREE", 12, amber, 1);
@@ -304,7 +319,7 @@ void attitude(Canvas &p, const Scene &s) {
     }
     p.text(635, 515, fmt("HDG %03.0f", std::fmod(std::round(a.heading) + 360, 360)), 10, paper, .5);
     const Director *fd = !a.taxiDisplay && a.director ? &*a.director : nullptr;
-    p.text(536, 515, s.computer.inertial ? "INERT" : s.job == Job::Practice ? "PLANET" : "MOON", 9, dim);
+    p.text(536, 515, s.computer.inertial ? "INERT" : s.body == practice ? "PLANET" : "MOON", 9, dim);
     if (fd) {
         auto &d = *fd;
         auto fix = waypoint(d.fix);
@@ -318,6 +333,17 @@ void attitude(Canvas &p, const Scene &s) {
         p.text(555, 631, d.brake ? "BRAKE" : d.landing ? "LAND" : "FD", 9, d.brake ? amber : mint, .5);
         p.text(725, 631, fix.code, 10, dim, .5);
         p.text(640, 670, metres(d.range), 8, magenta, .5);
+    }
+    if (s.system.showRanges && !fd) {
+        p.text(555, 551, "HOME", 9, dim, .5);
+        p.text(725, 551, "MOON", 9, dim, .5);
+        for (int i=0;i<2;++i) {
+            auto pass = i ? s.system.lunar : s.system.planet;
+            double x = i ? 725 : 555;
+            p.text(x, 572, "PE KM", 9, paper, .5);
+            auto km = fmt("%.1f",pass.periapsis*.001);
+            p.text(x, 596, km, std::min(10.,48./km.size()), pass.periapsis<0 ? amber : mint, .5);
+        }
     }
     // Clip pitch lines to the round artificial horizon.
     double cx = 640, cy = 600;
@@ -505,8 +531,9 @@ void motionMonitor(Canvas &p, const Instruments &h) {
     }
 
     // Side view. Vertical speed and gear clearance use the local surface as reference.
-    p.text(332, 633, "ALT M", 9, dim);
-    number(385, 652, h.clearance, mint);
+    bool high = h.clearance >= 100000;
+    p.text(332, 633, high ? "ALT KM" : "ALT M", 9, dim);
+    number(385, 652, high ? h.clearance*.001 : h.clearance, mint);
     p.plate(393, 643, 34, 10, 3, dim);
     p.plate(411, 639, 12, 7, 3, dim);
     p.box(395, 645, 17, 6, metal);
@@ -710,7 +737,7 @@ void flightComputer(Canvas &p, const Scene &s) {
         p.box(20, y + 26, 320, 1, hair);
     };
     if (c.page == Page::Nav) {
-        key(routeRow(0), s.job == Job::Practice ? "PLANET / SURFACE" : "MOON / SURFACE", !c.inertial);
+        key(routeRow(0), s.body == practice ? "PLANET / SURFACE" : "MOON / SURFACE", !c.inertial);
         key(routeRow(1), "INERTIAL / NO BODY", c.inertial);
         auto v = h.referenceVelocity;
         item(2, c.inertial ? "X / Y / Z" : "RIGHT / UP / FWD", "M/S", mint);
@@ -727,7 +754,7 @@ void flightComputer(Canvas &p, const Scene &s) {
         } else item(0, "NO ACTIVE LEG", "----");
     } else if (c.page == Page::Data) {
         for (int i = 0; i < 4; ++i) {
-            if (s.job == Job::Practice && Fix(i) == Fix::Ridge) continue;
+            if (s.body == practice && Fix(i) == Fix::Ridge) continue;
             auto fix = fixes[i];
             key(routeRow(i), fix.name, false);
             p.text(28, routeRow(i).y + 8, fix.code, 11, mint);
@@ -927,7 +954,8 @@ void handset(Canvas &p, const Phone &phone) {
     const bool reassigned = phone.assignment == Assignment::GroundCrew;
     const bool bay = reassigned || phone.assignment == Assignment::Loading;
     const bool trial = phone.assignment == Assignment::DockTrial;
-    const bool test = trial || phone.assignment == Assignment::Practice;
+    const bool transfer = phone.assignment == Assignment::Transfer;
+    const bool test = transfer || trial || phone.assignment == Assignment::Practice;
     constexpr Color yellow{.97, .66, .11, 1}, navy{.045, .15, .33, 1}, grey{.71, .74, .72, 1};
     constexpr Color ink{.07, .105, .12, 1}, white{.93, .96, .91, 1}, lcdWhite{.84, .87, .82, 1};
     p.plate(4, 9, 340, 653, 29, {0, 0, 0, .6});
@@ -990,7 +1018,12 @@ void handset(Canvas &p, const Phone &phone) {
         p.text(40, y + height / 2 - 6, key, 10, navy);
         p.text(127, y + height / 2 - 6, value, 11, ink);
     };
-    if (trial) {
+    if (transfer) {
+        row(0, "UNIT", "FLIGHT TEST");
+        row(1, "FROM", "LUNAR ORBIT");
+        row(2, "TO", "HOME FLYBY");
+        row(3, "CARGO", "NONE");
+    } else if (trial) {
         row(0, "UNIT", "PORT SERVICES");
         row(1, "SITE", "L01 / LUNAR");
         row(2, "TASK", "CLAMP TEST");
@@ -1162,7 +1195,7 @@ void tunnelVision(Canvas &p, double w, double h, double loss) {
 
 void developerMenu(Canvas &p, const Scene &s, double width) {
     const auto clock = s.solar;
-    const auto panel = devPanel(s.job);
+    const auto panel = devPanel(s.body);
     p.ox = devLeft(width);
     p.oy = 0;
     p.plate(panel.x, panel.y, panel.w, panel.h, 6, black);
@@ -1187,7 +1220,7 @@ void developerMenu(Canvas &p, const Scene &s, double width) {
         button(solarPreset(i), labels[i], !clock.cycling && clock.hour == presetHours[i]);
     button(cycleButton, clock.cycling ? "STOP CYCLE" : "CYCLE / 60 SEC", clock.cycling);
     button(defaultButton, "DEFAULT");
-    if (s.job != Job::Practice) {
+    if (s.body == moon) {
         button(glassesKey, "AR GLASSES", s.glasses);
     } else {
         p.text(32, 209, "WEATHER", 10, mint);
@@ -1368,7 +1401,7 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     if (s.camera == View::Cab && (!s.warehouseView || s.ground.place == Place::Foot))
         flightDeck(p, s);
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
-    if (s.job != Job::Practice) dockSign(p, s);
+    if (s.body == moon) dockSign(p, s);
     if (s.warehouseView || s.lookingIntoBay) stationery(p, s);
     return std::move(p.v);
 }

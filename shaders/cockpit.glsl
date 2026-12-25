@@ -582,7 +582,8 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
     vec3 outside=vec3(1.,.87,.66)*(direct*incidence*1.72+sky*(.14+.075*dot(n,d)));
     if(practiceWorld) {
         float elevation=dot(normalize(eye.xyz),sun);
-        outside*=mix(vec3(1.,.51,.32),vec3(1.),smoothstep(-.03,.29,elevation));
+        float air=1.-smoothstep(8500.,31000.,eye.w);
+        outside*=mix(vec3(1.,.51,.32),vec3(1.),max(1.-air,smoothstep(-.03,.29,elevation)));
         outside+=shipLight.y*vec3(.14,.18,.23)*smoothstep(-.12,.22,elevation)*(1.-smoothstep(8500.,31000.,eye.w));
     }
     if(dot(padLamps[0].xyz,padLamps[0].xyz)>0.) {

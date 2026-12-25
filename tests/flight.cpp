@@ -1,4 +1,5 @@
 #include "prepare.hpp"
+#include "transfer.hpp"
 #include "simulation.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -841,8 +842,8 @@ void practiceWeather() {
     CHECK(weatherHit(215, 247) == Weather::Rain);
     CHECK(weatherHit(280, 247) == Weather::Fog);
     CHECK(!weatherHit(1, 247));
-    CHECK(!devPanel(Job::Dispatch).contains(280, 247));
-    CHECK(devPanel(Job::Practice).contains(280, 247));
+    CHECK(!devPanel(moon).contains(280, 247));
+    CHECK(devPanel(practice).contains(280, 247));
     auto moonFlight = update(dispatch(), {.setWeather = Weather::Rain});
     CHECK(moonFlight == update(dispatch(), {}));
     CHECK(prepare(moonFlight).rain == 0);
@@ -1010,7 +1011,7 @@ void navigation() {
     auto moved = prepare(s);
     CHECK(length(moved.corridor.gates[0] + moved.eye - ar.corridor.gates[0] - ar.eye) < 1e-7);
     tap(NavKey::Inertial);
-    CHECK(prepare(s).hud.referenceVelocity == s.velocity && prepare(s).corridor.count == 4);
+    CHECK(prepare(s).hud.referenceVelocity == s.velocity + moonAt(s.tick).velocity && prepare(s).corridor.count == 4);
     tap(NavKey::Surface);
     CHECK(prepare(s).hud.referenceVelocity != s.velocity);
     s.position = padNormal(NorthRidge) * (moon.radius + 13);

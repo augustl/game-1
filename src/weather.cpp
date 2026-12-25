@@ -39,7 +39,7 @@ using std::sin;
 } // namespace
 
 double rainfall(const State &s) {
-    if (s.job != Job::Practice || s.weather == Weather::Clear || s.weather == Weather::Fog) return 0;
+    if (s.body == moon || s.weather == Weather::Clear || s.weather == Weather::Fog) return 0;
     double fade = std::clamp((cloudBase + 450 - altitude(s.position, s.body)) / 450., 0., 1.);
     if (!fade || s.weather == Weather::Rain) return fade;
     Vec surface = unit(s.position) * (s.body.radius * .001);
@@ -50,7 +50,7 @@ double rainfall(const State &s) {
 // Tangent velocity in m/s. Follow the two rotations of the low banks,
 // with stronger gusts near convection and no wind above the atmosphere.
 Vec localWind(const State &s) {
-    if (s.job != Job::Practice || s.wind == Wind::Calm) return {};
+    if (s.body == moon || s.wind == Wind::Calm) return {};
     double height = altitude(s.position, s.body);
     if (height >= 18000) return {};
     double time = s.tick * dt;

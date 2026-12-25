@@ -51,7 +51,9 @@ Next, start on the surface, match the station’s orbit and reach the port with 
 
 ## 6. Solar system
 
-**Carry freight between the moon and home orbit and fly back.** Give the moon a prescribed orbit around the home planet and the planet an orbit around the star. Check that the ship keeps its motion as it moves between reference frames. Fly several routes at different orbital positions before choosing distances and cruise time controls.
+**Travel between the moon and Home is playable.** Try the [transfer and low pass](flight.md#fly-between-worlds). The moon and its stations move around Home. The ship crosses both ways without a loading screen.
+
+Next, plan a departure from the surface, brake into home orbit and deliver freight with a finite supply of fuel. Test routes at different lunar positions before choosing cruise controls. An orbit around the star and travel to another planet come later.
 
 ## Death and saved games
 

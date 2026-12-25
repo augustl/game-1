@@ -173,7 +173,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
     const bool scanner = s.player.phoneRaise == 1 && scanning(s.phone) && s.ground.place == Place::Foot && !ui.paused && !ui.help;
     auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080, scanner)
-                       : s.job == Job::Practice ? sceneTarget(d, w, h, practicePixels) : nullptr;
+                       : (s.body == practice || s.system.detail < 1) ? sceneTarget(d, w, h, practicePixels) : nullptr;
     const int width = target ? target->w : w, height = target ? target->h : h;
     const float scale = panelScale(width, height);
     const double scannerWidth = scanner ? .5 * viewfinder.w * scale + 1 : 0;
@@ -193,7 +193,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.viewUp, double(height)},
         {s.viewForward, s.body.radius},
         {beacon, padRadius},
-        {padNormal(NorthRidge), s.job == Job::Practice ? 0. : routeLength},
+        {padNormal(NorthRidge), s.body == practice ? 0. : routeLength},
         {}, {}, {}, {}, // towers
         {}, {}, // nozzles
         {selectorCentre, double(s.steering)},
@@ -248,7 +248,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {person.hips,person.phoneRaise}, {person.chest,0}, {person.head,0}, {person.facing,0},
         {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
         {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},
-        {{apronRadius, taxiHalfWidth, 0}, 0},
+        {{apronRadius, taxiHalfWidth, s.system.detail}, 0},
+        {s.system.home, practice.radius}, {s.system.satellite, moon.radius},
         {}, {}, {}, {}, // terrain frame and detail map
         {}, {}, {}, {}, {}, {}, {}, {}, // glass
         {s.bay.truck.position, s.bay.truck.heading},
@@ -307,7 +308,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
             camera[10 + i] = {{bell.main.x, bell.main.y, bell.lift.x}, bell.lift.z};
         }
     }
-    if (s.job == Job::Practice) {
+    if (s.body == practice) {
         camera[6] = {s.windVelocity, 0};
         for (int i = 0; i < 8; ++i) {
             const double *arc = &s.glass.arc[4 * i];
@@ -315,7 +316,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         }
     }
     // A forklift camera lives in warehouse coordinates and cannot see the landscape.
-    if (s.ground.place != Place::Forklift) {
+    if (s.ground.place != Place::Forklift && s.system.detail > 0) {
         const bool lunar = s.body == moon;
         const double altitude = length(s.eye) - s.body.radius;
         // Widen the lunar maps above the local hills to cover the visible hemisphere.
@@ -343,7 +344,11 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         if (refresh) bake(d.heights);
         // Snap to the texel grid so overlapping detail stays still.
         const double detailWidth = lunar ? .256 : 2.; // kilometres
-        bool refreshDetail = refresh || length(normal - d.detailCentre) * s.body.radius > detailWidth * 128;
+        // Detail samples reach at most 700 m from the camera. Leave room
+        // for the tallest ridge, then bake only on the final descent.
+        if (refresh) d.detailCentre = {};
+        bool refreshDetail = altitude < (lunar ? 600 : 5000) &&
+                             length(normal - d.detailCentre) * s.body.radius > detailWidth * 128;
         if (refreshDetail) d.detailCentre = normal;
         auto centre = [&](Vec axis) {
             double km = dot(axis, d.detailCentre) * s.body.radius * .001;
@@ -352,16 +357,16 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         };
         detailMap = {{centre(x), centre(y), detailWidth}, double(d.detail->w)};
         if (refreshDetail) bake(d.detail);
-        if (refreshDetail) check(SDL_SetRenderTarget(r, nullptr));
+        if (refresh || refreshDetail) check(SDL_SetRenderTarget(r, nullptr));
     }
-    if (s.job == Job::Practice) {
+    if (s.body == practice && s.system.detail > 0) {
         check(SDL_SetRenderTarget(r, d.atmosphere));
         check(SDL_SetGPURenderStateFragmentUniforms(d.weather, 0, camera, flightSlots * sizeof(Float4)));
         check(SDL_SetGPURenderState(r, d.weather));
         check(SDL_RenderTexture(r, d.noise, nullptr, nullptr));
         check(SDL_SetGPURenderState(r, nullptr));
         check(SDL_SetRenderTarget(r, nullptr));
-    } else {
+    } else if (s.body == moon) {
         // The same two tower crews are visible from the aisle and the pilot seat.
         for (int i = 0; i < 2; ++i) {
             const auto &shift = s.towers[i];
@@ -386,7 +391,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         warehouse[13] = {{fl.spin, fr.spin, rl.spin}, rr.spin};
     }
     // Chase views near the depot need only the dock sign on the instrument sheet.
-    if (bay || s.camera == View::Cab || (s.job != Job::Practice && length(s.terminal) <= 800)) {
+    if (bay || s.camera == View::Cab || (s.body == moon && length(s.terminal) <= 800)) {
         auto faces = instrumentFaces(s);
         check(SDL_SetRenderTarget(r, d.faces));
         check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));

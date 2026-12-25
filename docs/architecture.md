@@ -62,7 +62,17 @@ A scan records a match against the current order. The receiving clerk checks the
 
 Keep flight in double precision relative to the current body. A local floor can be flat while the route between depots follows the sphere. Use each depot's local vertical to place its floor. Try the same loading operation at both pads to catch accidental assumptions about which way is up.
 
-The moon is stationary today, so a parked ship has zero velocity in the flight simulation. Keep that assumption inside the flight code. When pads move, landing checks and instruments will need the ship's velocity relative to the surface at contact. A ship moving with the pad must still read zero drift. The warehouse and work order need no orbital calculations.
+A parked lunar ship has zero velocity relative to the moon. Its inertial velocity includes the moon’s orbital motion. Both stations and depots travel with the moon. The warehouse and work order need no orbital calculations.
+
+## Flight between worlds
+
+**Keep the same ship and timeline through a change of origin.** The [transfer model](../src/transfer.cpp) prescribes a circular lunar orbit around Home. The two local frames have parallel, non-rotating axes. At 600 km from the lunar centre the simulation adds or subtracts the moon’s position and velocity. Both gravity fields contribute on either side. The lunar frame also subtracts the acceleration of its origin.
+
+Near each surface and in low orbit the simulation uses the local inverse-square field alone. Farther out it smoothly introduces the other field. This approximation keeps the existing pad and station tests repeatable. The [transfer tests](../tests/transfer.cpp) check both directions, a full coast, a mirrored return, the loaded ship and the atmospheric approach.
+
+**Render only the local atmosphere and terrain.** The [distant view](../shaders/globes.glsl) intersects both spheres in camera coordinates. Home shares its coastline function with the detailed surface. The distant clouds and lunar shading approximate the close view. The cloud patterns on the disc stay fixed. Local weather samples simulation time when it comes into range, so there is no weather history to replay.
+
+The renderer fades from the distant view to local terrain between 80 and 30 km above the moon and between 160 and 65 km above Home. During cruise it skips both height maps and the volumetric weather pass. The nearest detail map updates only below 600 m on the moon or 5 km on Home. The two view distances are independent of the physics origin.
 
 ## Orbital docking
 

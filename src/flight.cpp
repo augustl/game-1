@@ -2,6 +2,7 @@
 #include "freight.hpp"
 #include "ground.hpp"
 #include "station.hpp"
+#include "transfer.hpp"
 #include <algorithm>
 
 static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Phase phase, bool walking = false) {
@@ -223,7 +224,7 @@ static Burn vectorThrust(State &s, Vec command, double sensitivity, double mainN
 // Count the main and lift engines separately from any jets opposing them.
 // One full steering axis costs as much as one manoeuvring jet.
 static double burnFuel(State &s, double mainN, double liftN, Vec deltaRate) {
-    if (s.job == Job::Practice) return 1;
+    if (unlimited(s.job)) return 1;
     const auto &type = s.ship.type;
     auto total = [](Vec v) { return std::abs(v.x) + std::abs(v.y) + std::abs(v.z); };
     const double force = std::abs(mainN) + liftN + type.jetN * total(s.output.jets);
@@ -300,7 +301,7 @@ static Cockpit operate(const State &s, const Controls &input) {
     // Outside is the roof skin in vacuum. Approximate radiative equilibrium
     // with a 200 K shaded floor and a 390 K sun-facing surface.
     const Vec sun = sunDirection(s.solar);
-    double exposure = seesSun(s.position, s.body, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
+    double exposure = directSun(s, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
     constexpr double shaded = 200., sunlit = 390.;
     double radiation = std::lerp(std::pow(shaded, 4), std::pow(sunlit, 4), exposure);
     double skin = std::sqrt(std::sqrt(radiation)) - 273.15;
@@ -339,8 +340,8 @@ State update(State s, Controls c) {
         fresh.tick = s.tick;
         return fresh;
     }
-    if (c.setWeather && s.job == Job::Practice) s.weather = *c.setWeather;
-    if (c.setWind && s.job == Job::Practice) s.wind = *c.setWind;
+    if (c.setWeather && s.body == practice) s.weather = *c.setWeather;
+    if (c.setWind && s.body == practice) s.wind = *c.setWind;
     if (c.setSun)
         s.solar = *c.setSun;
     else if (s.solar.cycling)
@@ -440,6 +441,8 @@ State update(State s, Controls c) {
         return s;
     }
     if (c.reset) {
+        if (s.job == Job::Transfer || s.job == Job::Approach)
+            return transferStart(s.content, s.job == Job::Approach);
         State initial = s.job == Job::Orbit ? orbitalStart(s.tick, s.content) :
                         s.job == Job::Practice ? State{.content = s.content} : dispatch(s.content);
         initial.tick = s.tick;
@@ -519,7 +522,7 @@ State update(State s, Controls c) {
     s.rate = s.rate + delta;
     Vec seatAccel = force * (fraction / mass);
     Vec applied = s.attitude.apply(seatAccel);
-    const Vec down = gravity(s.position, s.body);
+    const Vec down = flightGravity(s.position, s.body, s.tick - 1);
     if (s.phase == Phase::Parked && dot(applied + down, s.position) <= 0) {
         Vec previous = s.velocity;
         const bool rolling = s.ground.gear.speed != 0;
@@ -553,14 +556,16 @@ State update(State s, Controls c) {
     const Vec next = s.position + s.velocity * dt + a * (.5 * dt * dt);
     const double radius = s.body.radius;
     bool obstacle = hitsDepot(s.position, next, s.body) || blockedByTerminal(s, next);
-    if (!obstacle && clearance(next, s.body) + retraction > 0) {
+    // All terrain lies within 5 km of the reference sphere.
+    if (!obstacle && (altitude(next, s.body)>5000 || clearance(next, s.body) + retraction > 0)) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt);
-        s.velocity = s.velocity + (a + applied + gravity(next, s.body)) * (.5 * dt);
+        s.velocity = s.velocity + (a + applied + flightGravity(next, s.body, s.tick)) * (.5 * dt);
         Vec previous = s.position;
         s.position = next;
         if (s.body == moon) stationContact(s, previous, startAttitude);
         if (s.phase == Phase::Crashed) return s;
+        updateOrigin(s);
         sequenceRoute(s);
         return s;
     }
