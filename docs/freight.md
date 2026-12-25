@@ -143,7 +143,9 @@ For the first compatibility test, unload one marked pallet from the smallest shi
 
 ## Pallet restraint proposal
 
-**Try two independent floor catches on the last pallet, one on each side.** The current lever operates both shoes together. It prevents forklift removal. Loose freight cannot slide in flight yet.
+**Try two independent floor catches on the last pallet, one on each side.** The current lever operates both shoes together. It prevents forklift removal. Pallets cannot slide in flight yet.
+
+Use the [loose drinks](flight.md#loose-drinks) as the first test of motion inside the ship. Reuse the ship acceleration and contact forces for unsecured freight. A pallet needs its own contact points at the skid corners, roller tracks and catches. A shifting load must also push back on the ship.
 
 Borrow two separate tasks from [air freight](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_120-85B.pdf), sections 2.4.1 and 2.4.3. The shipper secures goods to a pallet with a fitted net or other approved restraint. The loader secures the pallet to the aircraft with deck locks and side guides. Rollers help move freight during loading.
 

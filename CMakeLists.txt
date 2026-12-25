@@ -23,7 +23,7 @@ target_link_libraries(content PUBLIC world PRIVATE tomlc99)
 target_compile_definitions(content PRIVATE SHIFT_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/shift.toml")
 
 find_package(Threads REQUIRED)
-add_library(flight src/maintenance.cpp src/wash.cpp src/ground.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
+add_library(flight src/maintenance.cpp src/wash.cpp src/ground.cpp src/loose.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
                    src/prepare.cpp src/station.cpp src/transfer.cpp src/player.cpp src/simulation.cpp src/audio.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC content Threads::Threads)
@@ -112,17 +112,17 @@ if(BUILD_PLAYGROUND)
   set(flight_shaders shaders/flight.glsl shaders/camera.glsl shaders/cabin-light.glsl shaders/random.glsl)
   set(exterior_shaders shaders/moon.glsl shaders/globes.glsl shaders/exterior.glsl shaders/depot.glsl shaders/terminal.glsl)
   set(planet_shaders ${flight_shaders} ${surface_shaders} ${exterior_shaders} shaders/dust.glsl shaders/station.glsl)
-  fragment_shader(cabin cabin ${flight_shaders} shaders/terminal.glsl shaders/player.glsl shaders/station.glsl shaders/cockpit.glsl)
+  fragment_shader(cabin cabin shaders/drinks.glsl ${flight_shaders} shaders/terminal.glsl shaders/player.glsl shaders/station.glsl shaders/cockpit.glsl)
   fragment_shader(terrain planet ${planet_shaders})
   fragment_shader(planet planet ${planet_shaders} shaders/cockpit.glsl)
   fragment_shader(wash wash shaders/service.glsl shaders/freighter.glsl shaders/grime.glsl shaders/airstair.glsl shaders/random.glsl)
   fragment_shader(chase chase ${flight_shaders} shaders/service.glsl shaders/grime.glsl shaders/player.glsl
                   shaders/dust.glsl shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl)
-  set(bay_shaders shaders/service.glsl shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
+  set(bay_shaders shaders/drinks.glsl shaders/service.glsl shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
                   shaders/camera.glsl shaders/random.glsl shaders/cabin-light.glsl shaders/terminal.glsl shaders/depot.glsl)
   fragment_shader(feeds warehouse ${bay_shaders})
   fragment_shader(warehouse warehouse ${bay_shaders} shaders/player.glsl)
-  fragment_shader(deck warehouse ${surface_shaders} ${exterior_shaders} shaders/random.glsl
+  fragment_shader(deck warehouse shaders/drinks.glsl ${surface_shaders} ${exterior_shaders} shaders/random.glsl
                   shaders/cabin-light.glsl shaders/cockpit.glsl)
   fragment_shader(interior warehouse ${bay_shaders} shaders/player.glsl shaders/cockpit.glsl)
   target_link_libraries(playground PRIVATE flight SDL3::SDL3)

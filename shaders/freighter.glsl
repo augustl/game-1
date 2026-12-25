@@ -413,10 +413,21 @@ void cabInterior(vec3 o,Hit entry,Hit leave) {
     box(vec3(.57,.14,1.49),vec3(.14,.10,.21),steel,0);
     box(vec3(.56,.34,1.55),vec3(.049,.16,.063),dark,0);
     box(vec3(-.79,.075,1.79),vec3(.145,.077,.25),steel,0);
-    box(vec3(-.79,.28,1.68),vec3(.056,.14,.056),vec3(.11,.53,.73),6);
-    box(vec3(-.79,.22,1.91),vec3(.06,.085,.06),gold*.58,6);
     if(scene.t<previous) scene.n.xz=swivel*scene.n.xz;
     frame(o,ray);
+    // The distant cab uses the same poses at the scale of its simplified seat.
+    for(int i=0;i<4;i+=2) {
+        vec3 centre=vec3(0,.95,1.85)+1.42*drinks[i].xyz;
+        if(centre.z>3.3 || !inRay(centre,vec3(.25))) continue;
+        vec4 q=drinks[i+1];
+        vec3 a=o-centre;
+        frame(a+2.*cross(-q.xyz,cross(-q.xyz,a)+q.w*a),
+              ray+2.*cross(-q.xyz,cross(-q.xyz,ray)+q.w*ray));
+        float t=scene.t;
+        box(vec3(0),vec3(.06,i==0?.18:.11,.06),i==0?vec3(.11,.53,.73):gold*.58,6);
+        if(scene.t<t) scene.n+=2.*cross(q.xyz,cross(q.xyz,scene.n)+q.w*scene.n);
+        frame(o,ray);
+    }
     // The backs of the dashboard housings face the windscreen.
     box(vec3(0,.044,.64),vec3(1.53,.125,.21),dark,0);
     box(vec3(0,.23,.73),vec3(.94,.15,.14),steel,9);

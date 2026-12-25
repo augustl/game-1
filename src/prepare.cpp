@@ -551,6 +551,7 @@ Scene prepare(const State &s, View camera) {
             view.oil[i] = readOil(loop, loop.testTicks > 0);
         }
         view.wash = s.wash;
+        view.drinks = drinkPoses(s);
         view.camera = camera;
         view.gun = lance(s.wash);
         view.eye = view.gun.eye;
@@ -578,6 +579,7 @@ Scene prepare(const State &s, View camera) {
     if (s.player.move.remaining || s.player.phoneLift) camera = View::Cab;
     auto prepareBay = [&](Scene &scene) {
         scene.player = player.pose;
+        scene.drinks = drinkPoses(s);
         scene.chassis = chassis;
         scene.bayFocal = std::lerp(360. / .62, focalLength * cockpitScale, player.pilotWeight);
         scene.showWarehouse = scene.atDock || driving(s) ||

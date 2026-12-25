@@ -8,6 +8,7 @@ layout(location=0) out vec4 color;
 #include "player.glsl"
 #include "terminal.glsl"
 #include "station.glsl"
+#include "drinks.glsl"
 #include "cockpit.glsl"
 
 void main() {

@@ -8,6 +8,7 @@
 #define VIEW_WAREHOUSE 1
 #endif
 #include "camera.glsl"
+#include "drinks.glsl"
 #include "instruments.glsl"
 #include "cabin-light.glsl"
 layout(location=0) out vec4 color;
@@ -552,6 +553,8 @@ vec3 illuminate(vec3 origin,vec3 d) {
         all(lessThan(abs(p-socket.xyz),vec3(.49,.66,.36))))
         c+=paint*.56;
     if(emissive) c=paint;
+    if(abs(p.y-equipment.y)<.02 && n.y>.95)
+        c*=drinkShadow(p-vec3(0,equipment.y+1.49,equipment.z-9.));
     // Integrate thin suspended dust only as far as the first surface.
     // The air drifts in bay coordinates, independent of the driver's gaze.
     // Short paths through the cab need fewer samples of the drifting haze.
@@ -569,6 +572,13 @@ vec3 illuminate(vec3 origin,vec3 d) {
         fog+=(cool*(.0025+.115*beam)+warm*.025*veil)*(.38+.92*dust)*stepM;
     }
     return c*exp(-.009*scene.t)+fog;
+}
+
+void looseItems(vec3 origin,vec3 ray) {
+    Panel hit=noPanel();
+    vec3 pilot=vec3(0,equipment.y+1.49,equipment.z-9.);
+    cabinDrinks(hit,origin-pilot,ray);
+    if(hit.t<scene.t) scene=Hit(hit.t,hit.paint,hit.normal);
 }
 
 void hold(vec3 d) {
@@ -655,6 +665,7 @@ void main() {
             loadingFloor(lens,ray,false,connected);
             if(connected) room(ray);
             crewBay(equipment.z,equipment.y);
+            looseItems(lens,ray);
             c=scene.c*(.69+.4*abs(scene.n.z)+.26*max(0.,scene.n.y));
         }
         float grey=clamp(dot(c,vec3(.28,.58,.14)),0.,1.);
@@ -711,6 +722,7 @@ void main() {
     frame(origin,d);
     Panel worker=scanner?noPanel():playerHit(d);
     scene=Hit(worker.t,worker.paint,worker.normal);
+    looseItems(origin,d);
     vec3 c;
 #ifdef VIEW_INTERIOR
     shipLight=vec2(1);

@@ -874,6 +874,22 @@ static void playerViews(Display &d) {
     render(d,prepare(pilot),{},"pilot.png");
     auto steering = settle(update(pilot,{.mouseY=-150}),18);
     render(d,prepare(steering),{},"pilot-grip.png");
+    // A down jet unseats the drinks. The next lateral correction leaves
+    // them drifting past the monitor while the empty wells stay on the arm.
+    auto coast = transferStart();
+    coast.cabLook = {-1.45,.38,1.55};
+    for (int i=0; i<95; ++i) coast = update(coast,{.thrustAxes=up * -1});
+    render(d,prepare(coast),{},"drinks-rise.png");
+    for (int i=0; i<45; ++i) coast = update(coast,{.thrustAxes=right});
+    for (int i=0; i<60; ++i) coast = update(coast,{.thrustAxes=forward});
+    coast.cabLook = {-1.77,-.38,1.65};
+    render(d,prepare(settle(coast,145)),{},"drinks-tumble.png");
+    auto floor = receiving();
+    floor.ground.place = Place::Foot;
+    floor.ground.feet = pilotSeat + Vec{-.97,0,1.43};
+    floor.cabLook = {-1.12,.99,2.45};
+    floor.drinks[0].loose = LooseBody{{{-1.85,-1.22,.99},turn(right*1.5)},{-.36,0,.13}};
+    render(d,prepare(settle(floor,93)),{},"bottle-deck.png");
     auto aisle = update(pilot,{.seat=true});
     render(d,prepare(settle(aisle,seatTicks/2)),{},"stand-up.png");
     auto start = update(dispatch(),{.phone=PhoneAction::Toggle});

@@ -59,8 +59,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
     PlayerPose p{};
     // The empty chair stays turned towards the left aisle. Only the
     // pilot's body and gaze stop following it as they step away.
-    double pilotProgress = truck ? 0 : t;
-    p.seatYaw = emptySeatYaw * ease((1-pilotProgress)/.38);
+    p.seatYaw = chairAngle(s);
     if (!truck && move.remaining) {
         double riderYaw = p.seatYaw * ease(t/.44);
         body = turn(up * riderYaw) * turn(up * (-foot.x*(1-ease(t/.48))));

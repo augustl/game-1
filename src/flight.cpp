@@ -361,6 +361,7 @@ State update(State s, Controls c) {
         service(s, c);
         return s;
     }
+    const double previousChair = chairAngle(s);
     actuateCovers(s.maintenance);
     ++s.tick;
     if (c.restart) {
@@ -451,6 +452,7 @@ State update(State s, Controls c) {
                          up * (movingMass * (lift.liftSpeed - liftSpeed));
             s.rider = sway(s.rider, s.tick, deltaV);
         }
+        moveDrinks(s,up * s.body.surfaceG,{},previousChair);
         return s;
     }
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
@@ -500,6 +502,7 @@ State update(State s, Controls c) {
     if (s.throttle < 1e-10) s.throttle = 0;
     const Rotation startAttitude = s.attitude;
     const Vec startRate = s.rate;
+    const Vec startVelocity = s.velocity;
     const Vec command = aim(s, c);
     s.ground.taxiStick = taxiMode ? Stick{std::clamp(-command.z, -1., 1.),
                                          std::clamp(-command.x, -1., 1.)} : Stick{};
@@ -514,6 +517,8 @@ State update(State s, Controls c) {
         s.load = 0;
         s.rider = sway(s.rider, s.tick);
         s.pilot = feelLoad(s.pilot, {});
+        Vec forceAccel = (s.velocity-startVelocity)*(1/dt) - flightGravity(s.position,s.body,s.tick);
+        moveDrinks(s,Rotation{s.attitude.w,s.attitude.v * -1}.apply(forceAccel),startRate,previousChair);
         return s;
     }
     fireEngines(s, c);
@@ -548,13 +553,14 @@ State update(State s, Controls c) {
     Vec applied = s.attitude.apply(seatAccel);
     const Vec down = flightGravity(s.position, s.body, s.tick - 1);
     if (s.phase == Phase::Parked && dot(applied + down, s.position) <= 0) {
-        Vec previous = s.velocity;
         const bool rolling = s.ground.gear.speed != 0;
         if (taxiMode || rolling || s.ground.gear.steering ||
             std::abs(s.ground.gear.wheels[0].rate) > .0001)
             taxi(s, applied);
         if (rolling && !s.ground.gear.speed) sequenceRoute(s);
-        s.rider = sway(s.rider, s.tick, Rotation{s.attitude.w,s.attitude.v * -1}.apply(s.velocity - previous));
+        Vec deltaV = Rotation{s.attitude.w,s.attitude.v * -1}.apply(s.velocity - startVelocity);
+        s.rider = sway(s.rider, s.tick, deltaV);
+        moveDrinks(s,up*s.body.surfaceG + deltaV*(1/dt),startRate,previousChair);
         s.pilot = feelLoad(s.pilot, up * s.load);
         return s;
     }
@@ -584,6 +590,7 @@ State update(State s, Controls c) {
     if (!obstacle && (altitude(next, s.body)>5000 || clearance(next, s.body) + retraction > 0)) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, seatAccel * dt, true);
+        moveDrinks(s,seatAccel,startRate,previousChair);
         s.velocity = s.velocity + (a + applied + flightGravity(next, s.body, s.tick)) * (.5 * dt);
         Vec previous = s.position;
         s.position = next;
@@ -636,7 +643,8 @@ State update(State s, Controls c) {
     }
     s.impactTilt = tilt(s);
     Rotation toSeat{s.attitude.w, s.attitude.v * (-1)};
-    s.rider = sway(s.rider, s.tick, seatAccel * hi - toSeat.apply(impact - rolling));
+    Vec impactDelta = seatAccel * hi - toSeat.apply(impact - rolling);
+    s.rider = sway(s.rider, s.tick, impactDelta);
     const bool locked = startRetraction == 0 && retraction == 0;
     bool safe = !obstacle && locked && s.impactSink <= safeSink && s.impactDrift <= safeDrift &&
                 s.impactTilt <= safeTilt;
@@ -651,6 +659,7 @@ State update(State s, Controls c) {
     }
     s.rate = {};
     s.velocity = safe ? rolling : Vec{};
+    if (safe) moveDrinks(s,impactDelta*(1/dt),startRate,previousChair);
     s.ground.gear.speed = length(s.velocity);
     if (safe)
         for (auto &wheel : s.ground.gear.wheels) wheel.rate = -s.impactSink;

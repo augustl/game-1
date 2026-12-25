@@ -5,6 +5,7 @@ layout(set=2,binding=1) uniform sampler2D film;
 layout(set=3,binding=0,std140) uniform Service {
     vec4 eye,viewX,viewY,viewZ,platform,tip,aim,portSize;
     vec4 oil[2],rack,tools,strokes,testing;
+    vec4 drinks[4];
 };
 layout(location=0) out vec4 color;
 #define VIEW_CHASE 1

@@ -159,6 +159,12 @@ The pilot leans back under thrust and forward under braking. The upper body pivo
 
 The five-point harness engages as you settle into the seat. A negative load takes up about 19 mm of slack before the straps stiffen. Travel stops at 38 mm. Inverted free fall leaves the pilot weightless. Walking still uses the deck as the floor in free fall. Floating and falls inside the ship are future work.
 
+## Loose drinks
+
+**The left armrest has two open cup holders.** In free fall the bottle and coffee cup stay where you left them until something moves the ship relative to them. Try `./run --transfer`. Look down to the left, hold **Left Ctrl** for about a second and release it. The ship moves down around the drinks. Tap **D** to move sideways and watch them tumble after they hit the ceiling.
+
+The holder guides each drink until its base clears the rim. After that it can bounce off the seat, hit the other drink or roll down an aisle after landing. Both containers stay sealed. You cannot pick them up yet.
+
 ## Pilot blackout
 
 **Ease off if your peripheral vision starts to darken.** Sustained thrust builds strain. Lower thrust lets the pilot recover. The seat supports the pilot better under forward acceleration than under the same load along the head-to-foot axis. The model uses acceleration in the ship frame. Speed and gravitational acceleration in free fall do not cause blackout.

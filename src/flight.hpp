@@ -1,5 +1,6 @@
 #pragma once
 #include "content.hpp"
+#include "loose.hpp"
 #include "wash.hpp"
 #include "maintenance.hpp"
 #include "freighter.hpp"
@@ -257,6 +258,7 @@ struct State {
     Maintenance maintenance{};
     Pilot pilot{};
     SeatedBody rider{};
+    std::array<Drink, 2> drinks{}; // Water bottle, takeaway coffee
     uint64_t impactTick{};
     Warehouse bay{};
     Ground ground{};

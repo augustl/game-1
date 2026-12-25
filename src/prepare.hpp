@@ -98,8 +98,6 @@ constexpr double buttonWidth = .128, buttonHeight = .052, buttonStep = .060, foc
 constexpr Vec stripCentre{-.102, -.14, -.845};
 constexpr double stripScale = .0015;
 // The grip, selector and elbow pads turn together about the pedestal.
-constexpr Vec seatPivot{0, 0, .07};
-constexpr double emptySeatYaw = 58 * rad;
 constexpr Vec stickPivot{.382, -.572, -.242};
 constexpr double armPadTop = -.552;
 constexpr Vec selectorCentre{.32, -.54, -.476};
@@ -269,6 +267,7 @@ struct Scene {
     double baySeconds{}, bayFocal{360. / .62};
     std::optional<LiftCameras> liftCameras{};
     PlayerPose player{};
+    std::array<ItemPose, 2> drinks{};
     Ride chassis{};
     LoadStatus loadStatus{};
     bool operator==(const Scene &) const = default;

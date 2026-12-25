@@ -1086,7 +1086,79 @@ void tabletInput() {
     CHECK(!tabletHit(prepare(s), 0, 0));
 }
 
+void looseDrinks() {
+    auto s = dispatch();
+    auto resting = prepare(s).drinks;
+    // A parked ship cannot accelerate down through the pad. Neither
+    // an ordinary chair swivel nor free fall alone dislodges a drink.
+    CHECK(prepare(burn(s,up*-1,120)).drinks == resting);
+    auto aisle = burn(update(s,{.seat=true}),{},seatTicks);
+    CHECK(!aisle.drinks[0].loose && !aisle.drinks[1].loose);
+    auto moved = prepare(aisle);
+    for (int i=0; i<2; ++i) {
+        auto expected = seatPivot + turn(up*emptySeatYaw).apply(resting[i].centre-seatPivot);
+        CHECK(length(moved.drinks[i].centre-expected)<1e-8);
+    }
+    s.phase = Phase::Flying;
+    s.position.y += 500;
+    s.attitude = turn(forward * (180*rad));
+    CHECK(prepare(burn(s,{},120)).drinks == resting);
+    s.attitude = {};
+    auto small = burn(s,up*-1,12);
+    CHECK(!small.drinks[0].loose && small.drinks[0].rise>0);
+    small.throttle = small.actualThrottle = .25;
+    small = burn(small,up,60);
+    CHECK(prepare(small).drinks == resting);
+
+    auto lift = burn(transferStart(),up*-1,95);
+    CHECK(lift.drinks[0].loose && lift.drinks[1].loose);
+    auto coast = burn(lift,{},20);
+    auto b = *lift.drinks[0].loose;
+    CHECK(length(coast.drinks[0].loose->velocity-b.velocity)<1e-8);
+    CHECK(length(prepare(coast).drinks[0].centre-b.pose.centre-b.velocity*(dt*20))<1e-8);
+    auto ceiling = burn(burn(lift,right,45),{},145);
+    CHECK(ceiling.drinks[0].loose->velocity.y<0 && length(ceiling.drinks[0].loose->spin)>.5);
+    CHECK(prepare(ceiling).drinks == prepare(ceiling,View::Chase).drinks);
+    CHECK(prepare(update(ceiling,{.reset=true})).drinks == resting);
+    // A pitch change also accelerates the cockpit about the gear midpoint.
+    auto pitch = s;
+    for (int i=0; i<95; ++i) pitch = update(pitch,{.rotation=right*-1});
+    CHECK(pitch.drinks[0].loose);
+
+    // A released bottle keeps moving past the empty chair and through
+    // the doorway even when the player gets up.
+    s.drinks[0].loose = LooseBody{{{-.94,-.77,0},{}},{0,0,1.3}};
+    auto through = burn(update(s,{.seat=true}),{},seatTicks+10);
+    CHECK(through.ground.place==Place::Foot);
+    CHECK(prepare(through).drinks[0].centre.z > doorwayZ-pilotEye.z);
+    auto wall = burn(through,{},160);
+    CHECK(wall.drinks[0].loose->velocity.z<0);
+    CHECK(wall.drinks[0].loose->pose.centre.z < bulkheadZ-pilotEye.z);
+
+    // Deck friction starts a roll. Resistance eventually brings it to rest.
+    auto floor = receiving();
+    floor.drinks[0].loose = LooseBody{{{-1.88,-1.44,1.53},turn(right*90*rad)},{-.6,0,0}};
+    auto rolling = burn(floor,{},50);
+    CHECK(length(rolling.drinks[0].loose->spin)>1);
+    CHECK(rolling.drinks[0].loose->pose.centre.x < -1.95);
+    auto stopped = burn(rolling,{},1600);
+    CHECK(stopped.drinks[0].loose->velocity==Vec{});
+    CHECK(burn(stopped,{},120).drinks==stopped.drinks);
+    auto cruise = transferStart();
+    cruise.drinks = stopped.drinks;
+    CHECK(burn(cruise,right*-1,10).drinks[0].loose->velocity.x>.01);
+    CHECK(std::abs(stopped.drinks[0].loose->pose.centre.y+1.446)<.006);
+
+    // A glancing impact transfers momentum to the other drink.
+    s.drinks[0].loose = LooseBody{{{-.65,.1,0},{}},{0,0,1}};
+    s.drinks[1].loose = LooseBody{{{-.62,.1,.17},{}}};
+    auto hit = burn(s,{},16);
+    CHECK(hit.drinks[1].loose->velocity.z>.3);
+    CHECK(hit.drinks[0].loose->velocity.z<.9);
+}
+
 int main() {
+    looseDrinks();
     navigation();
     tabletInput();
     physics();

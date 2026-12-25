@@ -184,6 +184,10 @@ struct Float4 {
     Float4(Vec v, double a) : x(float(v.x)), y(float(v.y)), z(float(v.z)), w(float(a)) {}
 };
 
+static Float4 orientation(const ItemPose &p) {
+    return {p.attitude.v,p.attitude.w};
+}
+
 // Limit the number of rays on high-density displays. The HUD and input
 // still use the window dimensions. Smaller windows render directly.
 static SDL_Texture *sceneTarget(Display &d, int w, int h, int pixels, bool copy = false) {
@@ -243,7 +247,9 @@ static void washView(Display &d, const Scene &s, int w, int h) {
         {{wear(m.rack[0]), wear(m.rack[1]), wear(m.rack[2])}, wear(m.rack[3])},
         {{double(wash.hands), wear(m.hand), double(m.carrying == Tool::Pump)}, trayZ},
         {{double(m.loops[0].stroke)/24, double(m.loops[1].stroke)/24, cabinet(1).x}, cabinet(1).y},
-        {{double(m.loops[0].testTicks>0),double(m.loops[1].testTicks>0),emptySeatYaw},0}
+        {{double(m.loops[0].testTicks>0),double(m.loops[1].testTicks>0),emptySeatYaw},0},
+        {s.drinks[0].centre,0}, orientation(s.drinks[0]),
+        {s.drinks[1].centre,0}, orientation(s.drinks[1]),
     };
     if (target) check(SDL_SetRenderTarget(r, target));
     check(SDL_SetGPURenderStateFragmentUniforms(d.wash, 0, camera, sizeof camera));
@@ -387,6 +393,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {person.hips,person.phoneRaise}, {person.chest,person.seatYaw}, {person.head,person.harness}, {person.facing,seatPivot.z},
         {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
         {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},
+        {s.drinks[0].centre,0}, orientation(s.drinks[0]),
+        {s.drinks[1].centre,0}, orientation(s.drinks[1]),
         {{apronRadius, taxiHalfWidth, s.system.detail}, double(s.maintenance.loops[1].cover)/coverTicks},
         {s.system.home, practice.radius}, {s.system.satellite, moon.radius},
         {freightScreen, double(s.freightCamera)},
@@ -417,9 +425,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {monitorFront, monitorWidth}, {monitorNormal, monitorHeight},
         {aisleScreen, double(s.ground.aisleCamera)},
         {{bulkheadHalfWidth, bulkheadZ, doorwayHalfWidth}, doorwayZ}};
-    // camera.glsl shares the first 103 vectors. The warehouse tail starts
+    // camera.glsl shares the first 107 vectors. The warehouse tail starts
     // at truck and ends at passage. Flight uses dust and station instead.
-    constexpr int flightSlots = 103;
+    constexpr int flightSlots = 107;
     static_assert(std::size(base) == flightSlots + 34);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
