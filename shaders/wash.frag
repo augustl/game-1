@@ -108,26 +108,43 @@ void liftRig() {
     rod(end-a*.032,end,.031,tip.w>.5?vec3(.08,.49,.91):white);
 }
 
-// Sealed, ribbed service lock. Recessed fluorescent strips reflect
-// off the painted deck. Two grated channels lead to the reclaim sump.
+// Use the same finite banks of fluorescent tubes for the ceiling and
+// its reflection. Blur the reflected edges on the rough deck.
+float ceilingStrips(vec2 p,float blur) {
+    vec2 tile=fract(p*vec2(.16,.17));
+    vec2 edge=abs(tile-vec2(.5,.575))-vec2(.046,.425);
+    vec2 fade=1.-smoothstep(-vec2(blur),vec2(blur),edge);
+    vec2 wall=abs(p+vec2(0,5))-vec2(15,14);
+    return fade.x*fade.y*(1.-smoothstep(-.65,0.,max(wall.x,wall.y)));
+}
+
+// Two grated channels lead to the reclaim sump.
 vec3 lockRoom(vec3 p,vec3 n,vec3 ray) {
-    float grain=hash(floor((p.xz+p.y)*155.));
     if(n.y>.5) {
+        float footprint=1.28*scene.t/(viewY.w*max(.08,-ray.y));
+        float grain=noise(p.xz*52.);
+        grain=mix(grain,.5,smoothstep(.007,.04,footprint));
+        float mottling=noise(p.xz*.92)*.68+noise(p.xz*4.4)*.32;
         vec2 grid=abs(fract(p.xz*.5)-.5);
-        vec3 c=mix(steel*.69,steel*.81,noise(p.xz*.92));
-        if(max(grid.x,grid.y)>.496) c*=.54;
+        vec3 c=mix(steel*.62,steel*.91,mottling);
+        float seam=.5-max(grid.x,grid.y);
+        float width=max(.004,.35*footprint);
+        c*=1.-.42*(1.-smoothstep(0.,width,seam))*.004/width;
         if(abs(abs(p.x)-7.25)<.067 || abs(abs(p.z+5.25)-6.)<.062) c=gold*.85;
         float gutter=abs(abs(p.x)-7.63);
-        if(gutter<.21) c=gutter>.186?steel:mix(dark*.3,steel*.92,step(.6,fract(p.z*16.)));
+        float slots=mix(step(.6,fract(p.z*16.)),.4,smoothstep(.015,.07,footprint));
+        if(gutter<.21) c=gutter>.186?steel:mix(dark*.3,steel*.92,slots);
         float shadow=1.-smoothstep(.05,2.25,length(max(abs(p.xz+vec2(0,5.2))-vec2(5.6,4.75),0.)));
         c*=1.-shadow*.65;
         c*=.42+.58*smoothstep(.5,1.4,length(p.xz-platform.xz));
-        float filmArea=smoothstep(.60,.8,noise(p.xz*.68)+min(.45,portSize.w*.0001));
-        vec3 r=reflect(ray,n);
-        vec2 q=p.xz+12.*r.xz/max(.1,r.y);
-        float spec=exp(-10.*abs(fract(q.x*.16)-.5));
-        return c*(.86+.16*grain-.24*filmArea)+(.1+.27*filmArea)*spec*vec3(.8,.91,1.);
+        float wet=smoothstep(.51,.69,noise(p.xz*.68)*.67+mottling*.33+
+                             min(.3,portSize.w*.0001)*exp(-gutter*.38));
+        vec2 ceiling=p.xz+12.*ray.xz/max(.001,-ray.y);
+        ceiling+=.26*(vec2(mottling,grain)-.5);
+        float reflection=ceilingStrips(ceiling,.075)*wet*(1.-shadow)*smoothstep(.18,.29,gutter);
+        return c*(.9+.19*grain-.19*wet)+.16*reflection*vec3(.8,.91,1.);
     }
+    float grain=hash(floor((p.xz+p.y)*155.));
     vec2 uv=vec2(abs(n.x)>.5?p.z:p.x,p.y);
     if(n.y<-.5) uv=p.xz;
     vec3 c=steel*(1.07+.32*grain+.42*smoothstep(1.,7.,uv.y));
@@ -135,8 +152,7 @@ vec3 lockRoom(vec3 p,vec3 n,vec3 ray) {
     if(rib<.036) c=dark*1.25;
     if(fract(uv.y*1.5)<.026) c*=.72;
     if(n.y<-.5) {
-        if(abs(fract(p.x*.16)-.5)<.046 && fract(p.z*.17)>.15) c=light;
-        else c*=.43;
+        c=mix(c*.43,light,ceilingStrips(p.xz,.002));
     } else {
         if(p.y<2.34) c=teal*.73;
         if(abs(p.y-2.45)<.11) c=gold;

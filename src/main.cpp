@@ -929,6 +929,12 @@ static void washViews(Display &d, const std::string &dir) {
         render(d, prepare(s,view), {}, (dir+name).c_str());
     };
     shot("wash.png");
+    auto aisle = s;
+    aisle.wash.pitch = -.5;
+    aisle.wash.platform.x = 8.85;
+    render(d, prepare(aisle), {}, (dir+"deck-left.png").c_str());
+    aisle.wash.platform.x += 1.5;
+    render(d, prepare(aisle), {}, (dir+"deck-right.png").c_str());
     for (int i=0; i<180; ++i)
         s = update(s, {.foam=true, .panX=1.65*std::cos(i*.04)});
     shot("foam.png");
