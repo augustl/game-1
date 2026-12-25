@@ -65,8 +65,9 @@ static SDL_Texture *cloudNoise(SDL_Renderer *renderer) {
     return texture;
 }
 
-void open(Display &d, bool fixedSize) {
-    const auto flags = fixedSize ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+void open(Display &d, WindowMode mode) {
+    SDL_WindowFlags flags = mode == WindowMode::Play ? SDL_WINDOW_RESIZABLE : SDL_WINDOW_HIDDEN;
+    if (mode != WindowMode::Capture) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
     d.window = SDL_CreateWindow("Lunar Freight", 1280, 720, flags);
     check(d.window);
     SDL_SetWindowMinimumSize(d.window, 960, 540);
@@ -81,7 +82,8 @@ void open(Display &d, bool fixedSize) {
     check(d.gpu);
     d.renderer = SDL_CreateGPURenderer(d.gpu, d.window);
     check(d.renderer);
-    SDL_SetRenderVSync(d.renderer, 1);
+    if (mode == WindowMode::Benchmark) check(SDL_SetRenderVSync(d.renderer, 0));
+    else SDL_SetRenderVSync(d.renderer, 1);
     check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
     d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
                                 1980 * faceScale, 1080 * faceScale);
@@ -264,8 +266,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto *pass = bay ? (s.bayWithCockpit ? d.interior : d.warehouse)
                      : (s.camera == View::Chase ? d.chase : d.world);
     const bool scanner = s.player.phoneRaise == 1 && scanning(s.phone) && s.ground.place == Place::Foot && !ui.paused && !ui.help;
-    auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080, scanner)
-                       : (s.body == practice || s.system.detail < 1) ? sceneTarget(d, w, h, practicePixels) : nullptr;
+    const bool localMoon = bay || (s.body == moon && s.system.detail == 1);
+    auto *target = sceneTarget(d, w, h, localMoon ? 1920 * 1080 : practicePixels, scanner);
     const int width = target ? target->w : w, height = target ? target->h : h;
     const float scale = panelScale(width, height);
     const double scannerWidth = scanner ? .5 * viewfinder.w * scale + 1 : 0;
@@ -367,11 +369,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {badge, double(s.counter.rack[0].has_value())}, {rack(0), double(s.counter.rack[1].has_value())},
         {cellSocket, double(s.socket)}, {cartonHalf, double(s.carried)},
         {{s.baySeconds, double(s.ground.place == Place::Foot), double(s.carriedCell.has_value())}, double(s.phone.held)},
-        {monitorFront, monitorWidth}, {monitorNormal, monitorHeight}};
+        {monitorFront, monitorWidth}, {monitorNormal, monitorHeight},
+        {{bulkheadHalfWidth, bulkheadZ, doorwayHalfWidth}, doorwayZ}};
     // camera.glsl shares the first 102 vectors. The warehouse tail starts
-    // at truck and ends at monitorNormal. Flight uses dust and station instead.
+    // at truck and ends at passage. Flight uses dust and station instead.
     constexpr int flightSlots = 102;
-    static_assert(std::size(base) == flightSlots + 32);
+    static_assert(std::size(base) == flightSlots + 33);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
     constexpr int stationSlots = 5 + 2 * std::size(yard);

@@ -17,6 +17,9 @@ struct Approach {
 };
 Approach approach(const State &s);
 constexpr Vec pilotSeat{0, deck, hatch - 9.0};
+// The two aisles turn around the cargo bulkhead before the flight deck.
+constexpr double bulkheadZ = hatch - 6.39, bulkheadHalfWidth = 1.56;
+constexpr double doorwayZ = pilotSeat.z + .71, doorwayHalfWidth = 1.21;
 // The 2.05 m door swings past horizontal before the tip reaches the floor.
 constexpr double stepRun = 1.76, swingReach = 2.05;
 constexpr Vec pilotEye{0, deck + 1.49, pilotSeat.z};

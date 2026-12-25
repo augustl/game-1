@@ -38,22 +38,19 @@ void serviceBox(vec3 top,bool inside) {
     }
 }
 
-void crewBay(float h,float y) {
+void cargoHold(float h,float y) {
     float x=boarding.x;
     float gate=accessState.x;
     vec3 ok=accessState.w>.5?green:vec3(1.6,.57,.07);
-    box(vec3(0,y-.19,h-5.1),vec3(2.79,.19,5.1),steel,3);
-    box(vec3(0,3.94,h-5.1),vec3(2.77,.19,5.1),white,3);
     for(int k=-1;k<=1;k+=2) {
-        box(vec3(2.8*k,2.4,h-4.3),vec3(.095,1.38,4.27),white,3);
         box(vec3(1.46*k,1.22,h-3.13),vec3(.075,.19,3.13),steel,3);
         box(vec3(1.46*k,3.21,h-3.13),vec3(.075,.54,3.13),steel,3);
         box(vec3(1.46*k,1.57,h-3.14),vec3(.036,.033,3.14),gold,0);
     }
     box(vec3(2.16,2.4,h-.12),vec3(.61,1.38,.12),white,3);
     box(vec3(1.46,2.4,h-.12),vec3(.12,1.38,.12),orange,0);
-    box(vec3(0,2.35,h-6.39),vec3(1.51,1.31,.06),steel,3);
-    box(vec3(0,2.87,h-6.3),vec3(1.21,.057,.032),ok,0);
+    box(vec3(0,2.35,passage.y),vec3(passage.x,1.31,.06),steel,3);
+    box(vec3(0,2.87,passage.y+.09),vec3(1.21,.057,.032),ok,0);
     box(vec3(-1.46,2.33,h+.03),vec3(.16,1.32,.12),orange,0);
     box(vec3(-2.77,2.33,h+.03),vec3(.105,1.32,.12),orange,0);
     box(vec3(x,3.42,h+.075),vec3(.58,.31,.08),dark,3);
@@ -114,15 +111,30 @@ void crewBay(float h,float y) {
             box(vec3(1.48*side,1.62,z),vec3(.027,.071,.11),j==0?ok:green,0);
         }
     }
+}
+
+void crewBay(float h,float y) {
+    box(vec3(0,y-.19,h-5.1),vec3(2.79,.19,5.1),steel,3);
+    box(vec3(0,3.94,h-5.1),vec3(2.77,.19,5.1),white,3);
+    for(int k=-1;k<=1;k+=2)
+        box(vec3(2.8*k,2.4,h-4.3),vec3(.095,1.38,4.27),white,3);
+
+    // The walls, deck and ceiling span both aisles. Check the hold and
+    // the fittings around the cockpit entrance separately at the turn.
+    if(inRay(vec3(0,2.4,h-2.05),vec3(3.,2.5,4.5))) cargoHold(h,y);
+    if(!inRay(vec3(0,2.4,h-7.8),vec3(3.,2.,.75))) return;
+
     // Open passage into the narrower flight deck. The cockpit shader
     // traces the actual seat, controls, windows and the view outside.
+    float jamb=passage.z,door=passage.w;
+    float panel=.5*(2.77-jamb);
     for(int j=-1;j<=1;j+=2) {
-        box(vec3(2.04*j,2.39,h-8.29),vec3(.73,1.39,.07),steel,3);
-        box(vec3(1.328*j,2.11,h-8.21),vec3(.039,1.06,.049),orange,0);
-        box(vec3(1.64*j,2.22,h-8.19),vec3(.114,.41,.045),dark,9);
+        box(vec3((jamb+panel)*j,2.39,door),vec3(panel,1.39,.07),steel,3);
+        box(vec3((jamb+.08)*j,2.11,door+.08),vec3(.08,1.06,.049),orange,0);
+        box(vec3(1.64*j,2.22,door+.10),vec3(.114,.41,.045),dark,9);
     }
-    box(vec3(0,3.49,h-8.29),vec3(1.36,.34,.07),steel,3);
-    box(vec3(0,3.18,h-8.21),vec3(1.32,.033,.046),gold,2);
+    box(vec3(0,3.49,door),vec3(jamb+.05,.34,.07),steel,3);
+    box(vec3(0,3.18,door+.08),vec3(jamb+.01,.033,.046),gold,2);
     // Step light and extinguisher bracket.
     box(vec3(-2.13,3.68,h-7.69),vec3(.13,.05,.57),light,0);
     box(vec3(-2.46,1.76,h-7.56),vec3(.12,.35,.12),orange,6);

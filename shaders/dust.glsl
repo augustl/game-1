@@ -42,6 +42,7 @@ vec3 scatterLight(vec3 background,vec3 direction,float opaque) {
     vec3 centre=.5*(dustLow.xyz+dustHigh.xyz);
     for(int i=0;i<int(steps);i++) {
         vec4 fog=dustSample(origin+span*((float(i)+jitter)/steps));
+        if(fog.a==0.) continue;
         vec3 p=d*(start+stepSize*(float(i)+jitter))-centre;
         float r=length(p.xz);
         vec2 fan=p.xz/(1.+.09*r);

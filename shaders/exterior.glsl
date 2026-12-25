@@ -95,6 +95,11 @@ float filteredNoise(vec2 p,float frequency,float footprint) {
     return mix(noise(p*frequency),.5,smoothstep(.35,1.,span));
 }
 
+float fineGrain(vec2 p,float footprint) {
+    return filteredNoise(p,4.,footprint)*.27+filteredNoise(p,.93,footprint)*.33
+          +filteredNoise(p,.16,footprint)*.4;
+}
+
 vec3 ground(vec3 d,float t) {
     vec3 hit=eye.xyz+d*t;
     bool second = route.w>0. && hit.z < -.5*route.w;
@@ -104,32 +109,14 @@ vec3 ground(vec3 d,float t) {
     float r=length(p);
     float footprint=t*.68/(360.*console.x);
     float grain=mix(hash(floor(p*140.)),.5,smoothstep(.01,.10,footprint));
-    float fine=filteredNoise(p,4.,footprint)*.27+filteredNoise(p,.93,footprint)*.33
-              +filteredNoise(p,.16,footprint)*.4;
-    float rock=filteredNoise(p,.033,footprint)*.4+filteredNoise(p,.01,footprint)*.35
-              +filteredNoise(p,.002,footprint)*.25;
-    vec3 c=mix(vec3(.25,.238,.236),vec3(.56,.54,.51),rock);
-    c+=.16*(fine-.5)+.08*(grain-.5);
-    // Use a continuous dust pattern across the boundary between the two depots.
-    if(!practiceWorld) {
-        vec2 q=hit.xz+.43*(hit.y-viewZ.w);
-        float dust=filteredNoise(q,.005,footprint)*.42+filteredNoise(q,.054,footprint)*.31
-                  +filteredNoise(q,.6,footprint)*.27;
-        float grit=filteredNoise(q,6.,footprint);
-        c=mix(vec3(.238,.226,.224),vec3(.66,.641,.61),dust);
-        c+=.12*(grit-.5)+.092*(grain-.5);
-        // Compacted fines on the apron, rough spoil at the cut edge.
-        if(local.y>0. && r<140.) {
-            float edge=r+3.*(fine-.5);
-            c=mix(c,vec3(.329,.335,.346)+.061*(grit-.5)+.12*(fine-.5),1.-smoothstep(97.,111.,edge));
-        }
-    }
+    vec3 c;
 #ifndef VIEW_WAREHOUSE
-    if(practiceWorld) c=landscape(hit,d,fine,rock,grain,t);
+    float field=practiceWorld?fineGrain(p,footprint):0.;
 #endif
+    if(local.y>0. && r<site.w) c=deck(p,aa,grain,second);
     // The marked landing area sits inside a wider ring of sealed slabs.
     // Dust collectors run around the outside edge, clear of the gear.
-    if(!practiceWorld && local.y>0. && r>=site.w && r<paving.x) {
+    else if(!practiceWorld && local.y>0. && r<paving.x) {
         float w=length(aa)*.65;
         float joint=grid(p+1.,4.,.022,aa);
         float panel=hash(floor((p+1.)/4.));
@@ -143,7 +130,28 @@ vec3 ground(vec3 d,float t) {
         }
         c=mix(c,amber,.76*stripe(rim-1.93,.11,w));
     }
-    if(local.y>0. && r<site.w) c=deck(p,aa,grain,second);
+#ifndef VIEW_WAREHOUSE
+    else if(practiceWorld) {
+        float rock=filteredNoise(p,.033,footprint)*.4+filteredNoise(p,.01,footprint)*.35
+                  +filteredNoise(p,.002,footprint)*.25;
+        c=landscape(hit,d,field,rock,grain,t);
+    }
+#endif
+    // Use a continuous dust pattern across the boundary between the two depots.
+    else {
+        vec2 q=hit.xz+.43*(hit.y-viewZ.w);
+        float dust=filteredNoise(q,.005,footprint)*.42+filteredNoise(q,.054,footprint)*.31
+                  +filteredNoise(q,.6,footprint)*.27;
+        float grit=filteredNoise(q,6.,footprint);
+        c=mix(vec3(.238,.226,.224),vec3(.66,.641,.61),dust);
+        c+=.12*(grit-.5)+.092*(grain-.5);
+        // Compacted fines on the apron, rough spoil at the cut edge.
+        if(local.y>0. && r<140.) {
+            float fine=fineGrain(p,footprint);
+            float edge=r+3.*(fine-.5);
+            c=mix(c,vec3(.329,.335,.346)+.061*(grit-.5)+.12*(fine-.5),1.-smoothstep(97.,111.,edge));
+        }
+    }
     if(local.y>0. && r>=site.w && abs(p.x)<5. && abs(p.y)<(practiceWorld?450.:100.)) {
         float lane=stripe(abs(p.x)-3.,.09,aa.x);
         c=mix(c,paint,.75*lane);
@@ -195,7 +203,7 @@ vec3 ground(vec3 d,float t) {
             lit*=pow(groundLight(pad.xy,elevation),weight);
             if(r<site.w) {
                 vec3 reflection=reflect(d,normalize(hit));
-                lit+=pad.z*vec3(.12,.16,.21)*daylight*pow(1.-abs(dot(d,normalize(hit))),3.)*(.65+fine);
+                lit+=pad.z*vec3(.12,.16,.21)*daylight*pow(1.-abs(dot(d,normalize(hit))),3.)*(.65+field);
             }
         }
     }

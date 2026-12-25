@@ -42,9 +42,11 @@ vec3 globe(vec3 c,vec3 d,vec4 sphere,bool home) {
     float day=smoothstep(-.12,.20,elevation)*(.33+.75*max(0.,elevation));
     vec3 surface;
     if(home) {
-        surface=highClouds(n*(sphere.w*.001),n,d,day);
         float rim=exp(-abs(r-1.)*95.)*smoothstep(-.27,.16,elevation);
         c+=vec3(.17,.44,.83)*rim;
+        // Beyond the antialiased limb only the atmospheric glow survives.
+        if(r>=1.+aa) return c;
+        surface=highClouds(n*(sphere.w*.001),n,d,day);
         surface+=vec3(.12,.28,.42)*rim;
     } else {
         float rock=.53*terrainNoise(n*12.)+.31*terrainNoise(n*46.)+.16*terrainNoise(n*160.);

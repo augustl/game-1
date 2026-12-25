@@ -471,6 +471,26 @@ static void touchdown() {
     CHECK(update(empty, {}).job == Job::Arrived);
 }
 
+static void aisleSightlines() {
+    auto s = opening();
+    s.ground.place = Place::Foot;
+    for (double side : {-1., 1.}) {
+        s.cabLook = {};
+        s.ground.feet = {side * 2.15, deck, hatch - 2.8};
+        CHECK(!prepare(s).bayWithCockpit);
+        // A step toward the outer wall reveals the edge of the doorway.
+        s.ground.feet.x = side * 2.45;
+        CHECK(prepare(s).bayWithCockpit);
+        s.ground.feet.z = hatch - 5.8;
+        CHECK(prepare(s).bayWithCockpit);
+        s.cabLook.x = 180 * rad;
+        CHECK(!prepare(s).bayWithCockpit);
+        // In the doorway itself an aft glance can still see the seat.
+        s.ground.feet = {side, deck, doorwayZ - .1};
+        CHECK(prepare(s).bayWithCockpit);
+    }
+}
+
 static void playerMotion() {
     for (State start : {opening(), receiving()}) {
         bool lift = driving(start);
@@ -561,6 +581,7 @@ int main() {
     CHECK(trial.collar.mode == Capture::Armed);
     click(trial, Switch::Dock);
     CHECK(trial.collar.mode == Capture::Free);
+    aisleSightlines();
     playerMotion();
     bridgeWalls();
     bridgeCycle();

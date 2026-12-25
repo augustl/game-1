@@ -78,6 +78,8 @@ Run `./run --orbit-smoke` to capture the instruments, approach, capture stroke a
 
 Run `./run --dust-smoke` to compare liftoff on the apron and on loose soil. Check the headlight beams, then compare touchdown and settling at North Ridge. The script writes `build/dust-*.png` and measures chase view frame time.
 
+Run `./run --lunar-bench` to measure rendering time in the forklift, cargo aisle, cockpit and lunar chase views. It uses a hidden window at the same size and pixel density as `./run`, with vertical sync off. Compare runs at the same output size with other GPU workloads idle. Each result averages 30 frames of one prepared scene after warmup. It excludes simulation, scene preparation and first-use shader compilation.
+
 Run `./run --weather-smoke` to capture practice weather from the pad to orbit under `build/`. It also checks the sharpness and movement of a snowy ridge during a slow camera pan. Use `./test -V` to see the content, flight replay, display stall, freight and audio test results. The replays expect the shipped Dispatch 17 settings. Headless tests need C99 and C++20 compilers, threads and CMake 3.21 or later. The repository includes the [TOML reader](third_party/tomlc99/toml.c).
 
 Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a hidden 1280 × 720 window. The test saves views under `build/` and measures the time from simulated input to the return of the frame presentation call. The measurement excludes hardware input and screen response time.

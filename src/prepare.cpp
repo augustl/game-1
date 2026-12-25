@@ -488,6 +488,25 @@ bool liftMonitorVisible(const Scene &s, int width, int height) {
     return depth >= -radius && overlaps(s.viewRight, width) && overlaps(s.viewUp, height);
 }
 
+// The pilot seat and windows are only visible through the doorway.
+// Test the full opening, even at the widest aspect ratio or during a turn.
+static bool flightDeckVisible(Vec eye, Vec gaze) {
+    if (eye.z >= hatch || std::abs(eye.x) >= 2.7) return false;
+    if (eye.z <= doorwayZ) return true;
+
+    // If the entire opening is behind the eye, no forward ray can enter.
+    Vec centre{0, deck + 1.05, doorwayZ};
+    double reach = std::abs(gaze.x) * doorwayHalfWidth + std::abs(gaze.y) * 1.05;
+    if (dot(centre - eye, gaze) + reach < -.005) return false;
+
+    // Project the wider edge of the sight line onto the cargo bulkhead.
+    // It spans the height of both the eye and the opening.
+    if (eye.z <= bulkheadZ || eye.y < deck || eye.y > 3.65) return true;
+    double fraction = (eye.z - bulkheadZ) / (eye.z - doorwayZ);
+    double edge = std::lerp(std::abs(eye.x), doorwayHalfWidth, fraction);
+    return edge >= bulkheadHalfWidth - .005;
+}
+
 Scene prepare(const State &s, View camera) {
     if (s.wash.active) {
         Scene view{};
@@ -800,8 +819,7 @@ Scene prepare(const State &s, View camera) {
     }
     if (walking || scene.lookingIntoBay) {
         scene.berthEye = pilotEye + offset;
-        // Only an eye past the sill can see through the flight deck windows.
-        scene.bayWithCockpit = scene.berthEye.z < hatch && std::abs(scene.berthEye.x) < 2.7;
+        scene.bayWithCockpit = flightDeckVisible(scene.berthEye, gaze.apply(forward));
         scene.baySeconds = s.tick * dt;
     }
     return scene;

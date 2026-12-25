@@ -60,6 +60,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 carton; // half extents, carried parcel ID
     vec4 handling; // time, on foot, carrying a cell, phone in hand
     vec4 monitorFront, monitorNormal; // w is panel width and height
+    vec4 passage; // half width and z of the cargo bulkhead, then the flight deck opening
 #elif defined(VIEW_PLANET) || defined(VIEW_CHASE) || defined(VIEW_DUST)
     vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w
     vec4 dustEast, dustUp; // surface frame, strike height in dustEast.w

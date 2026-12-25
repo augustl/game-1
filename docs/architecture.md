@@ -141,13 +141,17 @@ Each prepared scene describes the whole frame. The renderer must be able to jump
 
 The renderer draws live instrument faces into one texture when the view includes instruments. Both vehicles use the same shader code to place those faces on solid housings. Moving the driver's head changes the angle of the forklift monitor while the lenses stay on the truck.
 
-**The [warehouse shader](../shaders/warehouse.frag) has three builds.** The floor view covers the forklift and the warehouse side of the sill. The interior view adds the flight deck and the landscape beyond its windows. Only that view needs terrain maps in the bay. Both views test rays against the same cargo, truck and bridge. A ray that misses a group’s bounds or hits something closer skips the parts in that group.
+**The [warehouse shader](../shaders/warehouse.frag) has three builds.** The floor view covers the forklift, warehouse and cargo hold. The interior view adds the flight deck and the landscape beyond its windows. Only that view needs terrain maps in the bay. Both views test rays against the same cargo, truck and bridge. A ray that misses a group’s bounds or hits something closer skips the parts in that group.
+
+In the aisles, `prepare` checks the sight lines from the eye to both edges of the flight deck doorway. If the cargo bulkhead hides the entire opening or the player faces away with the whole doorway behind them, the floor view suffices. The [bulkhead and doorway dimensions](../src/ground.hpp) drive both the test and the [visible geometry](../shaders/crew.glsl).
 
 The third build draws both monochrome camera feeds from the same snapshot as the main view. Each lens traces 192 × 108 pixels with one light. The renderer skips this pass when the monitor faces away or lies outside the view. When the driver looks back, the monitor shows the current frame. Zooming in enlarges the sensor pixels and leaves the printed labels sharp.
 
 The ship chase view and warehouse share the MF-10 docking frame, sill and airstair. Only the chase view needs the outer hull and engine mounts. The shutter and airstair keep their positions through takeoff. In chase view, only rays through the cab windows test the simplified seat, dashboard and bulkhead. A ray that crosses two windows can reach the scenery beyond the ship. The glass responds to the tint control. Near the depot the chase view draws just the dock sign on the instrument sheet. It skips the detailed cockpit interior. The cockpit and chase views use separate builds of the planet shader.
 
-In the loading bay, forward views from the flight deck skip the warehouse. Only rays that reach clear glass continue into the lunar scene. From the aisle, the renderer tests the hold first so the door frame can hide the cockpit. It checks whether a ray can reach each group of fittings before testing individual parts. On high-density displays the bay uses up to 1920 × 1080 pixels at the window aspect ratio. The help panel and handheld phone stay at display resolution.
+**Trace the landscape only through clear glass.** In the pilot seat, the renderer checks the controls, pilot and cabin before it draws the view outside. From the aisle, it tests the hold first so the door frame can hide the cockpit. On the warehouse floor it tests the forklift and pallets first so a nearby load can hide whole rows of shelves.
+
+The bay and local lunar flight views share a pixel budget of 1920 × 1080. On larger displays the renderer keeps the window’s aspect ratio and scales the scene up to the display. The help panel and handheld phone stay at display resolution. The docked phone and gauges are part of the scene.
 
 Practice flights draw air, clouds, fog and rain at 576 × 324. The renderer limits the ground, ship and cockpit to the pixel count of a 1600 × 900 frame, preserving the window aspect ratio. It draws the HUD at the display resolution.
 

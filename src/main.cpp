@@ -765,6 +765,26 @@ static State dustLift(double east = 0, double z = 0) {
     return s;
 }
 
+// Use the normal drawable size and scene budget without waiting for refresh.
+static void lunarBenchmark(Display &d) {
+    int w, h;
+    check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
+    std::printf("Output %d x %d, 30 frames per view after warmup\n", w, h);
+    timeView(d, "Dispatch 17 forklift cab", prepare(opening()));
+    auto walk = opening();
+    walk.ground.place = Place::Foot;
+    walk.ground.airstair = {true, doorTime};
+    walk.ground.feet = {stairX, deck, hatch - .7};
+    timeView(d, "Aisle at the stairs", prepare(walk));
+    walk.ground.feet = {-1.52, deck, hatch - 7.15};
+    walk.cabLook = {.63, .17};
+    timeView(d, "Aisle facing the pilot seat", prepare(walk));
+    timeView(d, "Pad 01 cockpit", prepare(dispatch()));
+    timeView(d, "Liftoff in dust", prepare(dustLift(69), View::Chase));
+    timeView(d, "Crater", lunarView(195, -490, 255, 37, 38));
+    timeView(d, "North Ridge cockpit", prepare(receiving()));
+}
+
 static void dustViews(Display &d) {
     auto s = dustLift();
     render(d, prepare(s, View::Chase), {}, "dust-pad.png");
@@ -1389,8 +1409,12 @@ static void run(std::string_view option) {
     openingShift();
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    open(d, option == "--maintenance-smoke" || option == "--wash-smoke" || option == "--transfer-smoke" || option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
+    const bool capture = option == "--maintenance-smoke" || option == "--wash-smoke" ||
+                         option == "--transfer-smoke" || option == "--orbit-smoke" ||
+                         option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke";
+    open(d, option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play);
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--lunar-bench") return lunarBenchmark(d);
     if (option == "--maintenance-smoke") return maintenanceViews(d,"");
     if (option == "--wash-smoke") return washViews(d,"");
     if (option == "--transfer-smoke") return transferViews(d);

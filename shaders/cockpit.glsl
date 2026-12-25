@@ -325,7 +325,7 @@ vec3 beads(vec3 c,vec2 uv,float water,float scale,bool running) {
     return mix(c,drop,lens*strength)+strength*(glint*daylight*.93-c*.42*rim);
 }
 
-vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
+vec3 canopy(vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
     glass=false;
     vec2 uv;
     float along;
@@ -351,7 +351,11 @@ vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
     vec3 d=ray+2.*cross(q,cross(q,ray)+worldToShip.w*ray);
     float t=surfaceDistance(d);
     float land=t<1.e15?1.:0.;
-    world=exterior(d,toShip(cabinEye.xyz),t,vec3(0),land,1.-land);
+    vec3 world=exterior(d,toShip(cabinEye.xyz),t,vec3(0),land,1.-land);
+#else
+    vec3 d;
+    float t;
+    vec3 world=flightView(toShip(cabinEye.xyz),d,t);
 #endif
     vec3 c=glazing(world,uv,h.normal,ray,light,e-.059,clean);
     if(water>0. && h.part!=chin) {
@@ -368,6 +372,9 @@ vec3 canopy(vec3 world,vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
         }
         c*=vec3(.72,.55,.5);
     }
+#ifndef VIEW_WAREHOUSE
+    if(alongLeg.w>0. || legUp.w>.5) c=guidance(c,d,t);
+#endif
     return c;
 }
 
@@ -669,7 +676,7 @@ void footwell(inout Panel h,vec3 o,vec3 r) {
     }
 }
 
-Panel cabinShell(vec3 world,vec3 v,float limit) {
+Panel cabinShell(vec3 v,float limit) {
     vec3 o=toShip(cabinEye.xyz),r=toShip(v);
     vec3 light=shipDirection(normalize(sun))*localUp.w*shipLight.x;
     Skin h=hull(o,r);
@@ -690,7 +697,7 @@ Panel cabinShell(vec3 world,vec3 v,float limit) {
 #ifdef VIEW_WAREHOUSE
     // The aft opening joins the cross aisle. Rays through it continue
     // into the warehouse, unless they hit the seat or another fitting.
-    if(r.z>0. && o.z<.71 && h.t>(.71-o.z)/r.z) hit=noPanel();
+    if(r.z>0. && berthEye.z<passage.w && h.t>(passage.w-berthEye.z)/r.z) hit=noPanel();
 #else
     if(r.z>0.) {
         float previous=hit.t;
@@ -713,7 +720,7 @@ Panel cabinShell(vec3 world,vec3 v,float limit) {
     }
     if(h.part<=chin && hit.t==h.t && h.t<limit) {
         bool glass;
-        hit.paint=canopy(world,p,h,r,light,glass);
+        hit.paint=canopy(p,h,r,light,glass);
         if(glass) hit.normal=vec3(0);
     }
     return hit;

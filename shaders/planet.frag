@@ -72,10 +72,7 @@ vec3 terrainNormal(vec3 vertical,float t) {
 #include "dust.glsl"
 #include "station.glsl"
 
-#ifndef VIEW_CHASE
-#include "cockpit.glsl"
-
-#else
+#ifdef VIEW_CHASE
 #include "freighter.glsl"
 layout(set=2,binding=4) uniform sampler2D film;
 #include "grime.glsl"
@@ -264,28 +261,18 @@ vec3 guidance(vec3 c,vec3 d,float depth) {
 }
 #endif
 
-void main() {
-    shipLight=practiceWorld && localDetail>0.?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
+vec2 viewPlane() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/viewY.w;
-    uv*=viewY.w/(720.*console.x);
-#ifdef VIEW_CHASE
-    vec3 offset=chase.xyz;
-#else
-    vec3 offset=toShip(cabinEye.xyz);
-    vec3 ray=normalize(vec3(uv.x,-uv.y,-fittings.w/360.));
-    vec3 v=toCabin(ray);
-    // Skip the glass, cabin and exterior for rays stopped by an instrument.
-    vec3 panelLight;
-    float panelDistance;
-    Panel worker=playerHit(toShip(v));
-    if(cabinFittings(v,panelLight,panelDistance) && panelDistance<worker.t) {
-        color=vec4(panelLight,1.);
-        return;
-    }
-#endif
+    return uv*(viewY.w/(720.*console.x));
+}
+
+// In the cab, only clear glass needs the world behind it. Keep the
+// distance to the first outside surface for the pilot's AR glasses.
+vec3 flightView(vec3 offset,out vec3 d,out float t) {
+    vec2 uv=viewPlane();
     vec3 direction=viewZ.xyz+.68*(uv.x*viewX.xyz-uv.y*viewY.xyz);
-    vec3 d=normalize(direction);
-    float t=surfaceDistance(d);
+    d=normalize(direction);
+    t=surfaceDistance(d);
     vec3 c=vec3(0);
     float landLight=t<1.e15?1.:0.,skyLight=1.-landLight;
     if(practiceWorld && localDetail>0.) {
@@ -315,11 +302,35 @@ void main() {
 #endif
     if(dustLow.w>0.) c=scatterLight(c,d,t);
     if(weather.z>0.) c=fallingRain(c,d);
+    return c;
+}
+
 #ifndef VIEW_CHASE
-    Panel shell=cabinShell(c,v,worker.t);
-    if(worker.t<shell.t) shell=worker;
-    c=shadeCabin(shell,toShip(v));
-    if(dot(shell.normal,shell.normal)<.5 && (alongLeg.w>0. || legUp.w>.5)) c=guidance(c,d,t);
+#include "cockpit.glsl"
 #endif
-    color=vec4(c,1.);
+
+void main() {
+    shipLight=practiceWorld && localDetail>0.?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
+#ifdef VIEW_CHASE
+    vec3 d;
+    float t;
+    color=vec4(flightView(chase.xyz,d,t),1.);
+#else
+    vec2 uv=viewPlane();
+    vec3 ray=normalize(vec3(uv.x,-uv.y,-fittings.w/360.));
+    vec3 v=toCabin(ray);
+    // Resolve fittings first so the pilot hit need not stay live throughout
+    // the instrument tests. A glove can still cover any control.
+    vec3 panelLight;
+    float panelDistance;
+    bool fitted=cabinFittings(v,panelLight,panelDistance);
+    Panel worker=playerHit(toShip(v));
+    if(fitted && panelDistance<worker.t) {
+        color=vec4(panelLight,1.);
+        return;
+    }
+    Panel shell=cabinShell(v,worker.t);
+    if(worker.t<shell.t) shell=worker;
+    color=vec4(shadeCabin(shell,toShip(v)),1.);
+#endif
 }
