@@ -84,7 +84,7 @@ if(BUILD_PLAYGROUND)
     add_dependencies(playground ${name})
     target_compile_definitions(playground PRIVATE ${label}_SHADER="${shader}")
   endfunction()
-  add_executable(playground src/main.cpp src/render.cpp src/hud.cpp src/playback.cpp)
+  add_executable(playground src/main.cpp src/cursor.cpp src/render.cpp src/hud.cpp src/playback.cpp)
   # Decode optional local masters once. SDL loads the resulting PCM without a runtime codec.
   file(GLOB masters CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/audio/*.flac")
   find_program(FFMPEG ffmpeg)

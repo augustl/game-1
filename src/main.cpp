@@ -16,6 +16,27 @@
 #include <string_view>
 #include <vector>
 
+static PointerHit windowHit(const Scene &scene, int w, int h, double x, double y) {
+    const double k = panelScale(w,h);
+    return pointerHit(scene,(x - w*.5)/k,(y - h*.5)/k);
+}
+
+static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
+                     int w, int h, double x, double y) {
+    if (ui.paused || ui.help || ui.drag || ui.scrubbing || !w || !h) return false;
+    if (s.wash.active)
+        return s.wash.hands && ui.camera == View::Cab && serviceHit(s,(2*x-w)/h,(h-2*y)/h).tool != Tool::None;
+    if (ui.dev) {
+        const double k = panelScale(w,h);
+        double u = x/k-devLeft(w/k), v = y/k;
+        if (devPanel(s.body).contains(u,v))
+            return solarHit(s.solar,u,v,false) || (s.body == moon && glassesKey.contains(u,v)) ||
+                   weatherHit(u,v) || windHit(u,v);
+    }
+    if (!s.phone.held && (driving(s) || s.phase == Phase::Crashed || s.pilot.unconsciousTicks)) return false;
+    return windowHit(scene,w,h,x,y).interactive();
+}
+
 static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     Controls c;
     c.orbit = ui.camera == View::Chase;
@@ -87,24 +108,19 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 if (event.button.button != SDL_BUTTON_LEFT) break;
                 int w, h;
                 check(SDL_GetWindowSize(d.window, &w, &h));
-                const double k = panelScale(w, h);
-                auto centre = handsetOffset(prepare(shown).player.phoneRaise);
-                c.phone = phoneHit((event.button.x - w * .5) / k + 170 - centre.x,
-                                   (event.button.y - h * .5) / k + 328 - centre.y, shown.phone);
+                c.phone = windowHit(prepare(shown),w,h,event.button.x,event.button.y).phone;
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
                 if (event.button.button == SDL_BUTTON_LEFT && !driving(shown)) {
                     int w, h;
                     check(SDL_GetWindowSize(d.window, &w, &h));
-                    const double k = panelScale(w, h);
-                    const auto scene = prepare(shown, ui.camera);
-                    double x = (event.button.x - w * .5) / k, y = (event.button.y - h * .5) / k;
-                    if (auto tap = tabletHit(scene, x, y)) {
-                        c.taps.push_back(*tap);
+                    auto target = windowHit(prepare(shown,ui.camera),w,h,event.button.x,event.button.y);
+                    if (target.tablet) {
+                        c.taps.push_back(*target.tablet);
                         changed = true;
                         break;
                     }
-                    auto hit = cockpitHit(scene, x, y);
+                    auto hit = target.control;
                     if (hit == Switch::None && inBay(shown)) break;
                     if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode) {
                         ui.drag = SDL_BUTTON_LEFT;
@@ -1078,6 +1094,39 @@ static void renderSmoke(Display &d) {
     capture(prepare(aft), "aft-console.png");
     aft.ground.bridges[NorthRidge] = {};
     capture(prepare(aft), "aft-release.png");
+    auto miss = aft;
+    miss.position = miss.position + miss.attitude.apply({.84,0,-.5});
+    capture(prepare(miss), "aft-miss.png");
+    auto approach = aft;
+    approach.position = approach.position + approach.attitude.apply({.86,0,-.60});
+    approach.attitude = approach.attitude * turn(up * (-5*rad));
+    const auto wall = prepare(approach);
+    capture(wall, "aft-link.png");
+    // The cursor changes at the real button, even with the pressure lock on.
+    if (!pointing({},approach,wall,1280,720,880,550) ||
+        pointing({},approach,wall,1280,720,950,300) ||
+        pointing({.paused=true},approach,wall,1280,720,880,550))
+        throw std::runtime_error("Incorrect pointer at the rear console");
+    auto brakeOff = approach;
+    brakeOff.ground.parking = false;
+    capture(prepare(brakeOff), "aft-brake.png");
+    auto scope = approach;
+    scope.ground.place = Place::Pilot;
+    scope.cabLook = {0,.27,2};
+    capture(prepare(scope), "coupling-offset.png");
+    Controls stairs, request;
+    stairs.clicks.set(size_t(Switch::OpenStair));
+    request.clicks.set(size_t(Switch::BridgeRequest));
+    approach = settle(update(approach,stairs),doorTime);
+    if (approach.ground.airstair.travel) throw std::runtime_error("Stairs opened into vacuum");
+    approach = settle(update(approach,request),bridgeOpen-1);
+    if (!atBerth(approach)) throw std::runtime_error("Offset bridge did not open");
+    capture(prepare(approach), "aft-connected.png");
+    approach = settle(update(approach,stairs),doorTime);
+    approach.ground.feet = {stairX,deck,hatch-.65};
+    approach.cabLook = {180*rad,.54};
+    capture(prepare(approach), "stair-connected.png");
+
     aft.ground.aisleCamera = FreightCamera::Hold;
     capture(prepare(aft), "aft-hold.png");
     monitor.cockpit.freightCamera = FreightCamera::Dock;
@@ -1178,6 +1227,14 @@ static void freightViews(Display &d) {
 }
 
 static void smoke(Display &d) {
+    openCursors(d);
+#ifdef __APPLE__
+    check(d.arrow && d.glove);
+#endif
+    if (d.arrow && d.glove) {
+        check(SDL_SetCursor(d.glove));
+        check(SDL_SetCursor(d.arrow));
+    }
     playerViews(d);
     dustViews(d);
     freightViews(d);
@@ -1525,6 +1582,7 @@ static void run(std::string_view option) {
                   option == "--receiving" ? receiving() :
                   opening();
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
+    openCursors(d);
     Overlay ui;
     Playback audio;
     open(audio);
@@ -1541,6 +1599,16 @@ static void run(std::string_view option) {
         }
         shown = snapshot;
         auto scene = prepare(snapshot->state, ui.camera);
+        // The camera and controls can move under a stationary pointer.
+        if (d.arrow && d.glove) {
+            int w, h;
+            float x, y;
+            check(SDL_GetWindowSize(d.window,&w,&h));
+            SDL_GetMouseState(&x,&y);
+            bool hover = SDL_GetMouseFocus() == d.window && pointing(ui, snapshot->state, scene, w,h,x,y);
+            auto cursor = hover ? d.glove : d.arrow;
+            if (SDL_GetCursor() != cursor) check(SDL_SetCursor(cursor));
+        }
         auto listener = prepareAudio(snapshot->state, scene);
         if (ui.paused || ui.help) listener.volume = 0;
         play(audio, listener, sounds);

@@ -32,7 +32,7 @@
 
 **W** fires the main engine. Thrust builds over a fraction of a second and fades briefly after release. To brake with the nose still pointing at North Ridge, release W, press **X** and wait for **REV DEPLOYED**. Hold **W** to apply reverse thrust. Release W and press X again to restore forward thrust. **S** always fires a small manoeuvring jet.
 
-**Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. Tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
+**Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. The arrow changes to a pointing glove over controls you can click. Tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
 
 **Dispatch 17 already has a route to Pad 02.** The magenta bars on the horizon guide your flight path. White numbers show ground speed and altitude, with targets in magenta below them. You fly every manoeuvre. Look right and down past the stick to use the [flight computer](docs/flight.md#flight-computer). On the moon, press F3 to try AR glasses.
 
@@ -48,11 +48,14 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 
 ## Unload and take a return job
 
-1. Press **F** and walk down the left aisle to the rear panel. Once [docked](docs/freight.md#back-into-a-dock), click **HATCH**, open the airstair and step down. Click the yellow handle beside the pallet to lift it and release the load.
+**At North Ridge, point west, stop and isolate THRUST.** Select **TAXI**, release **PARK** and [reverse along the yellow line](docs/freight.md#back-into-a-dock). The dashboard lights **DOCK RDY** as soon as the **BAY** camera has a picture. Stop and set **PARK**. Press **F**, walk down the left aisle and press **DOCK** on the wall to your right. Wait for **DOCKED**. The `--receiving` shortcut starts here.
+
+1. At the rear panel, click **HATCH**, open the airstair and step down. Click the yellow handle beside the pallet to lift it and release the load.
 2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
 3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
 4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take either a valve block or a carton of core samples to Central.
 5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The phone has no link to the ship.
+6. At Central, deliver the load and scan **S. Ito’s staff ID**. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.
 
 ## Edit the opening shift
 

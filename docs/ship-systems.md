@@ -20,7 +20,7 @@ These are prototype load estimates. The bus stays at 28 V. The game does not yet
 | --- | --- |
 | HOLD | Look along the pallet tops towards the cargo shutter. Check the last pallet and watch the hatch move. |
 | REAR | Look aft at the reversing marks and bridge. Two lights show buffer contact. White flags move inward with the clamps. The lower bar fills as the seal gap reaches 101 kPa. A solid upper bar means the bridge shutter is fully open. |
-| BAY | Look across the bridge at the ship from the warehouse. The picture lasts through retraction. When the reversing contacts separate, the screen reads `<NO SIGNAL>`. |
+| BAY | Look across the bridge at the ship from the warehouse. The picture appears as the dashboard lights **DOCK RDY**. It lasts through retraction. When the contacts separate, **NO LINK** replaces the picture. |
 
 The ship cameras look aft, so port appears on the right. REAR uses a simple horizon beyond the depot. Use the main instrument for [orbital docking](flight.md#orbital-docking).
 
@@ -28,7 +28,9 @@ The ship cameras look aft, so port appears on the right. REAR uses a simple hori
 
 **The orange DOCK button beside the airstair sends a request through the reversing contacts.** The monitors only select pictures. The warehouse operates the bridge, clamps, seal valves and pressure shutter. The ship operates its own hatch and airstair. The work phone has no connection to either machine.
 
-Stop, set **PARK**, isolate **THRUST** and shut both doors. Click once to [connect or release](freight.md#disconnect-and-taxi). While the contacts touch, the overhead gauge shows pressure in the small gap at the seal. The sign on the warehouse shows the pressure inside the bridge. The overhead **ORBIT** switch operates the separate station latch.
+Stop, set **PARK**, isolate **THRUST** and shut both doors. Click once to [connect or release](freight.md#disconnect-and-taxi). The line under the **BAY** picture shows the bridge motion or an interlock such as **ROLLING**, **PARK OFF** or **HATCH OPEN**. Clear the cause and press **DOCK** again.
+
+While the contacts touch, the overhead gauge shows pressure in the small gap at the seal. The sign on the warehouse shows the pressure inside the bridge. The overhead **ORBIT** switch operates the separate station latch.
 
 ## A possible departure
 

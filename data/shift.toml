@@ -18,10 +18,11 @@ offset_ticks = 0
 workplace = "north-ridge.tower"
 offset_ticks = 635
 
-# Fixed return freight at North Ridge. Each listing can be paid once.
+# Exchanges start at North Ridge. Central sends return_cargo in the same case.
 [[gigs]]
 item = "ridge.pallet"
 cargo = "VALVE BLOCK"
+return_cargo = "REBUILT VALVE"
 waybill = "NR-583904"
 flight_order = "FL-0091"
 credits = 420
@@ -29,6 +30,7 @@ credits = 420
 [[gigs]]
 item = "ridge.parcel"
 cargo = "CORE SAMPLES"
+return_cargo = "SAMPLE KITS"
 waybill = "NR-120657"
 flight_order = "EX-0138"
 credits = 185

@@ -372,8 +372,8 @@ void surfaceScope(Canvas &p, const Scene &s) {
     } else {
         // Expand lateral and longitudinal scales independently. The box
         // marks the actual contact tolerances, even when the ship is skew.
-        double sx = 50 / std::max(.8,std::abs(a.offset));
-        double sy = 49 / std::max(.6,std::abs(a.gap));
+        double sx = 50 / std::max(2*lateralTolerance,std::abs(a.offset));
+        double sy = 49 / std::max(2*contactTravel,std::abs(a.gap));
         double x = 595+a.offset*sx, y = 595-a.gap*sy;
         p.line(541,595,649,595,hair);
         p.line(595,541,595,649,hair);
@@ -389,8 +389,11 @@ void surfaceScope(Canvas &p, const Scene &s) {
     row(1,close ? "SILL CM" : "SILL M",fmt(close ? "%+.0f" : "%+.1f",close ? rounded(100*a.offset,1) : rounded(a.offset,.1)),
         std::abs(a.offset)<=lateralTolerance ? mint : amber);
     row(2,"YAW DEG",fmt("%+.1f",yaw),std::abs(a.yaw)<=angleTolerance ? mint : amber);
-    p.text(537,663,a.contact ? "LINK" : "SILL",12,a.contact ? mint : dim);
-    p.text(743,663,fmt("%+.2f M/S",rounded(s.ground.gear.speed,.01)),12,paper,1);
+    if (a.contact) {
+        p.plate(533,656,103,26,4,mint);
+        p.text(584.5,663,s.dock.banner,12,black,.5);
+    } else p.text(537,663,close ? "NO LINK" : "SILL",12,dim);
+    p.text(743,663,fmt("%+.2f M/S",rounded(s.ground.gear.speed,.01)),11,paper,1);
 }
 
 void attitude(Canvas &p, const Scene &s) {
@@ -1206,21 +1209,20 @@ void handset(Canvas &p, const Phone &phone) {
             p.text(42, y + 11, offer->flightOrder, 11, navy);
             p.text(298, y + 11, std::to_string(offer->credits) + " CR", 12, ink, 1);
             p.text(42, y + 35, offer->cargo, 13, ink);
-            p.text(298, y + 35, pickBin(offer->item), 11, navy, 1);
-            p.text(42, y + 62, "N RIDGE 02 > CENTRAL 01", 10, navy);
-            bool closed = phone.paid[int(offer->item)];
-            button(acceptButton(i), closed ? "PAID" : job == offer.get() ? "CURRENT" :
-                   done ? (i ? "TAKE / PARCEL" : "TAKE / PALLET") : "ON DUTY", done && !closed);
+            p.text(42, y + 55, offer->target == Central ? "N RIDGE 02 > CENTRAL 01" :
+                                                         "CENTRAL 01 > N RIDGE 02", 10, navy);
+            p.text(42, y + 72, "PICK " + std::string(pickBin(*offer)), 10, navy);
+            button(acceptButton(i), job == offer.get() ? "CURRENT" :
+                   done ? (i ? "TAKE / PARCEL" : "TAKE / PALLET") : "ON DUTY", done);
         }
-        const bool available = std::any_of(phone.offers.begin(), phone.offers.end(),
-            [&](auto &offer) { return offer && !phone.paid[int(offer->item)]; });
+        const bool available = phone.offers[0] || phone.offers[1];
         p.text(170, 514, !available ? "NO OPEN LISTINGS" :
                done ? "SELF SERVICE / ONE LOAD" : "FINISH CURRENT ORDER", 10, navy, .5);
     } else if (bill) {
         row(0, "CARGO", job->cargo);
         row(1, "PACK", job->item == Item::Samples ? "1 CARTON" : "1 PALLET");
-        row(2, "PICK", pickBin(job->item));
-        row(3, "DROP", dropBin(job->item));
+        row(2, "PICK", pickBin(*job));
+        row(3, "DROP", dropBin(*job));
         p.box(30, 385, 280, 147, white);
         barcode(p, 46, 398, 248, 58, job->waybill, ink);
         p.text(170, 472, job->waybill, 12, ink, .5);
@@ -1260,10 +1262,10 @@ void handset(Canvas &p, const Phone &phone) {
     } else {
         row(0, "DUTY", "PILOT / MF-10 17");
         row(1, "FROM", job->origin);
-        row(2, "PICK", pickBin(job->item));
+        row(2, "PICK", pickBin(*job));
         row(3, "CARGO", job->cargo);
         row(4, "TO", job->destination);
-        row(5, "DROP", dropBin(job->item));
+        row(5, "DROP", dropBin(*job));
         row(6, "SIGN", clerk(job->target));
         p.box(30, 465, 280, 67, white);
         p.text(41, 477, job->owner, 10, navy);
@@ -1294,9 +1296,9 @@ void stationery(Canvas &p, const Scene &s) {
         p.box(134,95,26,7,ink);
     };
     form(0,s.dispatchOrder->waybill,"FREIGHT NOTE");
-    form(1,s.phone.offers[0] ? s.phone.offers[0]->waybill : "STOCK","FREIGHT NOTE");
+    form(1,s.consignments[0] ? s.consignments[0]->waybill : "STOCK","FREIGHT NOTE");
     form(2,otherCartons[0],"EXPRESS");
-    form(3,s.phone.offers[1] ? s.phone.offers[1]->waybill : "STOCK","EXPRESS");
+    form(3,s.consignments[1] ? s.consignments[1]->waybill : "STOCK","EXPRESS");
     form(4,otherCartons[1],"EXPRESS");
     form(5,clerk(s.depot),"STAFF ID");
     p.ox = 1284;
@@ -1426,7 +1428,18 @@ static void departurePanels(Canvas &p, const Scene &s) {
             p.text(1025+90*j,y+47,actions[j],19,paper,.5);
     }
     p.box(980,0,180,88,black);
-    p.text(1070,39,"<NO SIGNAL>",13,paper,.5);
+    // The BAY video comes over the connector. The ship still has its own
+    // survey measurements and door switches when the cable is out of reach.
+    if (!dock.approach.contact) {
+        p.text(1070,8,"BAY / NO LINK",12,paper,.5);
+        if (s.hud.surface == SurfacePage::Coupling || s.hud.surface == SurfacePage::Lane) {
+            p.text(1070,28,fmt("GAP  %+.2f M",dock.approach.gap),11,paper,.5);
+            p.text(1070,47,fmt("SILL %+.2f M",dock.approach.offset),11,paper,.5);
+            p.text(1070,66,fmt("YAW  %+.1f DEG",dock.approach.yaw/rad),11,paper,.5);
+        }
+    } else {
+        p.text(1070,70,dock.monitor,11,paper,.5);
+    }
     const char *keys[] = {"HOLD", "REAR", "BAY", "HATCH", "DOCK"};
     for (int i = 0; i < 5; ++i) {
         double y = 8 + 50*i;

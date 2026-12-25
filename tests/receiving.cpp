@@ -88,12 +88,20 @@ static void click(State &s, Vec feet, Vec point, Switch expected) {
     face(s, feet, point);
     auto hit = cockpitHit(prepare(s), 0, 0);
     CHECK(hit == expected);
+    CHECK(pointerHit(prepare(s), 0, 0).control == expected);
     press(s, hit);
 }
 
 static void tap(State &s, TouchArea area) {
     auto action = phoneHit(area.x + area.w/2, area.y + area.h/2, s.phone);
     CHECK(action != PhoneAction::None);
+    const auto scene = prepare(s);
+    const auto centre = handsetOffset(scene.player.phoneRaise);
+    auto hit = pointerHit(scene, centre.x + area.x + area.w/2 - 170, centre.y + area.y + area.h/2 - 328);
+    if (s.phone.page == PhonePage::Gigs && !paid(s.phone) &&
+        (action == PhoneAction::AcceptParcel || action == PhoneAction::AcceptPallet))
+        CHECK(!hit.interactive());
+    else CHECK(hit.phone == action && hit.interactive());
     s = update(s, {.phone = action});
 }
 
@@ -181,7 +189,7 @@ static State receipt(State s) {
 
 static void swapCell(State &s) {
     double mass = s.ship.massKg, fuel = s.fuelKg;
-    auto &rackCells = s.bay.counters[NorthRidge].rack;
+    auto &rackCells = s.bay.counters[nearestDepot(s.position)].rack;
     auto socket = [&] { click(s, {2.12,0,-6.45}, cellSocket, Switch::Socket); };
     socket();
     CHECK(!s.bay.socket && !s.fuelKg && s.bay.carriedCell == fuel && s.ship.massKg == mass - fuel);
@@ -197,15 +205,18 @@ static void swapCell(State &s) {
 
 static void accept(State &s, int i) {
     const auto computer = s.computer;
+    const auto offer = s.phone.offers[i];
     if (!s.phone.held) toggle(s);
     tap(s, gigsTab);
     tap(s, acceptButton(i));
-    CHECK(s.phone.order == s.content.offers[i] && !paid(s.phone) && !s.phone.verified);
+    CHECK(s.phone.order == offer && !paid(s.phone) && !s.phone.verified);
     CHECK(!prepare(s).orderClosed && !s.phone.pickedUp && s.computer == computer);
     toggle(s);
 }
 
 static void depart(State &s) {
+    const auto site = nearestDepot(s.position);
+    const auto dest = site == Central ? NorthRidge : Central;
     press(s, Switch::CloseHatch);
     run(s, doorTime);
     face(s, {stairX,0,hatch + 2.6}, {stairX,1.65,hatch});
@@ -220,10 +231,11 @@ static void depart(State &s) {
     s = update(s, {.seat = true});
     CHECK(s.ground.place == Place::Pilot);
     run(s, bridgeOpen);
-    CHECK(!atBerth(s) && s.ground.bridges[NorthRidge].stroke == 0);
-    operateComputer(s, {NavKey::Choose, int(Fix::Central)});
+    CHECK(!atBerth(s) && s.ground.bridges[site].stroke == 0);
+    CHECK(s.bay.counters[site].rack[0] == spareFuelKg && !s.bay.counters[site].rack[1]);
+    operateComputer(s, {NavKey::Choose, int(depots[dest].fix)});
     operateComputer(s, {NavKey::Execute});
-    CHECK(prepare(s).hud.targetPad == Fix::Central && s.computer.active == directRoute(Central));
+    CHECK(prepare(s).hud.targetPad == depots[dest].fix && s.computer.active == directRoute(dest));
     press(s, Switch::Parking);
     run(s, 1450, forward);
     run(s, 750, up);
@@ -234,10 +246,16 @@ static void depart(State &s) {
     CHECK(s.ground.engines);
 }
 
-static void flyBack(State &s, bool loaded) {
+static void flyLeg(State &s, bool loaded) {
+    const auto site = nearestDepot(s.position);
+    const auto dest = site == Central ? NorthRidge : Central;
+    if (s.reverser.reverseSelected) {
+        s = update(s,{.toggleReverser=true});
+        run(s,s.reverser.ticksLeft);
+    }
     // Start on the pad heading 7.2 degrees off the reciprocal course.
-    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
-    s.attitude = padFrame(NorthRidge) * turn(up * (187.2 * rad));
+    s.position = padNormal(site) * (moon.radius + eyeHeight);
+    s.attitude = padFrame(site) * turn(up * ((site == Central ? 7.2 : 187.2) * rad));
     s = update(s, {.wheel = 20});
     run(s, loaded ? 168 : 157, up);
     run(s, 120, {}, -1);
@@ -256,18 +274,19 @@ static void flyBack(State &s, bool loaded) {
         auto h = prepare(s).hud;
         run(s, 1, h.climb < -1 && h.stop && *h.stop + .5 > h.clearance ? up : Vec{});
     }
-    std::printf("Return with %s landed %.2f m from Central with %.2f kg left\n",
+    std::printf("Flight with %s landed %.2f m from target with %.2f kg left\n",
                 loaded ? "pallet" : "carton", prepare(s).hud.padDistance, s.fuelKg);
-    CHECK(s.phase == Phase::Parked && prepare(s).hud.onPad && prepare(s).depot == Central);
+    CHECK(s.phase == Phase::Parked && prepare(s).hud.onPad && prepare(s).depot == dest);
     CHECK(!s.computer.active.count && s.fuelKg > 0 && s.fuelKg < 32);
 }
 
 // Isolate the approach by starting on the centre line with the existing cargo and phone.
-static void dockCentral(State &s) {
+static void dock(State &s) {
+    const auto site = nearestDepot(s.position);
     run(s, 240);
     CHECK(!s.ground.gear.speed);
-    s.position = up * (moon.radius + eyeHeight);
-    s.attitude = terminalFrame(Central);
+    s.position = padNormal(site) * (moon.radius + eyeHeight);
+    s.attitude = terminalFrame(site);
     press(s, Switch::Engines);
     press(s, Switch::Taxi);
     press(s, Switch::Parking);
@@ -288,7 +307,7 @@ static void dockCentral(State &s) {
     run(s,60,forward);
     s = update(s,{.seat=true});
     CHECK(s.ground.place == Place::Pilot);
-    CHECK(atBerth(s) && prepare(s).depot == Central);
+    CHECK(atBerth(s) && prepare(s).depot == site);
 }
 
 static void parcel(State s) {
@@ -314,8 +333,8 @@ static void parcel(State s) {
         const auto mass = r.ship.massKg;
         depart(r);
         CHECK(r.ship.massKg == mass + 2);
-        flyBack(r, false);
-        dockCentral(r);
+        flyLeg(r, false);
+        dock(r);
         r = update(r, {.seat = true});
         CHECK(std::abs(r.ship.massKg - mass - 2 + 54 - r.fuelKg) < .001);
         sign(r);
@@ -327,13 +346,50 @@ static void parcel(State s) {
     }
     CHECK(!paid(wrong.phone) && wrong.phone.balance == 360);
     CHECK(paid(s.phone) && s.phone.balance == 545);
-    tap(s, gigsTab);
-    tap(s, acceptButton(1));
-    CHECK(s.phone.page == PhonePage::Gigs && paid(s.phone));
-    accept(s, 0);
+    auto other = s;
+    accept(other, 0);
+    CHECK(other.phone.order == s.content.offers[0]);
+    const auto first = s.phone.order;
+    const auto kits = s.phone.offers[1];
+    CHECK(kits->waybill != first->waybill && kits->target == NorthRidge);
+    CHECK(kits->cargo == "SAMPLE KITS");
+    CHECK(pickBin(*kits) == "DESK TRAY" && dropBin(*kits) == "C-06-2");
+    sign(s);
+    CHECK(s.phone.order == first && s.phone.offers[1] == kits);
+    CHECK(s.phone.notice == "ALREADY PAID" && s.phone.balance == 545);
+    accept(s,1);
     CHECK(s.phone.balance == 545);
     auto fresh = update(s, {.restart = true});
     CHECK(fresh.phone.balance == 0 && fresh.phone.order == s.content.order);
+
+    // Fly the same case back with a fresh label and the original world.
+    swapCell(s);
+    const Vec desk{6.49,0,-1.35};
+    read(s,desk,tray);
+    CHECK(s.phone.verified && s.phone.scanCode == kits->waybill);
+    sign(s);
+    CHECK(s.phone.notice == "WRONG DEPOT" && s.phone.balance == 545);
+    toggle(s);
+    click(s,desk,tray,Switch::Tray);
+    CHECK(s.bay.carried == 1 && s.bay.counters[Central].tray == -1);
+    s.ground.feet = {stairX,0,hatch+2.6};
+    press(s,Switch::OpenStair);
+    run(s,doorTime);
+    depart(s);
+    flyLeg(s,false);
+    dock(s);
+    s = update(s,{.seat=true});
+    sign(s);
+    CHECK(!paid(s.phone) && s.phone.notice == "CHECK C-06-2");
+    toggle(s);
+    click(s,feet,shelf(1),Switch::ShelfMiddle);
+    sign(s);
+    CHECK(paid(s.phone) && s.phone.balance == 730);
+    accept(s,1);
+    CHECK(s.phone.order->target == Central && s.phone.order->cargo == first->cargo);
+    CHECK(s.phone.order->waybill != first->waybill && s.phone.order->waybill != kits->waybill);
+    read(s,feet,shelf(1));
+    CHECK(s.phone.verified && s.phone.scanCode == s.phone.order->waybill);
 }
 
 // The receiving bin must leave room for a loaded truck to turn into the bridge.
@@ -376,12 +432,31 @@ static void valve(State s) {
     CHECK(s.ground.secured);
     depart(s);
     const auto leftBehind = s.bay.lifts[NorthRidge];
-    flyBack(s, true);
-    dockCentral(s);
+    flyLeg(s, true);
+    dock(s);
     CHECK(leftBehind == s.bay.lifts[NorthRidge] && onDeck(s.bay));
     s = unload(s, Central, 1);
     sign(s);
     CHECK(paid(s.phone) && s.phone.balance == 780);
+    const auto old = s.phone.order;
+    const auto stock = s.bay.pallets;
+    accept(s,0);
+    CHECK(s.phone.order->target == NorthRidge && s.phone.order->waybill != old->waybill);
+    CHECK(pickBin(*s.phone.order) == "A-12-1" && dropBin(*s.phone.order) == "B-24-3");
+    CHECK(s.bay.pallets == stock);
+    auto pos = stock[1].position;
+    read(s,pos+forward*2,pos+Vec{0,1.02,-.725});
+    CHECK(s.phone.verified && s.phone.scanCode == s.phone.order->waybill);
+    // Isolate the receiving check. The original pump still occupies A-12-1.
+    s.position = receiving().position;
+    s.attitude = terminalFrame(NorthRidge);
+    s.ground.bridges[Central] = {};
+    s.ground.bridges[NorthRidge] = {bridgeOpen,true};
+    sign(s);
+    CHECK(!paid(s.phone) && s.phone.notice == "CHECK BIN B-24-3");
+    s.bay.pallets[1] = {outbound,0,Support::Floor,NorthRidge};
+    sign(s);
+    CHECK(paid(s.phone) && s.phone.balance == 1200 && s.phone.offers[0]->target == Central);
 }
 
 int main() {

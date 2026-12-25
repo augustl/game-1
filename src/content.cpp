@@ -83,7 +83,7 @@ Shift parseShift(std::string text) {
     for (int i = 0; gigs && i < toml_array_nelem(gigs); ++i) {
         auto *gig = toml_table_at(gigs, i);
         if (!gig) throw std::runtime_error("Expected a gig table");
-        checkKeys(gig, {"item", "cargo", "waybill", "flight_order", "credits"});
+        checkKeys(gig, {"item", "cargo", "return_cargo", "waybill", "flight_order", "credits"});
         auto id = field(gig, "item");
         if (id != "ridge.pallet" && id != "ridge.parcel") throw std::runtime_error("Unknown item " + id);
         bool parcel = id == "ridge.parcel";
@@ -96,7 +96,8 @@ Shift parseShift(std::string text) {
         offer = std::make_shared<const WorkOrder>(WorkOrder{
             shift.order->owner, label(gig, "cargo"), bill, label(gig, "flight_order"),
             depots[NorthRidge].waybillName, depots[Central].waybillName, depots[Central].padLabel,
-            Central, parcel ? Item::Samples : Item::Valve, credits(gig)});
+            Central, parcel ? Item::Samples : Item::Valve, credits(gig),
+            toml_key_exists(gig, "return_cargo") ? label(gig, "return_cargo") : ""});
     }
 
     auto *crew = toml_array_in(root.get(), "dispatchers");

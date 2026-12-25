@@ -405,12 +405,26 @@ static DockView dockView(const State &s, Depot site) {
     else if (stroke > sealEqualized) status = b.connecting ? "OPENING" : "CLOSING";
     else if (stroke > extended) status = b.connecting ? "CLAMP" : "RELEASE";
     else if (stroke) status = b.connecting ? "EXTEND" : "RETRACT";
+    // Contact powers the BAY feed and the DOCK RDY annunciator together.
+    // The interlocks govern the button, independently of connector reach.
+    const auto &g = s.ground;
+    std::string_view banner = a.contact && !stroke ? "DOCK RDY" :
+                              stroke == bridgeOpen ? "DOCKED" : status;
+    auto monitor = banner;
+    if (a.contact && (stroke == 0 || stroke == bridgeOpen)) {
+        if (g.gear.speed) monitor = "ROLLING";
+        else if (!g.parking) monitor = "PARK OFF";
+        else if (g.engines) monitor = "THRUST ARMED";
+        else if (g.airstair.travel) monitor = "STAIR OUT";
+        else if (g.shutter.travel) monitor = "HATCH OPEN";
+        else if (stroke == bridgeOpen) monitor = status == "BLOCKED" ? "BLOCKED" : "DOCKED / 101 KPA";
+    }
     auto fraction = [stroke](int a, int b) {
         return std::clamp(double(stroke - a) / (b - a), 0., 1.);
     };
     return {a, fraction(0, extended), fraction(extended, clamped),
             DockView::bridgeKPa * fraction(clamped, sealEqualized), fraction(sealEqualized, bridgeOpen),
-            status};
+            status, banner, monitor};
 }
 
 static StationView stationView(const State &s) {
@@ -599,6 +613,7 @@ Scene prepare(const State &s, View camera) {
         scene.carried = s.bay.carried;
         scene.carriedCell = s.bay.carriedCell;
         scene.dispatchOrder = s.content.order;
+        scene.consignments = s.consignments;
         scene.orderClosed = paid(s.phone);
     };
     if (driving(s)) {
@@ -796,7 +811,7 @@ Scene prepare(const State &s, View camera) {
         // Use the local survey on wheels, even with another leg queued.
         auto &panel = scene.hud;
         if (s.body == moon && s.phase == Phase::Parked && length(panel.gearPoint) < 100 &&
-            (panel.taxiDisplay || cab.steering == Steering::Taxi || !panel.director)) {
+            (scene.dock.approach.contact || panel.taxiDisplay || cab.steering == Steering::Taxi || !panel.director)) {
             const auto &a = scene.dock.approach;
             panel.surface = std::abs(a.gap) < 12 && std::abs(a.offset) < 5
                             ? SurfacePage::Coupling : SurfacePage::Lane;
@@ -909,4 +924,22 @@ std::optional<NavTap> tabletHit(const Scene &s, double x, double y) {
         if (page == Page::Nav && i < 2) return NavTap{i ? NavKey::Inertial : NavKey::Surface};
     }
     return NavTap{}; // The bezel and empty space also consume the click.
+}
+
+// Hover and click use the same projection. A blank part of the tablet
+// absorbs the click without advertising a button or grabbing the stick.
+PointerHit pointerHit(const Scene &s, double x, double y) {
+    if (s.phone.held) {
+        const auto centre = handsetOffset(s.player.phoneRaise);
+        auto action = phoneHit(x + 170 - centre.x, y + 328 - centre.y, s.phone);
+        if (!s.phone.order && (action == PhoneAction::Scanner || action == PhoneAction::Gigs))
+            return {};
+        if (action == PhoneAction::AcceptParcel || action == PhoneAction::AcceptPallet) {
+            const auto &offer = s.phone.offers[action == PhoneAction::AcceptParcel ? 1 : 0];
+            if (!offer || !paid(s.phone)) return {};
+        }
+        return {.phone = action};
+    }
+    if (auto tap = tabletHit(s,x,y)) return {.tablet = tap};
+    return {.control = cockpitHit(s,x,y)};
 }

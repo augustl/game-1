@@ -1075,7 +1075,9 @@ void tabletInput() {
                     cross(n, x) * ((area.y + area.h / 2 - tablet.h / 2) * tabletScale);
         Vec p = s.attitude.apply(point + up * (moon.radius + eyeHeight)) - view.eye;
         double k = focalLength * cockpitScale * view.zoom / dot(view.viewForward, p);
-        return tabletHit(view, k * dot(p, view.viewRight), -k * dot(p, view.viewUp));
+        auto pointer = pointerHit(view, k * dot(p, view.viewRight), -k * dot(p, view.viewUp));
+        CHECK(pointer.tablet && pointer.interactive() == (pointer.tablet->key != NavKey::None));
+        return pointer.tablet;
     };
     CHECK(hit(navTab(4)) == (NavTap{NavKey::Tab, 4}));
     CHECK(hit(editKey(4))->key == NavKey::Execute);

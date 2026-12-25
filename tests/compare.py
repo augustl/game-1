@@ -9,6 +9,7 @@ scenes = ("oil", "covers", "open", "rack", "refill", "oil-ok",
           "transfer", "arrival", "station", "station-cab", "cockpit", "chase", "crater", "floor",
           "dust", "dust-cab", "weather", "taxi-cab", "taxi-lane", "lane", "rear", "contact", "reverse", "hold", "hold-open", "coupling", "landing",
           "swivel", "chair", "walking-flight", "harness", "aft-console", "aft-release", "aft-hold", "dock-cam", "no-signal", "warehouse",
+          "aft-miss", "aft-brake", "aft-link", "coupling-offset", "aft-connected", "stair-connected",
           "pallet-locked", "pallet-free", "stair-entry", "stair-panel", "pilot", "empty-lift", "aisle", "scanner")
 drivers = ("metal", "vulkan")
 sheet = Image.new("RGB", (1280, 24 + 360 * len(scenes)))

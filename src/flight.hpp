@@ -42,8 +42,8 @@ struct Phone {
     PhonePage page{};
     std::shared_ptr<const WorkOrder> order{};
     Offers offers{};
-    std::array<bool, 3> paid{};
-    int balance{};
+    bool signedReceipt{};
+    int64_t balance{};
     bool verified{}, pickedUp{};
     std::string notice{}, scanCode{};
     bool operator==(const Phone &) const = default;
@@ -203,6 +203,8 @@ struct Actuator {
 struct Bridge {
     int stroke{}; // Timed depot sequence, from stowed to fully open.
     bool connecting{};
+    // Keep the collar on its original path if the driver pulls away.
+    double gap{}, offset{}, yaw{};
     bool operator==(const Bridge &) const = default;
 };
 struct Stick {
@@ -261,6 +263,8 @@ struct State {
     std::array<Drink, 2> drinks{}; // Water bottle, takeaway coffee
     uint64_t impactTick{};
     Warehouse bay{};
+    Offers consignments{content.offers}; // Documents on the two exchange cases.
+    unsigned nextWaybill{1};
     Ground ground{};
     Player player{};
     OrbitalDock collar{};

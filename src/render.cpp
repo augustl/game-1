@@ -53,6 +53,8 @@ Display::~Display() {
     if (faces) SDL_DestroyTexture(faces);
     if (renderer) SDL_DestroyRenderer(renderer);
     if (gpu) SDL_DestroyGPUDevice(gpu);
+    if (arrow) SDL_DestroyCursor(arrow);
+    if (glove) SDL_DestroyCursor(glove);
     if (window) SDL_DestroyWindow(window);
 }
 
@@ -330,6 +332,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     };
     const auto &person = s.player;
     const auto &l = person.left, &rHand = person.right;
+    const auto &bridge = s.ground.bridges[s.depot];
     Float4 base[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
@@ -387,6 +390,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.terminalX, dockStop}, {s.terminalZ, depotFace},
         {{s.dock.clamps, s.dock.gapKPa / DockView::bridgeKPa, s.dock.door}, double(s.dock.approach.contact)},
         {{freightPort.width / 2, freightPort.height, bridgeLength}, tailArm},
+        {{bridge.gap, bridge.offset, bridge.yaw}, 0},
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
@@ -425,9 +429,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {monitorFront, monitorWidth}, {monitorNormal, monitorHeight},
         {aisleScreen, double(s.ground.aisleCamera)},
         {{bulkheadHalfWidth, bulkheadZ, doorwayHalfWidth}, doorwayZ}};
-    // camera.glsl shares the first 107 vectors. The warehouse tail starts
+    // camera.glsl shares the first 108 vectors. The warehouse tail starts
     // at truck and ends at passage. Flight uses dust and station instead.
-    constexpr int flightSlots = 107;
+    constexpr int flightSlots = 108;
     static_assert(std::size(base) == flightSlots + 34);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl

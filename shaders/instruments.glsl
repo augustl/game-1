@@ -87,7 +87,7 @@ void cameraMonitor(inout Panel h,vec3 o,vec3 r,vec3 c,vec2 tilt,sampler2D feed,
     vec3 p=o+h.t*r-c;
     vec2 uv=.5+vec2(dot(x,p),-dot(y,p))/vec2(.32,.18);
     if(abs(dot(p,n))<.0002 && all(lessThan(abs(uv-.5),vec2(.5)))) {
-        float grey=lens>1.5 && !linked ?
+        float grey=lens>1.5 && (!linked || uv.y>.75) ?
             textureLod(faces,(vec2(980,720)+uv*vec2(180,88))/sheetSize,0.).r : textureLod(feed,uv,0.).r;
         grey*=.95+.05*cos(uv.y*678.58);
         h.paint=vec3(.021,.038,.045)+vec3(.87,.97,.94)*grey;

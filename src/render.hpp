@@ -13,6 +13,7 @@ inline float panelScale(int w, int h) {
 
 struct Display {
     SDL_Window *window{};
+    SDL_Cursor *arrow{}, *glove{};
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
     SDL_Texture *faces{}, *film{}, *feeds{}, *freightCam{}, *aisleCam{};
@@ -59,5 +60,6 @@ struct Overlay {
 
 enum class WindowMode { Play, Capture, Benchmark };
 void open(Display &d, WindowMode mode);
+void openCursors(Display &d);
 void render(Display &d, const Scene &frame, Overlay ui, const char *capture = nullptr);
 void check(bool ok);

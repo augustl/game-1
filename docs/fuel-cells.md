@@ -18,7 +18,9 @@ The last fuel goes to all active thrusters in proportion to their demand. When t
 2. Face the ship and click the orange cell to the right of the cargo opening. Walk to the two-slot rack beside **RECEIVING**. Click the empty slot to put the old cell there.
 3. Click the spare. Take it back to the ship and click the empty socket. Check the new reading.
 
-A cell keeps its remaining contents through every transfer. An empty socket supplies no thrust. The current model counts the fuel mass and ignores the casing. The handle, valves and latch below are plans for a later pass.
+A cell keeps its remaining contents through every transfer. An empty socket supplies no thrust. When the bridge finishes retracting, the depot replaces each cartridge below 54 kg in the rack with a 54 kg spare. The cell in the ship and any cell you carry keep their fuel.
+
+The current model counts the fuel mass and ignores the casing. The handle, valves and latch below are plans for a later pass.
 
 ## Planned range and refuelling
 

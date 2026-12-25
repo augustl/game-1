@@ -34,6 +34,29 @@ bool clearView(const Warehouse &w, Depot site, Vec eye, Vec end) {
     return true;
 }
 
+// Receiving exchanges the contents and freight slip in place. The next
+// contract has its own number. The driver keeps the signed order until
+// they choose another job, even if they leave the case behind.
+void postExchange(State &s, const WorkOrder &received) {
+    const int slot = int(received.item) - 1;
+    const Depot from = received.target;
+    const Depot to = from == Central ? NorthRidge : Central;
+    auto next = *s.content.offers[slot];
+    next.origin = depots[from].waybillName;
+    next.destination = depots[to].waybillName;
+    next.pad = depots[to].padLabel;
+    next.target = to;
+    if (from == Central && !next.returnCargo.empty()) next.cargo = next.returnCargo;
+    auto reserved = [&](const auto &order) { return order && order->waybill == next.waybill; };
+    do {
+        auto serial = std::to_string(s.nextWaybill++);
+        next.waybill = "RT-" + serial;
+        next.flightOrder = "FL-RT" + serial;
+    } while (reserved(s.content.order) || std::any_of(s.content.offers.begin(),s.content.offers.end(),reserved));
+    s.consignments[slot] = std::make_shared<const WorkOrder>(std::move(next));
+    s.phone.offers[slot] = s.consignments[slot];
+}
+
 void sign(State &s, Depot site) {
     auto &p = s.phone;
     auto &job = *p.order;
@@ -43,20 +66,23 @@ void sign(State &s, Depot site) {
     else if (!p.verified) p.notice = "SCAN FREIGHT FIRST";
     else {
         if (job.item == Item::Samples) {
-            if (s.bay.counters[site].tray != 1) {
-                p.notice = "CHECK DESK TRAY";
+            const auto &counter = s.bay.counters[site];
+            if ((site == Central ? counter.tray : counter.shelf[1]) != 1) {
+                p.notice = "CHECK " + std::string(dropBin(job));
                 return;
             }
         } else {
             const auto &load = s.bay.pallets[int(job.item)];
-            auto offset = load.position - inbound;
+            const bool ridgeExchange = job.item == Item::Valve && site == NorthRidge;
+            auto offset = load.position - (ridgeExchange ? outbound : inbound);
             if (load.site != site || load.support != Support::Floor ||
                 std::abs(offset.x) > .85 || std::abs(offset.z) > .85) {
-                p.notice = "CHECK BIN A-12-1";
+                p.notice = "CHECK BIN " + std::string(dropBin(job));
                 return;
             }
         }
-        p.paid[int(job.item)] = true;
+        if (job.item != Item::Pump) postExchange(s, job);
+        p.signedReceipt = true;
         p.balance += job.credits;
         p.page = PhonePage::Job;
         p.notice.clear();
@@ -84,9 +110,9 @@ void scan(State &s) {
         return;
     }
     auto document = [&](Item item) {
-        const auto &order = item == Item::Pump ? s.content.order : s.content.offers[int(item) - 1];
+        const auto &order = item == Item::Pump ? s.content.order : s.consignments[int(item) - 1];
         p.scanCode = order ? order->waybill : "STOCK";
-        if (item != p.order->item) p.notice = "WRONG CONSIGNMENT";
+        if (!order || order->waybill != p.order->waybill) p.notice = "WRONG CONSIGNMENT";
         else {
             p.notice = "MATCH / " + p.order->cargo;
             p.verified = true;
@@ -196,9 +222,9 @@ void usePhone(State &s, PhoneAction action) {
     if (p.page == PhonePage::Gigs && paid(p) &&
         (action == PhoneAction::AcceptPallet || action == PhoneAction::AcceptParcel)) {
         auto offer = p.offers[action == PhoneAction::AcceptParcel ? 1 : 0];
-        if (!offer || p.paid[int(offer->item)]) return;
+        if (!offer) return;
         p.order = offer;
-        p.verified = p.pickedUp = false;
+        p.signedReceipt = p.verified = p.pickedUp = false;
         p.page = PhonePage::Job;
         p.notice.clear();
         p.scanCode.clear();

@@ -20,7 +20,7 @@ bool onFlightPad(const State &s) {
 }
 
 Approach approach(const State &s) {
-    if (s.body == practice) return {};
+    if (s.body != moon) return {};
     const Depot site = nearestDepot(s.position);
     const Rotation frame = terminalFrame(site);
     Vec nose = s.attitude.apply(forward);
@@ -29,7 +29,7 @@ Approach approach(const State &s) {
     double yaw = std::atan2(dot(nose, frame.apply(right)), dot(nose, frame.apply(forward)));
     bool contact = s.phase == Phase::Parked && s.ship.type.port == freightPort &&
                    std::abs(gap) <= contactTravel && std::abs(sill.x) <= lateralTolerance &&
-                   std::abs(yaw) <= angleTolerance && std::abs(sill.y - eyeHeight) <= contactTravel;
+                   std::abs(yaw) <= angleTolerance && std::abs(sill.y - eyeHeight) <= heightTolerance;
     return {gap, sill.x, yaw, contact};
 }
 
@@ -37,8 +37,7 @@ bool atBerth(const State &s) {
     return approach(s).contact && s.ground.bridges[nearestDepot(s.position)].stroke == bridgeOpen;
 }
 
-// Both docks have fixed buffers under the sill. Back up against them to
-// make electrical contact. The bellows travel between the buffers.
+// Both docks have fixed buffers behind the sprung data connector.
 bool blockedByTerminal(const State &s, Vec position) {
     if (s.body == practice) return false;
     const Depot site = nearestDepot(s.position);
@@ -176,15 +175,19 @@ void groundControls(State &s, const Controls &c) {
     const bool stopped = s.phase == Phase::Parked && !g.gear.speed;
     if (stopped && !g.engines && g.parking) {
         const bool connected = atBerth(s);
-        if (g.place == Place::Foot && hit(Switch::BridgeRequest) && approach(s).contact &&
+        if (g.place == Place::Foot && hit(Switch::BridgeRequest) &&
             !g.shutter.travel && !g.airstair.travel) {
-            if (!bridge.stroke) bridge.connecting = true;
-            else if (bridge.stroke == bridgeOpen && bridgeClear(s.bay, site)) bridge.connecting = false;
+            const auto a = approach(s);
+            if (a.contact && !bridge.stroke) bridge = {0, true, a.gap, a.offset, a.yaw};
+            else if (connected && bridgeClear(s.bay, site)) bridge.connecting = false;
         }
         if (g.place == Place::Foot && hit(Switch::PalletLever) && g.shutter.travel == doorTime &&
             onDeck(s.bay) && forksClear(s.bay.lifts[site]))
             g.secured = !g.secured;
-        if (connected && hatchClear(s.bay, site)) {
+        // The pressure shutter must be clear and the seal held. A release
+        // in this tick drops the interlock before either door can open.
+        const bool sealed = connected && bridge.connecting;
+        if (sealed && hatchClear(s.bay, site)) {
             if (g.place == Place::Foot && hit(Switch::Shutter)) g.shutter.open = !g.shutter.open;
             if (g.place == Place::Foot && hit(Switch::OpenHatch)) g.shutter.open = true;
             if (g.place == Place::Foot && hit(Switch::CloseHatch)) g.shutter.open = false;
@@ -192,7 +195,7 @@ void groundControls(State &s, const Controls &c) {
         bool clear = g.place != Place::Foot || std::abs(g.feet.x - stairX) > .87 ||
                      g.feet.z > hatch + swingReach + .25 || g.feet.z < hatch - .45;
         if (g.place == Place::Foot && clear) {
-            if (hit(Switch::OpenStair)) g.airstair.open = true;
+            if (sealed && hit(Switch::OpenStair)) g.airstair.open = true;
             if (hit(Switch::CloseStair)) g.airstair.open = false;
         }
     }
@@ -206,8 +209,15 @@ void groundControls(State &s, const Controls &c) {
     // Before a clamp has taken hold the truck can leave the contact shoes.
     if (bridge.connecting && bridge.stroke <= extended && (!g.parking || !approach(s).contact))
         bridge.connecting = false;
-    for (auto &b : g.bridges) {
+    for (size_t i = 0; i < depots.size(); ++i) {
+        auto &b = g.bridges[i];
+        // When the bridge stows, the depot exchanges spent returns. Only
+        // cells left in the rack are available to the crew.
+        if (b.stroke == 1 && !b.connecting)
+            for (auto &cell : s.bay.counters[i].rack)
+                if (cell && *cell < spareFuelKg) cell = spareFuelKg;
         b.stroke = std::clamp(b.stroke + (b.connecting ? 1 : -1), 0, bridgeOpen);
+        if (!b.stroke) b = {};
     }
 }
 
@@ -216,6 +226,11 @@ void taxi(State &s, Vec applied) {
     auto &gear = ground.gear;
     double speed = gear.speed;
     Vec normal = unit(s.position);
+    // With weight on the wheels the struts settle after a tilted landing.
+    // Keep the pilot's heading. The berth has no part in this correction.
+    const Vec lean = cross(s.attitude.apply(up), normal);
+    if (length(lean) > .05 * rad)
+        s.attitude = turn(lean * (dt * 8)) * s.attitude;
     Vec across = unit(cross(s.attitude.apply(forward), normal));
     Vec ahead = cross(normal, across);
     const double weight = std::max(0., -dot(applied + gravity(s.position, s.body), normal));

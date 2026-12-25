@@ -5,7 +5,10 @@
 constexpr double tailArm = 4.9, berth = hatch - tailArm;
 constexpr double stairX = -2.15;
 constexpr double dockStop = padOffset + hatch, depotFace = padOffset + bridgeThreshold;
-constexpr double contactTravel = .12, lateralTolerance = .16, angleTolerance = 2 * rad;
+// A sprung pickup reaches the data rail before the sill hits the buffers.
+// The powered bridge can follow the pickup across the same range.
+constexpr double contactTravel = .75, lateralTolerance = .60, angleTolerance = 6 * rad;
+constexpr double heightTolerance = .12;
 // The same actuator sequence runs backwards on release. Times are cumulative ticks.
 // The clamps hold for half a second while only the gap at the seal changes pressure.
 constexpr int extended = 360, clamped = extended + 60, sealEqualized = clamped + 60;

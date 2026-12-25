@@ -30,7 +30,7 @@ The [loader](../src/content.cpp) reads the file once at startup. It resolves nam
 Edit the file and relaunch the executable. The build records the path to the file in the checkout. No rebuild is needed for content edits.
 
 - The opening shift starts at `central.bay04`. Set `destination` to `north-ridge.pad02` or `central.pad01`. The second option lets you test a local transfer. The MF-10 keeps fleet number 17. The document on the loose pallet uses the order’s waybill.
-- Set `credits` from 1 to 9999 for each job. Add up to one `[[gigs]]` table per return item, `ridge.pallet` or `ridge.parcel`. Each table also needs `cargo`, `waybill` and `flight_order`. Both pickups are at North Ridge for delivery to Central. Removing a listing leaves its stock in place.
+- Set `credits` from 1 to 9999 for each job. Add up to one `[[gigs]]` table per exchange item, `ridge.pallet` or `ridge.parcel`. Each table also needs `cargo`, `waybill` and `flight_order`. Both first pickups are at North Ridge for delivery to Central. Set `return_cargo` to change the contents for the trip from Central. Otherwise both directions use `cargo`. Removing a listing leaves its stock in place.
 - Give each order a distinct waybill. The other cartons use `NR-120658` and `NR-120659`. Unlisted items use `STOCK`. These three names are reserved.
 - Use up to 15 characters for each phone label. The phone accepts uppercase English letters, digits, spaces, hyphens, full stops and slashes.
 - Set `fuel_kg` to a whole number from 0 to 300. Changing the allowance changes the loaded mass. Dispatch makes no range check.
@@ -44,13 +44,15 @@ The [content tests](../tests/content.cpp) run a second order in memory and move 
 
 **Draw one operator across views.** On a seat change, controls switch immediately. The simulation records the seat, standing position, view angles and ticks left in the move. [Player preparation](../src/player.cpp) derives the eye and joints together over 0.85 seconds. Distance walked drives the stride. Wheel angle, lift speed and stick position set the grips. The [player shader](../shaders/player.glsl) tests those joints against the same surfaces as the instruments and seat. Only an outside view draws the helmet.
 
-The left hand and phone use the same lift progress. The handset face and thumb use screen coordinates so the text stays sharp. Mouse picking follows the handset during the move. The scanner shows its live feed once the phone reaches eye level.
+The left hand and phone use the same lift progress. The handset face and thumb use screen coordinates so the text stays sharp. Mouse picking follows the handset during the move. The scanner shows its live feed once the phone reaches eye level. Hover and click use the same `pointerHit` projection. SDL draws the [arrow or glove](../src/cursor.cpp) independently of the scene.
 
 [Ground operations](../src/ground.cpp) use metres in the loading bay. The centre of the gear starts 65.1 m behind Pad 01, with the sill 4.9 m aft of the centre. Taxi motion advances the ship in the local tangent plane and projects it back onto the body. The flight state retains position, orientation and velocity throughout. The receiving bay faces west so it clears the inbound flight path.
 
 **Render one live cockpit at the berth.** The interior view and [planet](../shaders/planet.frag) pass trace the [same cockpit](../shaders/cockpit.glsl) and [lunar exterior](../shaders/exterior.glsl). On foot, `prepare` keeps the eye position in both planet and loading lane coordinates. This lets the player see the apron through the windows while using controls in the aisle. Looking aft while connected shows the live cargo aisle. On foot the seat can block part of the instrument bank. The wipers, lights and glovebox keep operating when the pilot stands up.
 
-The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The exterior panel and the left aisle wall each have an OPEN and SHUT pair. Each button requests a direction. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
+**The connector powers BAY and DOCK RDY at the same instant.** Both use `approach(s).contact`. A DOCK request records the gap, lateral offset and yaw for the moving collar. The exterior follows that pose even if the pilot pulls away before the clamps engage. Inside, the forklift and crew use a straight lane across the sealed bridge.
+
+The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The exterior panel and the left aisle wall each have an OPEN and SHUT pair. The pressure interlock permits OPEN only while the bridge holds the seal with the pressure shutter fully open. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
 
 The [departure replay](../tests/departure.cpp) clicks the same projections as the player and checks the journey from forklift to takeoff.
 
@@ -58,7 +60,7 @@ The [departure replay](../tests/departure.cpp) clicks the same projections as th
 
 The scanner tests the centre ray against a document within three metres, with the pallets and truck as obstructions. It reads the identity of the document in the simulation. The renderer copies a crop of the current frame to the phone. No image decoding or GPU readback is needed to verify a shipment.
 
-A scan records a match against the current order. The receiving clerk checks the physical item, destination and support when the pilot scans the staff ID. Each listing pays once. Accepting a new order leaves the flight computer alone. The [receiving replay](../tests/receiving.cpp) checks the handoff, a second load, return flight and both forms of payment.
+A scan records a match against the current waybill. The receiving clerk checks the physical item, destination and support when the pilot scans the staff ID. Each order pays once. For exchanges, receiving issues a new waybill in the opposite direction and replaces the slip on the case in place. The phone keeps the signed receipt until the pilot accepts another job. Accepting leaves the flight computer alone. The [receiving replay](../tests/receiving.cpp) checks both kinds of freight, repeat trips and payment.
 
 Keep flight in double precision relative to the current body. A local floor can be flat while the route between depots follows the sphere. Use each depot's local vertical to place its floor. Try the same loading operation at both pads to catch accidental assumptions about which way is up.
 
@@ -153,7 +155,7 @@ In the aisles, `prepare` checks the sight lines from the eye to both edges of th
 
 The floor view tests the forklift and pallets first so a nearby load can hide whole rows of shelves. The warehouse and ship chase view share the MF-10 docking frame, sill and airstair. The shutter and airstair keep their positions through takeoff.
 
-The renderer draws the forklift lenses and the selected [cargo monitor](ship-systems.md#cargo-monitors) feeds from the same snapshot as the main view. Each lens traces 192 × 108 pixels. The BAY camera uses the warehouse frame and loses signal when the buffers separate. It shares the outer hull and engine mounts with the chase view. HOLD and REAR travel with the ship. The renderer skips this pass when the monitor faces away or lies outside the view. When the driver looks back, the monitor shows the current frame. Zooming in enlarges the sensor pixels and leaves the printed labels sharp.
+The renderer draws the forklift lenses and the selected [cargo monitor](ship-systems.md#cargo-monitors) feeds from the same snapshot as the main view. Each lens traces 192 × 108 pixels. The BAY camera uses the warehouse frame and loses signal when the connector separates. It shares the outer hull and engine mounts with the chase view. HOLD and REAR travel with the ship. The renderer skips this pass when the monitor faces away or lies outside the view. When the driver looks back, the monitor shows the current frame. Zooming in enlarges the sensor pixels and leaves the printed labels sharp.
 
 The bay and local lunar flight views share a pixel budget of 1920 × 1080. On larger displays the renderer keeps the window’s aspect ratio and scales the scene up to the display. The help panel and handheld phone stay at display resolution. The docked phone and gauges are part of the scene.
 

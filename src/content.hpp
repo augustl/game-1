@@ -13,6 +13,7 @@ struct WorkOrder {
     Depot target;
     Item item;
     int credits;
+    std::string returnCargo{};
 };
 using Offers = std::array<std::shared_ptr<const WorkOrder>, 2>;
 struct Shift {

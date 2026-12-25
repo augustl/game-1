@@ -612,6 +612,22 @@ void loadingFloor(vec3 origin,vec3 d,bool cab,bool outside) {
     }
 }
 
+// Both the reversing camera and the open crew door see the actual loading
+// lane. Outside the depot use a simple horizon, without the indoor haze.
+vec3 apronView(vec3 lens,vec3 ray) {
+    vec3 rd=ray*terminalToShip();
+    float radius=viewZ.w/(viewZ.w+max(0.,eye.w));
+    float down=-dot(ray,localUp.xyz);
+    bool ground=down>sqrt(max(0.,1.-radius*radius));
+    vec3 c=ground?vec3(.12+.14*localUp.w):vec3(practiceWorld?.32:.01);
+    if(!practiceWorld && length(lens)<800.) {
+        float range=800.;
+        if(rd.y<0. && lens.y>0.) range=min(range,-lens.y/rd.y);
+        freightDepotLocal(lens,rd,range,c);
+    }
+    return c;
+}
+
 #ifdef VIEW_FEEDS
 // Two 192 x 108 sensors stacked in one texture. Each lens traces its own
 // pixel grid once, independent of the size of the monitor on screen.
@@ -646,17 +662,7 @@ void main() {
             mat3 lane=terminalToShip();
             vec3 mount=vec3(0,portSize.y+1.-gear.z,portSize.w-1.7);
             vec3 lens=terminal.xyz+(mount-toShip(cabinEye.xyz))*lane;
-            vec3 rd=ray*lane;
-            float range=800.;
-            // The reversing camera uses a bare sphere beyond the apron.
-            float radius=viewZ.w/(viewZ.w+max(0.,eye.w));
-            float down=-dot(ray,localUp.xyz);
-            bool ground=down>sqrt(max(0.,1.-radius*radius));
-            c=ground?vec3(.12+.14*localUp.w):vec3(route.w>0.?.01:.32);
-            if(route.w>0. && length(lens)<range) {
-                if(rd.y<0. && lens.y>0.) range=min(range,-lens.y/rd.y);
-                freightDepotLocal(lens,rd,range,c);
-            }
+            c=apronView(lens,ray);
         } else {
             vec3 lens=vec3(-.57,3.59,equipment.z-2.48);
             ray=normalize(ray+vec3(.22,0,0));
@@ -787,7 +793,13 @@ void main() {
     else
 #endif
     if(panel.t<scene.t) c=panelColor(panel);
-    else c=illuminate(origin,d);
+    else if(scene.t>=1.e6) {
+        // The walking eye is in aisle coordinates. The apron uses the
+        // gear midpoint, 4.9 m forward of the sill, as the ship origin.
+        vec3 fromGear=origin-vec3(0,gear.z,equipment.z-portSize.w);
+        vec3 lens=terminal.xyz+(fromGear-toShip(cabinEye.xyz))*terminalToShip();
+        c=apronView(lens,d);
+    } else c=illuminate(origin,d);
     color=vec4(c*(1.-.105*dot(uv,uv)),1.);
 }
 #endif

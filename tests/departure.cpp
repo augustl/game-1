@@ -45,6 +45,7 @@ static void click(State &s, Switch sw) {
     double x = dot(point,scene.viewRight)*k, y = -dot(point,scene.viewUp)*k;
     CHECK(k>0 && std::abs(x)<640 && std::abs(y)<360);
     CHECK(cockpitHit(scene,x,y)==sw);
+    CHECK(pointerHit(scene,x,y).control==sw);
     press(s,sw);
 }
 
@@ -466,7 +467,7 @@ static void surfaceInstruments() {
         auto close = prepare(flight);
         CHECK(close.hud.surface == SurfacePage::Coupling && !close.dock.approach.contact);
         CHECK(std::abs(close.dock.approach.gap-2)<.001 && close.dock.approach.offset>.21);
-        flight.attitude = frame * turn(up * (-4*rad));
+        flight.attitude = frame * turn(up * (-7*rad));
         auto turned = prepare(flight).dock.approach;
         CHECK(turned.yaw > angleTolerance && turned.offset < 0);
     }
@@ -487,10 +488,90 @@ static void taxiLighting() {
     }
 }
 
+static void automaticLink() {
+    for (Depot site : {Central, NorthRidge}) {
+        auto s = receiving();
+        auto frame = terminalFrame(site);
+        s.ground.bridges[NorthRidge] = {};
+        const double yaw = (site == Central ? 1 : -1) * 5.9 * rad;
+        s.attitude = frame * turn(up * -yaw);
+        auto place = [&](double x, double gap) {
+            s.position = frame.apply({x, moon.radius+eyeHeight, dockStop-gap})
+                       + s.attitude.apply(forward)*tailArm;
+        };
+        atPanel(s);
+        place(.61,.72);
+        CHECK(!prepare(s).dock.approach.contact && prepare(s).dock.banner == "NO LINK");
+        click(s,Switch::BridgeRequest);
+        click(s,Switch::OpenStair);
+        CHECK(!s.ground.airstair.open && !s.ground.bridges[site].stroke);
+        place(.59,.76);
+        CHECK(!approach(s).contact);
+        place(.59,.72);
+        run(s,2);
+        const auto a = approach(s);
+        CHECK(a.contact && prepare(s).dock.status == "STOWED");
+        CHECK(prepare(s).dock.banner == "DOCK RDY" && prepare(s).dock.monitor == "DOCK RDY");
+        auto armed = s;
+        armed.ground.engines = true;
+        armed.cockpit.steering = Steering::Rcs;
+        armed.computer.active = directRoute(site == Central ? NorthRidge : Central);
+        CHECK(prepare(armed).hud.surface == SurfacePage::Coupling);
+        CHECK(prepare(armed).dock.monitor == "THRUST ARMED");
+        click(armed,Switch::BridgeRequest);
+        CHECK(!armed.ground.bridges[site].stroke);
+        auto brakeOff = s;
+        brakeOff.ground.parking = false;
+        CHECK(prepare(brakeOff).dock.banner == "DOCK RDY" && prepare(brakeOff).dock.monitor == "PARK OFF");
+        click(brakeOff,Switch::BridgeRequest);
+        CHECK(!brakeOff.ground.bridges[site].stroke);
+        brakeOff.ground.gear.speed = -.1;
+        CHECK(prepare(brakeOff).dock.monitor == "ROLLING" && prepare(brakeOff).dock.banner == "DOCK RDY");
+        CHECK(!atBerth(s) && !prepare(s).showWarehouse);
+        click(s,Switch::OpenStair);
+        click(s,Switch::Shutter);
+        CHECK(!s.ground.airstair.open && !s.ground.shutter.open);
+        CHECK(!s.ground.bridges[site].stroke);
+
+        const auto parked = s.position;
+        click(s,Switch::BridgeRequest);
+        auto &bridge = s.ground.bridges[site];
+        CHECK(bridge.connecting && std::abs(bridge.offset-a.offset) < 1e-6 &&
+              std::abs(bridge.yaw-a.yaw) < 1e-12 && std::abs(bridge.gap-a.gap) < 1e-6);
+        run(s,sealEqualized-1);
+        CHECK(prepare(s).dock.gapKPa == 101 && !atBerth(s));
+        click(s,Switch::OpenStair);
+        run(s,bridgeOpen-sealEqualized-1);
+        CHECK(!s.ground.airstair.open && atBerth(s) && prepare(s).showWarehouse);
+        CHECK(prepare(s).dock.banner == "DOCKED");
+        CHECK(length(s.position-parked) < 1e-6 && std::abs(approach(s).yaw-yaw) < 1e-12);
+        auto release = s;
+        Controls both;
+        both.clicks.set(size_t(Switch::BridgeRequest));
+        both.clicks.set(size_t(Switch::OpenStair));
+        release = update(release,both);
+        CHECK(!release.ground.airstair.open && !release.ground.bridges[site].connecting);
+        click(s,Switch::OpenStair);
+        run(s,doorTime);
+        CHECK(s.ground.airstair.travel == doorTime);
+        click(s,Switch::BridgeRequest);
+        CHECK(atBerth(s));
+        click(s,Switch::CloseStair);
+        run(s,doorTime);
+        click(s,Switch::BridgeRequest);
+        run(s,bridgeOpen);
+        CHECK(!atBerth(s) && approach(s).contact);
+        place(.59,.78);
+        CHECK(!approach(s).contact);
+    }
+}
+
 static void receivingBay() {
     State s = dispatch();
     s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
-    s.attitude = terminalFrame(NorthRidge);
+    // A safe, nose-high touchdown must not leave the sill permanently
+    // below the connector once all four wheels carry the ship.
+    s.attitude = terminalFrame(NorthRidge) * turn(right * (4*rad));
     s.job = Job::Arrived;
     press(s, Switch::Engines);
     press(s, Switch::Parking);
@@ -499,20 +580,23 @@ static void receivingBay() {
     CHECK(!s.ground.bridges[1].stroke);
     press(s,Switch::Parking);
     run(s,2000,forward*-1);
+    CHECK(tilt(s) < .05*rad);
     CHECK(!s.ground.gear.speed && prepare(s).depot == NorthRidge && approach(s).contact);
     CHECK(prepare(s).hud.surface == SurfacePage::Coupling);
     press(s,Switch::BridgeRequest);
     CHECK(!s.ground.bridges[1].stroke); // PARK off.
     press(s,Switch::Parking);
-    for (int i=0; i<4; ++i) {
+    for (int i=0; i<5; ++i) {
         auto miss = s;
         if (i==0) miss.position = miss.position + terminalFrame(NorthRidge).apply(right);
         if (i==1) miss.position = miss.position + terminalFrame(NorthRidge).apply(forward);
-        if (i==2) miss.attitude = miss.attitude * turn(up * (.05));
+        if (i==2) miss.attitude = miss.attitude * turn(up * (angleTolerance+.01));
         if (i==3) miss.ship.type.port.width += .2;
+        if (i==4) miss.position = miss.position + padNormal(NorthRidge) * .20;
         atPanel(miss);
+        CHECK(!approach(miss).contact);
         press(miss, Switch::BridgeRequest);
-        CHECK(!approach(miss).contact && !miss.ground.bridges[1].stroke);
+        CHECK(!miss.ground.bridges[1].stroke);
     }
     auto position = s.position;
     s = update(s,{.seat=true});
@@ -710,6 +794,7 @@ int main() {
     touchdown();
     surfaceInstruments();
     taxiLighting();
+    automaticLink();
     receivingBay();
     std::puts("Bay 04 departure checks passed");
 }

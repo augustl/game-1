@@ -1,6 +1,6 @@
 # Playable milestones
 
-**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now runs through unloading, a signed receipt and a choice of return jobs. Keep the phone, warehouse markings and instruments as the player’s sources of information. The [orbital docking trial](flight.md#orbital-docking) starts beside a station in the same system.
+**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now leads to repeat deliveries between Central and North Ridge. Keep the phone, warehouse markings and instruments as the player’s sources of information. The [orbital docking trial](flight.md#orbital-docking) starts beside a station in the same system.
 
 ## Opening shift
 
@@ -37,7 +37,7 @@ For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) b
 
 **Playable on both legs.** Scan the pump’s paperwork, load it and fly to North Ridge. Dock, unload with the local forklift and scan the receiver’s ID for a signed receipt. Try the [return jobs](freight.md#choose-a-return-load) with either a pallet or a hand-carried carton. Use `./run --receiving` to skip to the first unloading.
 
-The app offers one active job at a time. Each listing pays once. Stock, fuel and credits last until reset or exit.
+The app offers one active job at a time. Each signed exchange posts a fresh waybill for the trip back. Depots replace spent cells left in the rack when the bridge stows. Stock, fuel and credits last until reset or exit.
 
 **Next, save with the pallet on the forks, again with it secured and once more after payment.** Verify that resuming preserves both depots, the carried item, fuel, scan history and completed jobs. Try moving a carton to the wrong shelf, closing the app mid-transfer and collecting an old receipt twice.
 

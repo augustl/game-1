@@ -2,6 +2,7 @@
 // The bridge is open to the warehouse. The pressure shutter and its tracks
 // ride on the outer collar, just behind the ship's buttons and buffer shoes.
 const int bridgeSections=6;
+// The warehouse and forklift share a straight lane once the seal closes.
 float bridgeSpan() { return mix(.60,portSize.z,terminal.w); }
 float shutterCentre(float wall) { return wall-bridgeSpan()+.46; }
 float shutterDrop() { return portSize.y*(1.-bridge.z); }
@@ -105,17 +106,26 @@ void freightDepotLocal(vec3 o,vec3 r,inout float distance,inout vec3 c) {
     structure(o,v,vec3(0,.003,42.),vec3(paving.y,.025,31.),steelGrey,3,distance,c);
     float depth=(99.-wall)*.5;
     // The fixed contact shoes project below the retractable floor.
-    float lengthZ=.5*bridgeSpan();
+    float lengthZ=.5*(bridgeSpan()+terminal.w*collarTarget.x);
     float face=wall-2.*lengthZ;
     float collar=face+.17;
     float z=wall-lengthZ;
-    float gate=shutterCentre(wall),leaf=.5*shutterDrop();
+    float gate=face+.46,leaf=.5*shutterDrop();
     vec3 signalColor=bridge.z==1.?vec3(.08,1.5,.62):
         terminal.w>0.?vec3(1.8,.69,.035)*(.42+.58*step(.5,fract(weather.x*2.))):
         bridge.w>.5?vec3(.22,1.37,1.56):vec3(1.44,.14,.04);
-    // The taxi lane and its lamps extend in front of the berth. The
-    // nearest moving clamp stays within half a metre of the stop line.
-    bool berth=max(o.z,o.z+r.z*distance)>=stop-.5;
+    // Trace the bellows in a frame that shears from the wall towards
+    // the sill. The collar follows the ship's yaw, the buffers stay put.
+    float shift=terminal.w*collarTarget.y;
+    float slope=shift/(2.*lengthZ);
+    float skew=tan(terminal.w*collarTarget.z);
+    vec3 bo=o,bv=r;
+    bo.z-=(o.x-shift)*skew;
+    bv.z-=r.x*skew;
+    bo.x+=(bo.z-wall)*slope;
+    bv.x+=bv.z*slope;
+    bv=1./(bv+1.e-8);
+    bool berth=max(o.z,o.z+r.z*distance)>=min(stop,face)-1.;
     if(berth) {
         structure(o,v,vec3(0,12.,wall+depth),vec3(16.,.27,depth),steelGrey,0,distance,c);
         structure(o,v,vec3(0,6.,99.),vec3(16.,6.,.24),shell,1,distance,c);
@@ -123,26 +133,26 @@ void freightDepotLocal(vec3 o,vec3 r,inout float distance,inout vec3 c) {
         structure(o,v,vec3(0,h+2.04,wall-.29),vec3(3.52,1.08,.36),rubber,0,distance,c);
         structure(o,v,vec3(0,h+2.04,wall-.67),vec3(3.31,.91,.03),rubber,5,distance,c);
         structure(o,v,vec3(0,h+3.25,wall-.44),vec3(3.83,.10,.69),rail,0,distance,c);
-        if(leaf>0.) structure(o,v,vec3(0,h-leaf,gate),vec3(w,leaf,shutterHalfDepth),shell,2,distance,c);
+        if(leaf>0.) structure(bo,bv,vec3(0,h-leaf,gate),vec3(w,leaf,shutterHalfDepth),shell,2,distance,c);
         // The roll housing, bottom seal and side guides travel together.
-        structure(o,v,vec3(0,h+.46,gate),vec3(w+.16,.31,.32),steelGrey,0,distance,c);
-        structure(o,v,vec3(0,h+.47,gate-.32),vec3(w-.2,.067,.015),rail,0,distance,c);
-        structure(o,v,vec3(0,.073,gate),vec3(w,.018,.104),rubber,0,distance,c);
+        structure(bo,bv,vec3(0,h+.46,gate),vec3(w+.16,.31,.32),steelGrey,0,distance,c);
+        structure(bo,bv,vec3(0,h+.47,gate-.32),vec3(w-.2,.067,.015),rail,0,distance,c);
+        structure(bo,bv,vec3(0,.073,gate),vec3(w,.018,.104),rubber,0,distance,c);
         // A header strip above the seal stays visible to a reversing driver.
         // The centre gauge measures gap pressure. Two white flags follow the jaws.
-        structure(o,v,vec3(0,h+.46,gate-.36),vec3(1.28,.25,.05),rubber,0,distance,c);
-        if(bridge.y>0.) structure(o,v,vec3(0,h+.36,gate-.42),vec3(.65*bridge.y,.047,.02),lamp,4,distance,c);
+        structure(bo,bv,vec3(0,h+.46,gate-.36),vec3(1.28,.25,.05),rubber,0,distance,c);
+        if(bridge.y>0.) structure(bo,bv,vec3(0,h+.36,gate-.42),vec3(.65*bridge.y,.047,.02),lamp,4,distance,c);
         for(int k=-1;k<=1;k+=2) {
             float side=float(k);
-            structure(o,v,vec3(side*(1.12-.35*bridge.x),h+.46,gate-.43),vec3(.07,.19,.03),shell*1.5,0,distance,c);
+            structure(bo,bv,vec3(side*(1.12-.35*bridge.x),h+.46,gate-.43),vec3(.07,.19,.03),shell*1.5,0,distance,c);
             if(bridge.w>.5)
-                structure(o,v,vec3(side*.23,h+.56,gate-.42),vec3(.12,.06,.02),signalColor,4,distance,c);
+                structure(bo,bv,vec3(side*.23,h+.56,gate-.42),vec3(.12,.06,.02),signalColor,4,distance,c);
         }
-        if(bridge.z==1.) structure(o,v,vec3(0,h+.56,gate-.42),vec3(.57,.06,.02),lamp,4,distance,c);
-        structure(o,v,vec3(0,h+.10,z),vec3(w+.18,.10,lengthZ),steelGrey,6,distance,c);
-        structure(o,v,vec3(0,.04,z),vec3(w,.04,lengthZ),steelGrey,0,distance,c);
-        structure(o,v,vec3(0,h+.13,collar),vec3(w+.26,.13,.12),rail,0,distance,c);
-        structure(o,v,vec3(0,h+.08,face+.05),vec3(w+.15,.08,.045),rubber,0,distance,c);
+        if(bridge.z==1.) structure(bo,bv,vec3(0,h+.56,gate-.42),vec3(.57,.06,.02),lamp,4,distance,c);
+        structure(bo,bv,vec3(0,h+.10,z),vec3(w+.18,.10,lengthZ),steelGrey,6,distance,c);
+        structure(bo,bv,vec3(0,.04,z),vec3(w,.04,lengthZ),steelGrey,0,distance,c);
+        structure(bo,bv,vec3(0,h+.13,collar),vec3(w+.26,.13,.12),rail,0,distance,c);
+        structure(bo,bv,vec3(0,h+.08,face+.05),vec3(w+.15,.08,.045),rubber,0,distance,c);
     }
     for(int k=-1;k<=1;k+=2) {
         float side=float(k);
@@ -190,21 +200,21 @@ void freightDepotLocal(vec3 o,vec3 r,inout float distance,inout vec3 c) {
         structure(o,v,vec3(side*(w-.52),.04,stop+portSize.z*.5),vec3(.24,.04,portSize.z*.5),steelGrey,0,distance,c);
         structure(o,v,vec3(side*(w-.52),.29,stop+.19),vec3(.31,.27,.19),rubber,0,distance,c);
         structure(o,v,vec3(side*(w-.52),.33,stop),vec3(.17,.06,.02),rail,0,distance,c);
-        structure(o,v,vec3(side*(w+.10),h*.5,z),vec3(.1,h*.5,lengthZ),steelGrey,6,distance,c);
-        structure(o,v,vec3(side*(w+.13),h*.5,collar),vec3(.13,h*.5,.12),rail,0,distance,c);
-        structure(o,v,vec3(side*(w+.08),h*.5,face+.05),vec3(.08,h*.5,.045),rubber,0,distance,c);
+        structure(bo,bv,vec3(side*(w+.10),h*.5,z),vec3(.1,h*.5,lengthZ),steelGrey,6,distance,c);
+        structure(bo,bv,vec3(side*(w+.13),h*.5,collar),vec3(.13,h*.5,.12),rail,0,distance,c);
+        structure(bo,bv,vec3(side*(w+.08),h*.5,face+.05),vec3(.08,h*.5,.045),rubber,0,distance,c);
         structure(o,v,vec3(side*(w+.39),h*.5,wall-.27),vec3(.13,h*.5,.32),steelGrey,0,distance,c);
         structure(o,v,vec3(side*(w+.39),h*.5,wall-.60),vec3(.079,h*.42,.024),signalColor,4,distance,c);
-        structure(o,v,vec3(side*(w+.248),h+.18,collar),vec3(.12,.057,.14),signalColor,4,distance,c);
-        structure(o,v,vec3(side*(w+.12),h*.5,gate),vec3(.12,h*.5,.102),steelGrey,0,distance,c);
+        structure(bo,bv,vec3(side*(w+.248),h+.18,collar),vec3(.12,.057,.14),signalColor,4,distance,c);
+        structure(bo,bv,vec3(side*(w+.12),h*.5,gate),vec3(.12,h*.5,.102),steelGrey,0,distance,c);
         // The gauge on each moving guide measures the gap at the seal.
-        if(bridge.y>0.) structure(o,v,vec3(side*(w+.25),1.42+.76*bridge.y,gate),
+        if(bridge.y>0.) structure(bo,bv,vec3(side*(w+.25),1.42+.76*bridge.y,gate),
             vec3(.018,.76*bridge.y,.048),vec3(.31,1.3,1.62),4,distance,c);
         for(int j=0;j<2;j++) {
             float y=.83+2.86*j;
-            structure(o,v,vec3(side*(w+.27),y,z),vec3(.095,.1,lengthZ),shell,0,distance,c);
-            structure(o,v,vec3(side*(w+.28),y,collar),vec3(.12,.19,.23),rubber,0,distance,c);
-            structure(o,v,vec3(side*(w+.33-.22*bridge.x),y,collar-.22),vec3(.18,.125,.068),rail,0,distance,c);
+            structure(bo,bv,vec3(side*(w+.27),y,z),vec3(.095,.1,lengthZ),shell,0,distance,c);
+            structure(bo,bv,vec3(side*(w+.28),y,collar),vec3(.12,.19,.23),rubber,0,distance,c);
+            structure(bo,bv,vec3(side*(w+.33-.22*bridge.x),y,collar-.22),vec3(.18,.125,.068),rail,0,distance,c);
         }
     }
 }

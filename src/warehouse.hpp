@@ -38,10 +38,11 @@ inline bool hitsCounter(Vec p, double margin) {
            (p.x + margin > -7.2 && p.x - margin < -4.5);
 }
 // Slot 1 holds the samples. The other cartons belong to other consignments.
+constexpr double spareFuelKg = 54;
 struct Counter {
     std::array<int, 3> shelf{-1, -1, -1};
     int tray{-1};
-    std::array<std::optional<double>, 2> rack{std::nullopt, 54.};
+    std::array<std::optional<double>, 2> rack{std::nullopt, spareFuelKg};
     bool operator==(const Counter &) const = default;
 };
 struct Warehouse {

@@ -137,6 +137,8 @@ credits = 40
     auto custom = std::string(localJob) + gig;
     auto offers = parseShift(custom).offers;
     CHECK(!offers[0] && offers[1]->credits == 40 && offers[1]->cargo == "BORON");
+    CHECK(offers[1]->returnCargo.empty());
+    invalid("credits = 40", "credits = 40\nreturn_cargo = \"TOO LONG FOR THE PHONE\"", "return_cargo", custom);
     invalid("NR-3154", "RIDGE-000017", "Duplicate waybill", custom);
     invalid("NR-3154", "NR-120658", "Reserved waybill", custom);
     invalid("NR-3154", "STOCK", "Reserved waybill", custom);

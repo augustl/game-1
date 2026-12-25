@@ -130,7 +130,7 @@ struct DockView {
     Approach approach{};
     static constexpr double bridgeKPa = 101; // Open to the warehouse even when stowed.
     double extension{}, clamps{}, gapKPa{}, door{};
-    std::string_view status{};
+    std::string_view status{}, banner{}, monitor{};
     bool operator==(const DockView &) const = default;
 };
 
@@ -264,6 +264,7 @@ struct Scene {
     double shipFuel{};
     std::optional<double> carriedCell{};
     std::shared_ptr<const WorkOrder> dispatchOrder{};
+    Offers consignments{};
     double baySeconds{}, bayFocal{360. / .62};
     std::optional<LiftCameras> liftCameras{};
     PlayerPose player{};
@@ -276,6 +277,15 @@ struct Scene {
 std::optional<double> stoppingDistance(double sink, double braking);
 // Pointer offset from the centre in design pixels.
 Switch cockpitHit(const Scene &scene, double x, double y);
+struct PointerHit {
+    PhoneAction phone{};
+    std::optional<NavTap> tablet{};
+    Switch control{Switch::None};
+    bool interactive() const {
+        return phone != PhoneAction::None || (tablet && tablet->key != NavKey::None) || control != Switch::None;
+    }
+};
+PointerHit pointerHit(const Scene &scene, double x, double y);
 Scene prepare(const State &s, View camera = View::Cab);
 constexpr Vec freightScreen{-.82, -.272, -.21};
 constexpr Switch cameraKeys[]{Switch::HoldCamera, Switch::RearCamera, Switch::DockCamera};

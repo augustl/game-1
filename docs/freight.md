@@ -80,9 +80,9 @@ Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Y
 
 Within 12 m of the buffers and 5 m of the lane centre, **DOCK** expands the view around the rear sill. The triangle now marks the sill. The display magnifies each axis separately. Use the numbers for distances. Positive **SILL** means the sill is right of centre as you face the pad. Positive yaw means the nose points right of the lane heading. Negative speed means reverse.
 
-Centre the sill inside the green box and bring yaw to zero. The contacts allow 12 cm of gap, 16 cm of lateral offset and 2 degrees of yaw. **LINK** means the contacts touch. If they miss, pull forward and try again.
+**The dashboard lights DOCK RDY and the BAY camera comes online together.** The sprung connector makes contact automatically. It reaches as far as the bridge can follow the rear sill, up to 75 cm short of the buffers, 60 cm either side of centre, 6 degrees of yaw and 12 cm in height. Aim for the centre of the green box. If **BAY** still reads **NO LINK**, check the gap, sill offset and yaw. Pull forward to straighten up if needed.
 
-Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear panel](ship-systems.md#cargo-monitors), now on your right. Press **DOCK**. Watch the bridge extend on **BAY**. The clamps engage and the depot brings the gap up to 101 kPa before opening the pressure shutter. Check the solid upper bar on **REAR**. The ship's hatch stays shut until you operate it.
+Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear panel](ship-systems.md#cargo-monitors), now on your right. Press **DOCK**. Watch the bridge extend on **BAY**. The clamps engage and the depot brings the gap up to 101 kPa before opening the pressure shutter. Wait for **DOCKED** before opening the hatch or the airstair. If you press OPEN early, the pressure interlock holds the door shut. Press again after the bridge opens.
 
 ## Unload and get paid
 
@@ -96,7 +96,7 @@ Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear p
 
 ## Choose a return load
 
-**Open GIGS and tap the job you want.** Both offers start at North Ridge and go to Central. You can take the remaining listing after completing the first. The depots keep their vehicles and stock where you leave them.
+**Open GIGS and tap the job you want.** The first two offers start at North Ridge and go to Central. Check the direction and pickup bin on each listing. The depots keep their vehicles and stock where you leave them.
 
 | Cargo | Pick at North Ridge | Deliver at Central | Pay |
 | --- | --- | --- | --- |
@@ -113,9 +113,11 @@ Shut the hatch, board, stow the airstair and release the bridge at the rear pane
 
 At Central, face along the yellow line away from the warehouse and reverse to the buffers. Connect and unload with Lift 07 or put the carton on the receiving tray. Scan **S. Ito’s staff ID** for payment. The prototype keeps credits for the current run only.
 
+**Open GIGS again to keep hauling.** Receiving immediately repacks the case and puts a fresh waybill on it. Scan the new slip after accepting the job. Take a rebuilt valve from **A-12-1** to **B-24-3** at North Ridge, or sample kits from the desk tray to **C-06-2**. Each pays the same as the trip to Central. Set **N RIDGE 02** on the flight computer. When M. Dahl signs, the next load for Central appears at that same drop point.
+
 ## Standard docking ports
 
-**The first port fits the MF-10 at both depots.** Its clear opening is 5.9 m wide and 4.35 m high. The 3.6 m bridge carries the forklift at warehouse floor level and leaves room for the airstair to unfold beside the load. The MF-10 cargo deck remains 1.05 m above the floor.
+**The first port fits the MF-10 at both depots.** Its clear opening is 5.9 m wide and 4.35 m high. The bridge spans 3.6 m at the buffers. Its collar extends and turns to meet the sill. The floor carries the forklift at warehouse level and leaves room for the airstair beside the load. The MF-10 cargo deck remains 1.05 m above the floor.
 
 **Mark the warehouse threshold and keep the bridge floor clear.** Ships can share a port even if one has a central stair and another uses the full width for cargo. Any markings for a particular door or stair belong on the ship.
 

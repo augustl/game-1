@@ -33,6 +33,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 accessState, terminal, terminalX, terminalZ;
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
+    vec4 collarTarget; // gap, lateral offset and yaw at the DOCK request
     vec4 overhead, tyres, axleSpin;
     vec4 hips, chest, helmet, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
