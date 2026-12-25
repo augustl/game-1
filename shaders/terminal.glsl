@@ -2,6 +2,26 @@
 // The bridge is open to the warehouse. The pressure shutter and its tracks
 // ride on the outer collar, just behind the ship's buttons and buffer shoes.
 const int bridgeSections=6;
+const vec3 laneBlue=vec3(.095,.49,1.);
+
+// Stagger the two rows so the light crosses the cab from one side to the other.
+vec3 fixture(float side,float row) {
+    return vec3(side*taxiLamp.x,taxiLamp.y,taxiLamp.z+(row+.15*side)*taxiLamp.w);
+}
+vec3 toFixture(vec3 p,float side) {
+    float row=round((p.z-taxiLamp.z)/taxiLamp.w-.15*side);
+    return fixture(side,clamp(row,-1.,1.))-p;
+}
+// A louvred lens spreads light across the road and cuts it off along the lane.
+// The beam reaches zero before the next fixture becomes the nearest one.
+float laneBeam(vec3 v) {
+    float band=1.-smoothstep(.07,.48,abs(v.z)/taxiLamp.w);
+    return band*smoothstep(0.,1.8,v.y)*138./(32.+dot(v,v));
+}
+mat3 terminalToShip() {
+    vec3 x=shipDirection(terminalX.xyz),z=shipDirection(terminalZ.xyz);
+    return mat3(x,cross(z,x),z);
+}
 float bridgeSpan() { return mix(.60,portSize.z,terminal.w); }
 float shutterCentre(float wall) { return wall-bridgeSpan()+.46; }
 float shutterDrop() { return portSize.y*(1.-bridge.z); }
@@ -78,6 +98,10 @@ void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int mat
     vec3 localSun=vec3(dot(sun,terminalX.xyz),sun.y,dot(sun,terminalZ.xyz));
     float sunlit=max(0.,dot(localSun,n))*localUp.w;
     colour=c*(vec3(.25,.29,.36)+vec3(.81,.77,.64)*sunlit);
+    if(material==3) {
+        vec3 left=toFixture(p,-1.),right=toFixture(p,1.);
+        colour+=c*laneBlue*(laneBeam(left)+laneBeam(right))*.92;
+    }
     // Paired floodlights illuminate the bellows, rails and reversing marks.
     if(p.z>terminalZ.w-18. && p.y<8.) {
         float lampX=4.37+5.53*clamp(round((abs(p.x)-4.37)/5.53),0.,2.);
@@ -131,6 +155,25 @@ void freightDepot(vec3 d,inout float distance,inout vec3 c) {
         structure(o,v,vec3(side*15.79,6.,wall+depth),vec3(.21,6.,depth),shell,1,distance,c);
         structure(o,v,vec3(side*(8.+w*.5),6.,wall+.19),vec3(8.-w*.5,6.,.19),shell,1,distance,c);
         structure(o,v,vec3(side*7.98,.25,38.),vec3(.084,.26,27.),rail,0,distance,c);
+        for(int i=-1;i<=1;++i) {
+            vec3 head=fixture(side,float(i));
+            float x=side*paving.y,arm=.5*(paving.y-taxiLamp.x);
+            vec3 centre=vec3(x-side*arm,head.y*.5,head.z);
+            vec3 m=(centre-o)*v,e=abs(v)*vec3(arm+.84,head.y*.5+.58,.51);
+            vec3 a=m-e,b=m+e;
+            if(max(0.,max(a.x,max(a.y,a.z)))>min(distance,min(b.x,min(b.y,b.z)))) continue;
+            structure(o,v,vec3(x,head.y*.5,head.z),vec3(.13,head.y*.5+.35,.16),steelGrey,0,distance,c);
+            structure(o,v,vec3(x,.61,head.z),vec3(.28,.64,.32),rail,0,distance,c);
+            structure(o,v,vec3(x,1.,head.z),vec3(.29,.095,.33),rubber,0,distance,c);
+            structure(o,v,vec3(centre.x,head.y+.25,head.z),vec3(arm+.13,.10,.12),shell,0,distance,c);
+            structure(o,v,head+vec3(0,.16,0),vec3(.81,.14,.39),rubber,0,distance,c);
+            structure(o,v,head,vec3(.72,.084,.35),laneBlue*2.6,4,distance,c);
+            structure(o,v,head,vec3(.043,.09,.36),steelGrey,0,distance,c);
+            vec3 light=head-o;
+            float along=dot(light,r);
+            if(along>0. && along<distance+.85)
+                c+=laneBlue*.68*exp(-2.5*length(light-r*along));
+        }
         // A pair of supply and return lines lead to a valve cabinet on each side.
         structure(o,v,vec3(side*8.1,3.28,wall-.26),vec3(.67,.92,.29),steelGrey,0,distance,c);
         structure(o,v,vec3(side*8.1,3.28,wall-.56),vec3(.56,.80,.032),shell,0,distance,c);

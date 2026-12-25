@@ -78,6 +78,8 @@ The manoeuvring jets switch on or off within one simulation tick (8.3 ms), even 
 
 Independent engines can fire together. Each firing engine draws from the same fuel cell.
 
+**Try the taxiway at night.** Choose Night with F3 at either lunar depot. The staggered blue lamps light the hull and shine through the windows as you taxi. Turn the cabin light off to see the shadows of the window frames move across the dash. Keep the ship clear of the posts and arms.
+
 **Press V to watch the engines in flight.** Right-drag to see the ship from the side. The main and lift plumes grow and fade with delivered thrust. The small white jets vent opposite the force they apply. Strafe right to see both port jets fire. In RCS, yaw fires a pair at opposite corners. When you release the controls, the jets stop and the ship keeps turning.
 
 ## Oil warnings

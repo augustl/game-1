@@ -975,6 +975,15 @@ static void renderSmoke(Display &d) {
     lift.cabLook.y = .33;
     capture(prepare(lift), "dust-cab.png");
     capture(prepare(State{}), "weather.png");
+    auto taxi = opening();
+    taxi.ground.place = Place::Pilot;
+    taxi.ground.bridges[Central] = {};
+    taxi.ground.shutter = {};
+    taxi.solar.hour = 0;
+    taxi.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,lampStation(1,1)});
+    capture(prepare(taxi), "taxi-cab.png");
+    taxi.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,52});
+    capture(prepare(taxi, View::Chase), "taxi-lane.png");
     capture(prepare(opening()), "warehouse.png");
     s.cabLook = {.26,.93};
     capture(prepare(s), "pilot.png");

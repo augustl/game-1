@@ -597,6 +597,18 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
                          *28./(16.+dist2);
         }
     }
+    if(!practiceWorld && length(terminal.xyz-vec3(0,0,taxiLamp.z))<38.) {
+        mat3 lane=terminalToShip();
+        vec3 point=terminal.xyz+(p-toShip(cabinEye.xyz))*lane;
+        for(int side=-1;side<=1;side+=2) {
+            vec3 v=toFixture(point,float(side));
+            float strength=laneBeam(v);
+            vec3 l=lane*v*inversesqrt(max(.001,dot(v,v)));
+            float facing=dot(n,l);
+            if(strength>0. && facing>0.)
+                outside+=laneBlue*strength*throughWindow(p,l)*facing*1.75;
+        }
+    }
     if(eye.w-eyeGround<65. && systems.x+systems.y+dot(signals,vec4(1))>0.) {
         outside+=groundReturn(normalize(vec3(0,-.25,-1)),n);
         for(int k=-1;k<=1;k+=2)

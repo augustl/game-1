@@ -7,7 +7,7 @@ root = Path("visual")
 scenes = ("oil", "covers", "open", "rack", "refill", "oil-ok",
           "wash", "deck-left", "deck-right", "foam", "rinse", "drain", "lift", "roof", "serviced",
           "transfer", "arrival", "station", "station-cab", "cockpit", "chase", "crater", "floor",
-          "dust", "dust-cab", "weather", "warehouse", "pilot", "empty-lift", "scanner")
+          "dust", "dust-cab", "weather", "taxi-cab", "taxi-lane", "warehouse", "pilot", "empty-lift", "scanner")
 drivers = ("metal", "vulkan")
 sheet = Image.new("RGB", (1280, 24 + 360 * len(scenes)))
 draw = ImageDraw.Draw(sheet)

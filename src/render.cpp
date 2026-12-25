@@ -305,6 +305,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke},
         {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
         {s.padLamps[0], 0}, {s.padLamps[1], 0}, {s.padLamps[2], 0}, {s.padLamps[3], 0},
+        {taxiLamp, lampPitch},
         {s.chaseOffset, double(s.cabinLight)},
         {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)},
         {s.vents[0], s.reverserExtension}, {s.vents[1], s.exhaustSeconds},

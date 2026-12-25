@@ -33,6 +33,12 @@ constexpr std::array depots{
 constexpr double routeLength = waypoint(depots[NorthRidge].fix).north, padRadius = 24;
 // The paved apron extends beyond the marked landing area.
 constexpr double apronRadius = 44, taxiHalfWidth = 9.44;
+// Three staggered pairs of downlights in the local frame of each loading lane.
+constexpr Vec taxiLamp{7.15, 8.1, 45};
+constexpr double lampPitch = 14;
+constexpr double lampStation(int side, int row) {
+    return taxiLamp.z + (row + .15 * side) * lampPitch;
+}
 inline Rotation padFrame(Depot site) {
     return turn(right * (-waypoint(depots[site].fix).north / moon.radius));
 }

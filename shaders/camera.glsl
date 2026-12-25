@@ -20,6 +20,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 gear;     // half width, half length, height, stroke
     vec4 localUp; // ship frame, w sunlight clears the planet
     vec4 padLamps[4];
+    vec4 taxiLamp; // middle fixture in terminal metres, longitudinal pitch
     vec4 chase; // camera offset in ship space
     vec4 drive; // delivered main and lift thrust, deck height, tower flash
     vec4 vents[4]; // x lateral, y vertical, z axial. First two w values are travel and time.

@@ -113,6 +113,14 @@ vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
         if(dot(padLamps[i].xyz,padLamps[i].xyz)>0.)
             result+=c*lamp*max(0.,dot(n,normalize(delta)))*32./(18.+dot(delta,delta));
     }
+    if(!practiceWorld && length(terminal.xyz-vec3(0,0,taxiLamp.z))<65.) {
+        mat3 lane=terminalToShip();
+        vec3 point=terminal.xyz+(ray*scene.t)*lane;
+        for(int side=-1;side<=1;side+=2) {
+            vec3 v=toFixture(point,float(side));
+            result+=c*laneBlue*laneBeam(v)*max(0.,dot(n,lane*v)*inversesqrt(max(.001,dot(v,v))));
+        }
+    }
     vec2 nozzle=vec2(abs(p.x)-4.46,p.y-3.18);
     if(p.z<-.80 && p.z>-2.6)
         result+=vec3(.27,.56,.84)*max(0.,drive.x)*exp(-dot(nozzle,nozzle)*1.55);

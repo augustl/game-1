@@ -98,6 +98,18 @@ static bool hitsBase(Vec start, Vec end, Body body, bool northRidge = false) {
     const double radius = body.radius;
     if (body == moon && start.y > 0) {
         if (northRidge && hitsStructure(start, end, ridgeWall)) return true;
+        // The arms overhang the shoulders of the lane. Leave the centre clear.
+        if (std::min(start.y, end.y) < radius + eyeHeight + taxiLamp.y + 2) {
+            auto lane = turn(up * -depots[northRidge ? NorthRidge : Central].terminalHeading);
+            Vec a = lane.apply(start), b = lane.apply(end);
+            for (int side : {-1,1}) for (int row = -1; row <= 1; ++row) {
+                double z = lampStation(side, row);
+                double arm = (taxiHalfWidth - taxiLamp.x) / 2;
+                if (hitsStructure(a, b, {{side*taxiHalfWidth, taxiLamp.y/2, z}, {.23,taxiLamp.y/2,.23}}) ||
+                    hitsStructure(a, b, {{side*(taxiLamp.x+arm), taxiLamp.y, z}, {arm+.7,.28,.36}}))
+                    return true;
+            }
+        }
         for (auto building : buildings)
             if (hitsStructure(start, end, building)) return true;
     }

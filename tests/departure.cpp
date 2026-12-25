@@ -356,6 +356,21 @@ static void depart() {
     CHECK(update(s,{.restart=true}).ground==opening().ground);
 }
 
+static void taxiLighting() {
+    for (auto site : {Central,NorthRidge}) {
+        auto frame = terminalFrame(site);
+        auto point = [&](double x, double z, double y = 0) {
+            return frame.apply({x,moon.radius+eyeHeight+y,z});
+        };
+        CHECK(!hitsDepot(point(0,65), point(0,25), moon));
+        for (int side : {-1,1}) for (int row = -1; row <= 1; ++row) {
+            double z = lampStation(side,row);
+            CHECK(hitsDepot(point(side*taxiHalfWidth,z-4),point(side*taxiHalfWidth,z+4),moon));
+            CHECK(hitsDepot(point(side*taxiLamp.x,z,12),point(side*taxiLamp.x,z,6),moon));
+        }
+    }
+}
+
 static void receivingBay() {
     State s = dispatch();
     s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
@@ -505,6 +520,7 @@ int main() {
     emptyHatch();
     depart();
     touchdown();
+    taxiLighting();
     receivingBay();
     std::puts("Bay 04 departure checks passed");
 }
