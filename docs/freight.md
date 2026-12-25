@@ -8,13 +8,36 @@ Landing on Pad 02 with the pump aboard ends the opening challenge. The order sta
 
 **Read the job and scan its paperwork on the phone. Check equipment at the machine.** The phone has no connection to the ship or bridge. It cannot tell whether you loaded a pallet, locked it down or changed the route.
 
-Press **T** to raise or lower the phone with your left hand. In the pilot seat, lowering it returns it to the dash. The phone goes with you when you stand up. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The simulation keeps running while you use it.
+Press **T** to raise or lower the phone with your left hand. In the pilot seat, lowering it returns it to the dash. The phone goes with you when you stand up. Click the **HOME** key on the bottom bezel for all installed apps. Press **F1** with the phone raised for the handset controls.
+
+- **Phone** has speed dial for Central, North Ridge and Home Freight. The two lunar desks list their receiving bins. The interplanetary call takes longer to connect. These are simulated automated calls with a ringing tone and text replies. You can switch apps during a call. Return to Phone to end it or wait for the line to disconnect after 30 seconds.
+- **Wallet** shows total credits, the number of signed deliveries and the four latest payments. It includes the waybill, the signer and any bonus.
+- **Store** installs the [premium gig apps](#premium-gig-apps). A download takes about 2.5 seconds and continues while you use another app.
+- **Stopwatch** on the home screen times up to 100 minutes before rolling over. Start it, dock the phone and time a burn. The game clock stops during pause and help.
+
+**WMS Mobile** keeps your last tab and your paperwork. Leaving the scanner closes the camera and returns to the work order. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The simulation keeps running while you use it.
 
 **Tap GIGS at any time to take or resume an order.** The phone remembers each job’s scan and pickup report separately. You can leave Dispatch open, haul another load and come back for the pump. Switching orders leaves the flight computer alone.
 
 **To check a shipment, stand within 3 m of the document.** Tap **SCAN**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
 
-A successful scan records the document for that job. You can do it at either depot. To report collection, return to **WORK ORDER** and tap **CONFIRM PICKUP**. This optional report records your word. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
+A successful scan records the document for that job. You can do it at either depot. To report collection, return to **WORK ORDER** and tap **CONFIRM PICKUP**. This optional report records your word. Some brokers pay extra for it. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
+
+## Premium gig apps
+
+**Anyone can download both apps. Each broker checks your signed WMS deliveries when you sign up.** You can install either app before your first trip and check your progress there. A cargo scan or a pickup report alone earns no delivery credit.
+
+| App | Signup requirement | Work | Extra pay |
+| --- | --- | --- | --- |
+| Rush | 1 signed delivery | Express cartons | 60 credits |
+| Axle | 3 signed deliveries | Pallets | 120 credits |
+
+1. On the phone, press **HOME**, open **STORE** and select **DOWNLOAD**. Open the installed app and tap **SIGN UP** once you qualify.
+2. Check the route, bins and pay. Tap **BOOK IN WMS**. The broker uses the same exchange shipment and waybill as the WMS listing. You can switch orders and resume through **GIGS** without losing the bonus terms.
+3. Scan the freight. Open **WORK ORDER** and tap **CONFIRM PICKUP** before the receiver signs. If you skip this report, the receiver can still accept the shipment and pay the base rate.
+4. Deliver the item and [scan the receiver’s badge](#unload-and-get-paid). Check **WALLET** for the payment. A new waybill needs a new booking.
+
+The network and store run inside the game. The handset keeps its apps, accounts and receipts for the current session. A fresh start clears them.
 
 ## Side lane stock
 

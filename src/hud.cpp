@@ -1119,6 +1119,225 @@ void barcode(Canvas &p, double x, double y, double width, double height, std::st
     p.box(x, y, dx * 2, height, ink);
 }
 
+namespace mobile {
+constexpr Color blue{.055,.19,.35,1}, ink{.045,.105,.14,1}, white{.95,.97,.92,1};
+constexpr Color aqua{.04,.48,.46,1}, yellow{1,.69,.13,1}, green{.08,.47,.25,1};
+constexpr Color grey{.72,.77,.75,1}, dark{.035,.103,.18,1};
+constexpr Color tints[]{blue,green,aqua,{.38,.26,.57,1},{.84,.24,.09,1},{.16,.29,.46,1}};
+
+void icon(Canvas &p, App app, double x, double y) {
+    p.plate(x-28,y-26,56,57,9,black);
+    p.plate(x-28,y-28,56,56,9,tints[int(app)]);
+    p.line(x-18,y-26,x+18,y-26,{1,1,1,.48},1.5);
+    auto line = [&](int a,int b,int c,int d) { p.line(x+a,y+b,x+c,y+d,white,3); };
+    switch (app) {
+    case App::Wms:
+        p.box(x-18,y-15,36,28,yellow);
+        p.box(x-4,y-15,8,11,white);
+        for (int i : {0,3,7,9,14}) p.box(x-13+i,y+2,2,8,ink);
+        line(-20,17,20,17);
+        break;
+    case App::Dialler:
+        p.line(x-14,y-10,x-8,y+3,white,7);
+        p.line(x-8,y+3,x+4,y+12,white,7);
+        p.line(x+4,y+12,x+13,y+15,white,7);
+        p.plate(x-18,y-17,13,14,3,white);
+        p.plate(x+6,y+6,13,14,3,white);
+        line(1,-8,7,-2);
+        line(3,-16,10,-12);
+        line(10,-12,15,-4);
+        break;
+    case App::Store:
+        p.circle(x,y-8,10,white,3);
+        p.plate(x-17,y-7,34,25,3,white);
+        p.line(x,y-2,x,y+11,aqua,3);
+        for (int k : {-1,1}) p.line(x+7*k,y+5,x,y+12,aqua,3);
+        break;
+    case App::Wallet:
+        p.plate(x-16,y-16,30,12,2,yellow);
+        p.plate(x-20,y-10,40,26,4,white);
+        p.box(x+4,y-4,16,13,ink);
+        p.box(x+8,y,5,5,yellow);
+        break;
+    case App::Rush:
+        for (int i : {-9,5}) {
+            p.line(x+i-6,y-13,x+i+5,y,white,6);
+            p.line(x+i+5,y,x+i-6,y+13,white,6);
+        }
+        break;
+    case App::Axle:
+        for (int i : {-12,12}) {
+            p.box(x+i-5,y-16,10,32,yellow);
+            for (int j : {-9,0,9}) p.box(x+i-5,y+j,10,2,ink);
+        }
+        line(-7,0,7,0);
+        p.plate(x-5,y-6,10,12,3,white);
+        break;
+    case App::Home: break;
+    }
+}
+
+void key(Canvas &p, TouchArea b, std::string_view title, Color color) {
+    p.plate(b.x,b.y,b.w,b.h,5,ink);
+    p.plate(b.x+1,b.y+1,b.w-2,b.h-5,4,color);
+    p.line(b.x+6,b.y+2,b.x+b.w-6,b.y+2,{1,1,1,.45});
+    p.text(b.x+b.w/2,b.y+b.h/2-8,title,13,white,.5);
+}
+
+void home(Canvas &p, const Phone &phone) {
+    p.box(21,75,298,528,dark);
+    // Factory wallpaper on the CT-4. The same skyline travels with the phone.
+    constexpr Color dawn{.92,.48,.24,1}, sky{.09,.27,.46,1};
+    p.quad(p.point(21,75,dark),p.point(319,75,dark),p.point(319,206,dawn),p.point(21,206,dawn));
+    for (int i = 0; i < 38; ++i) p.box(25+i*79%286,81+i*i*11%83,2,2,{1,.94,.8,.67});
+    for (int y = -47; y < 48; ++y) {
+        double w = std::sqrt(48*48-y*y);
+        p.box(244-w,144+y,w*2,1,sky);
+        p.box(244-w,144+y,w*(.55+.007*y),1,white);
+    }
+    for (int x = 0; x < 298; x += 2) {
+        double h = 23 + 13*std::sin(x*.055) + 5*std::sin(x*.14) + (x*7)%5;
+        p.box(21+x,220-h,2,h,blue);
+        h = 17 + 13*std::sin(x*.031) + 2*std::sin(x*.23);
+        p.box(21+x,227-h,2,h,dark);
+    }
+    for (int x : {130,156,169,201}) {
+        p.box(x,182+x%13,14,34,dark);
+        p.box(x+3,185+x%13,8,3,yellow);
+    }
+    p.box(184,151,4,68,dark);
+    p.plate(174,162,24,16,4,dark);
+    p.box(176,166,20,5,yellow);
+    p.box(184,148,4,4,alarm);
+    p.text(40,105,"CT-4",26,white);
+    p.text(41,143,"FIELD EDITION",10,white);
+    const char *labels[]{"WMS","PHONE","STORE","WALLET","RUSH","AXLE"};
+    for (int i = 0; i < int(launch.size()); ++i) {
+        if (!installed(phone,App(i))) continue;
+        auto b = appTile(i);
+        icon(p,App(i),b.x+44,b.y+30);
+        p.text(b.x+44,b.y+70,labels[i],12,white,.5);
+        if (App(i) == App::Dialler && phone.call) p.box(b.x+58,b.y+1,13,13,yellow);
+    }
+    p.plate(32,451,276,137,8,black);
+    p.text(47,464,"STOPWATCH",11,dim);
+    p.text(292,464,phone.timing ? "RUNNING" : "STOPPED",10,phone.timing ? mint : dim,1);
+    int tenths = phone.elapsed/12;
+    char time[16];
+    std::snprintf(time,sizeof time,"%02d:%02d.%d",tenths/600,tenths/10%60,tenths%10);
+    p.text(170,486,time,30,mint,.5);
+    key(p,stopwatch,phone.timing ? "STOP" : "START",phone.timing ? tints[4] : green);
+    key(p,clearTime,"RESET",metal);
+}
+
+void dialler(Canvas &p, const Phone &phone) {
+    if (!phone.call) {
+        p.text(37,139,"SPEED DIAL",12,ink);
+        for (int i=0; i<int(contacts.size()); ++i) {
+            auto b = callButton(i);
+            const auto &c = contacts[i];
+            p.box(b.x,b.y,b.w,b.h,white);
+            p.text(46,b.y+14,c.name,13,ink);
+            p.text(46,b.y+40,c.number,12,blue);
+            p.text(46,b.y+65,c.network,10,metal);
+            key(p,{226,b.y+19,69,58},"CALL",green);
+        }
+        p.text(170,532,"AUTOMATED DESK LINES",11,ink,.5);
+        p.text(170,557,"TEXT RELAY ON",11,green,.5);
+        return;
+    }
+    auto call = *phone.call;
+    const auto &line = contacts[call.contact];
+    p.box(21,117,298,486,dark);
+    p.text(170,149,line.network,11,mint,.5);
+    p.text(170,185,line.name,19,white,.5);
+    p.text(170,223,line.number,14,dim,.5);
+    p.text(170,262,call.ringing() ? "CALLING..." : "CONNECTED  00:" +
+           fmt("%02.0f",(call.ticks-line.connectTicks)/120),14,mint,.5);
+    if (!call.ringing()) {
+        p.box(34,309,272,179,black);
+        p.text(47,325,"TEXT RELAY",11,dim);
+        for (int i=0; i<4; ++i) p.text(47,357+i*31,line.message[i],10,white);
+    }
+    key(p,hangUp,"END CALL",{.75,.14,.11,1});
+}
+
+void wallet(Canvas &p, const Phone &phone) {
+    p.box(21,117,298,105,dark);
+    p.text(39,137,"BALANCE",10,dim);
+    p.text(301,137,std::to_string(phone.deliveries)+" SIGNED",10,mint,1);
+    p.text(39,167,std::to_string(phone.balance)+" CR",24,white);
+    p.text(37,241,"LAST FOUR PAYMENTS",12,ink);
+    if (!phone.deliveries) p.text(170,382,"NO PAYMENTS YET",12,metal,.5);
+    for (int i=0; i<int(phone.recent.size()); ++i) {
+        const auto &payment = phone.recent[i];
+        if (!payment.order) continue;
+        auto &job = *payment.order;
+        int y = 271 + i*81;
+        p.box(33,y,274,74,white);
+        p.text(44,y+12,job.waybill,11,blue);
+        p.text(296,y+12,"+"+std::to_string(job.credits+payment.bonus)+" CR",11,green,1);
+        p.text(44,y+34,job.cargo,11,ink);
+        p.text(44,y+54,clerk(job.target),10,metal);
+        if (payment.bonus) p.text(296,y+54,"INCL "+std::to_string(payment.bonus)+" CR EXTRA",10,green,1);
+    }
+}
+
+void store(Canvas &p, const Phone &phone) {
+    p.text(36,136,"FREIGHT / FREE APPS",12,ink);
+    for (int i=0; i<int(brokers.size()); ++i) {
+        const auto &b = brokers[i];
+        int y = 166 + i*201;
+        p.box(32,y,276,185,white);
+        icon(p,b.app,72,y+44);
+        p.text(118,y+20,b.name,18,ink);
+        p.text(118,y+51,b.trade,11,blue);
+        p.text(44,y+93,fmt("SIGNUP / %.0f SIGNED JOB",b.required)+(b.required==1 ? "" : "S"),11,metal);
+        auto at = storeButton(i);
+        int ticks = phone.accounts[i].downloaded;
+        if (ticks && ticks < installTicks) {
+            p.box(at.x,at.y,at.w,at.h,grey);
+            p.box(at.x,at.y,at.w*ticks/installTicks,at.h,mint);
+            p.text(170,at.y+15,fmt("INSTALLING  %.0f%%",100*ticks/installTicks),12,ink,.5);
+        } else key(p,at,ticks ? "OPEN" : "DOWNLOAD",ticks ? green : blue);
+    }
+    p.text(170,572,"LUNA TEL / APP SERVICE",10,metal,.5);
+}
+
+void broker(Canvas &p, const Phone &phone, int i) {
+    auto &b = brokers[i];
+    const auto &offer = phone.offers[b.offer];
+    auto action = brokerAction(phone,i);
+    p.box(21,117,298,486,white);
+    icon(p,b.app,73,174);
+    p.text(117,154,b.trade,11,ink);
+    p.text(117,180,fmt("+%.0f CR EXTRA",b.bonus),13,blue);
+    p.box(38,227,264,2,grey);
+    if (!phone.accounts[i].member) {
+        p.text(42,251,"DRIVER REGISTRATION",13,ink);
+        p.text(42,291,"SIGNED DELIVERIES",11,metal);
+        p.text(298,289,std::to_string(phone.deliveries)+" / "+std::to_string(b.required),12,ink,1);
+        p.box(42,318,256,10,grey);
+        p.box(42,318,256.*std::min(phone.deliveries,b.required)/b.required,10,green);
+        p.text(42,352,action == PhoneAction::Register ? "REQUIREMENT MET" : "MORE RECEIPTS NEEDED",11,ink);
+        p.text(42,382,"SOURCE / WMS RECEIPTS",10,metal);
+    } else if (offer) {
+        p.text(42,250,offer->cargo,15,ink);
+        p.text(42,282,offer->target == Central ? "N RIDGE 02 > CENTRAL 01" : "CENTRAL 01 > N RIDGE 02",11,blue);
+        p.text(42,319,"PICK "+std::string(pickBin(*offer)),11,ink);
+        p.text(42,345,"DROP "+std::string(dropBin(*offer)),11,ink);
+        p.text(42,382,fmt("BASE PAY  %.0f CR",offer->credits),12,ink);
+    } else p.text(42,251,"NO OPEN LISTINGS",12,ink);
+    p.box(38,419,264,2,grey);
+    p.text(42,440,"CONFIRM PICKUP IN WMS",11,ink);
+    p.text(42,464,"FOR EXTRA PAY ON DELIVERY",10,metal);
+    if (action == PhoneAction::None) {
+        p.box(42,514,256,53,grey);
+        p.text(170,534,phone.accounts[i].member ? "NO JOBS" : "SIGNUP LOCKED",12,metal,.5);
+    } else key(p,brokerButton,action == PhoneAction::Register ? "SIGN UP" : "BOOK IN WMS",tints[int(b.app)]);
+}
+} // namespace mobile
+
 void handset(Canvas &p, const Phone &phone) {
     const bool trial = phone.assignment == Assignment::DockTrial;
     const bool transfer = phone.assignment == Assignment::Transfer;
@@ -1146,10 +1365,38 @@ void handset(Canvas &p, const Phone &phone) {
     p.box(240, 26, 9, 5, mint);
     p.box(21, 51, 298, 552, lcdWhite);
     p.box(21, 51, 298, 24, black);
-    p.text(31, 58, "LUNA TEL   2G", 10, paper);
+    p.text(31, 58, "LUNA TEL / SAT", 10, paper);
+    if (phone.call) p.text(201,58,"CALL",10,mint,.5);
+    else if (phone.timing) p.text(201,58,"TIMER",10,mint,.5);
     p.text(274, 58, "42%", 10, paper, 1);
     p.box(283, 58, 25, 10, metal);
     p.box(285, 60, 10, 6, paper);
+    p.line(289, 37, 307, 44, edge);
+    p.line(294, 37, 306, 43, edge);
+    p.line(14, 492, 10, 534, rubber, 2);
+    // A rubber key in the bezel stays accessible in every app.
+    p.plate(homeKey.x,homeKey.y,homeKey.w,homeKey.h,9,black);
+    p.plate(114,608,112,29,7,edge);
+    p.plate(114,609,112,26,7,metal);
+    p.line(132,621,142,613,paper,2);
+    p.line(142,613,152,621,paper,2);
+    p.line(135,621,135,628,paper,2);
+    p.line(149,621,149,628,paper,2);
+    p.line(135,628,149,628,paper,2);
+    p.text(164,617,"HOME",11,paper);
+    p.text(62,616,"CT-4",10,dim);
+    if (phone.app == App::Home) return mobile::home(p,phone);
+    if (phone.app != App::Wms) {
+        const char *names[]{"WMS","PHONE","APP STORE","WALLET","RUSH","AXLE"};
+        p.box(21,75,298,42,mobile::tints[int(phone.app)]);
+        p.text(36,88,names[int(phone.app)],15,white);
+        p.text(302,91,"CT-4",10,white,1);
+        if (phone.app == App::Dialler) return mobile::dialler(p,phone);
+        if (phone.app == App::Wallet) return mobile::wallet(p,phone);
+        if (phone.app == App::Store) return mobile::store(p,phone);
+        for (int i=0; i<int(brokers.size()); ++i)
+            if (phone.app == brokers[i].app) return mobile::broker(p,phone,i);
+    }
     p.box(21, 75, 298, 42, navy);
     p.text(32, 88, "WMS MOBILE", 15, white);
     p.text(307, 91, "V3.14", 10, white, 1);
@@ -1240,7 +1487,7 @@ void handset(Canvas &p, const Phone &phone) {
         row(1, "CARGO", job->cargo);
         row(2, "SITE", job->destination);
         row(3, "SIGNED", clerk(job->target));
-        row(4, "CREDIT", "+" + std::to_string(job->credits) + " CR");
+        row(4, "CREDIT", "+" + std::to_string(job->credits + pickupBonus(phone)) + " CR");
         row(5, "BALANCE", std::to_string(phone.balance) + " CR");
         p.box(30, 431, 280, 98, white);
         p.text(43, 443, "PROOF OF DELIVERY", 10, navy);
@@ -1276,15 +1523,14 @@ void handset(Canvas &p, const Phone &phone) {
         row(5, "DROP", dropBin(*job));
         row(6, "SIGN", clerk(job->target));
         p.box(30, 465, 280, 67, white);
-        p.text(41, 477, job->owner, 10, navy);
-        p.text(298, 477, std::to_string(job->credits) + " CR", 10, navy, 1);
+        p.text(41, 477, phone.bonus ? "PICKUP BONUS" : job->owner, 10, navy);
+        auto extra = phone.bonus ? " + " + std::to_string(phone.bonus) : "";
+        p.text(298, 477, std::to_string(job->credits) + extra + " CR", 10, navy, 1);
         if (phone.verified && !phone.pickedUp) button(pickupButton, "CONFIRM PICKUP", true);
-        else p.text(41, 503, phone.pickedUp ? "SCAN RECEIVER ID" : "SCAN CARGO AND STAFF ID", 11, ink);
+        else p.text(41, 503, phone.pickedUp ? "SCAN RECEIVER ID" :
+                    phone.bonus ? "SCAN THEN CONFIRM PICKUP" : "SCAN CARGO AND STAFF ID", 11, ink);
     }
-    p.text(170, 616, "RUGGED   /   CT 4", 10, dim, .5);
-    p.line(289, 37, 307, 44, edge);
-    p.line(294, 37, 306, 43, edge);
-    p.line(14, 492, 10, 534, rubber, 2);
+
 }
 
 // Printed stock shares the unused strips above and below the flight computer.

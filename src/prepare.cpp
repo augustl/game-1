@@ -60,19 +60,42 @@ std::optional<Wind> windHit(double x, double y) {
 }
 
 PhoneAction phoneHit(double x, double y, const Phone &phone) {
+    if (homeKey.contains(x,y)) return PhoneAction::Home;
+    if (phone.app == App::Home) {
+        for (int i = 0; i < int(launch.size()); ++i)
+            if (appTile(i).contains(x,y) && installed(phone,App(i))) return launch[i];
+        if (stopwatch.contains(x,y)) return PhoneAction::Stopwatch;
+        if (clearTime.contains(x,y)) return PhoneAction::ClearTime;
+    }
+    if (phone.app == App::Dialler) {
+        if (phone.call && hangUp.contains(x,y)) return PhoneAction::HangUp;
+        if (!phone.call)
+            for (int i = 0; i < int(contacts.size()); ++i)
+                if (callButton(i).contains(x,y)) return contacts[i].dial;
+    }
+    for (int i = 0; i < int(brokers.size()); ++i) {
+        const auto &b = brokers[i];
+        if (phone.app == b.app && brokerButton.contains(x,y)) return brokerAction(phone,i);
+        if (phone.app == App::Store && storeButton(i).contains(x,y)) {
+            if (installed(phone,b.app)) return launch[size_t(b.app)];
+            return phone.accounts[i].downloaded ? PhoneAction::None : b.download;
+        }
+    }
+    if (phone.app != App::Wms) return PhoneAction::None;
     auto page = phone.page;
     if (page == PhonePage::Job && phone.verified && !paid(phone) && !phone.pickedUp && pickupButton.contains(x,y))
         return PhoneAction::Pickup;
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
+    if (!phone.order) return PhoneAction::None;
     if (scanTab.contains(x, y)) return PhoneAction::Scanner;
     if (gigsTab.contains(x, y)) return PhoneAction::Gigs;
     if (page == PhonePage::Scanner && (readButton.contains(x, y) || viewfinder.contains(x, y)))
         return PhoneAction::Read;
     if (page == PhonePage::Gigs) {
         if (phone.dispatch && dispatchButton.contains(x,y)) return PhoneAction::ResumeDispatch;
-        if (acceptButton(0).contains(x, y)) return PhoneAction::AcceptPallet;
-        if (acceptButton(1).contains(x, y)) return PhoneAction::AcceptParcel;
+        if (phone.offers[0] && acceptButton(0).contains(x, y)) return PhoneAction::AcceptPallet;
+        if (phone.offers[1] && acceptButton(1).contains(x, y)) return PhoneAction::AcceptParcel;
     }
     return PhoneAction::None;
 }
@@ -984,14 +1007,7 @@ std::optional<NavTap> tabletHit(const Scene &s, double x, double y) {
 PointerHit pointerHit(const Scene &s, double x, double y) {
     if (s.phone.held) {
         const auto centre = handsetOffset(s.player.phoneRaise);
-        auto action = phoneHit(x + 170 - centre.x, y + 328 - centre.y, s.phone);
-        if (!s.phone.order && (action == PhoneAction::Scanner || action == PhoneAction::Gigs))
-            return {};
-        if (action == PhoneAction::AcceptParcel || action == PhoneAction::AcceptPallet) {
-            const auto &offer = s.phone.offers[action == PhoneAction::AcceptParcel ? 1 : 0];
-            if (!offer) return {};
-        }
-        return {.phone = action};
+        return {.phone = phoneHit(x + 170 - centre.x, y + 328 - centre.y, s.phone)};
     }
     if (auto tap = tabletHit(s,x,y)) return {.tablet = tap};
     return {.control = cockpitHit(s,x,y)};

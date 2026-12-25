@@ -34,9 +34,9 @@ static void phone() {
     REQUIRE(opening().phone.assignment == Assignment::Delivery);
     auto s = update(start, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.held && !prepare(s).phoneDocked);
-    REQUIRE(phoneHit(170, 12) == PhoneAction::None);
-    REQUIRE(phoneHit(120, 505) == PhoneAction::None);
-    s = update(s, {.phone = phoneHit(225, 130)});
+    REQUIRE(phoneHit(170, 12, s.phone) == PhoneAction::None);
+    REQUIRE(phoneHit(120, 505, s.phone) == PhoneAction::None);
+    s = update(s, {.phone = phoneHit(225, 130, s.phone)});
     REQUIRE(s.phone.page == PhonePage::Waybill && s.phone.held);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(!prepare(s).phoneDocked);
@@ -44,7 +44,7 @@ static void phone() {
     REQUIRE(prepare(s).phoneDocked);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.page == PhonePage::Waybill && s.phone.held);
-    s = update(s, {.phone = phoneHit(65, 130)});
+    s = update(s, {.phone = phoneHit(65, 130, s.phone)});
     REQUIRE(s.phone.page != PhonePage::Waybill);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(prepare(fly(s, phoneTicks)).phoneDocked && !s.phone.held);
@@ -55,7 +55,7 @@ static void phone() {
     auto coast = update(s, {});
     s = update(s, {.mouseX = 50, .mouseY = 30, .wheel = -6, .phone = PhoneAction::Toggle});
     REQUIRE(s.position == coast.position && s.rate == coast.rate && s.throttle == coast.throttle);
-    s = update(s, {.phone = phoneHit(120, 560)});
+    s = update(s, {.phone = phoneHit(120, 560, s.phone)});
     REQUIRE(s.phone.held && !prepare(s).phoneDocked);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(!s.phone.held && prepare(fly(s, phoneTicks)).phoneDocked);

@@ -42,6 +42,19 @@ HelpPage helpPage(const Scene &s) {
                     {"RUNOFF", "CARRIES DIRT DOWN"}}},
                 {"F6", "BACK TO SHIP"}};
     }
+    if (s.phone.held)
+        return {"CT-4 / WORK PHONE",
+                {"HANDSET", {
+                    {"LEFT CLICK", "TAP SCREEN OR KEY"}, {"HOME", "SHOW ALL APPS"},
+                    {"PHONE", "CALL A DESK"}, {"WALLET", "VIEW PAYMENTS"},
+                    {"STORE", "INSTALL GIG APPS"}, {"START / STOP", "TIME A RUN"},
+                    {"RESET", "CLEAR STOPWATCH"}}},
+                {"WMS MOBILE", {
+                    {"WORK ORDER", "BINS AND RECIPIENT"}, {"WAYBILL", "SHIPPING DOCUMENT"},
+                    {"GIGS", "TAKE OR RESUME JOB"}, {"SCAN", "CAMERA ON FOOT"},
+                    {"RIGHT DRAG", "AIM CAMERA"}, {"READ CODE", "CARGO OR STAFF ID"},
+                    {"PICKUP", "REPORT COLLECTION"}}},
+                {"T", "PUT AWAY"}, "DOWNLOADS AND CALLS CONTINUE WHEN YOU SWITCH APPS OR LOWER THE PHONE"};
     if (s.ground.place == Place::Foot)
         return {"ON FOOT",
                 {"MOVEMENT", {

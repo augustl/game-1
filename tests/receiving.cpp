@@ -122,6 +122,70 @@ static void sign(State &s) {
     read(s, {5.28,0,-1.1}, badge);
 }
 
+static void handset() {
+    auto s = coldStart();
+    const auto route = s.computer;
+    const auto job = s.phone.order;
+    toggle(s);
+    tap(s,billTab);
+    tap(s,homeKey);
+    CHECK(s.phone.app == App::Home && phoneHit(200,130,s.phone) == PhoneAction::None);
+    CHECK(phoneHit(175,370,s.phone) == PhoneAction::None);
+    tap(s,stopwatch);
+    tap(s,appTile(int(App::Store)));
+    tap(s,storeButton(0));
+    CHECK(phoneHit(150,310,s.phone) == PhoneAction::None);
+    tap(s,storeButton(1));
+    tap(s,homeKey);
+    s = update(s,{.phone=PhoneAction::Rush});
+    CHECK(s.phone.app == App::Home);
+    toggle(s);
+    run(s,installTicks);
+    CHECK(prepare(s).phoneDocked && s.phone.elapsed >= installTicks);
+    toggle(s);
+    tap(s,stopwatch);
+    int stopped = s.phone.elapsed;
+    run(s,8);
+    CHECK(!s.phone.timing && s.phone.elapsed == stopped);
+    tap(s,clearTime);
+    CHECK(s.phone.elapsed == 0);
+    for (App app : {App::Rush,App::Axle}) {
+        tap(s,appTile(int(app)));
+        CHECK(s.phone.app == app && phoneHit(170,540,s.phone) == PhoneAction::None);
+        s = update(s,{.phone=PhoneAction::Register});
+        s = update(s,{.phone=PhoneAction::Book});
+        CHECK(!s.phone.accounts[0].member && !s.phone.accounts[1].member);
+        tap(s,homeKey);
+    }
+    tap(s,appTile(int(App::Dialler)));
+    tap(s,callButton(2));
+    CHECK(s.phone.call && s.phone.call->ringing());
+    tap(s,homeKey);
+    tap(s,appTile(int(App::Wms)));
+    CHECK(s.phone.page == PhonePage::Waybill && s.phone.app == App::Wms);
+    run(s,contacts[2].connectTicks);
+    CHECK(s.phone.call && !s.phone.call->ringing());
+    tap(s,scanTab);
+    CHECK(scanning(s.phone));
+    tap(s,homeKey);
+    CHECK(!scanning(s.phone) && s.phone.page == PhonePage::Job);
+    tap(s,appTile(int(App::Dialler)));
+    tap(s,hangUp);
+    CHECK(!s.phone.call);
+    CHECK(s.computer == route && s.phone.order == job && !busLive(s));
+    auto test = State{};
+    toggle(test);
+    CHECK(test.phone.app == App::Home);
+    tap(test,appTile(int(App::Wms)));
+    CHECK(phoneHit(120,556,test.phone) == PhoneAction::None);
+    tap(test,homeKey);
+    tap(test,appTile(int(App::Dialler)));
+    tap(test,callButton(0));
+    CHECK(test.phone.call && test.phone.call->contact == 0);
+    run(test,4000);
+    CHECK(!test.phone.call);
+}
+
 static void checkScanner() {
     State s = opening();
     toggle(s);
@@ -407,6 +471,52 @@ static void dock(State &s) {
     CHECK(atBerth(s) && prepare(s).depot == site);
 }
 
+static void premium(State s) {
+    CHECK(s.phone.deliveries == 1 && s.phone.recent[0].order == s.content.order);
+    toggle(s);
+    tap(s,homeKey);
+    tap(s,appTile(int(App::Store)));
+    tap(s,storeButton(0));
+    tap(s,storeButton(1));
+    run(s,installTicks);
+    tap(s,storeButton(0));
+    CHECK(s.phone.app == App::Rush);
+    tap(s,brokerButton);
+    CHECK(s.phone.accounts[0].member && brokerAction(s.phone,1) == PhoneAction::None);
+    tap(s,brokerButton);
+    CHECK(s.phone.app == App::Wms && s.phone.order == s.content.offers[1]);
+    CHECK(s.phone.bonus == 60 && !s.phone.verified);
+    read(s,{-5.85,0,-1.25},shelf(1));
+    CHECK(s.phone.verified);
+    tap(s,jobTab);
+    auto missingReport = s;
+    tap(s,pickupButton);
+    // Park the booking and reopen it through WMS. The supplement follows the waybill.
+    tap(s,gigsTab);
+    tap(s,acceptButton(0));
+    CHECK(!s.phone.bonus);
+    tap(s,gigsTab);
+    tap(s,acceptButton(1));
+    CHECK(s.phone.bonus == 60 && s.phone.pickedUp);
+    for (auto *test : {&s,&missingReport}) {
+        auto &r = *test;
+        r.position = dispatch().position;
+        r.attitude = terminalFrame(Central);
+        r.bay.counters[NorthRidge].shelf[1] = -1;
+        r.bay.counters[Central].tray = 1;
+        sign(r);
+        sign(r);
+        CHECK(paid(r.phone) && r.phone.deliveries == 2);
+        CHECK(r.phone.recent[0].order == r.content.offers[1]);
+        CHECK(r.phone.recent[1].order == r.content.order);
+        CHECK(r.phone.recent[0].bonus == (r.phone.pickedUp ? 60 : 0));
+        CHECK(r.phone.balance == (r.phone.pickedUp ? 605 : 545));
+        tap(r,gigsTab);
+        tap(r,acceptButton(1));
+        CHECK(!r.phone.bonus && !r.phone.verified && !r.phone.pickedUp);
+    }
+}
+
 static void parcel(State s) {
     accept(s, 1);
     Vec feet{-5.85,0,-1.25};
@@ -554,6 +664,16 @@ static void valve(State s) {
     CHECK(s.phone.order->item == Item::Valve && s.phone.verified && !paid(s.phone));
     sign(s);
     CHECK(paid(s.phone) && s.phone.balance == 965);
+    auto axle = s;
+    tap(axle,homeKey);
+    tap(axle,appTile(int(App::Store)));
+    tap(axle,storeButton(1));
+    run(axle,installTicks);
+    tap(axle,storeButton(1));
+    tap(axle,brokerButton);
+    tap(axle,brokerButton);
+    CHECK(axle.phone.accounts[1].member && axle.phone.bonus == 120);
+    CHECK(axle.phone.order == s.phone.offers[0] && axle.phone.deliveries == 3);
     const auto old = s.phone.order;
     const auto stock = s.bay.pallets;
     accept(s,0);
@@ -576,11 +696,13 @@ static void valve(State s) {
 }
 
 int main() {
+    handset();
     checkScanner();
     sideLanes();
     cylinders();
     auto s = receipt(unload(receiving(), NorthRidge, 0));
     CHECK(!s.phone.dispatch);
+    premium(s);
     swapCell(s);
     parcel(s);
     valve(s);

@@ -43,6 +43,22 @@ static void starter() {
     CHECK(motor().gain == 0);
 }
 
+static void ringback() {
+    auto s = coldStart();
+    for (auto action : {PhoneAction::Toggle, PhoneAction::Home, PhoneAction::Dialler, PhoneAction::RidgeLine})
+        s = update(s,{.phone=action});
+    const auto channel = size_t(Sound::Ringback);
+    CHECK(listen(s).loops[channel].gain > 0);
+    auto pocket = update(s,{.phone=PhoneAction::Toggle});
+    // Raising the handset forces the cab view until the hand drops.
+    for (int i=0; i<phoneTicks; ++i) pocket = update(pocket,{});
+    auto gain = listen(pocket).loops[channel].gain;
+    CHECK(gain > 0 && gain < listen(s).loops[channel].gain);
+    CHECK(listen(pocket,View::Chase).loops[channel].gain == 0);
+    for (int i=0; i<contacts[1].connectTicks; ++i) s = update(s,{});
+    CHECK(!listen(s).loops[channel].gain);
+}
+
 static void compressor() {
     constexpr auto index = size_t(Sound::Compressor);
     auto s = dispatch();
@@ -432,6 +448,7 @@ static void playback() {
 
 int main() {
     starter();
+    ringback();
     compressor();
     perspective();
     mechanisms();

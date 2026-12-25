@@ -57,6 +57,10 @@ void warehouseSamples(Samples &samples) {
         return grit*(.78*high + .56*mid + .09*sinHz(1478,t+.0004*sinHz(19,t))) + .66*low;
     });
 
+    loop(Sound::Ringback, [&](double t, double, double, double) {
+        return .12*(sinHz(440,t) + sinHz(480,t));
+    });
+
     // A broad initial strike excites several steel resonances. A second,
     // smaller contact is the loose carriage settling back against its guides.
     struct Mode { double hz, amplitude, decay; };

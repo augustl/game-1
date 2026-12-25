@@ -319,6 +319,7 @@ static State board() {
     auto s = opening();
     CHECK(driving(s) && prepare(s).warehouseView && s.job == Job::Dispatch);
     CHECK(helpPage(prepare(s, View::Chase)).title == "WAREHOUSE / FORKLIFT");
+    CHECK(helpPage(prepare(update(s,{.phone = PhoneAction::Toggle}))).title == "CT-4 / WORK PHONE");
     CHECK(!prepare(s).orderClosed && s.ship.massKg == freighter.referenceKg - palletKg);
     s = update(s,{.phone=PhoneAction::Toggle});
     s = update(s,{.phone=PhoneAction::Waybill});

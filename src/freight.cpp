@@ -87,7 +87,11 @@ void sign(State &s, Depot site) {
             s.job = Job::Arrived;
         }
         p.signedReceipt = true;
-        p.balance += job.credits;
+        const int bonus = pickupBonus(p);
+        p.balance += job.credits + bonus;
+        ++p.deliveries;
+        std::move_backward(p.recent.begin(), p.recent.end()-1, p.recent.end());
+        p.recent[0] = {p.order, bonus};
         p.page = PhonePage::Job;
         p.notice.clear();
     }
@@ -206,14 +210,73 @@ void handleFreight(State &s, const Controls &c) {
     }
 }
 
+static void selectOrder(Phone &p, std::shared_ptr<const WorkOrder> next, int bonus = 0) {
+    if (!next) return;
+    // Each exchange replaces its listing on signature. A fresh waybill
+    // must never inherit a matched document from the previous run.
+    if (p.order && !paid(p)) p.parked[int(p.order->item)] = {true, p.verified, p.pickedUp, p.bonus};
+    auto &progress = p.parked[int(next->item)];
+    p.order = next;
+    p.signedReceipt = false;
+    p.verified = progress.verified;
+    p.pickedUp = progress.pickedUp;
+    p.bonus = bonus ? bonus : progress.bonus;
+    progress = {};
+    p.app = App::Wms;
+    p.page = PhonePage::Job;
+    p.notice.clear();
+    p.scanCode.clear();
+}
+
 void usePhone(State &s, PhoneAction action) {
     auto &p = s.phone;
+    // Installs, the clock and the network keep running with the phone put away.
+    for (auto &account : p.accounts)
+        if (account.downloaded && account.downloaded < installTicks) ++account.downloaded;
+    if (p.timing) p.elapsed = (p.elapsed + 1) % (100 * 60 * 120);
+    if (p.call && ++p.call->ticks >= contacts[p.call->contact].connectTicks + 30 * 120)
+        p.call.reset();
     if (action == PhoneAction::Toggle) {
         p.held = !p.held;
         if (!p.held && p.page == PhonePage::Scanner) p.page = PhonePage::Job;
         return;
     }
     if (!p.held || action == PhoneAction::None) return;
+    if (action == PhoneAction::Home) {
+        if (scanning(p)) p.page = PhonePage::Job;
+        p.app = App::Home;
+        return;
+    }
+    if (p.app == App::Home) {
+        if (action == PhoneAction::Stopwatch) p.timing = !p.timing;
+        if (action == PhoneAction::ClearTime) p.elapsed = 0;
+        for (size_t i = 0; i < launch.size(); ++i)
+            if (action == launch[i] && installed(p, App(i))) p.app = App(i);
+        return;
+    }
+    if (p.app == App::Dialler) {
+        if (action == PhoneAction::HangUp) p.call.reset();
+        for (int i = 0; i < int(contacts.size()); ++i)
+            if (!p.call && action == contacts[i].dial) p.call = Call{i};
+        return;
+    }
+    if (p.app == App::Store) {
+        for (size_t i = 0; i < brokers.size(); ++i) {
+            const auto &b = brokers[i];
+            if (action == b.download && !p.accounts[i].downloaded) p.accounts[i].downloaded = 1;
+            if (action == launch[size_t(b.app)] && installed(p,b.app)) p.app = b.app;
+        }
+        return;
+    }
+    for (size_t i = 0; i < brokers.size(); ++i) {
+        const auto &b = brokers[i];
+        if (p.app != b.app) continue;
+        if (action != brokerAction(p,i)) return;
+        if (action == PhoneAction::Register) p.accounts[i].member = true;
+        if (action == PhoneAction::Book) selectOrder(p, p.offers[b.offer], b.bonus);
+        return;
+    }
+    if (p.app != App::Wms) return;
     if (action == PhoneAction::Job) p.page = PhonePage::Job;
     if (action == PhoneAction::Waybill) p.page = PhonePage::Waybill;
     if (!p.order) return;
@@ -230,17 +293,5 @@ void usePhone(State &s, PhoneAction action) {
     auto next = action == PhoneAction::ResumeDispatch ? p.dispatch :
                 action == PhoneAction::AcceptPallet ? p.offers[0] :
                 action == PhoneAction::AcceptParcel ? p.offers[1] : nullptr;
-    if (!next) return;
-    // Each exchange replaces its listing on signature. A fresh waybill
-    // must never inherit a matched document from the previous run.
-    if (!paid(p)) p.parked[int(p.order->item)] = {true, p.verified, p.pickedUp};
-    auto &progress = p.parked[int(next->item)];
-    p.order = next;
-    p.signedReceipt = false;
-    p.verified = progress.verified;
-    p.pickedUp = progress.pickedUp;
-    progress = {};
-    p.page = PhonePage::Job;
-    p.notice.clear();
-    p.scanCode.clear();
+    selectOrder(p, next);
 }

@@ -255,8 +255,15 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     auto &layer = result.loops;
     if (s.phase == Phase::Crashed) return result;
 
+    // Ringback comes from the handset, even with the ship powered down.
+    auto handset = [&] {
+        auto call = s.phone.call;
+        if (cab && call && call->ringing() && call->ticks % 180 < 94)
+            layer[size_t(Sound::Ringback)] = {s.phone.held ? .32f : .11f, 1, 2600, s.phone.held ? -.15f : .32f};
+    };
     if (warehouse && (!scene.dock.approach.contact || !scene.dock.door)) {
         warehouseLoops(result,s,scene,0);
+        handset();
         return result;
     }
 
@@ -321,6 +328,7 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
         }
     }
     warehouseLoops(result,s,scene,aperture);
+    handset();
     auto motor = [&](size_t channel, Actuator door, Vec at, float speed) {
         if (!cab || door.travel == 0 || door.travel == doorTime) return;
         Vec delta = at - result.ear;

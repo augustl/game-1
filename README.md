@@ -26,6 +26,12 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Run `./run-web` to [play in a browser](#browser-demo).** Open <http://127.0.0.1:8742/> for the scenario menu or <http://127.0.0.1:8742/?start=pad> to fly straight away.
 
+## Try the work phone
+
+**Press T and click the HOME key below the screen.** Freight runs open in WMS Mobile. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Press **T** again to lower the phone. Your current app stays open.
+
+**Open Store to download [Rush or Axle](docs/freight.md#premium-gig-apps).** Rush takes drivers with one signed delivery. Axle requires three. Book through the app and confirm pickup in WMS for extra pay. Downloads, accounts and receipts last until you reset or leave the session.
+
 ## From Bay 04 to Pad 01
 
 1. Press **T** to check your work phone. The pump is at **A-12-2**. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load the pump](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
@@ -107,7 +113,7 @@ Run `./run --transfer-smoke` to capture the lunar departure, both sides of the c
 
 Run `./run --orbit-smoke` to capture the instruments, approach, capture stroke and release under `build/orbit-*.png`.
 
-Run `./run --freight-smoke` to capture the work phone, receiving desk and side lanes. Compare the gas rack before impact, during the leak and after it empties in `build/stock-*.png`.
+Run `./run --freight-smoke` to capture the work phone, receiving desk and side lanes. Check the launcher, relay call, downloads and broker screens in `build/phone-*.png`. Compare the gas rack before impact, during the leak and after it empties in `build/stock-*.png`.
 
 Run `./run --dust-smoke` to compare liftoff on the apron and on loose soil. Check the headlight beams, then compare touchdown and settling at North Ridge. The script writes `build/dust-*.png` and measures chase view frame time.
 

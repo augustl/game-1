@@ -20,7 +20,7 @@ constexpr std::string_view dropBin(const WorkOrder &job) {
     return job.item == Item::Pump ? "A-12-1" : exchangeBin(job.item, job.target);
 }
 inline bool paid(const Phone &p) { return p.order && p.signedReceipt; }
-inline bool scanning(const Phone &p) { return p.held && p.page == PhonePage::Scanner; }
+inline bool scanning(const Phone &p) { return p.held && p.app == App::Wms && p.page == PhonePage::Scanner; }
 
 Switch freightHit(Vec eye, Vec ray);
 void handleFreight(State &s, const Controls &c);

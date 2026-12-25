@@ -68,13 +68,20 @@ constexpr TouchArea cycleButton{32, 164, 176, 36}, defaultButton{214, 164, 110, 
 constexpr double presetHours[] = {6.15, 12, 17.85, 0};
 std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dragging);
 
+constexpr TouchArea homeKey{111,606,118,36};
+constexpr TouchArea appTile(int i) { return {32. + 94*(i%3),242. + 102*(i/3),88,90}; }
+constexpr TouchArea stopwatch{40,531,156,47}, clearTime{201,531,99,47};
+constexpr TouchArea storeButton(int i) { return {42,293. + 201*i,256,43}; }
+constexpr TouchArea brokerButton{42,514,256,53};
+constexpr TouchArea callButton(int i) { return {34,174. + 112*i,272,95}; }
+constexpr TouchArea hangUp{42,519,256,52};
 constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
 constexpr TouchArea scanTab{30, 548, 136, 44}, gigsTab{174, 548, 136, 44};
 constexpr TouchArea pickupButton{30, 492, 280, 41};
 constexpr TouchArea viewfinder{36, 224, 268, 208}, readButton{30, 487, 280, 46};
 constexpr TouchArea dispatchButton{38, 501, 264, 38};
 constexpr TouchArea acceptButton(int i) { return {38, 303. + i * 145, 264, 38}; }
-PhoneAction phoneHit(double x, double y, const Phone &phone = {});
+PhoneAction phoneHit(double x, double y, const Phone &phone);
 
 // Front of the dual camera monitor, relative to the sprung chassis.
 constexpr Vec monitorFront{-.524, 1.773, -.369}, monitorNormal{.36, .22, 1};
