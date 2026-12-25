@@ -1325,6 +1325,21 @@ static void departurePanels(Canvas &p, const Scene &s) {
     const auto &g = s.ground;
     const auto &dock = s.dock;
     const char *names[] = {"LOCKS","HATCH","AIRSTAIR","PARK","DOCK","THRUST"};
+    p.oy = 720;
+    // Printed legends, independent of the actuator position.
+    const char *actions[] = {"OPEN", "SHUT"};
+    for (int i = 1; i < 3; ++i) {
+        double y = 90 * i;
+        p.box(980,y,180,90,black);
+        p.text(1070,y+6,names[i],18,paper,.5);
+        for (int j = 0; j < 2; ++j)
+            p.text(1025+90*j,y+47,actions[j],19,paper,.5);
+    }
+    if (s.warehouseView && !s.bayWithCockpit) {
+        p.oy = 0;
+        return;
+    }
+
     auto travel = [](Actuator a, const char *closed) {
         if (a.travel && a.travel < doorTime) return "MOVING";
         return a.travel ? "OPEN" : closed;
@@ -1335,7 +1350,6 @@ static void departurePanels(Canvas &p, const Scene &s) {
         s.station.display || s.station.mode == Capture::Armed ? s.station.status :
             dock.approach.contact ? s.dock.status : "NO LINK",
         attached(s.station.mode) ? "INHIBIT" : g.engines ? "ARMED" : "SAFE"};
-    p.oy = 720;
     p.box(0,0,960,210,rubber);
     for (int j = 0; j < 4; ++j) {
         double x = 240 * j;
@@ -1362,15 +1376,6 @@ static void departurePanels(Canvas &p, const Scene &s) {
         p.plate(x-36,66,72,66,5,black);
         p.box(x-45,140,90,25,black);
         p.text(x,146,states[i],12,mint,.5);
-    }
-    // Printed legends, independent of the actuator position.
-    const char *actions[] = {"OPEN", "SHUT"};
-    for (int i = 1; i < 3; ++i) {
-        double y = 90 * i;
-        p.box(980,y,180,90,black);
-        p.text(1070,y+6,names[i],18,paper,.5);
-        for (int j = 0; j < 2; ++j)
-            p.text(1025+90*j,y+47,actions[j],19,paper,.5);
     }
     char line[48];
     if (s.station.display) {
@@ -1472,10 +1477,10 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
         return std::move(p.v);
     }
     if (s.liftCameras) liftCab(p, s);
-    if (s.camera == View::Cab && (!s.warehouseView || s.ground.place == Place::Foot))
-        flightDeck(p, s);
+    const bool floorOnly = s.warehouseView && !s.bayWithCockpit;
+    if (s.camera == View::Cab && !floorOnly) flightDeck(p, s);
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
-    if (s.body == moon) dockSign(p, s);
+    if (s.body == moon && !floorOnly) dockSign(p, s);
     if (s.warehouseView || s.lookingIntoBay) stationery(p, s);
     return std::move(p.v);
 }

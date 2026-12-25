@@ -480,6 +480,7 @@ static void playerMotion() {
         CHECK(length(eye(prepare(walk)) - seated) < .001);
         run(walk,seatTicks / 2);
         auto middle = prepare(walk);
+        CHECK(middle.bayWithCockpit == !lift);
         CHECK(middle == prepare(walk));
         CHECK(length(middle.berthEye - seated) > .15);
         CHECK(length(middle.berthEye - walk.ground.feet - up * 1.65) > .15);
@@ -491,6 +492,7 @@ static void playerMotion() {
         run(walk,seatTicks);
         auto onFoot = prepare(walk);
         CHECK(onFoot.liftCameras && !onFoot.phoneDocked);
+        CHECK(onFoot.bayWithCockpit == !lift);
         CHECK(length(onFoot.berthEye - walk.ground.feet - up * 1.65) < .001);
         CHECK(onFoot.player.left.ankle.y < -1.55 && before.player.left.ankle.y > -1.2);
         auto back = update(walk,{.seat=true});

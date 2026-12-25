@@ -465,6 +465,28 @@ static SystemView systemView(const State &s, Vec eye) {
             height > 24000 && s.phase == Phase::Flying};
 }
 
+// The monitor can be seen from the aisle after the driver steps down.
+// Keep both feeds live whenever any part of its front could be visible.
+bool liftMonitorVisible(const Scene &s, int width, int height) {
+    if (!s.liftCameras) return false;
+    const auto &truck = s.bay.truck;
+    Rotation chassis = turn(up * -truck.heading) * s.chassis.tilt;
+    Vec centre = truck.position + up * s.chassis.heave + chassis.apply(monitorFront);
+    Vec delta = centre - s.berthEye;
+    if (dot(delta, chassis.apply(monitorNormal)) > .001) return false;
+
+    // Test a sphere around the entire panel against the four view planes.
+    Rotation local = s.lookingIntoBay ? s.worldToShip : Rotation{};
+    double depth = dot(delta, local.apply(s.viewForward));
+    double radius = .5 * std::hypot(monitorWidth, monitorHeight);
+    double focal = s.bayFocal * s.zoom * std::min(width / 1180., height / 720.);
+    auto overlaps = [&](Vec axis, int pixels) {
+        double slope = .5 * pixels / focal;
+        return std::abs(dot(delta, local.apply(axis))) <= depth * slope + radius * std::hypot(1., slope);
+    };
+    return depth >= -radius && overlaps(s.viewRight, width) && overlaps(s.viewUp, height);
+}
+
 Scene prepare(const State &s, View camera) {
     if (s.wash.active) {
         Scene view{};
@@ -777,6 +799,8 @@ Scene prepare(const State &s, View camera) {
     }
     if (walking || scene.lookingIntoBay) {
         scene.berthEye = pilotEye + offset;
+        // Only an eye past the sill can see through the flight deck windows.
+        scene.bayWithCockpit = scene.berthEye.z < hatch && std::abs(scene.berthEye.x) < 2.7;
         scene.baySeconds = s.tick * dt;
     }
     return scene;

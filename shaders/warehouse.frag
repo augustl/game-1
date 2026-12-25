@@ -1,12 +1,27 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+// All three passes share the warehouse camera layout and receiving clerk.
+#ifndef VIEW_WAREHOUSE
+#define VIEW_WAREHOUSE 1
+#endif
 #include "instruments.glsl"
 #include "camera.glsl"
+#ifndef VIEW_FEEDS
 #include "player.glsl"
+#endif
 #include "cabin-light.glsl"
+#ifdef VIEW_INTERIOR
 #include "surface.glsl"
 #include "exterior.glsl"
 #include "cockpit.glsl"
+layout(set=2,binding=3) uniform sampler2D feeds;
+#else
+#include "terminal.glsl"
+#include "depot.glsl"
+#ifndef VIEW_FEEDS
+layout(set=2,binding=1) uniform sampler2D feeds;
+#endif
+#endif
 layout(location=0) out vec4 color;
 
 #include "freighter.glsl"
@@ -73,6 +88,13 @@ const float lampX=3.6,lampY=10.6;
 void loadingBridge() {
     float w=portSize.x,h=portSize.y,halfZ=bridgeSpan()*.5;
     float wall=equipment.z+portSize.z,z=wall-halfZ;
+    // Rays outside the opening only need the three fixed wall panels.
+    box(vec3(0.,6.+h*.5,wall-.18),vec3(16.,6.-h*.5,.18),steel,3);
+    for(int k=-1;k<=1;k+=2) {
+        float side=float(k);
+        box(vec3(side*(8.+w*.5),h*.5,wall-.18),vec3(8.-w*.5,h*.5,.18),steel,3);
+    }
+    if(!inRay(vec3(0,h*.5,z),vec3(w+.46,h*.5+.5,halfZ+.3))) return;
     // The moving shutter seals the ship end. The warehouse end stays open.
     float gate=shutterCentre(wall),leaf=.5*shutterDrop();
     if(leaf>0.) {
@@ -82,13 +104,11 @@ void loadingBridge() {
     }
     box(vec3(0,h-.064,gate),vec3(w,.064,.102),steel,0);
     box(vec3(0,.006,gate),vec3(w,.006,.104),dark,0);
-    box(vec3(0.,6.+h*.5,wall-.18),vec3(16.,6.-h*.5,.18),steel,3);
     box(vec3(0.,h+.24,wall+.10),vec3(w+.45,.24,.17),gold,2);
     box(vec3(0.,h+.038,z),vec3(w,.038,halfZ),dark,0);
     box(vec3(0.,.008,wall),vec3(w,.008,.105),gold,2);
     for(int k=-1;k<=1;k+=2) {
         float side=float(k);
-        box(vec3(side*(8.+w*.5),h*.5,wall-.18),vec3(8.-w*.5,h*.5,.18),steel,3);
         box(vec3(side*(w+.21),h*.5,wall+.082),vec3(.21,h*.5,.13),dark,0);
         box(vec3(side*(w+.21),1.15,wall+.16),vec3(.22,1.15,.11),gold,2);
         box(vec3(side*(w+.21),3.22,wall+.21),vec3(.064,.74,.02),green,0);
@@ -136,7 +156,9 @@ void hangar() {
         box(vec3(k*8.3,7.38,0.),vec3(.08,.19,20.),dark,0);
         box(vec3(k*9.5,.27,2.5),vec3(.085,.27,14.6),gold,0);
     }
-    loadingBridge();
+    // The wall spans the room. The bridge extends from the wall to the sill.
+    if(inRay(vec3(0,6.,equipment.z+portSize.z*.5),vec3(16.1,6.2,portSize.z*.5+.45)))
+        loadingBridge();
     plate(vec3(0,4.58,equipment.z+portSize.z+.31),vec2(1.48,.20),legend(0));
     aisleSign(inbound.xyz,3);
     aisleSign(outbound.xyz,4);
@@ -253,7 +275,7 @@ vec3 sprungOrigin(vec3 p) {
 }
 
 void chassis(bool cab) {
-    operatorSeat();
+    if(inRay(vec3(0,1.55,.31),vec3(.45,.5,.54))) operatorSeat();
     steeringWheel();
     box(vec3(-.168,1.27,-.26),vec3(.04,.32,.052),dark,0);
     // The narrow frame clears the rear tyres at full steering lock.
@@ -271,8 +293,10 @@ void chassis(bool cab) {
         box(vec3(.62*k,2.68,-.89),vec3(.137,.095,.099),dark,0);
         box(vec3(.62*k,2.68,-.995),vec3(.105,.055,.013),light,0);
     }
-    for(int i=-3;i<=3;++i)
-        box(vec3(float(i)*.197,2.62,0),vec3(.026,.04,.86),steel,0);
+    if(inRay(vec3(0,2.62,0),vec3(.63,.05,.87))) {
+        for(int i=-3;i<=3;++i)
+            box(vec3(float(i)*.197,2.62,0),vec3(.026,.04,.86),steel,0);
+    }
     box(vec3(0,2.60,.65),vec3(.71,.056,.12),gold,0);
     box(vec3(0,.975,-.24),vec3(.72,.014,.445),dark,0);
     if(!cab) {
@@ -330,6 +354,7 @@ void vehicle(bool cab) {
     box(vec3(-.46,lift-.04,-equipment.w-1.01),vec3(.033,.028,.006),dark,0);
     for(int i=0;i<2;i++) {
         float k=i==0?-1.:1.;
+        if(!inRay(vec3(k*.55,2.6,-2.),vec3(.26,2.7,1.25))) continue;
         box(vec3(k*.69,lift+1.54,-.96),vec3(.054,1.31,.054),steel,0);
         box(vec3(k*.69,1.44,-.96),vec3(.095,1.42,.11),dark,0);
         // Sliding chrome piston, ram, return hose and orange retaining bands.
@@ -351,8 +376,8 @@ Panel liftCab(vec3 origin,vec3 ray) {
     origin=sprungOrigin(origin);
     ray=tilt(ray,-1.);
     Panel hit=noPanel();
-    housing(hit,origin,ray,vec3(-.524,1.773,-.369),vec3(.368,.481,.092),
-            vec2(.36,.22),vec4(1645,10,330,386),steel);
+    housing(hit,origin,ray,monitorFront.xyz,vec3(monitorFront.w,monitorNormal.w,.092),
+            monitorNormal.xy,vec4(1645,10,330,386),steel);
     housing(hit,origin,ray,vec3(.515,1.642,-.337),vec3(.316,.247,.113),
             vec2(-.36,.34),vec4(1645,400,284,208),gold);
     return hit;
@@ -499,6 +524,7 @@ vec3 illuminate(vec3 origin,vec3 d) {
     return c*exp(-.009*scene.t)+fog;
 }
 
+#ifdef VIEW_INTERIOR
 bool throughCab(vec3 ray,float limit,out vec3 result) {
     vec3 o=toShip(cabinEye.xyz);
     // Only enter the flight deck through its aft aperture. The door frame,
@@ -523,10 +549,84 @@ bool throughCab(vec3 ray,float limit,out vec3 result) {
     return true;
 }
 
+#endif
+
+void hold(vec3 d) {
+    room(d);
+    if(inRay(vec3(0,2.35,equipment.z-4.1),vec3(2.93,2.37,6.5)))
+        crewBay(equipment.z,equipment.y);
+}
+
+void loadingFloor(vec3 origin,vec3 d,bool cab,bool outside) {
+    if(outside) {
+        hangar();
+        // Only the mating face is exposed inside the sealed bridge.
+        if(inRay(vec3(0,2.4,equipment.z),vec3(portSize.x+.18,2.5,.3)))
+            loadingFace(equipment.z,equipment.y);
+    }
+    for(int i=0;i<2;++i) {
+        vec4 pose=i==0?loadPose:returnPose;
+        if(pose.y<0.) continue;
+        frame(local(origin-pose.xyz,pose.w),local(d,pose.w));
+        float before=scene.t;
+        if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet(i);
+        if(scene.t<before) scene.n.xz=yaw(-pose.w)*scene.n.xz;
+    }
+    vec3 offset=local(origin-truck.xyz,truck.w);
+    frame(offset,local(d,truck.w));
+    float previous=scene.t;
+    // Omit the hidden undercarriage only once the eye is inside the guard.
+    if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab && abs(offset.x)<.5);
+    if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
+}
+
+#ifdef VIEW_FEEDS
+// Two 192 x 108 sensors stacked in one texture. Each lens traces its own
+// pixel grid once, independent of the size of the monitor on screen.
+void main() {
+    bool high=gl_FragCoord.y<108.;
+    vec2 pixels=vec2(192,108);
+    vec2 pixel=gl_FragCoord.xy-vec2(0,high?0.:108.);
+    vec2 uv=(2.*pixel-pixels)/pixels.y;
+    vec3 origin=high?mastEye.xyz:forkEye.xyz;
+    vec3 ahead=vec3(sin(truck.w),0,-cos(truck.w));
+    vec3 right=vec3(-ahead.z,0,ahead.x);
+    vec3 d;
+    if(high) {
+        vec3 axis=normalize(ahead-vec3(0,.47,0));
+        d=normalize(axis+.61*(uv.x*right-uv.y*cross(right,axis)));
+    } else {
+        // Equidistant fisheye, 150 degrees across the left fork tip.
+        float radius=length(uv);
+        float angle=radians(75.)*radius*pixels.y/pixels.x;
+        vec3 radial=uv.x*right-vec3(0,uv.y,0);
+        d=cos(angle)*ahead+sin(angle)*radial/max(radius,1.e-6);
+    }
+    frame(origin,d);
+    scene=Hit(1.e6,vec3(0),vec3(0));
+    hold(d);
+    loadingFloor(origin,d,mastEye.w>.5,true);
+
+    // Fixed exposure and one broad key. Store the 5-bit level in red.
+    float level=dot(scene.c,vec3(.28,.58,.14));
+    float facing=max(0.,dot(scene.n,normalize(vec3(.34,.7,.65))));
+    float value=clamp(level*(.60+.58*facing),0.,1.);
+    color=vec4(floor(value*31.+.5)/255.,0.,0.,1.);
+}
+#else
+vec3 monitorColor(vec2 st,vec2 pixel) {
+    ivec2 sensor=ivec2(st*vec2(textureSize(feeds,0)));
+    float level=texelFetch(feeds,sensor,0).r*255.;
+    vec3 c=vec3(.055,.09,.075)+level/31.*vec3(.89,.96,.82);
+    st.y=fract(st.y*2.);
+    c*=.98-.04*dot(st-.5,st-.5)-.05*mod(floor(st.y*108.),2.);
+    vec4 labels=textureLod(faces,pixel/sheetSize,0.);
+    return c*(1.-labels.a)+labels.rgb;
+}
+
 void main() {
     vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/min(viewY.w,viewX.w*720./1180.);
     uv/=baySettings.x; // Pilot zoom. The two monitor feeds have fixed lenses.
-    shipLight=vec2(1);
     vec3 origin=berthEye.xyz;
     vec3 d=normalize(viewZ.xyz+baySettings.w*(uv.x*viewX.xyz-uv.y*viewY.xyz));
     // The panel stays fitted when the driver gets out.
@@ -537,110 +637,53 @@ void main() {
     // out of the centre crop copied into its viewfinder.
     vec2 centre=.5*vec2(viewX.w,viewY.w);
     bool scanner=all(lessThan(abs(gl_FragCoord.xy-centre),tools.yz));
-    // Trace a second ray only when the monitor wins the depth test.
-    for(int pass=0; pass<2; ++pass) {
-        bool feed=pass==1;
-        if(feed) {
-            bool high=st.y<.5;
-            st.y=fract(st.y*2.);
-            vec2 pixels=vec2(192,108);
-            uv=(2.*(floor(st*pixels)+.5)-pixels)/pixels.y;
-            origin=high?mastEye.xyz:forkEye.xyz;
-            vec3 ahead=vec3(sin(truck.w),0,-cos(truck.w));
-            vec3 right=vec3(-ahead.z,0,ahead.x);
-            if(high) {
-                vec3 axis=normalize(ahead-vec3(0,.47,0));
-                d=normalize(axis+.61*(uv.x*right-uv.y*cross(right,axis)));
-            } else {
-                // Equidistant fisheye, 150 degrees across the left fork tip.
-                float radius=length(uv);
-                float angle=radians(75.)*radius*pixels.y/pixels.x;
-                vec3 radial=uv.x*right-vec3(0,uv.y,0);
-                d=cos(angle)*ahead+sin(angle)*radial/max(radius,1.e-6);
-            }
-        }
-        // Trace the hold once. Forward rays from the flight deck never
-        // reach it. From the aisle the door frame can occlude the cockpit.
-        bool aboard=!feed && !cab && console.y<.5 && origin.z<equipment.z && abs(origin.x)<2.7;
-        bool inside=aboard && toShip(cabinEye.xyz).z<=.71;
-        frame(origin,d);
-        scene=Hit(1.e6,vec3(0),vec3(0));
-        Panel worker=noPanel();
-        if(!feed && !scanner) {
-            worker=playerHit(d);
-            scene=Hit(worker.t,worker.paint,worker.normal);
-        }
-        if(!inside || d.z>0.) {
-            room(d);
-            if(inRay(vec3(0,2.35,equipment.z-4.1),vec3(2.93,2.37,6.5)))
-                crewBay(equipment.z,equipment.y);
-        }
-        vec3 c;
-        if(aboard && throughCab(d,scene.t,c)) {
-            color=vec4(c,1.);
-            return;
-        }
-        // The only openings to the loading floor are aft.
-        if(!aboard || d.z>0.) {
-            hangar();
-            // Only the mating face is exposed inside the sealed bridge. The
-            // exterior cab braces and engine mounts would cut through the aisle.
-            loadingFace(equipment.z,equipment.y);
-        }
-        for(int i=0;i<2;++i) {
-            vec4 pose=i==0?loadPose:returnPose;
-            if(pose.y<0.) continue;
-            frame(local(origin-pose.xyz,pose.w),local(d,pose.w));
-            float before=scene.t;
-            if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet(i);
-            if(scene.t<before) scene.n.xz=yaw(-pose.w)*scene.n.xz;
-        }
-        vec3 offset=origin-truck.xyz,ray=d;
-        offset.xz=yaw(truck.w)*offset.xz;
-        ray=d;
-        ray.xz=yaw(truck.w)*ray.xz;
-        frame(offset,ray);
-        float previous=scene.t;
-        // Omit the hidden undercarriage only once the eye is inside the guard.
-        if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab && abs(offset.x)<.5);
-        if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
-        // Carry a parcel at waist height, just inside the operator's field of view.
-        if(!feed && handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
-            mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
-            vec3 a=vec3(.305,-.42,-.69);
-            if(carton.w>=0.) {
-                // Carry the carton with its shipping document facing up.
-                a=vec3(a.x,-a.z,-.449);
-                basis=mat3(basis[0],-basis[2],basis[1]);
-            }
-            frame(-a,transpose(basis)*d);
-            float last=scene.t;
-            if(carton.w>=0.) packageBox(vec3(0),int(carton.w));
-            else {
-                box(vec3(0,-.135,0),vec3(.17,.327,.11),orange,6);
-                box(vec3(0,.13,0),vec3(.19,.048,.12),dark,6);
-                box(vec3(0,.175,.02),vec3(.14,.028,.075),gold,6);
-            }
-            if(scene.t<last) scene.n=basis*scene.n;
-        }
-        if(feed) {
-            // Monochrome work cameras use a fixed exposure and one broad key.
-            // Skip per-lamp shadows, reflections and dust on the little LCD.
-            float level=dot(scene.c,vec3(.28,.58,.14));
-            float facing=max(0.,dot(scene.n,normalize(vec3(.34,.7,.65))));
-            c=vec3(level*(.60+.58*facing));
-            c=vec3(.055,.09,.075)+floor(clamp(c,0.,1.)*31.+.5)/31.*vec3(.89,.96,.82);
-            c*=.98-.04*dot(st-.5,st-.5)-.05*mod(floor(st.y*108.),2.);
-            vec4 labels=textureLod(faces,panel.pixel/sheetSize,0.);
-            c=c*(1.-labels.a)+labels.rgb;
-        } else {
-            if(panel.t<scene.t && all(greaterThanEqual(st,vec2(0))) && all(lessThan(st,vec2(1)))) continue;
-            if(inside && worker.t==scene.t) c=shadeCabin(worker,d);
-            else if(panel.t<scene.t) c=panelColor(panel);
-            else c=illuminate(origin,d);
-            c*=1.-.105*dot(uv,uv);
-        }
+    frame(origin,d);
+    Panel worker=scanner?noPanel():playerHit(d);
+    scene=Hit(worker.t,worker.paint,worker.normal);
+    vec3 c;
+#ifdef VIEW_INTERIOR
+    shipLight=vec2(1);
+    bool inside=toShip(cabinEye.xyz).z<=.71;
+    // From the aisle the door frame can occlude the flight deck.
+    if(!inside || d.z>0.) hold(d);
+    if(throughCab(d,scene.t,c)) {
         color=vec4(c,1.);
         return;
     }
+    loadingFloor(origin,d,cab,d.z>0.);
+#else
+    hold(d);
+    loadingFloor(origin,d,cab,true);
+#endif
+    // Carry a parcel at waist height, just inside the operator's field of view.
+    if(handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
+        mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
+        vec3 a=vec3(.305,-.42,-.69);
+        if(carton.w>=0.) {
+            // Carry the carton with its shipping document facing up.
+            a=vec3(a.x,-a.z,-.449);
+            basis=mat3(basis[0],-basis[2],basis[1]);
+        }
+        frame(-a,transpose(basis)*d);
+        float last=scene.t;
+        if(carton.w>=0.) packageBox(vec3(0),int(carton.w));
+        else {
+            box(vec3(0,-.135,0),vec3(.17,.327,.11),orange,6);
+            box(vec3(0,.13,0),vec3(.19,.048,.12),dark,6);
+            box(vec3(0,.175,.02),vec3(.14,.028,.075),gold,6);
+        }
+        if(scene.t<last) scene.n=basis*scene.n;
+    }
+    if(panel.t<scene.t && all(greaterThanEqual(st,vec2(0))) && all(lessThan(st,vec2(1)))) {
+        color=vec4(monitorColor(st,panel.pixel),1.);
+        return;
+    }
+#ifdef VIEW_INTERIOR
+    if(inside && worker.t==scene.t) c=shadeCabin(worker,d);
+    else
+#endif
+    if(panel.t<scene.t) c=panelColor(panel);
+    else c=illuminate(origin,d);
+    color=vec4(c*(1.-.105*dot(uv,uv)),1.);
 }
+#endif

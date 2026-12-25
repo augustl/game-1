@@ -613,8 +613,10 @@ static void checkWeatherViews(Display &d) {
 
 static void timeView(Display &d, const char *label, const Scene &frame) {
     for (int i = 0; i < 6; ++i) render(d, frame, {});
+    check(SDL_WaitForGPUIdle(d.gpu));
     auto start = Clock::now();
     for (int i = 0; i < 30; ++i) render(d, frame, {});
+    check(SDL_WaitForGPUIdle(d.gpu));
     std::printf("%s: %.1f ms/frame\n", label,
                 std::chrono::duration<double, std::milli>(Clock::now() - start).count() / 30);
 }
@@ -622,6 +624,7 @@ static void timeView(Display &d, const char *label, const Scene &frame) {
 static void departureViews(Display &d) {
     auto s = opening();
     render(d,prepare(s),{},"bay-start.png");
+    timeView(d, "Dispatch 17 forklift cab", prepare(s));
     render(d, prepare(s), {.help = true}, "bay-start-help.png");
     s.ground.place = Place::Foot;
     s.ground.feet = {-2.18,0,-4.6};
@@ -996,7 +999,7 @@ static void renderSmoke(Display &d) {
     ramp.ground.airstair = {true,doorTime};
     ramp.ground.feet = {stairX,deck,hatch-1.32};
     ramp.cabLook = {};
-    capture(prepare(ramp), "aisle.png");
+    capture(prepare(ramp), "stair-entry.png");
     ramp.cabLook = {-.99,.4};
     capture(prepare(ramp), "stair-panel.png");
     s.cabLook = {.26,.93};
@@ -1004,6 +1007,9 @@ static void renderSmoke(Display &d) {
     auto foot = settle(update(opening(),{.seat=true}),seatTicks);
     foot.cabLook = {1.25,.1};
     capture(prepare(foot), "empty-lift.png");
+    foot.ground.feet = {-1.52, deck, hatch-7.15};
+    foot.cabLook = {.63,.17};
+    capture(prepare(foot), "aisle.png");
     auto scan = receiving();
     scan.ground.place = Place::Foot;
     scan.ground.feet = {5.28, 0, -1.2};
@@ -1322,11 +1328,8 @@ static void smoke(Display &d) {
     if (!s.pilot.unconsciousTicks) throw std::runtime_error("Sustained burn did not cause blackout");
     render(d, prepare({}), {.help = true}, "help.png");
 
-    for (auto mode : {0, 1, 2}) {
-        State vehicle = mode ? opening() : dispatch();
-        const char *label = mode == 0 ? "Ship chase" : mode == 1 ? "Forklift chase" : "Forklift cab";
-        timeView(d, label, prepare(vehicle, mode == 2 ? View::Cab : View::Chase));
-    }
+    timeView(d, "Ship chase", prepare(dispatch(), View::Chase));
+    timeView(d, "Forklift chase", prepare(opening(), View::Chase));
 
     // Warm up after the synchronous screenshot readbacks.
     for (int i = 0; i < 12; ++i)
