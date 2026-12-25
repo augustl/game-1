@@ -79,26 +79,40 @@ static SDL_Texture *cloudNoise(SDL_Renderer *renderer) {
     return texture;
 }
 
-void open(Display &d, WindowMode mode) {
-    SDL_WindowFlags flags = mode == WindowMode::Play ? SDL_WINDOW_RESIZABLE : SDL_WINDOW_HIDDEN;
-    if (mode != WindowMode::Capture) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    d.window = SDL_CreateWindow("Lunar Freight", 1280, 720, flags);
-    check(d.window);
-    SDL_SetWindowMinimumSize(d.window, 960, 540);
+bool open(Display &d, WindowMode mode) {
+    // Without an exclusive display mode SDL uses the current desktop resolution.
+    SDL_WindowFlags flags = mode == WindowMode::Play ? SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN
+                                                     : SDL_WINDOW_HIDDEN;
+    // Avoid recreating the native window during the fullscreen transition.
 #ifdef __APPLE__
+    flags |= SDL_WINDOW_METAL;
     constexpr auto format = SDL_GPU_SHADERFORMAT_MSL;
     constexpr auto entry = "main0";
 #else
+    flags |= SDL_WINDOW_VULKAN;
     constexpr auto format = SDL_GPU_SHADERFORMAT_SPIRV;
     constexpr auto entry = "main";
 #endif
+    if (mode != WindowMode::Capture) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    d.window = SDL_CreateWindow("Dock & Stock", 1280, 720, flags);
+    check(d.window);
+    SDL_SetWindowMinimumSize(d.window, 960, 540);
+    if (mode == WindowMode::Play) {
+        // Request activation once. The window manager can decline it.
+        SDL_RaiseWindow(d.window);
+        SDL_PumpEvents();
+    }
     d.gpu = SDL_CreateGPUDevice(format, false, nullptr);
     check(d.gpu);
     d.renderer = SDL_CreateGPURenderer(d.gpu, d.window);
     check(d.renderer);
+    auto progress = [&](LoadStage stage) {
+        return mode != WindowMode::Play || loading(d, stage);
+    };
+    check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
+    if (!progress(LoadStage::Displays)) return false;
     if (mode == WindowMode::Benchmark) check(SDL_SetRenderVSync(d.renderer, 0));
     else SDL_SetRenderVSync(d.renderer, 1);
-    check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
     d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
                                 1980 * faceScale, 1080 * faceScale);
     check(d.faces);
@@ -166,18 +180,22 @@ void open(Display &d, WindowMode mode) {
         state = SDL_CreateGPURenderState(d.renderer, &info);
         check(state);
     };
+    if (!progress(LoadStage::Landscape)) return false;
     load(HEIGHT_SHADER, d.heightShader, d.bake);
     load(DUST_SHADER, d.dustShader, d.dust);
     load(WEATHER_SHADER, d.weatherShader, d.weather, {d.heights, d.detail});
-    load(CABIN_SHADER, d.cabinShader, d.cabin, {d.atmosphere, d.freightCam});
     load(PLANET_SHADER, d.shader, d.world, {d.atmosphere, d.heights, d.detail, d.faces});
     load(TERRAIN_SHADER, d.terrainShader, d.terrain, {d.atmosphere, d.heights, d.detail});
+    if (!progress(LoadStage::Vehicles)) return false;
+    load(CABIN_SHADER, d.cabinShader, d.cabin, {d.atmosphere, d.freightCam});
     load(CHASE_SHADER, d.chaseShader, d.chase, {d.atmosphere, d.film});
     load(WASH_SHADER, d.washShader, d.wash, {d.film});
+    if (!progress(LoadStage::Depot)) return false;
     load(FEEDS_SHADER, d.feedShader, d.cameras);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, {d.feeds, d.aisleCam});
     load(DECK_SHADER, d.deckShader, d.deckView, {d.heights, d.detail, d.freightCam});
     load(INTERIOR_SHADER, d.interiorShader, d.interior, {d.feeds, d.aisleCam, d.faces});
+    return true;
 }
 
 struct Float4 {
@@ -295,6 +313,23 @@ static void present(Display &d, const char *capture) {
         check(ok);
     }
     check(SDL_RenderPresent(r));
+}
+
+bool loading(Display &d, LoadStage stage, const char *capture) {
+    // Service the window between batches. Discard input meant for the loading screen.
+    SDL_Event event;
+    while (SDL_PollEvent(&event))
+        if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+            return false;
+    int w, h;
+    check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
+    if (!w || !h) return true;
+    auto vertices = loadingPanel(stage, w, h);
+    check(SDL_SetRenderDrawColor(d.renderer, 6, 15, 21, 255));
+    check(SDL_RenderClear(d.renderer));
+    check(SDL_RenderGeometry(d.renderer, nullptr, vertices.data(), int(vertices.size()), nullptr, 0));
+    present(d, capture);
+    return true;
 }
 
 void render(Display &d, const Scene &s, Overlay ui, const char *capture) {

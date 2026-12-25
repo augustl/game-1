@@ -58,13 +58,15 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     };
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        switch (event.type) {
-        case SDL_EVENT_QUIT:
+        if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             return false;
-        case SDL_EVENT_WINDOW_FOCUS_LOST:
-            ui.paused = true;
+        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+            ui.unfocused = true;
             release();
-            break;
+        }
+        if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) ui.unfocused = false;
+        if (ui.unfocused) continue;
+        switch (event.type) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (ui.paused || ui.help) break;
             if (shown.wash.active) {
@@ -202,6 +204,10 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             if (event.key.repeat) break;
             changed = true;
             switch (event.key.scancode) {
+            case SDL_SCANCODE_F11:
+                if (!SDL_SetWindowFullscreen(d.window, !(SDL_GetWindowFlags(d.window) & SDL_WINDOW_FULLSCREEN)))
+                    SDL_Log("Could not switch fullscreen mode: %s", SDL_GetError());
+                break;
             case SDL_SCANCODE_F6:
                 if (!ui.paused && !ui.help && (shown.wash.active || canService(shown))) {
                     c.serviceBay = true;
@@ -283,6 +289,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
         }
     }
+    if (ui.unfocused) {
+        // Keep single presses from before the switch, but release held axes and the wash lance.
+        send(e, c, changed, ui.paused || ui.help);
+        return true;
+    }
     const bool *key = SDL_GetKeyboardState(nullptr);
     c.thrustAxes = {double(key[SDL_SCANCODE_D] - key[SDL_SCANCODE_A]),
                     double(key[SDL_SCANCODE_SPACE] - key[SDL_SCANCODE_LCTRL]),
@@ -306,7 +317,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
 }
 
 static void capturePointer(Display &d, const Overlay &ui, bool wash = false) {
-    bool relative = ui.drag || (wash && !ui.paused && !ui.help);
+    bool relative = !ui.unfocused && (ui.drag || (wash && !ui.paused && !ui.help));
     if (SDL_GetWindowRelativeMouseMode(d.window) != relative)
         check(SDL_SetWindowRelativeMouseMode(d.window, relative));
 }
@@ -329,6 +340,7 @@ static void checkMouse(Display &d) {
         check(SDL_PushEvent(&event));
         Exchange e;
         if (!poll(d, e, ui, s)) throw std::runtime_error("Mouse check interrupted");
+        if (e.paused != ui.paused) throw std::runtime_error("Focus changed the simulation pause");
         capturePointer(d, ui);
         if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
             throw std::runtime_error("Mouse capture did not follow the drag");
@@ -343,6 +355,17 @@ static void checkMouse(Display &d) {
     input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
     input(SDL_EVENT_MOUSE_MOTION);
     if (ui.drag || s.stickX || s.rate != rate) throw std::runtime_error("Left release changed roll");
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
+    input(SDL_EVENT_WINDOW_FOCUS_LOST);
+    input(SDL_EVENT_MOUSE_WHEEL);
+    if (ui.paused || ui.drag || s.throttle || s.stickX)
+        throw std::runtime_error("Focus loss paused play or left controls active");
+    input(SDL_EVENT_WINDOW_FOCUS_GAINED);
+    ui.paused = true;
+    input(SDL_EVENT_WINDOW_FOCUS_LOST);
+    input(SDL_EVENT_WINDOW_FOCUS_GAINED);
+    if (!ui.paused) throw std::runtime_error("Switching windows cancelled manual pause");
+    ui.paused = false;
     for (auto camera : {View::Cab, View::Chase}) {
         ui.camera = camera;
         auto &view = camera == View::Cab ? s.cabLook : s.orbit;
@@ -1034,6 +1057,7 @@ static void renderSmoke(Display &d) {
     std::printf("Device: %s\n", SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"));
     const std::string dir = std::string("visual/") + SDL_GetGPUDeviceDriver(d.gpu) + "/";
     check(SDL_CreateDirectory(dir.c_str()));
+    if (!loading(d, LoadStage::Depot, (dir + "loading.png").c_str())) return;
     auto capture = [&](const Scene &scene, const char *name) {
         render(d, scene, {}, (dir + name).c_str());
     };
@@ -1552,13 +1576,14 @@ static void smoke(Display &d) {
 }
 
 static void run(std::string_view option) {
-    openingShift();
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    const bool capture = option == "--maintenance-smoke" || option == "--wash-smoke" ||
+    const bool capture = option == "--departure-smoke" || option == "--weather-smoke" ||
+                         option == "--maintenance-smoke" || option == "--wash-smoke" ||
                          option == "--transfer-smoke" || option == "--orbit-smoke" ||
                          option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke";
-    open(d, option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play);
+    auto mode = option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play;
+    if (!open(d, mode)) return;
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
     if (option == "--lunar-bench") return lunarBenchmark(d);
     if (option == "--maintenance-smoke") return maintenanceViews(d,"");
@@ -1575,6 +1600,8 @@ static void run(std::string_view option) {
     }
     if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
+    if (!loading(d, LoadStage::World)) return;
+    openingShift();
     Exchange e;
     State start = option == "--maintenance" ? maintenanceStart() : option == "--wash" ? washStart() : option == "--transfer" || option == "--approach" ?
                   transferStart(openingShift(), option == "--approach") :
@@ -1585,7 +1612,24 @@ static void run(std::string_view option) {
     openCursors(d);
     Overlay ui;
     Playback audio;
+    if (!loading(d, LoadStage::Audio)) return;
     open(audio);
+    if (!loading(d, LoadStage::FirstFrame)) return;
+#ifdef __APPLE__
+    // Cocoa resizes the window again when it finishes entering its fullscreen Space.
+    SDL_SyncWindow(d.window);
+#endif
+    // Let the driver build the first frame before starting the simulation clock.
+    render(d, prepare(start), ui);
+    SDL_PumpEvents();
+    ui.unfocused = SDL_GetKeyboardFocus() != d.window;
+    int x{}, y{}, width{}, height{};
+    SDL_GetWindowPosition(d.window, &x, &y);
+    SDL_GetWindowSize(d.window, &width, &height);
+    std::printf("First frame ready (%.0f ms, %dx%d at %d,%d, %s, %s).\n", double(SDL_GetTicks()),
+                width, height, x, y,
+                SDL_GetWindowFlags(d.window) & SDL_WINDOW_FULLSCREEN ? "fullscreen" : "windowed",
+                ui.unfocused ? "background" : "focused");
     std::jthread physics(simulate, std::ref(e));
     auto lastInput = Clock::time_point{};
     auto shown = readSnapshot(e);
@@ -1623,6 +1667,7 @@ static void run(std::string_view option) {
 
 int main(int argc, char **argv) {
     try {
+        SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_MENU_VISIBILITY, "0");
         check(SDL_Init(SDL_INIT_VIDEO));
         run(argc > 1 ? argv[1] : "");
         SDL_Quit();

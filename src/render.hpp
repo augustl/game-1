@@ -48,7 +48,7 @@ struct Display {
     Display &operator=(const Display &) = delete;
 };
 struct Overlay {
-    bool paused{}, help{}, dev{}, scrubbing{};
+    bool paused{}, help{}, dev{}, scrubbing{}, unfocused{};
     View camera{};
     Switch knob{Switch::None};
     float detentMotion{};
@@ -59,7 +59,9 @@ struct Overlay {
 };
 
 enum class WindowMode { Play, Capture, Benchmark };
-void open(Display &d, WindowMode mode);
+enum class LoadStage { Displays, Landscape, Vehicles, Depot, World, Audio, FirstFrame };
+bool open(Display &d, WindowMode mode);
+bool loading(Display &d, LoadStage stage, const char *capture = nullptr);
 void openCursors(Display &d);
 void render(Display &d, const Scene &frame, Overlay ui, const char *capture = nullptr);
 void check(bool ok);

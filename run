@@ -4,4 +4,5 @@ cd "$(dirname "$0")"
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_PLAYGROUND=ON
 cmake --build build --parallel --target playground
 cd build
+printf '\nBuild complete. Launching Dock & Stock...\n'
 exec ./playground "$@"

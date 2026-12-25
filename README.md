@@ -2,6 +2,8 @@
 
 **Run `./run` to take Dispatch 17 from Central to North Ridge and get paid.** Load the MF-10, fly 2 km across the moon, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
 
+The game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **P** before switching if you want to pause.
+
 **Run `./run --maintenance` to troubleshoot a low oil pressure warning.** Check the two rows above the level lift placard. Press **F6** to start on the lift beside the main drive. Click the striped latch and try **TEST**. Right-drag to look down at the parts rack. The [service guide](docs/freight.md#service-the-main-and-lift-drives) covers the full repair.
 
 **Run `./run --wash` to clean a dusty MF-10 in the [service lock](docs/freight.md#wash-the-mf-10).** Aim with the mouse. Hold the right button to foam the cargo door. Let it soak for two seconds, then hold the left button to rinse. Drive the lift with **WASD** and raise or lower it with **E/Q**. Press **V** to see the lift from outside.

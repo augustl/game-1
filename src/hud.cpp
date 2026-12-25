@@ -60,6 +60,8 @@ std::string_view glyph(char c) {
         return "0343";
     case '+':
         return "0343 2125";
+    case '&':
+        return "46121120303132130405162643";
     case '%':
         return "010011120201 0640 3435454434";
     case '<':
@@ -1581,6 +1583,23 @@ void groundHelp(Canvas &p, const Scene &s) {
     }
 }
 } // namespace
+
+std::vector<SDL_Vertex> loadingPanel(LoadStage stage, int width, int height) {
+    constexpr std::string_view labels[] = {
+        "DISPLAYS", "TERRAIN AND SKY", "VEHICLES", "WAREHOUSE", "WORLD DATA", "AUDIO", "FIRST FRAME"};
+    constexpr int count = int(std::size(labels));
+    static_assert(int(LoadStage::FirstFrame) + 1 == count);
+    float scale = panelScale(width, height);
+    Canvas p{{}, scale, width / (2 * scale), height / (2 * scale)};
+    p.text(0, -69, "DOCK & STOCK", 36, paper, .5);
+    for (int i = 0; i < count; ++i) {
+        Color colour = i < int(stage) ? mint : i == int(stage) ? amber : Color{.13,.21,.24,1};
+        p.box(-208 + 60*i, 0, 56, 8, colour);
+    }
+    p.text(-208, 34, "LOADING", 14, amber);
+    p.text(208, 34, labels[int(stage)], 14, dim, 1);
+    return std::move(p.v);
+}
 
 // Draw the printed faces and live readings into one texture in instrument coordinates.
 std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
