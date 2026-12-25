@@ -1,4 +1,5 @@
 #include "audio.hpp"
+#include "freight.hpp"
 #include <algorithm>
 
 // The dashboard is tilted with the resting gaze. The overhead and the
@@ -30,9 +31,10 @@ constexpr Vec shutterMotor{0,3.54,hatch}, stairMotor{stairX,deck,hatch};
 Cues soundCues(const State &a, const State &b, const Controls &c) {
     Cues cues;
     auto &events = cues.flags;
-    auto at = [&](Cue cue, Vec source) {
+    auto at = [&](Cue cue, Vec source, float strength = 1) {
         events.set(size_t(cue));
         cues.sources[size_t(cue)] = source;
+        cues.strength[size_t(cue)] = strength;
     };
     if (c.restart || c.reset || (a.phase == Phase::Crashed && b.phase != Phase::Crashed)) {
         events.set(size_t(Cue::Reset));
@@ -70,6 +72,54 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             if (c.clicks[i] || (Switch(i) == Switch::WipeMode && c.wiperSteps))
                 at(Cue::Switch, switchPosition(Switch(i),a));
     }
+    if (driving(a) && driving(b)) {
+        const Depot site = nearestDepot(b.position);
+        const auto &old = a.bay.lifts[site], &now = b.bay.lifts[site];
+        const auto &truck = now.truck;
+        auto yaw = turn(up * -truck.heading);
+        Vec fork = truck.position + yaw.apply(forward*forkReach) + up*now.lift;
+        float strike = float(std::min(1.,std::abs(old.liftSpeed)/.64));
+        // A normal valve closure coasts to rest. Only an abrupt stop hits metal.
+        if (!now.liftSpeed && std::abs(old.liftSpeed) > .035)
+            at(Cue::MastStop, fork - yaw.apply(forward), .18f+.82f*strike);
+        for (size_t i=0; i<b.bay.pallets.size(); ++i) {
+            const auto &p = b.bay.pallets[i];
+            if (a.bay.pallets[i].support == p.support || !present(p,site)) continue;
+            Cue contact = p.support == Support::Forks ? Cue::Pickup :
+                          p.support == Support::Ship ? Cue::Deck : Cue::SetDown;
+            at(contact,p.position,.23f+.77f*strike);
+        }
+        // Ignore the last centimetres of creep against a stop after impact.
+        // Service braking never removes this much speed in one tick.
+        float speed = float(std::abs(old.truck.speed));
+        if (!truck.speed && speed > .25f)
+            at(Cue::Bump, old.truck.speed > 0 ? fork
+                                              : truck.position - yaw.apply(forward)*1.32 + up*.45,
+               std::min(1.f,.14f+.38f*speed));
+        for (int axle : {0,2}) {
+            if (old.truck.wheels[axle].ground < .002 && truck.wheels[axle].ground >= .002 && speed > .15f)
+                at(Cue::Joint,truck.position + yaw.apply(forward)*(-wheelCentre(forklift,axle).z), speed/2.8f);
+        }
+    }
+    if (a.ground.place == Place::Foot && b.ground.place == Place::Foot) {
+        // The leading boot lands when its swing reaches the end of the stride.
+        if (std::cos(a.player.stride)*std::cos(b.player.stride) < 0) {
+            double side = std::sin(b.player.stride) > 0 ? .128 : -.128;
+            Vec foot = b.ground.feet + b.player.step*.275 + turn(up*-b.cabLook.x).apply(right)*side;
+            float force = float(length(b.player.step));
+            at(foot.z < bridgeThreshold ? Cue::MetalStep : Cue::ConcreteStep,foot,force);
+        }
+        if (a.bay.carried != b.bay.carried || a.bay.carriedCell != b.bay.carriedCell) {
+            const auto site = nearestDepot(b.position);
+            const auto &old = a.bay.counters[site], &now = b.bay.counters[site];
+            for (int i=0; i<3; ++i)
+                if (old.shelf[i] != now.shelf[i]) at(Cue::Carton,shelf(i),b.bay.carried < 0 ? 1.f : .46f);
+            if (old.tray != now.tray) at(Cue::Carton,tray,b.bay.carried < 0 ? 1.f : .46f);
+            for (int i=0; i<2; ++i)
+                if (old.rack[i] != now.rack[i]) at(Cue::Cell,rack(i),b.bay.carriedCell ? .55f : 1.f);
+            if (a.bay.socket != b.bay.socket) at(Cue::Cell,cellSocket,b.bay.socket ? 1.f : .55f);
+        }
+    }
     if (!a.output.main && b.output.main) events.set(size_t(Cue::Ignite));
     if (!a.output.lift && b.output.lift) events.set(size_t(Cue::Lift));
     if ((a.output.main && !b.output.main) || (a.output.lift && !b.output.lift))
@@ -87,14 +137,83 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
 void collect(Cues &pending, Cues incoming) {
     if (incoming.flags[size_t(Cue::Reset)]) pending = {};
     for (size_t i = 0; i < incoming.sources.size(); ++i)
-        if (incoming.flags[i]) pending.sources[i] = incoming.sources[i];
+        if (incoming.flags[i]) {
+            pending.sources[i] = incoming.sources[i];
+            pending.strength[i] = incoming.strength[i];
+        }
     pending.flags |= incoming.flags;
+}
+
+// The tines are 8 cm thick. At minimum height they clear the concrete
+// by 1 cm, but rest on the ship deck at the bottom of the unloading stroke.
+static bool rubbing(const Warehouse &bay, Depot site, Vec fork, Vec ahead) {
+    if (fork.z - std::abs(ahead.z) < hatch && fork.y <= deck + .0801) return true;
+    for (const auto &p : bay.pallets) {
+        if (!present(p,site) || p.support == Support::Forks) continue;
+        double height = fork.y - p.position.y;
+        if (height < 0 || height > slot) continue;
+        // Clip each two-metre tine to the depth of the pallet, then test
+        // its width against the three runners or the underside of the skid.
+        auto local = turn(up*p.angle);
+        Vec axis = local.apply(ahead);
+        for (double side : {-.46,.46}) {
+            Vec centre = local.apply(fork + cross(ahead,up)*side - p.position);
+            double span = .71 + .091*std::abs(axis.x);
+            double lo = -1, hi = 1;
+            if (std::abs(axis.z) > 1.e-6) {
+                double t = -centre.z/axis.z, r = span/std::abs(axis.z);
+                lo = std::max(lo,t-r);
+                hi = std::min(hi,t+r);
+                if (lo > hi) continue;
+            } else if (std::abs(centre.z) > span) continue;
+            double x = centre.x + axis.x*(lo+hi)*.5;
+            double width = .091*std::abs(axis.z) + std::abs(axis.x)*(hi-lo)*.5;
+            if (height >= slot-.001 && std::abs(x) <= 1.02+width) return true;
+            for (double runner : {-.9,0.,.9})
+                if (std::abs(x-runner) <= .1+width) return true;
+        }
+    }
+    return false;
+}
+
+static void warehouseLoops(AudioScene &out, const State &s, const Scene &scene, float aperture) {
+    const bool hall = out.room == Room::Warehouse;
+    // The depot's extraction fans carry into the hold through the open doors.
+    float through = hall ? 1.f : float(scene.dock.door)*aperture;
+    if (!through || out.room == Room::Outside) return;
+    auto source = [&](Sound sound, Vec point, float gain, float rate, float cutoff) {
+        Vec delta = point - out.ear;
+        float range = float(std::max(.3,length(delta)));
+        float side = float(dot(delta,out.earRight))/range;
+        float behind = std::max(0.f,-float(dot(delta,out.gaze))/range);
+        out.loops[size_t(sound)] = {through*gain/(1+.32f*range),rate,
+                                    cutoff/(1+.09f*range+1.3f*behind),.68f*side};
+    };
+    source(Sound::Fans,{0,6,4},.127f,1,3200);
+    if (!driving(s)) return;
+
+    const auto &lift = s.bay.lifts[scene.depot];
+    const auto &v = lift.truck;
+    Vec ahead = turn(up * -v.heading).apply(forward);
+    Vec drive = v.position + ahead*(forklift.wheelbase*.5) + up*forklift.radius;
+    Vec fork = v.position + ahead*forkReach + up*lift.lift;
+    float speed = float(std::abs(v.speed)/2.8);
+    float torque = float(std::abs(v.torque)/forklift.motorTorque);
+    float load = carrying(s.bay,scene.depot) ? 1.f : 0.f;
+    float rise = float(std::max(0.,lift.liftSpeed)/.70);
+    float fall = float(std::max(0.,-lift.liftSpeed)/.64);
+    source(Sound::Motor,drive,.25f*speed + .29f*torque,.26f+1.38f*speed,v.braking ? 1400 : 4600);
+    source(Sound::Tyres,v.position,.23f*speed,.55f+.76f*speed,1100);
+    source(Sound::Hoist,v.position-ahead*.53+up*.63,(.42f+.28f*load)*rise,.66f+.46f*rise,4200);
+    source(Sound::Valve,fork-ahead,.34f*fall,.74f+.36f*fall,5800);
+    if (speed && rubbing(s.bay,scene.depot,fork,ahead))
+        source(Sound::Scrape,fork,.55f*std::sqrt(speed),.53f+.66f*speed,6200);
 }
 
 AudioScene prepareAudio(const State &s, const Scene &scene) {
     if (s.wash.active) return {};
     const bool warehouse = driving(s) || (inBay(s) && s.ground.feet.z > hatch);
-    if (warehouse && (!scene.dock.approach.contact || !scene.dock.door)) return {};
+    if (warehouse && s.body != moon) return {};
     const bool cab = scene.camera == View::Cab || warehouse;
     const float height = float(std::max(0., altitude(s.position, s.body)));
     // Use the sky's 5.3 km scale height. Let the low end carry further than the hiss.
@@ -116,6 +235,11 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     }
     auto &layer = result.loops;
     if (s.phase == Phase::Crashed) return result;
+
+    if (warehouse && (!scene.dock.approach.contact || !scene.dock.door)) {
+        warehouseLoops(result,s,scene,0);
+        return result;
+    }
 
     const float drive = std::sqrt(std::abs(float(s.output.main)));
     const float lift = std::sqrt(float(s.output.lift));
@@ -158,10 +282,10 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     auto side = [&](Vec delta) {
         return .74f * float(dot(delta,result.earRight) / std::max(.3,length(delta)));
     };
+    float cargo = float(g.shutter.travel)/doorTime;
+    float stair = float(g.airstair.travel)/doorTime;
+    float aperture = std::min(1.f,cargo + .55f*stair);
     if (warehouse) {
-        float cargo = float(g.shutter.travel)/doorTime;
-        float stair = float(g.airstair.travel)/doorTime;
-        float aperture = std::min(1.f,cargo + .55f*stair);
         Vec delta = Vec{stairX * stair / (1 + cargo*2),deck+1.,hatch} - result.ear;
         float range = float(length(delta));
         float gain = float(scene.dock.door) * (.16f + .84f*aperture) / (1 + .24f*range);
@@ -171,6 +295,7 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
             loop.pan = side(delta);
         }
     }
+    warehouseLoops(result,s,scene,aperture);
     auto motor = [&](size_t channel, Actuator door, Vec at, float speed) {
         if (!cab || door.travel == 0 || door.travel == doorTime) return;
         Vec delta = at - result.ear;
@@ -189,7 +314,8 @@ static void trigger(Mixer &m, const Cues &events, bool local) {
     };
     auto point = [&](Cue cue, Sound sound, float gain, float rate) {
         if (local && cues[size_t(cue)])
-            m.effects[m.next++ % m.effects.size()] = {sound, 0, gain, rate, events.sources[size_t(cue)]};
+            m.effects[m.next++ % m.effects.size()] = {
+                sound, 0, gain * events.strength[size_t(cue)], rate, events.sources[size_t(cue)]};
     };
     point(Cue::Switch, Sound::Switch, .41f, .87f);
     point(Cue::ButtonDown, Sound::Switch, .55f, .76f);
@@ -197,6 +323,21 @@ static void trigger(Mixer &m, const Cues &events, bool local) {
     point(Cue::Bolt, Sound::Lock, .52f, .77f);
     point(Cue::HatchStop, Sound::Lock, .36f, 1.17f);
     point(Cue::StairStop, Sound::Lock, .31f, .89f);
+    point(Cue::Pickup, Sound::Clank, .57f, 1.19f);
+    point(Cue::Pickup, Sound::Rattle, .34f, .96f);
+    point(Cue::SetDown, Sound::Thump, .91f, .93f);
+    point(Cue::SetDown, Sound::Rattle, .32f, .83f);
+    point(Cue::Deck, Sound::Thump, .78f, .86f);
+    point(Cue::Deck, Sound::Clank, .58f, .73f);
+    point(Cue::MastStop, Sound::Rattle, .46f, .83f);
+    point(Cue::Bump, Sound::Thump, 1.f, .72f);
+    point(Cue::Bump, Sound::Clank, .62f, .88f);
+    point(Cue::Joint, Sound::Thump, .19f, 1.24f);
+    point(Cue::Carton, Sound::Thump, .27f, 1.48f);
+    point(Cue::Cell, Sound::Clank, .28f, 1.42f);
+    point(Cue::ConcreteStep, Sound::Thump, .17f, 1.36f);
+    point(Cue::MetalStep, Sound::Thump, .16f, 1.14f);
+    point(Cue::MetalStep, Sound::Rattle, .09f, .68f);
     if (cues[size_t(Cue::Ignite)]) play(Sound::Ignition, .32f, .91f);
     if (cues[size_t(Cue::Lift)]) play(Sound::Ignition, .19f, 1.33f);
     if (cues[size_t(Cue::Release)]) play(Sound::Vent, .105f, .58f);
@@ -229,6 +370,11 @@ void mix(Mixer &m, const Samples &samples, const AudioScene &scene, Cues cues, s
         auto &v = m.loops[i];
         auto target = scene.loops[i];
         if (clip.empty()) continue;
+        if (!target.gain && v.gain < .000001f) {
+            v.gain = 0;
+            v.rate = target.rate;
+            continue;
+        }
         // Fractional playback keeps the rotor in phase as its speed changes.
         // Let its bearings coast long after combustion stops.
         const bool compressor = i == size_t(Sound::Compressor);

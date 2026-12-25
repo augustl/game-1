@@ -1,4 +1,5 @@
 #include "simulation.hpp"
+#include "freight.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -230,6 +231,140 @@ static void acoustics() {
     CHECK(peak(9) < .001f * peak(0));
 }
 
+static void warehouse() {
+    Samples clips;
+    warehouseSamples(clips);
+    auto s = opening();
+    auto layer = [&](Sound sound) { return listen(s).loops[size_t(sound)]; };
+    auto tick = [&](Controls c = {}) {
+        auto next = update(s,c);
+        auto cues = soundCues(s,next,c);
+        s = next;
+        return cues;
+    };
+    CHECK(layer(Sound::Fans).gain > 0 && !layer(Sound::Motor).gain);
+    auto parked = s;
+    parked.ground.bridges[0] = {};
+    CHECK(listen(parked).loops[size_t(Sound::Fans)].gain > 0);
+    CHECK(!listen(parked).loops[size_t(Sound::Cabin)].gain);
+    CHECK(!listen(dispatch()).loops[size_t(Sound::Fans)].gain);
+
+    Mixer mixer;
+    Stereo out[400];
+    auto energy = [&](AudioScene audio, Cues cue = {}) {
+        mix(mixer,clips,audio,cue,out);
+        double power = 0;
+        for (auto x : out) power += x.left*x.left+x.right*x.right;
+        return power;
+    };
+    CHECK(energy(listen(s)) > 0);
+    for (int i=0; i<30; ++i) tick({forward});
+    auto slow = layer(Sound::Motor);
+    int joints = 0;
+    for (int i=30; i<200; ++i) {
+        auto c = tick({forward});
+        joints += c.flags[size_t(Cue::Joint)];
+        CHECK(!c.flags[size_t(Cue::Bump)]);
+        CHECK(!layer(Sound::Scrape).gain);
+    }
+    auto fast = layer(Sound::Motor);
+    CHECK(fast.rate > slow.rate && fast.gain > 0 && layer(Sound::Tyres).gain > 0);
+    CHECK(listen(s,View::Chase).loops[size_t(Sound::Motor)].gain < fast.gain);
+    CHECK(energy(listen(s)) > 0);
+    auto braking = s;
+    for (int i=0; i<300; ++i) {
+        auto next = update(braking,{up});
+        CHECK(!soundCues(braking,next,{up}).flags[size_t(Cue::Bump)]);
+        braking = next;
+    }
+    CHECK(!braking.bay.lifts[Central].truck.speed);
+    int hits = 0;
+    for (int i=200; i<400; ++i) {
+        auto c = tick({forward});
+        joints += c.flags[size_t(Cue::Joint)];
+        hits += c.flags[size_t(Cue::Bump)];
+    }
+    CHECK(hits == 1 && joints == 2);
+    CHECK(!layer(Sound::Motor).gain && !layer(Sound::Scrape).gain);
+    int pickups = 0;
+    for (int i=0; i<70; ++i) {
+        auto c = tick({.rotation=up*-1});
+        CHECK(!c.flags[size_t(Cue::Bump)]);
+        if (c.flags[size_t(Cue::Pickup)]) {
+            ++pickups;
+            CHECK(c.sources[size_t(Cue::Pickup)] == s.bay.pallets[0].position);
+        }
+    }
+    CHECK(pickups == 1 && carrying(s.bay,Central));
+    CHECK(layer(Sound::Hoist).gain > 0 && !layer(Sound::Valve).gain);
+    auto empty = s;
+    empty.bay.pallets[0] = {palletStand};
+    CHECK(layer(Sound::Hoist).gain > listen(empty).loops[size_t(Sound::Hoist)].gain);
+    auto floor = s;
+    int drops = 0;
+    for (int i=0; i<180; ++i) {
+        auto c = tick({.rotation=up});
+        if (i == 30) CHECK(!layer(Sound::Hoist).gain && layer(Sound::Valve).gain > 0);
+        drops += c.flags[size_t(Cue::SetDown)];
+    }
+    CHECK(drops == 1 && !layer(Sound::Valve).gain);
+    s = floor;
+    for (int i=0; i<1400; ++i) tick({forward});
+    for (int i=0; i<200; ++i) tick({.rotation=up*-1});
+    for (int i=0; i<350; ++i) tick({forward});
+    Cues pending;
+    int landings = 0, stops = 0;
+    for (int i=0; i<300; ++i) {
+        auto c = tick({.rotation=up});
+        landings += c.flags[size_t(Cue::Deck)];
+        stops += c.flags[size_t(Cue::MastStop)];
+        collect(pending,c);
+    }
+    CHECK(landings == 1 && stops == 1 && onDeck(s.bay));
+    CHECK(pending.strength[size_t(Cue::Deck)] > .8f);
+    mixer = {};
+    mixer.volume = 1;
+    CHECK(energy({.volume=1,.ear=listen(s).ear,.room=Room::Warehouse},pending) > .1);
+    CHECK(!layer(Sound::Scrape).gain);
+    for (int i=0; i<40; ++i) tick({forward*-1});
+    CHECK(layer(Sound::Scrape).gain > 0);
+    for (int i=0; i<330; ++i) tick({forward*-1});
+    CHECK(!layer(Sound::Scrape).gain);
+
+    // A clean pass fits between the skids. Moving a tine against a runner scrapes.
+    s = opening();
+    auto &truck = s.bay.lifts[Central].truck;
+    truck.position = palletStand - forward*forkReach;
+    truck.speed = .5;
+    CHECK(!layer(Sound::Scrape).gain);
+    truck.position.x += .27;
+    CHECK(layer(Sound::Scrape).gain > 0);
+
+    s = receiving();
+    s.ground.place = Place::Foot;
+    s.ground.feet = {-5.85,0,-1.25};
+    Controls box;
+    box.clicks.set(size_t(Switch::ShelfMiddle));
+    auto pickup = tick(box);
+    auto drop = tick(box);
+    CHECK(pickup.flags[size_t(Cue::Carton)] && drop.flags[size_t(Cue::Carton)]);
+    CHECK(drop.sources[size_t(Cue::Carton)] == shelf(1));
+    CHECK(drop.strength[size_t(Cue::Carton)] > pickup.strength[size_t(Cue::Carton)]);
+    s.ground.feet = {4.48,0,-1.85};
+    Controls battery;
+    battery.clicks.set(size_t(Switch::RackRight));
+    auto cell = tick(battery);
+    CHECK(cell.flags[size_t(Cue::Cell)] && cell.sources[size_t(Cue::Cell)] == rack(1));
+    for (bool metal : {true,false}) {
+        s.ground.feet = {stairX,0,metal ? bridgeThreshold-.8 : 0.};
+        s.player.stride = 0;
+        int steps = 0;
+        for (int i=0; i<76; ++i)
+            steps += tick({forward*-1}).flags[size_t(metal ? Cue::MetalStep : Cue::ConcreteStep)];
+        CHECK(steps == (metal ? 1 : 2));
+    }
+}
+
 static void playback() {
     Samples samples;
     Mixer mixer;
@@ -258,5 +393,6 @@ int main() {
     panelClicks();
     lockSounds();
     acoustics();
+    warehouse();
     playback();
 }

@@ -46,6 +46,8 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 
 `./run --forklift` starts the same delivery in Bay 04. You can board the ship and fly. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
 
+**Try `./run --forklift` to hear the warehouse.** The electric motor changes pitch as you drive. Raise the forks with **E** to hear the pump and lower them with **Q** to hear the return valve. After setting a pallet on the ship, lift the forks slightly off the deck before reversing to avoid scraping it.
+
 **With the local sound pack installed, listen for the ship as you approach it in the warehouse.** The hum carries through the open doors and fades as you drive away. Each button clicks at its position on the panel. Hold **SHUT** until the motor stops, then let go to hear the button spring back.
 
 **Press V during a burn to hear the difference between the cab and chase views.** The pilot hears the machinery through the hull even in vacuum. The lunar chase view is silent. On the practice planet, exhaust and wind fade as the air thins. Release **W** and press **X** to hear the turbine coast down, the hydraulics move and the reversers lock.
@@ -75,7 +77,7 @@ brew install cmake sdl3 glslang spirv-cross
 ./run
 ```
 
-Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out of Git. To hear them, install FFmpeg (`brew install ffmpeg` on macOS) and run `./run` in the checkout that holds the files. The build converts each changed clip to 48 kHz stereo PCM under `build/audio/`. A fresh clone runs silently.
+Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out of Git. To hear them, install FFmpeg (`brew install ffmpeg` on macOS) and run `./run` in the checkout that holds the files. The build converts each changed clip to 48 kHz stereo PCM under `build/audio/`. The forklift and warehouse sounds work without FFmpeg or the local recordings.
 
 In T3 Code, import **Copy local assets** from [t3.json](t3.json) once per project. Before the agent starts in a new worktree, the script uses `rsync` to copy untracked files under `assets/` from the project root, including ignored files. Run it again in an existing worktree to fill in missing files. It leaves existing files alone.
 

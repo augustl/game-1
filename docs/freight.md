@@ -26,7 +26,7 @@ Tap W or S for a small movement. The electric motor builds torque over a fractio
 
 The speedometer reads km/h in either direction. The small display beside it shows fork height in centimetres. The sticker below it gives the deck height. Allow extra height for the pallet under the forks.
 
-Release the lift lever a few centimetres before the target height. The hydraulic carriage takes time to start and stop. The forks rise more slowly with a pallet. Tap E or Q for a small correction.
+Release the lift lever a few centimetres before the target height. The hydraulic carriage takes time to start and stop. The forks rise more slowly with a pallet. Tap E or Q for a small correction. The pump works harder under load. A clank tells you when the forks take the weight. Listen for the pallet to settle on the deck before you reverse. If you hear scraping, stop and check the fork height and alignment.
 
 | Input | Action |
 | --- | --- |

@@ -5,16 +5,20 @@
 
 // The simulation keeps short cues until the display collects them. Multiple
 // identical cues in a stalled frame sound once when the display catches up.
-enum class Cue { Switch, ButtonDown, ButtonUp, HatchStop, StairStop, Bolt, Reset, Ignite, Lift, Release, Hydraulic, Lock, Touchdown, Impact, Count };
+enum class Cue { Switch, ButtonDown, ButtonUp, HatchStop, StairStop, Bolt,
+                 Pickup, SetDown, Deck, MastStop, Bump, Joint, Carton, Cell, ConcreteStep, MetalStep,
+                 Reset, Ignite, Lift, Release, Hydraulic, Lock, Touchdown, Impact, Count };
 struct Cues {
     std::bitset<size_t(Cue::Count)> flags;
-    std::array<Vec, size_t(Cue::Bolt)+1> sources{}; // In the same metres as the cargo deck.
+    std::array<Vec, size_t(Cue::Reset)> sources{}; // In the same metres as the cargo deck.
+    std::array<float, size_t(Cue::Reset)> strength{};
 };
 Cues soundCues(const State &before, const State &after, const Controls &input);
 void collect(Cues &pending, Cues incoming);
 
 enum class Sound { Cabin, Pump, Drive, Lift, Turbine, Exhaust, Wind, Rain, Servo, Compressor,
-                   Ignition, Switch, Vent, Lock, Count };
+                   Fans, Motor, Tyres, Hoist, Valve, Scrape,
+                   Ignition, Switch, Vent, Lock, Clank, Thump, Rattle, Count };
 // Each door has its own playhead on the servo recording.
 constexpr size_t hatchLoop = size_t(Sound::Ignition), stairLoop = hatchLoop+1, loopCount = stairLoop+1;
 constexpr int sampleRate = 48000;
@@ -34,6 +38,8 @@ struct Stereo {
     float left{}, right{};
 };
 using Samples = std::array<std::vector<Stereo>, size_t(Sound::Count)>;
+
+void warehouseSamples(Samples &samples);
 
 struct Voice {
     double position{};

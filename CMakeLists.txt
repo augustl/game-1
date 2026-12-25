@@ -24,7 +24,7 @@ target_compile_definitions(content PRIVATE SHIFT_FILE="${CMAKE_CURRENT_SOURCE_DI
 
 find_package(Threads REQUIRED)
 add_library(flight src/maintenance.cpp src/wash.cpp src/ground.cpp src/loose.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
-                   src/prepare.cpp src/station.cpp src/transfer.cpp src/player.cpp src/simulation.cpp src/audio.cpp)
+                   src/prepare.cpp src/station.cpp src/transfer.cpp src/player.cpp src/simulation.cpp src/audio.cpp src/warehouse_sounds.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC content Threads::Threads)
 
