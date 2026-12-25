@@ -621,15 +621,21 @@ void cockpit() {
     CHECK(cockpitHit(zoomed, -q.x * focal * 3 / q.z, q.y * focal * 3 / q.z) ==
           Switch::Glovebox);
     s.cabLook = {.55, .51, 3};
-    auto armrest = prepare(s);
-    for (int i = 0; i < 3; ++i) {
-        Vec key = selectorCentre + selectorUp * ((1 - i) * selectorPitch);
-        Vec ray = s.attitude.apply(key - cockpitRest.apply(armrest.cabinEye));
-        double k = focal * armrest.zoom / dot(ray, armrest.viewForward);
-        double x = k * dot(ray, armrest.viewRight), y = -k * dot(ray, armrest.viewUp);
-        CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
-        CHECK(!tabletHit(armrest, x, y));
-        CHECK(cockpitHit(armrest, x, y) == Switch(int(Switch::Taxi) + i));
+    // The selector stays clickable as the right armrest swings past the dashboard.
+    for (double yaw : {0., emptySeatYaw / 2, emptySeatYaw}) {
+        auto armrest = prepare(s);
+        armrest.player.seatYaw = yaw;
+        if (yaw != 0) armrest.zoom = 1;
+        for (int i = 0; i < 3; ++i) {
+            Vec key = selectorCentre + selectorUp * ((1 - i) * selectorPitch);
+            key = seatPivot + turn(up * yaw).apply(key - seatPivot);
+            Vec ray = s.attitude.apply(key - cockpitRest.apply(armrest.cabinEye));
+            double k = focal * armrest.zoom / dot(ray, armrest.viewForward);
+            double x = k * dot(ray, armrest.viewRight), y = -k * dot(ray, armrest.viewUp);
+            CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
+            CHECK(!tabletHit(armrest, x, y));
+            CHECK(cockpitHit(armrest, x, y) == Switch(int(Switch::Taxi) + i));
+        }
     }
     CHECK(cockpitHit(view, -p.x * focal / p.z, p.y * focal / p.z) == Switch::Glovebox);
     CHECK(cockpitHit(prepare({}), 0, 0) == Switch::None);

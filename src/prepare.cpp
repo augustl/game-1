@@ -161,9 +161,11 @@ Switch cockpitHit(const Scene &s, double x, double y) {
                 return cameraKeys[i];
         }
     }
-    if (dot(direction, selectorNormal) < 0) {
-        Vec p = origin - selectorCentre;
-        p = p - direction * (dot(p, selectorNormal) / dot(direction, selectorNormal));
+    const Rotation toSeat = turn(up * -s.player.seatYaw);
+    Vec seatRay = toSeat.apply(direction);
+    if (dot(seatRay, selectorNormal) < 0) {
+        Vec p = seatPivot + toSeat.apply(origin - seatPivot) - selectorCentre;
+        p = p - seatRay * (dot(p, selectorNormal) / dot(seatRay, selectorNormal));
         double row = 1.5 - dot(p, selectorUp) / selectorPitch;
         if (std::abs(p.x) <= selectorWidth / 2 && row >= 0 && row < 3)
             return Switch(int(Switch::Taxi) + int(row));

@@ -8,6 +8,7 @@ layout(set=3,binding=0,std140) uniform Service {
 };
 layout(location=0) out vec4 color;
 #define VIEW_CHASE 1
+#define chairYaw testing.z
 const vec4 rockers[1]=vec4[](vec4(0));
 const vec4 nozzles[2]=vec4[](vec4(0),vec4(0));
 const vec4 fittings=vec4(0),tyres=vec4(0),axleSpin=vec4(0),accessState=vec4(0);

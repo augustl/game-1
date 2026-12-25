@@ -87,12 +87,11 @@ bool crosses(vec3 o,vec3 r,vec3 centre,vec3 extent) {
 
 // Side stick on the right armrest. Rotate the ray into the grip's frame
 // around the gimbal so the shaft, thumb rest and hat move together.
-bool sideStick(vec3 v,inout Panel grip) {
-    vec3 o=toShip(cabinEye.xyz),r=toShip(v);
-    if(!crosses(o,r,vec3(.36,-.49,-.35),vec3(.17,.25,.30))) return false;
+void sideStick(inout Panel grip,vec3 o,vec3 r) {
+    if(!crosses(o,r,vec3(.36,-.54,-.35),vec3(.17,.25,.30))) return;
     vec3 pivot=armrest.xyz;
     vec3 plastic=vec3(.12,.147,.16);
-    mounted(grip,upright,o,r,vec3(.346,-.317,pivot.y-.017),vec3(.222,.47,.139),
+    mounted(grip,upright,o,r,vec3(.346,-.30,pivot.y-.017),vec3(.222,.412,.139),
             vec2(0),alloy*.66);
     mounted(grip,upright,o,r,pivot.xzy,vec3(.121,.115,.027),vec2(0),gasket);
     // Match the face axes used by cockpitHit.
@@ -135,9 +134,7 @@ bool sideStick(vec3 v,inout Panel grip) {
     housing(grip,o,r,vec3(-.029,.169,.050),vec3(.025,.007,.006),vec2(0,.37),vec4(0),alloy);
     housing(grip,o,r,vec3(-.029,.169,.050),vec3(.007,.025,.006),vec2(0,.37),vec4(0),alloy);
     housing(grip,o,r,vec3(.015,.150,.040),vec3(.024,.004,.008),vec2(0,.37),vec4(0),safety);
-    if(grip.t>=1.e6 || (atSeat() && grip.t>1.)) { grip=noPanel(); return false; }
     if(grip.t<support) grip.normal=basis*grip.normal;
-    return true;
 }
 
 // Intersect the convex pressure hull from inside. Each plane points outwards.
@@ -443,11 +440,12 @@ void vessel(inout Panel hit,vec3 o,vec3 r,float low,float high,float base,float 
 }
 
 void cupTray(inout Panel hit,vec3 o,vec3 r) {
-    if(atSeat() && (r.y>=-.30 || r.x>-.36)) return;
-    if(!crosses(o,r,vec3(-.644,-.56,-.12),vec3(.17,.19,.22))) return;
-    vec3 tray=vec3(-.687,-.62,-.12);
-    mounted(hit,upright,o,r,vec3(tray.x,tray.z,tray.y),vec3(.193,.393,.105),vec2(0),alloy);
-    housing(hit,o,r,vec3(-.58,-.69,-.066),vec3(.184,.053,.18),vec2(0),vec4(0),gasket);
+    vec3 tray=vec3(-.555,-.62,-.065);
+    if(!crosses(o,r,tray+vec3(.05,.06,0),vec3(.15,.18,.20))) return;
+    mounted(hit,upright,o,r,tray.xzy,vec3(.193,.393,.105),vec2(0),alloy);
+    // Two short brackets tie the tray to the outside of the left arm.
+    for(int k=-1;k<=1;k+=2)
+        mounted(hit,upright,o,r,vec3(-.437,tray.z+.094*k,-.649),vec3(.145,.054,.049),vec2(0),gasket);
     vec3 a=o-tray;
     float t=-a.y/r.y;
     vec2 q=a.xz+t*r.xz;
@@ -493,16 +491,22 @@ vec3 upholstery(vec2 p,vec2 size,bool back) {
     return c;
 }
 
-void seat(inout Panel seatHit,vec3 o,vec3 r) {
-    if(atSeat() && (r.y>-.35 || r.z<.63*r.y)) return;
-    if(!crosses(o,r,vec3(0,-.82,.1),vec3(.58,.72,.58))) return;
-    housing(seatHit,o,r,vec3(0,-1.12,.205),vec3(.34,.74,.37),vec2(0),vec4(0),alloy*.62);
-    float base=seatHit.t;
-    float cYaw=cos(chest.w),sYaw=sin(chest.w);
-    mat2 swivel=mat2(cYaw,-sYaw,sYaw,cYaw);
-    vec2 pivot=vec2(0,.07);
+// Trace everything above the pedestal in the same swivelling frame.
+mat2 chairFrame(inout vec3 o,inout vec3 r) {
+    float c=cos(chairYaw),s=sin(chairYaw);
+    mat2 swivel=mat2(c,-s,s,c);
+    vec2 pivot=vec2(0,facing.w);
     o.xz=pivot+(o.xz-pivot)*swivel;
     r.xz=r.xz*swivel;
+    return swivel;
+}
+
+void seat(inout Panel seatHit,vec3 o,vec3 r) {
+    if(crosses(o,r,vec3(0,-1.12,.02),vec3(.17,.37,.185)))
+        housing(seatHit,o,r,vec3(0,-1.12,.205),vec3(.34,.74,.37),vec2(0),vec4(0),alloy*.62);
+    mat2 swivel=chairFrame(o,r);
+    if(!crosses(o,r,vec3(-.06,-.5,-.11),vec3(.60,.41,.56))) return;
+    float base=seatHit.t;
     housing(seatHit,o,r,vec3(0,-.48,.375),vec3(.56,.65,.109),vec2(0,-.16),vec4(0),alloy*.76);
     for(int j=-1;j<=1;j+=2)
         housing(seatHit,o,r,vec3(.196*j,-.49,.4),vec3(.044,.54,.048),vec2(0,-.16),vec4(0),safety);
@@ -516,18 +520,22 @@ void seat(inout Panel seatHit,vec3 o,vec3 r) {
         mounted(seatHit,rear,o,r,vec3(.264*k,-.49,-.164),vec3(.113,.47,.153),
                 vec2(-.29*k,.16),alloy*.7);
     }
-    mounted(seatHit,upright,o,r,vec3(.35,.01,armrest.w-.046),vec3(.126,.412,.17),
-            vec2(0),alloy*.47);
-    mounted(seatHit,upright,o,r,vec3(.344,.025,armrest.w),vec3(.16,.326,.048),
-            vec2(0),gasket);
-    if(seatHit.t==base) return;
-    seatHit.normal.xz=swivel*seatHit.normal.xz;
-    vec3 hit=o+r*seatHit.t;
-    vec3 c=seatHit.paint;
-    if(abs(hit.y+.72)<.0001) c=upholstery(hit.xz-vec2(0,.054),vec2(.295,.216),false);
-    if(abs(hit.z-.242-.16*(hit.y+.51))<.0001)
-        c=upholstery(hit.xy+vec2(0,.51),vec2(.30,.29),true);
-    seatHit.paint=c;
+    if(seatHit.t<base) {
+        vec3 hit=o+r*seatHit.t;
+        if(abs(hit.y+.72)<.0001)
+            seatHit.paint=upholstery(hit.xz-vec2(0,.054),vec2(.295,.216),false);
+        if(abs(hit.z-.242-.16*(hit.y+.51))<.0001)
+            seatHit.paint=upholstery(hit.xy+vec2(0,.51),vec2(.30,.29),true);
+    }
+    for(int k=-1;k<=1;k+=2) {
+        mounted(seatHit,upright,o,r,vec3(.35*k,.01,armrest.w-.046),vec3(.126,.412,.17),
+                vec2(0),alloy*.47);
+        mounted(seatHit,upright,o,r,vec3(.344*k,.025,armrest.w),vec3(.16,.326,.048),
+                vec2(0),gasket);
+    }
+    cupTray(seatHit,o,r);
+    sideStick(seatHit,o,r);
+    if(seatHit.t<base) seatHit.normal.xz=swivel*seatHit.normal.xz;
 }
 
 // Trace a light ray from a fitting to the pressure hull. A narrow penumbra
@@ -554,7 +562,9 @@ float sunThroughCabin(vec3 p,vec3 d) {
     mat2 level=mat2(restUp.y,-restUp.z,restUp.z,restUp.y);
     if(blocksLight(vec3(p.x,level*p.yz),vec3(d.x,level*d.yz),
                    vec3(0,-.427,-1.098),vec3(.995,.24,.16))) return 0.;
-    if(blocksLight(p,d,vec3(0,-.5,.29),vec3(.31,.29,.06))) return 0.;
+    vec3 seatPoint=p,seatRay=d;
+    chairFrame(seatPoint,seatRay);
+    if(blocksLight(seatPoint,seatRay,vec3(0,-.5,.29),vec3(.31,.29,.06))) return 0.;
     // Test the same sheds and blast wall as the exterior. Subtract the
     // radius first to preserve small differences at the window.
     if(route.w>0. && eye.w<130. && eye.y>0. && abs(eye.x)<850.) {
@@ -714,16 +724,9 @@ Panel cabinShell(vec3 v,float limit) {
     }
 #endif
     if((!atSeat() || r.y<-.30) && r.y<0.) {
-        // The armrest and dashboard supports are level with the deck.
-        float drop=.34*abs(sin(chest.w));
-        housing(hit,o,r,vec3(-.445,-.65-drop,.23),vec3(.198,.26,.53),vec2(0),vec4(0),alloy*.64);
-        housing(hit,o,r,vec3(-.445,-1.11,.11),vec3(.12,.82,.24),vec2(0),vec4(0),gasket*2.);
         for(int k=-1;k<=1;k+=2)
             housing(hit,o,r,vec3(1.22*k,-1.04,-.74),vec3(.48,.16,.34),vec2(0),vec4(0),alloy*.78);
-        mounted(hit,upright,o,r,vec3(-.445,-.035,-.49-drop),vec3(.189,.515,.054),vec2(0),gasket*2.);
         footwell(hit,o,r);
-        cupTray(hit,o,r);
-        seat(hit,o,r);
     }
     if(h.part<=chin && hit.t==h.t && h.t<limit) {
         bool glass;
@@ -975,10 +978,8 @@ bool cabinFittings(vec3 v,out vec3 colour,out float distance) {
     float t;
     vec3 o=toShip(cabinEye.xyz);
     bool bank=crosses(o,r,vec3(0,.52,-.35),vec3(.62,.24,.42)) && switchBank(o,r,upper,t);
-    Panel grip=noPanel(),deckHit=noPanel();
-    sideStick(v,grip);
-    flightDeck(v,deckHit);
-    Panel hit=grip.t<deckHit.t?grip:deckHit;
+    Panel hit=noPanel();
+    flightDeck(v,hit);
     freightMonitor(hit,o,r);
     vec3 centre=tabletCentre.xyz;
     if(crosses(o,r,centre-vec3(0,.46,0),vec3(.24,.69,.24))) {
@@ -989,6 +990,7 @@ bool cabinFittings(vec3 v,out vec3 colour,out float distance) {
         housing(hit,o,r,centre+vec3(.10,-.60,.045),vec3(.09,1.1,.09),vec2(0),vec4(0),alloy);
         if(hit.t<previous) hit.paint=panelColor(hit);
     }
+    if(r.y<0. && (!atSeat() || r.y<-.30)) seat(hit,o,r);
     if(bank && t<hit.t) {
         colour=upper;
         distance=t;

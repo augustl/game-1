@@ -230,7 +230,7 @@ static void washView(Display &d, const Scene &s, int w, int h) {
         {{wear(m.rack[0]), wear(m.rack[1]), wear(m.rack[2])}, wear(m.rack[3])},
         {{double(wash.hands), wear(m.hand), double(m.carrying == Tool::Pump)}, trayZ},
         {{double(m.loops[0].stroke)/24, double(m.loops[1].stroke)/24, cabinet(1).x}, cabinet(1).y},
-        {{double(m.loops[0].testTicks>0),double(m.loops[1].testTicks>0),0},0}
+        {{double(m.loops[0].testTicks>0),double(m.loops[1].testTicks>0),emptySeatYaw},0}
     };
     if (target) check(SDL_SetRenderTarget(r, target));
     check(SDL_SetGPURenderStateFragmentUniforms(d.wash, 0, camera, sizeof camera));
@@ -349,7 +349,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
-        {person.hips,person.phoneRaise}, {person.chest,person.seatYaw}, {person.head,person.harness}, {person.facing,0},
+        {person.hips,person.phoneRaise}, {person.chest,person.seatYaw}, {person.head,person.harness}, {person.facing,seatPivot.z},
         {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
         {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},
         {{apronRadius, taxiHalfWidth, s.system.detail}, double(s.maintenance.loops[1].cover)/coverTicks},

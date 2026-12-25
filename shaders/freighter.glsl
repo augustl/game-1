@@ -392,8 +392,16 @@ void cabInterior(vec3 o,Hit entry,Hit leave) {
     box(vec3(0,.54,3.08),vec3(.54,.48,.035),steel,6);
     box(vec3(.5,.04,3.06),vec3(.04,.17,.045),orange,0);
     box(vec3(0,1.48,3.12),vec3(1.44,.041,.08),mix(dark,light,cabinLight),0);
-    // Seat, head restraint, webbing and armrests.
-    box(vec3(0,-.74,1.95),vec3(.51,.66,.45),dark,0);
+    // The pedestal stays fixed. Turn the simplified chair seen through the glass.
+    box(vec3(0,-.88,1.95),vec3(.25,.52,.25),steel,0);
+    vec3 ray=dir;
+    float previous=scene.t;
+    mat2 swivel=yaw(chairYaw);
+    vec2 pivot=vec2(0,1.95);
+    ro.xz=pivot+(ro.xz-pivot)*swivel;
+    dir.xz=dir.xz*swivel;
+    inv=1./(dir+vec3(1.e-8));
+    box(vec3(0,-.24,1.95),vec3(.51,.16,.45),dark,0);
     box(vec3(0,.34,2.27),vec3(.5,.61,.15),dark,6);
     box(vec3(0,1.08,2.29),vec3(.34,.21,.16),dark*1.46,6);
     box(vec3(0,.42,2.104),vec3(.25,.44,.022),steel*.56,0);
@@ -401,12 +409,18 @@ void cabInterior(vec3 o,Hit entry,Hit leave) {
         box(vec3(.32*k,.53,2.10),vec3(.048,.43,.027),gold*.82,0);
         box(vec3(.58*k,.15,1.92),vec3(.09,.079,.34),steel,0);
     }
+    box(vec3(.57,.14,1.49),vec3(.14,.10,.21),steel,0);
+    box(vec3(.56,.34,1.55),vec3(.049,.16,.063),dark,0);
+    box(vec3(-.79,.075,1.79),vec3(.145,.077,.25),steel,0);
+    box(vec3(-.79,.28,1.68),vec3(.056,.14,.056),vec3(.11,.53,.73),6);
+    box(vec3(-.79,.22,1.91),vec3(.06,.085,.06),gold*.58,6);
+    if(scene.t<previous) scene.n.xz=swivel*scene.n.xz;
+    frame(o,ray);
     // The backs of the dashboard housings face the windscreen.
     box(vec3(0,.044,.64),vec3(1.53,.125,.21),dark,0);
     box(vec3(0,.23,.73),vec3(.94,.15,.14),steel,9);
     box(vec3(0,.38,.71),vec3(1.,.023,.21),dark,0);
     box(vec3(-1.18,.37,.8),vec3(.13,.237,.06),dark,0);
-    box(vec3(.54,.34,1.55),vec3(.049,.19,.063),dark,0);
     ro=saved;
 }
 

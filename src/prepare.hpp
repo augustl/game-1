@@ -97,7 +97,9 @@ constexpr double buttonWidth = .128, buttonHeight = .052, buttonStep = .060, foc
 // Each design pixel on the dashboard switch strip covers 1.5 mm.
 constexpr Vec stripCentre{-.102, -.14, -.845};
 constexpr double stripScale = .0015;
-// The grip and elbow pad share the seat frame. The nose slopes up ahead of the grip.
+// The grip, selector and elbow pads turn together about the pedestal.
+constexpr Vec seatPivot{0, 0, .07};
+constexpr double emptySeatYaw = 58 * rad;
 constexpr Vec stickPivot{.382, -.572, -.242};
 constexpr double armPadTop = -.552;
 constexpr Vec selectorCentre{.32, -.54, -.476};

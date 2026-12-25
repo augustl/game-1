@@ -7,8 +7,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 route;      // destination normal, arc length (zero in practice)
     vec4 towers[4]; // Pad crews, or wind in practice.
     vec4 nozzles[2]; // port and starboard thrust directions: main xy, lift xz
-    vec4 selector; // stick selector centre in ship space and detent index
-    vec4 armrest; // stick pivot in ship space, w height of elbow pad
+    vec4 selector; // stick selector centre in seat space and detent index
+    vec4 armrest; // stick pivot in seat space, w height of elbow pad
     vec4 buildings[8]; // The final pair is the blast wall at North Ridge.
     vec4 console, cabin;
     vec4 cabinEye;   // xyz from the resting eye, w fuel gauge fitted
@@ -34,7 +34,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 overhead, tyres, axleSpin;
-    vec4 hips, chest, helmet, facing; // w carries phone travel, seat swivel and harness engagement
+    vec4 hips, chest, helmet, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
     vec4 paving; // apron radius, taxi half-width, local detail weight
     vec4 homeSphere, lunarSphere; // camera-relative centres and radii, metres
@@ -72,6 +72,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 sections[14]; // pairs of centre with material, then half extents
 #endif
 };
+#define chairYaw chest.w
 #define localDetail paving.z
 #define mapNormal terrainMap[0].xyz
 #define mapWidth terrainMap[0].w
