@@ -1,31 +1,64 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// All three passes share the warehouse camera layout and receiving clerk.
+// The flight deck and the hold use the same rays on either side of the door.
+#ifdef VIEW_INTERIOR
+#define FACE_BINDING 3
+#endif
 #ifndef VIEW_WAREHOUSE
 #define VIEW_WAREHOUSE 1
 #endif
-#include "instruments.glsl"
 #include "camera.glsl"
-#ifndef VIEW_FEEDS
-#include "player.glsl"
-#endif
+#include "instruments.glsl"
 #include "cabin-light.glsl"
-#ifdef VIEW_INTERIOR
+layout(location=0) out vec4 color;
+
+vec2 bayPlane() {
+    vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/min(viewY.w,viewX.w*720./1180.);
+    return uv/baySettings.x;
+}
+
+vec3 bayRay(vec2 uv) {
+    return normalize(viewZ.xyz+baySettings.w*(uv.x*viewX.xyz-uv.y*viewY.xyz));
+}
+
+#ifdef VIEW_DECK
 #include "surface.glsl"
 #include "exterior.glsl"
 #include "cockpit.glsl"
-layout(set=2,binding=3) uniform sampler2D feeds;
-layout(set=2,binding=5) uniform sampler2D aisleCam;
+
+// A zero distance leaves the cargo aisle visible. Keep the entry plane
+// in the depth test so the near side of the door frame always wins.
+void main() {
+    shipLight=vec2(1);
+    vec3 ray=bayRay(bayPlane());
+    float entry=0.;
+    color=vec4(0);
+    if(berthEye.z>passage.w) {
+        if(ray.z>=0.) return;
+        entry=(passage.w-berthEye.z)/ray.z;
+        vec3 q=toShip(cabinEye.xyz)+ray*entry;
+        if(abs(q.x)>passage.z || q.y< -1.49 || q.y>.61) return;
+    }
+    vec3 v=vec3(ray.x,mat2(restUp.y,-restUp.z,restUp.z,restUp.y)*ray.yz);
+    vec3 panel;
+    float distance;
+    bool fitted=cabinFittings(v,panel,distance);
+    Panel shell=cabinShell(v,distance);
+    if(fitted && distance<shell.t) color=vec4(panel,max(entry,distance));
+    else if(shell.t<1.e6) color=vec4(shadeCabin(shell,ray),max(entry,shell.t));
+}
+
 #else
 #include "terminal.glsl"
 #include "depot.glsl"
 #ifndef VIEW_FEEDS
+#include "player.glsl"
 layout(set=2,binding=1) uniform sampler2D feeds;
 layout(set=2,binding=2) uniform sampler2D aisleCam;
 #endif
+#ifdef VIEW_INTERIOR
+#include "cockpit.glsl"
 #endif
-layout(location=0) out vec4 color;
-
 #include "freighter.glsl"
 #include "crew.glsl"
 #include "receiving.glsl"
@@ -521,9 +554,11 @@ vec3 illuminate(vec3 origin,vec3 d) {
     if(emissive) c=paint;
     // Integrate thin suspended dust only as far as the first surface.
     // The air drifts in bay coordinates, independent of the driver's gaze.
-    float stepM=scene.t/14.;
+    // Short paths through the cab need fewer samples of the drifting haze.
+    int steps=int(clamp(ceil(scene.t*1.5),2.,14.));
+    float stepM=scene.t/float(steps);
     vec3 fog=vec3(0);
-    for(int i=0;i<14;++i) {
+    for(int i=0;i<steps;++i) {
         vec3 b=origin+d*((float(i)+.5)*stepM);
         vec2 q=vec2(abs(b.x)-lampX,b.z-clamp(round(b.z/8.),-2.,2.)*8.);
         float drop=lampY-b.y;
@@ -535,33 +570,6 @@ vec3 illuminate(vec3 origin,vec3 d) {
     }
     return c*exp(-.009*scene.t)+fog;
 }
-
-#ifdef VIEW_INTERIOR
-bool throughCab(vec3 ray,float limit,out vec3 result) {
-    vec3 o=toShip(cabinEye.xyz);
-    // Only enter the flight deck through its aft aperture. The door frame,
-    // cargo and walls can occlude it before a ray ever reaches the opening.
-    if(berthEye.z>passage.w) {
-        if(ray.z>=0.) return false;
-        float t=(passage.w-berthEye.z)/ray.z;
-        vec3 q=o+ray*t;
-        if(t>limit || abs(q.x)>passage.z || q.y< -1.49 || q.y>.61) return false;
-    }
-    vec3 v=vec3(ray.x,mat2(restUp.y,-restUp.z,restUp.z,restUp.y)*ray.yz);
-    vec3 panel;
-    float distance;
-    bool fitted=cabinFittings(v,panel,distance);
-    Panel shell=cabinShell(v,min(limit,distance));
-    if(fitted && distance<min(shell.t,limit)) {
-        result=panel;
-        return true;
-    }
-    if(shell.t>=limit) return false;
-    result=shadeCabin(shell,ray);
-    return true;
-}
-
-#endif
 
 void hold(vec3 d) {
     if(truck.y>-50.) room(d);
@@ -690,10 +698,8 @@ vec3 monitorColor(vec2 st,vec2 pixel) {
 }
 
 void main() {
-    vec2 uv=(2.*gl_FragCoord.xy-vec2(viewX.w,viewY.w))/min(viewY.w,viewX.w*720./1180.);
-    uv/=baySettings.x; // Pilot zoom. The two monitor feeds have fixed lenses.
-    vec3 origin=berthEye.xyz;
-    vec3 d=normalize(viewZ.xyz+baySettings.w*(uv.x*viewX.xyz-uv.y*viewY.xyz));
+    vec2 uv=bayPlane();
+    vec3 origin=berthEye.xyz,d=bayRay(uv);
     // The panel stays fitted when the driver gets out.
     bool cab=mastEye.w>.5;
     Panel panel=truck.y>-50.?liftCab(origin-truck.xyz,d):noPanel();
@@ -711,8 +717,12 @@ void main() {
     bool inside=berthEye.z<=passage.w;
     // From the aisle the door frame can occlude the flight deck.
     if(!inside || d.z>0.) hold(d);
-    if(throughCab(d,scene.t,c)) {
-        color=vec4(c,1.);
+    vec4 deck=texelFetch(previousLayer,ivec2(gl_FragCoord.xy),0);
+    // The two rooms share a floor and the header meets the ceiling.
+    // Resolve ties within one half-float step consistently on each plane.
+    float limit=scene.t*(d.y<0.?1.001:.999);
+    if(deck.a>0. && deck.a<limit) {
+        color=vec4(deck.rgb,1.);
         return;
     }
     loadingFloor(origin,d,cab,d.z>0. && truck.y>-50.);
@@ -768,4 +778,5 @@ void main() {
     else c=illuminate(origin,d);
     color=vec4(c*(1.-.105*dot(uv,uv)),1.);
 }
+#endif
 #endif

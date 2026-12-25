@@ -28,6 +28,15 @@ void segment(inout Panel hit,vec3 ray,vec3 a,vec3 b,float radius,vec3 cloth,int 
     hit=Panel(t,vec2(-1),c,n);
 }
 
+// The union of the four padded joint bounds contains every segment
+// between them. All joints are relative to the eye.
+bool limbVisible(vec3 invRay,vec3 a,vec3 b,vec3 c,vec3 d,float radius) {
+    vec3 v=(min(min(a,b),min(c,d))-radius)*invRay;
+    vec3 w=(max(max(a,b),max(c,d))+radius)*invRay;
+    vec3 lo=min(v,w),hi=max(v,w);
+    return max(0.,max(lo.x,max(lo.y,lo.z)))<=min(hi.x,min(hi.y,hi.z));
+}
+
 Panel playerHit(vec3 ray) {
     Panel h=noPanel();
     if(console.y>.5) {
@@ -72,19 +81,26 @@ Panel playerHit(vec3 ray) {
             h=Panel(t,vec2(-1),c,basis*normalize(q/radii));
         }
     }
+    vec3 invRay=1./(ray+1.e-8);
     for(int i=0;i<12;i+=6) {
         vec3 side=across*(i==0?-1.:1.);
         vec3 hip=hips.xyz+side*.097;
         vec3 shoulder=joints[i].xyz,elbow=joints[i+1].xyz,glove=joints[i+2].xyz;
         vec3 knee=joints[i+3].xyz,boot=joints[i+4].xyz,toe=joints[i+5].xyz;
-        segment(h,ray,hip,knee,.098,pants,0);
-        segment(h,ray,knee,boot,.081,pants,1);
-        segment(h,ray,boot,toe,.081,rubber,0);
-        segment(h,ray,knee,knee+vec3(0,.025,0),.102,pants*.53,0);
-        segment(h,ray,shoulder-side*.106,shoulder,.074,jacket,0);
-        segment(h,ray,shoulder,elbow,.077,jacket,1);
-        segment(h,ray,elbow,glove,.061,jacket,2);
-        segment(h,ray,mix(elbow,glove,.92),glove,.066,rubber*1.8,0);
+        // Leave room for the knee pad above the joint and the glove
+        // around the wrist before testing individual caps and cylinders.
+        if(limbVisible(invRay,hip,knee,boot,toe,.13)) {
+            segment(h,ray,hip,knee,.098,pants,0);
+            segment(h,ray,knee,boot,.081,pants,1);
+            segment(h,ray,boot,toe,.081,rubber,0);
+            segment(h,ray,knee,knee+vec3(0,.025,0),.102,pants*.53,0);
+        }
+        if(limbVisible(invRay,shoulder-side*.106,shoulder,elbow,glove,.08)) {
+            segment(h,ray,shoulder-side*.106,shoulder,.074,jacket,0);
+            segment(h,ray,shoulder,elbow,.077,jacket,1);
+            segment(h,ray,elbow,glove,.061,jacket,2);
+            segment(h,ray,mix(elbow,glove,.92),glove,.066,rubber*1.8,0);
+        }
     }
     return h;
 }

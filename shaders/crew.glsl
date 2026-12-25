@@ -100,6 +100,7 @@ void cargoHold(float h,float y) {
         if(!inRay(vec3(2.11*side,2.4,h-3.3),vec3(.79,1.48,3.34))) continue;
         for(int j=0;j<4;j++) {
             float z=h-.80-1.56*j;
+            if(!inRay(vec3(1.93*side,2.4,z),vec3(.87,1.42,.81))) continue;
             box(vec3(1.49*side,2.4,z+.72),vec3(.05,1.31,.049),dark,0);
             box(vec3(2.68*side,2.4,z),vec3(.05,1.31,.049),dark,0);
             box(vec3(2.15*side,3.68,z),vec3(.13,.043,.53),light,0);

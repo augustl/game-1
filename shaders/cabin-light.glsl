@@ -18,6 +18,27 @@ vec3 shipDirection(vec3 d) {
     return d+2.*cross(q,cross(q,d)+worldToShip.w*d);
 }
 
+const vec3 laneBlue=vec3(.095,.49,1.);
+
+// Stagger the two rows so the light crosses the cab from one side to the other.
+vec3 fixture(float side,float row) {
+    return vec3(side*taxiLamp.x,taxiLamp.y,taxiLamp.z+(row+.15*side)*taxiLamp.w);
+}
+vec3 toFixture(vec3 p,float side) {
+    float row=round((p.z-taxiLamp.z)/taxiLamp.w-.15*side);
+    return fixture(side,clamp(row,-1.,1.))-p;
+}
+// A louvred lens spreads light across the road and cuts it off along the lane.
+// The beam reaches zero before the next fixture becomes the nearest one.
+float laneBeam(vec3 v) {
+    float band=1.-smoothstep(.07,.48,abs(v.z)/taxiLamp.w);
+    return band*smoothstep(0.,1.8,v.y)*138./(32.+dot(v,v));
+}
+mat3 terminalToShip() {
+    vec3 x=shipDirection(terminalX.xyz),z=shipDirection(terminalZ.xyz);
+    return mat3(x,cross(z,x),z);
+}
+
 // Illuminate the nearest visible surface in metres relative to the ship.
 // In vacuum there is no visible cone between a lamp and the surface.
 vec3 exteriorLights(vec3 p) {

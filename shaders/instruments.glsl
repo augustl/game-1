@@ -1,13 +1,13 @@
 // One sheet of live instrument faces, drawn from the same snapshot as the vehicle.
+// SDL binds the source at zero. Compositing passes read the previous
+// layer there and bind the instrument sheet after their other textures.
+#ifdef FACE_BINDING
+layout(set=2,binding=0) uniform sampler2D previousLayer;
+layout(set=2,binding=FACE_BINDING) uniform sampler2D faces;
+#else
 layout(set=2,binding=0) uniform sampler2D faces;
+#endif
 const vec2 sheetSize=vec2(1980.,1080.);
-
-struct Panel {
-    float t;
-    vec2 pixel;
-    vec3 paint,normal;
-};
-Panel noPanel() { return Panel(1.e6,vec2(-1.),vec3(0),vec3(0)); }
 
 // Intersect a housing in vehicle space. The origin of the part is the centre of
 // its front face. Its width, height and depth are in metres. Only the front

@@ -6,6 +6,7 @@
 #include "simulation.hpp"
 #include <SDL3/SDL_main.h>
 #include <algorithm>
+#include <span>
 #include <stdexcept>
 #include <cstdio>
 #include <exception>
@@ -612,14 +613,18 @@ static void checkWeatherViews(Display &d) {
     flyOver(right, 34000, 1200, "practice-lake.png");
 }
 
-static void timeView(Display &d, const char *label, const Scene &frame) {
-    for (int i = 0; i < 6; ++i) render(d, frame, {});
+static void timeFrames(Display &d, const char *label, std::span<const Scene> frames) {
+    for (int i = 0; i < 6; ++i) render(d, frames[i % frames.size()], {});
     check(SDL_WaitForGPUIdle(d.gpu));
     auto start = Clock::now();
-    for (int i = 0; i < 30; ++i) render(d, frame, {});
+    for (int i = 0; i < 30; ++i) render(d, frames[i % frames.size()], {});
     check(SDL_WaitForGPUIdle(d.gpu));
     std::printf("%s: %.1f ms/frame\n", label,
                 std::chrono::duration<double, std::milli>(Clock::now() - start).count() / 30);
+}
+
+static void timeView(Display &d, const char *label, const Scene &frame) {
+    timeFrames(d, label, {&frame, 1});
 }
 
 static void departureViews(Display &d) {
@@ -787,6 +792,17 @@ static void lunarBenchmark(Display &d) {
     timeView(d, "Liftoff in dust", prepare(dustLift(69), View::Chase));
     timeView(d, "Crater", lunarView(195, -490, 255, 37, 38));
     timeView(d, "North Ridge cockpit", prepare(receiving()));
+    // Exercise a full cabin redraw on every frame as well as the parked case.
+    auto pan = [&](const char *label, State s) {
+        std::vector<Scene> frames;
+        for (int i = 0; i < 30; ++i) {
+            s.cabLook.x = (i - 15) * .008;
+            frames.push_back(prepare(s));
+        }
+        timeFrames(d, label, frames);
+    };
+    pan("Pad 01 pan", dispatch());
+    pan("North Ridge pan", receiving());
 }
 
 static void dustViews(Display &d) {

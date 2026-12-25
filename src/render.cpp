@@ -3,8 +3,11 @@
 #include "hud.hpp"
 #include "weather.hpp"
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <initializer_list>
 #include <memory>
+#include <span>
 #include <stdexcept>
 
 void check(bool ok) {
@@ -18,6 +21,12 @@ Display::~Display() {
     if (feedShader) SDL_ReleaseGPUShader(gpu, feedShader);
     if (warehouse) SDL_DestroyGPURenderState(warehouse);
     if (bayShader) SDL_ReleaseGPUShader(gpu, bayShader);
+    if (cabin) SDL_DestroyGPURenderState(cabin);
+    if (cabinShader) SDL_ReleaseGPUShader(gpu, cabinShader);
+    if (terrain) SDL_DestroyGPURenderState(terrain);
+    if (terrainShader) SDL_ReleaseGPUShader(gpu, terrainShader);
+    if (deckView) SDL_DestroyGPURenderState(deckView);
+    if (deckShader) SDL_ReleaseGPUShader(gpu, deckShader);
     if (interior) SDL_DestroyGPURenderState(interior);
     if (interiorShader) SDL_ReleaseGPUShader(gpu, interiorShader);
     if (chase) SDL_DestroyGPURenderState(chase);
@@ -30,6 +39,7 @@ Display::~Display() {
     if (weatherShader) SDL_ReleaseGPUShader(gpu, weatherShader);
     if (bake) SDL_DestroyGPURenderState(bake);
     if (heightShader) SDL_ReleaseGPUShader(gpu, heightShader);
+    if (layer) SDL_DestroyTexture(layer);
     if (scene) SDL_DestroyTexture(scene);
     if (detail) SDL_DestroyTexture(detail);
     if (heights) SDL_DestroyTexture(heights);
@@ -87,7 +97,7 @@ void open(Display &d, WindowMode mode) {
     if (mode == WindowMode::Benchmark) check(SDL_SetRenderVSync(d.renderer, 0));
     else SDL_SetRenderVSync(d.renderer, 1);
     check(SDL_SetRenderDrawBlendMode(d.renderer, SDL_BLENDMODE_BLEND));
-    d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET,
+    d.faces = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
                                 1980 * faceScale, 1080 * faceScale);
     check(d.faces);
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
@@ -157,12 +167,15 @@ void open(Display &d, WindowMode mode) {
     load(HEIGHT_SHADER, d.heightShader, d.bake);
     load(DUST_SHADER, d.dustShader, d.dust);
     load(WEATHER_SHADER, d.weatherShader, d.weather, {d.heights, d.detail});
-    load(PLANET_SHADER, d.shader, d.world, {d.atmosphere, d.heights, d.detail, d.freightCam});
-    load(CHASE_SHADER, d.chaseShader, d.chase, {d.atmosphere, d.heights, d.detail, d.film});
+    load(CABIN_SHADER, d.cabinShader, d.cabin, {d.atmosphere, d.freightCam});
+    load(PLANET_SHADER, d.shader, d.world, {d.atmosphere, d.heights, d.detail, d.faces});
+    load(TERRAIN_SHADER, d.terrainShader, d.terrain, {d.atmosphere, d.heights, d.detail});
+    load(CHASE_SHADER, d.chaseShader, d.chase, {d.atmosphere, d.film});
     load(WASH_SHADER, d.washShader, d.wash, {d.film});
     load(FEEDS_SHADER, d.feedShader, d.cameras);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, {d.feeds, d.aisleCam});
-    load(INTERIOR_SHADER, d.interiorShader, d.interior, {d.heights, d.detail, d.feeds, d.freightCam, d.aisleCam});
+    load(DECK_SHADER, d.deckShader, d.deckView, {d.heights, d.detail, d.freightCam});
+    load(INTERIOR_SHADER, d.interiorShader, d.interior, {d.feeds, d.aisleCam, d.faces});
 }
 
 struct Float4 {
@@ -243,6 +256,27 @@ static void washView(Display &d, const Scene &s, int w, int h) {
     }
 }
 
+// Compare the artwork too. A change to a gauge, warning or phone page
+// can leave all camera uniforms untouched. A cache hit skips both draws.
+static bool drawInstruments(Display &d, const Scene &s, std::span<const std::byte> inputs = {}) {
+    auto faces = instrumentFaces(s);
+    if (!inputs.empty() && std::ranges::equal(inputs, d.cabinInputs) &&
+        faces.size() == d.cabinFaces.size() && !faces.empty() &&
+        !std::memcmp(faces.data(), d.cabinFaces.data(), faces.size() * sizeof(SDL_Vertex))) return true;
+
+    auto *r = d.renderer;
+    check(SDL_SetRenderTarget(r, d.faces));
+    check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
+    check(SDL_RenderClear(r));
+    if (!faces.empty()) check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
+    check(SDL_SetRenderTarget(r, nullptr));
+    if (!inputs.empty()) {
+        d.cabinInputs.assign(inputs.begin(), inputs.end());
+        d.cabinFaces = std::move(faces);
+    }
+    return false;
+}
+
 static void present(Display &d, const char *capture) {
     auto *r = d.renderer;
     if (capture) {
@@ -265,6 +299,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     }
     if (s.wash.active || s.camera == View::Chase) uploadFilm(d,s.wash);
     if (s.wash.active) {
+        d.cabinInputs.clear();
         washView(d,s,w,h);
         auto vertices = prepareHud(s,ui,w,h);
         if (!vertices.empty()) check(SDL_RenderGeometry(r,nullptr,vertices.data(),int(vertices.size()),nullptr,0));
@@ -498,14 +533,23 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         camera[2] = {s.worldToShip.apply(s.viewUp), double(height)};
         camera[3] = {s.worldToShip.apply(s.viewForward), s.body.radius};
     }
-    // Chase views near the depot need only the dock sign on the instrument sheet.
+    // Keep the instrument sheet and the seated cabin together. Weather
+    // lighting and station cameras also have inputs outside the sheet.
+    const bool freightVisible = freightMonitorVisible(s, width, height);
+    const bool cacheCabin = pass == d.world && s.body == moon && !s.dust.count &&
+                            !s.station.number && !freightVisible;
+    if (!cacheCabin) d.cabinInputs.clear();
+    bool reuseCabin = false;
     if (bay || s.camera == View::Cab || (s.body == moon && length(s.terminal) <= 800)) {
-        auto faces = instrumentFaces(s);
-        check(SDL_SetRenderTarget(r, d.faces));
-        check(SDL_SetRenderDrawColor(r, 0, 0, 0, 0));
-        check(SDL_RenderClear(r));
-        if (!faces.empty()) check(SDL_RenderGeometry(r, nullptr, faces.data(), int(faces.size()), nullptr, 0));
-        check(SDL_SetRenderTarget(r, nullptr));
+        if (cacheCabin) {
+            // Only the exterior pass reads these changing values. Keep
+            // the light, pose, controls and projection in the comparison.
+            auto inputs = std::to_array(camera);
+            std::fill_n(inputs.begin() + 6, 4, Float4{}); // tower crews
+            inputs[49].x = 0; // weather time
+            inputs[flightSlots - 15] = {}; // Home in the lunar sky
+            reuseCabin = drawInstruments(d, s, std::as_bytes(std::span(inputs)));
+        } else drawInstruments(d, s);
     }
 
     auto sensor = [&](SDL_Texture *screen, const Float4 *data) {
@@ -522,7 +566,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         base[flightSlots+6].w = float(int(lens)+1); // tools.w is zero for the forklift
         sensor(target, base);
     };
-    if (freightMonitorVisible(s, width, height)) screen(d.freightCam,s.freightCamera);
+    if (freightVisible) screen(d.freightCam,s.freightCamera);
     if (aisleMonitorVisible(s, width, height)) screen(d.aisleCam,s.ground.aisleCamera);
 
     // The airless moon can reuse the practice sky target as a volume atlas.
@@ -534,23 +578,39 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_SetGPURenderState(r, nullptr));
         check(SDL_SetRenderTarget(r, nullptr));
     }
-    if (target) check(SDL_SetRenderTarget(r, target));
-    // SDL creates the graphics pipeline on its first draw for this target.
-    // Compile the interior with the opening bay. A triangle with no area
-    // covers no pixels and avoids a stall when the player crosses the sill.
-    if (bay && !d.interiorReady) {
-        if (!s.bayWithCockpit) {
+    // Use one intermediate image. The seated view stores a glass mask
+    // in alpha. The deck and chase views need floating-point depth in metres.
+    auto *first = bay ? (s.bayWithCockpit ? d.deckView : nullptr)
+                      : (s.camera == View::Chase ? d.terrain : d.cabin);
+    const auto bytes = bay ? sizeof base : sizeof camera;
+    auto draw = [&](SDL_GPURenderState *state, SDL_Texture *source, bool warm = false) {
+        check(SDL_SetGPURenderStateFragmentUniforms(state, 0, camera, bytes));
+        check(SDL_SetGPURenderState(r, state));
+        if (warm) {
             SDL_Vertex triangle[3]{};
-            check(SDL_SetGPURenderStateFragmentUniforms(d.interior, 0, camera, sizeof base));
-            check(SDL_SetGPURenderState(r, d.interior));
-            check(SDL_RenderGeometry(r, d.faces, triangle, 3, nullptr, 0));
+            check(SDL_RenderGeometry(r, source, triangle, 3, nullptr, 0));
+        } else check(SDL_RenderTexture(r, source, nullptr, nullptr));
+        check(SDL_SetGPURenderState(r, nullptr));
+    };
+    // SDL compiles a pipeline for each target format on first use. Warm
+    // both sides of the doorway at dispatch with a triangle of zero area.
+    bool warm = bay && !first && !d.interiorReady;
+    if ((first && !reuseCabin) || warm) {
+        auto format = first == d.cabin ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_RGBA64_FLOAT;
+        if (!d.layer || d.layer->w != width || d.layer->h != height || d.layer->format != format) {
+            if (d.layer) SDL_DestroyTexture(d.layer);
+            d.layer = SDL_CreateTexture(r, format, SDL_TEXTUREACCESS_TARGET, width, height);
+            check(d.layer);
+            check(SDL_SetTextureBlendMode(d.layer, SDL_BLENDMODE_NONE));
         }
-        d.interiorReady = true;
+        check(SDL_SetRenderTarget(r, d.layer));
+        draw(warm ? d.deckView : first, d.faces, warm);
+        check(SDL_SetRenderTarget(r, nullptr));
     }
-    check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, bay ? sizeof base : sizeof camera));
-    check(SDL_SetGPURenderState(r, pass));
-    check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
-    check(SDL_SetGPURenderState(r, nullptr));
+    if (target) check(SDL_SetRenderTarget(r, target));
+    if (warm) draw(d.interior, d.layer, true);
+    if (bay) d.interiorReady = true;
+    draw(pass, first ? d.layer : d.faces);
     if (target) {
         check(SDL_SetRenderTarget(r, nullptr));
         check(SDL_RenderTexture(r, target, nullptr, nullptr));

@@ -275,6 +275,16 @@ vec3 blastWall(vec3 hit,vec3 extent) {
 
 vec3 markers(vec3 ro,vec3 d,inout float maxT,vec3 c,bool second) {
     ro.y-=viewZ.w;
+    // Enclose the sheds, masts and control tower. Allow for the warning
+    // lights growing with distance and the long blast wall at North Ridge.
+    if(!practiceWorld) {
+        vec3 extent=vec3(96,40,65)+.006*length(ro);
+        if(second) extent=max(extent,abs(buildings[6].xyz-vec3(0,10,-30))+buildings[7].xyz+1.);
+        vec3 invRay=1./(d+1.e-8);
+        vec3 mid=(vec3(0,10,-30)-ro)*invRay,span=extent*abs(invRay);
+        vec3 a=mid-span,b=mid+span;
+        if(max(0.,max(a.x,max(a.y,a.z)))>min(maxT,min(b.x,min(b.y,b.z)))) return c;
+    }
     vec3 lightDir=second?atB(sun):sun;
     float day=smoothstep(-.006,.14,lightDir.y);
     vec3 inv=1./(d+vec3(1.e-9));

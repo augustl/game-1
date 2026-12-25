@@ -2,6 +2,8 @@
 #include "prepare.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <cstddef>
+#include <vector>
 
 constexpr int practicePixels = 1600 * 900;
 
@@ -31,6 +33,11 @@ struct Display {
     SDL_GPURenderState *weather{};
     SDL_GPUShader *bayShader{}, *feedShader{};
     SDL_GPURenderState *warehouse{}, *cameras{};
+    SDL_GPUShader *cabinShader{}, *terrainShader{}, *deckShader{};
+    SDL_GPURenderState *cabin{}, *terrain{}, *deckView{};
+    SDL_Texture *layer{};
+    std::vector<std::byte> cabinInputs;
+    std::vector<SDL_Vertex> cabinFaces;
     bool interiorReady{};
     SDL_GPUShader *shader{}, *chaseShader{}, *interiorShader{};
     SDL_GPURenderState *world{}, *chase{}, *interior{};

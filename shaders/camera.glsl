@@ -63,7 +63,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 monitorFront, monitorNormal; // w is panel width and height
     vec4 aisleScreen; // wall screen, w selected lens
     vec4 passage; // half width and z of the cargo bulkhead, then the flight deck opening
-#elif defined(VIEW_PLANET) || defined(VIEW_CHASE) || defined(VIEW_DUST)
+#elif defined(VIEW_PLANET) || defined(VIEW_TERRAIN) || defined(VIEW_CABIN) || defined(VIEW_CHASE) || defined(VIEW_DUST)
     vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w
     vec4 dustEast, dustUp; // surface frame, strike height in dustEast.w
     vec4 waves[128]; // centre, radius then inverse widths and density
@@ -72,6 +72,15 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 sections[14]; // pairs of centre with material, then half extents
 #endif
 };
+
+// Common surface hit for controls, the cab and the player.
+struct Panel {
+    float t;
+    vec2 pixel;
+    vec3 paint,normal;
+};
+Panel noPanel() { return Panel(1.e6,vec2(-1.),vec3(0),vec3(0)); }
+
 #define chairYaw chest.w
 #define localDetail paving.z
 #define mapNormal terrainMap[0].xyz

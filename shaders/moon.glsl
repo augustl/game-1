@@ -1,16 +1,17 @@
 // A hardware filter can round the high byte back to eight bits before
 // the two channels are combined. Interpolate in floating point to preserve slopes.
 float moonSample(sampler2D field,vec2 uv,bool farMap) {
-    ivec2 size=textureSize(field,0);
-    vec2 p=clamp(uv*vec2(size)-.5,vec2(0),vec2(size-1));
-    ivec2 corner=min(ivec2(p),size-2);
-    vec2 w=p-vec2(corner);
-    vec4 a=texelFetch(field,corner,0);
-    vec4 b=texelFetch(field,corner+ivec2(1,0),0);
-    vec4 c=texelFetch(field,corner+ivec2(0,1),0);
-    vec4 d=texelFetch(field,corner+ivec2(1,1),0);
-    vec4 pixels=mix(mix(a,b,w.x),mix(c,d,w.x),w.y);
-    return (dot(farMap?pixels.ba:pixels.rg,heightScale)-1.)*512.;
+    // Each gather returns one byte from the same four neighbouring
+    // texels. Aim at their common corner, away from gather boundaries.
+    vec2 size=vec2(textureSize(field,0));
+    vec2 p=clamp(uv*size-.5,vec2(0),size-1.);
+    vec2 corner=min(floor(p),size-2.);
+    vec2 w=p-corner;
+    vec2 centre=(corner+1.)/size;
+    vec4 hi=farMap?textureGather(field,centre,2):textureGather(field,centre,0);
+    vec4 lo=farMap?textureGather(field,centre,3):textureGather(field,centre,1);
+    vec4 h=(hi*heightScale.x+lo*heightScale.y-1.)*512.;
+    return mix(mix(h.w,h.z,w.x),mix(h.x,h.y,w.x),w.y);
 }
 
 float moonHeight(vec2 metres,float distance) {

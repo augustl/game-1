@@ -172,7 +172,7 @@ void station(vec3 o,vec3 d,inout float distance,inout vec3 colour) {
     colour=c*(fill+key*vec3(.85,.74,.59))+lit+.23*glint;
 }
 
-#ifdef VIEW_PLANET
+#ifdef VIEW_CABIN
 vec3 sternMonitor(vec2 pixel) {
     vec2 p=floor(pixel-vec2(640,592))+.5;
     vec3 ray=portRotate(shipInPort,normalize(vec3(p.x,-p.y,92)));

@@ -342,6 +342,9 @@ vec3 canopy(vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
         if(clean>0. && water>0.) water=waterAt(angle);
     }
     glass=true;
+#if defined(VIEW_CABIN) || defined(VIEW_INTERIOR)
+    return vec3(0);
+#else
 #ifdef VIEW_WAREHOUSE
     // Trace beyond the cabin only through unobstructed panes.
     vec3 q=-worldToShip.xyz;
@@ -373,6 +376,7 @@ vec3 canopy(vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
     if(alongLeg.w>0. || legUp.w>.5) c=guidance(c,d,t);
 #endif
     return c;
+#endif
 }
 
 // Retained paperwork beside the seat. The strap runs over both sheets.
@@ -924,7 +928,7 @@ bool flightDeck(vec3 v,inout Panel hit) {
             vec2(0),stripArt,rubber);
     if(hit.t>=1.e6) return false;
     vec3 face=panelColor(hit);
-#ifdef VIEW_PLANET
+#ifdef VIEW_CABIN
     if(rearLens.w>.5 && all(lessThan(abs(hit.pixel-vec2(640,592)),vec2(104,57))))
         face=sternMonitor(hit.pixel);
 #endif
@@ -957,7 +961,12 @@ bool flightDeck(vec3 v,inout Panel hit) {
 }
 
 
-layout(set=2,binding=4) uniform sampler2D freightCam;
+#if defined(VIEW_CABIN) || defined(VIEW_DECK)
+#ifdef VIEW_CABIN
+layout(set=2,binding=2) uniform sampler2D freightCam;
+#else
+layout(set=2,binding=3) uniform sampler2D freightCam;
+#endif
 
 void freightMonitor(inout Panel hit,vec3 o,vec3 r) {
     vec3 c=freightScreen.xyz;
@@ -1001,3 +1010,4 @@ bool cabinFittings(vec3 v,out vec3 colour,out float distance) {
     colour=shadeCabin(hit,r);
     return true;
 }
+#endif

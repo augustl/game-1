@@ -174,6 +174,7 @@ void loadingFace(float h,float y) {
     // Door roller, threshold rollers and a rub strip below the cargo deck.
     box(vec3(0,4.48,h-.09),vec3(1.96,.135,.16),steel,9);
     box(vec3(0,y-.38,h+.05),vec3(2.55,.11,.095),dark,0);
+    if(!inRay(vec3(0,y-.32,h+.1),vec3(2.3,.15,.11))) return;
     for(int i=-5;i<=5;++i) {
         box(vec3(float(i)*.42,y-.25,h+.065),vec3(.183,.052,.068),steel,0);
         box(vec3(float(i)*.42,y-.38,h+.15),vec3(.083,.025,.008),white,0);
@@ -494,7 +495,7 @@ void truckCab(float h,float headlights,float hazard) {
 #include "service.glsl"
 void ship(float h,float y,bool locked,float retracted,float thrust,vec4 lamps,float headlights,float extension) {
     if(!inRay(vec3(0,3,h-4.65),vec3(7.,3.5,6.8))) return;
-    loadingFace(h,y);
+    if(inRay(vec3(0,2.4,h),vec3(portSize.x+.18,2.5,.3))) loadingFace(h,y);
     // The cargo deck projects from the open rear hatch between two engine pods.
     vec3 latchLight=locked?green:vec3(1.35,.64,.06);
     vec3 workLight=mix(steel,light,lamps.w);
@@ -572,16 +573,18 @@ void ship(float h,float y,bool locked,float retracted,float thrust,vec4 lamps,fl
             frame(savedOrigin,savedRay);
         }
         // Lift bells face down between the struts.
-        previous=scene.t;
-        mat3 lift=bellFrame(k,true);
-        frame((savedOrigin-liftPivot(k,h))*lift,savedRay*lift);
-        tube(vec3(0,0,1),.72,.58,1.34,steel);
-        tube(vec3(0,0,1.02),.74,.62,.11,orange);
-        tube(vec3(0,0,.82),.58,0.,.12,dark);
-        if(previous>scene.t) scene.n=lift*scene.n;
-        frame(savedOrigin,savedRay);
+        if(inRay(liftPivot(k,h),vec3(2.1))) {
+            previous=scene.t;
+            mat3 lift=bellFrame(k,true);
+            frame((savedOrigin-liftPivot(k,h))*lift,savedRay*lift);
+            tube(vec3(0,0,1),.72,.58,1.34,steel);
+            tube(vec3(0,0,1.02),.74,.62,.11,orange);
+            tube(vec3(0,0,.82),.58,0.,.12,dark);
+            if(previous>scene.t) scene.n=lift*scene.n;
+            frame(savedOrigin,savedRay);
+        }
         // Bolt-on service cabinets, rear running lights and protected bump stops.
-        if(k>0.) {
+        if(k>0. && inRay(vec3(k*2.6,2.6,h),vec3(.7,2.,.4))) {
             box(vec3(k*2.68,2.75,h-.09),vec3(.31,1.76,.19),steel,0);
             box(vec3(k*2.70,3.41,h+.12),vec3(.25,.76,.05),dark,9);
             box(vec3(k*2.70,1.94,h+.12),vec3(.26,.51,.05),white,3);
