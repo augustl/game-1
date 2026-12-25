@@ -143,11 +143,24 @@ For the first compatibility test, unload one marked pallet from the smallest shi
 
 Later, try dispatch services with different contracts, a worker bringing cargo to the apron, powered deck rollers and checks for load balance. If border control selects a shipment for inspection, let the pilot present the paperwork or open the hold before unloading.
 
+## Wash the MF-10
+
+**Run `./run --wash` to start on a mobile lift behind a dirty ship.** You can also wash the ship you flew. Lunar exhaust throws dust onto the hull. Press **V** to inspect the paint after landing.
+
+**F6** is a playtest shortcut. Sit in the pilot seat, come to a stop, disconnect the freight bridge, close both doors and put the phone away. Press **F6** to try the wash bay with the current ship. The flight clock stops. The enclosed service lock already has air. Driving through the pressure doors and cycling the lock are future work.
+
+1. Aim with the mouse. Hold the right button to cover a panel with foam. Try leaving a strip of bare dirt beside it.
+2. Give the foam a couple of seconds to soften the dirt. Hold the left button to rinse. Compare the clean strip with the bare one. Work up from the bottom in overlapping passes. Follow the brown streaks down and give the sill a final rinse.
+3. Drive with **WASD** relative to where you look. Hold **Shift** to creep. Use **E** to raise the platform and **Q** to lower it. The lift slows as it rises. Drive around the engine pods to reach the nose. Raise the lift at either end to spray over the crown.
+4. Press **V** for an outside view or **H** for controls. **R** puts a fresh coat of dust on the ship and resets the lift. **F6** returns you to the pilot seat with the same freight and fuel. The shortcut skips drying. Grit still in the water settles back onto the paint.
+
+The lift stays outside a rectangular clearance around the ship. The spray reaches ten metres. Small fittings share the surface behind them, so a bolt or rail can look wet along with the panel. Cleaning is optional. No customer checks the paint yet.
+
 ## Cleaning and inspection ideas
 
 **Some customers could pay less or refuse a dirty ship.** Put the cleanliness terms in the work order before the pilot accepts. A customer might inspect the cab, cargo bay or exterior. Other customers might only care that the freight arrives intact.
 
-Let the pilot wipe down the dashboard, vacuum the cab and pressure-wash the exterior in a pressurized wash bay. Keep cleaning optional. The current cockpit has visible dirt and working wipers. It does not accumulate dirt between jobs yet.
+Extend cleaning to the dashboard and cab floor. Try a rag and a vacuum cleaner. The current cockpit has visible dirt and working wipers. It does not accumulate dirt between jobs yet.
 
 For a future atmospheric braking run, try a preflight inspection of the heat shield. Lunar dust might hide a damaged seal. Washing the ship could reveal a split that needs repair before entry. Give the pilot a way to spot and fix the defect. Research how abrasive dust affects the chosen shield and seals before assigning a failure risk.
 

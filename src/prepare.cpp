@@ -451,6 +451,27 @@ static SystemView systemView(const State &s, Vec eye) {
 }
 
 Scene prepare(const State &s, View camera) {
+    if (s.wash.active) {
+        Scene view{};
+        view.wash = s.wash;
+        view.camera = camera;
+        view.gun = lance(s.wash);
+        view.eye = view.gun.eye;
+        view.viewForward = view.gun.aim;
+        if (camera == View::Chase) {
+            Vec centre{0,3,-5};
+            Vec delta = s.wash.platform-centre;
+            Vec away = unit(Vec{delta.x,0,delta.z});
+            Vec side = cross(up,away);
+            view.eye = s.wash.platform + away*5.8 + side*6.5 + up*3.6;
+            view.eye.x = std::clamp(view.eye.x,-14.6,14.6);
+            view.eye.z = std::clamp(view.eye.z,-18.6,8.6);
+            view.viewForward = unit(s.wash.platform*.72 + centre*.28 - view.eye);
+        }
+        view.viewRight = unit(cross(view.viewForward,up));
+        view.viewUp = cross(view.viewRight,view.viewForward);
+        return view;
+    }
     const Depot site = nearestDepot(s.position);
     const auto &lift = s.bay.lifts[site];
     const Stick stick = s.cockpit.steering == Steering::Taxi && s.phase == Phase::Parked
@@ -593,7 +614,8 @@ Scene prepare(const State &s, View camera) {
     bool white = cab.strobe && s.tick % 120 < 10;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
     const Vec sunlight = sunDirection(s.solar);
-    Scene scene{.camera = camera,
+    Scene scene{.wash = s.wash,
+            .camera = camera,
             .hud = h,
             .eye = s.position + s.attitude.apply(offset + up * gearRide.heave),
             .viewRight = view.apply(right),

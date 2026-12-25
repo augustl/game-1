@@ -183,6 +183,8 @@ struct SystemView {
 };
 
 struct Scene {
+    Wash wash{};
+    Lance gun{};
     View camera{};
     Vec chaseOffset{}; // From the resting eye to the camera, in ship coordinates.
     double reverserExtension{}, exhaustSeconds{};

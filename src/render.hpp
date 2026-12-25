@@ -13,7 +13,11 @@ struct Display {
     SDL_Window *window{};
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
-    SDL_Texture *faces{};
+    SDL_Texture *faces{}, *film{};
+    SDL_GPUShader *washShader{};
+    SDL_GPURenderState *wash{};
+    std::shared_ptr<const Coating> uploaded{};
+    bool filmReady{};
     SDL_Texture *atmosphere{}, *noise{};
     SDL_GPUSampler *skySampler{};
     SDL_Texture *heights{}, *detail{}, *scene{};

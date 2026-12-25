@@ -1,5 +1,6 @@
 #pragma once
 #include "content.hpp"
+#include "wash.hpp"
 #include "freighter.hpp"
 #include "warehouse.hpp"
 #include "navigation.hpp"
@@ -79,6 +80,7 @@ struct Controls {
     Vec rotation{};   // up arrow, Q, left arrow (positive inputs)
     double mouseX{}, mouseY{}, wheel{};
     bool fine{}, look{}, center{}, swapMode{}, reset{}, restart{}, toggleReverser{};
+    bool serviceBay{}, foam{}, rinse{};
     PhoneAction phone{};
     Clicks clicks{};
     bool seat{};
@@ -245,6 +247,7 @@ struct State {
     Shift content{openingShift()};
     Ship ship{.owner = content.order->owner};
     double fuelKg{}; // Included in ship.massKg. Practice has an unlimited supply.
+    Wash wash{};
     Pilot pilot{};
     SeatedBody rider{};
     uint64_t impactTick{};

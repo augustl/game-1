@@ -1421,7 +1421,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.line(-24, 506, 0, 438, metal, 27);
         p.plate(-16, 410, 31, 58, 11, rubber);
         for (int i=0; i<3; ++i) p.line(-11, 434 + i*6, 9, 437 + i*6, metal, 3);
-    } else {
+    } else if (!s.wash.active) {
         p.ox = 0;
         p.oy = h - 53;
         p.plate(16, 0, 62, 37, 6, glass);
@@ -1439,7 +1439,16 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
     p.ox = w * .5 - 640;
     p.oy = h * .5 - 360;
     if (ui.help) {
-        if (s.warehouseView || !s.ground.engines)
+        if (s.wash.active) {
+            p.box(360,180,560,360,black);
+            p.text(400,215,"SERVICE LOCK   /   MOBILE LIFT",16,paper);
+            p.text(400,280,"WASD   DRIVE       SHIFT   CREEP",12,paper);
+            p.text(400,317,"E   RAISE          Q   LOWER",12,paper);
+            p.text(400,354,"MOUSE   AIM        V   CHANGE VIEW",12,paper);
+            p.text(400,391,"RIGHT   FOAM       LEFT   RINSE",12,paper);
+            p.text(400,428,"R   RESET          F6   RETURN TO SHIP",12,paper);
+            p.text(400,486,"H   RESUME",12,paper);
+        } else if (s.warehouseView || !s.ground.engines)
             groundHelp(p, s);
         else
             help(p, 640, 360, s.steering);

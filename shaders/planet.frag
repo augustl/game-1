@@ -77,6 +77,8 @@ vec3 terrainNormal(vec3 vertical,float t) {
 
 #else
 #include "freighter.glsl"
+layout(set=2,binding=4) uniform sampler2D film;
+#include "grime.glsl"
 #include "exhaust.glsl"
 
 vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
@@ -91,6 +93,7 @@ vec3 shadeExterior(vec3 background,vec3 ray,float distance,vec3 l,vec3 p) {
     }
     vec3 c=scene.c,n=scene.n;
     if(max(c.r,max(c.g,c.b))>1.) return c;
+    if (pane.t>=scene.t) c=grime(c,p,stick.z,0.);
     float key=max(0.,dot(n,l))*localUp.w;
     float reflected=pow(max(0.,dot(reflect(ray,n),l)),26.)*localUp.w;
     vec3 ambient=vec3(.15,.20,.27)+vec3(.20,.21,.22)*localUp.w;

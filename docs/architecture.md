@@ -64,6 +64,14 @@ Keep flight in double precision relative to the current body. A local floor can 
 
 A parked lunar ship has zero velocity relative to the moon. Its inertial velocity includes the moon’s orbital motion. Both stations and depots travel with the moon. The warehouse and work order need no orbital calculations.
 
+## Dirt and runoff
+
+**The simulation owns the dirt on the ship.** In flight, [exhaust strikes](../src/dust.cpp) add a single amount of new dust. The chase view adds it to the dry deposits from the last wash. Opening the [service lock](freight.md#wash-the-mf-10) folds that amount into the surface cells.
+
+The [wash simulation](../src/wash.cpp) traces the spray fan against a simplified hull. Six strips of 10 cm cells cover the ends, sides and engine pods. Each cell stores bonded dirt, water, detergent, suspended grit and the softened fraction. The roof and side share a strip. Runoff moves towards the sill, with a little sideways flow. Process the bottom row first so water can travel at most one row per step. Evaporation leaves sediment. Only flow out of the bottom row takes dirt off the ship.
+
+While the surface changes, the simulation copies the film at 30 Hz. Other ticks share the last immutable array. The renderer uploads a new texture when the array changes. Keep the surface coordinates in [the material shader](../shaders/grime.glsl) in sync with the spray model. The [wash tests](../tests/wash.cpp) check dirt conservation, soaking, roof access and the return to flight.
+
 ## Flight between worlds
 
 **Keep the same ship and timeline through a change of origin.** The [transfer model](../src/transfer.cpp) prescribes a circular lunar orbit around Home. The two local frames have parallel, non-rotating axes. At 600 km from the lunar centre the simulation adds or subtracts the moon’s position and velocity. Both gravity fields contribute on either side. The lunar frame also subtracts the acceleration of its origin.

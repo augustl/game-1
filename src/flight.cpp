@@ -334,6 +334,10 @@ static Cockpit operate(const State &s, const Controls &input) {
 }
 
 State update(State s, Controls c) {
+    if ((s.wash.active || (c.serviceBay && canService(s))) && !c.restart) {
+        service(s, c);
+        return s;
+    }
     ++s.tick;
     if (c.restart) {
         auto fresh = opening(Job::Dispatch, s.content);

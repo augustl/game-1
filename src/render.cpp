@@ -11,6 +11,8 @@ void check(bool ok) {
 }
 
 Display::~Display() {
+    if (wash) SDL_DestroyGPURenderState(wash);
+    if (washShader) SDL_ReleaseGPUShader(gpu, washShader);
     if (warehouse) SDL_DestroyGPURenderState(warehouse);
     if (bayShader) SDL_ReleaseGPUShader(gpu, bayShader);
     if (chase) SDL_DestroyGPURenderState(chase);
@@ -29,6 +31,7 @@ Display::~Display() {
     if (skySampler) SDL_ReleaseGPUSampler(gpu, skySampler);
     if (atmosphere) SDL_DestroyTexture(atmosphere);
     if (noise) SDL_DestroyTexture(noise);
+    if (film) SDL_DestroyTexture(film);
     if (faces) SDL_DestroyTexture(faces);
     if (renderer) SDL_DestroyRenderer(renderer);
     if (gpu) SDL_DestroyGPUDevice(gpu);
@@ -79,6 +82,11 @@ void open(Display &d, bool fixedSize) {
     check(d.faces);
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
+    d.film = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
+                               Coating::width, Coating::rows * Coating::panels);
+    check(d.film);
+    check(SDL_SetTextureScaleMode(d.film, SDL_SCALEMODE_LINEAR));
+    check(SDL_SetTextureBlendMode(d.film, SDL_BLENDMODE_NONE));
     d.noise = cloudNoise(d.renderer);
     // Reserve a row below the sky for ship and pad lighting.
     d.atmosphere = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
@@ -103,11 +111,11 @@ void open(Display &d, bool fixedSize) {
     sampler.address_mode_u = sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     d.skySampler = SDL_CreateGPUSampler(d.gpu, &sampler);
     check(d.skySampler);
-    // SDL binds the source texture first. Both flight views and the
-    // weather pass take the terrain maps as their last two samplers.
+    // SDL binds the source first, followed by the textures in shader order.
+    // The weather and warehouse passes use only the two terrain maps.
     SDL_GPUTextureSamplerBinding bindings[] = {
         {gpuTexture(d.atmosphere), d.skySampler}, {gpuTexture(d.heights), d.skySampler},
-        {gpuTexture(d.detail), d.skySampler}};
+        {gpuTexture(d.detail), d.skySampler}, {gpuTexture(d.film), d.skySampler}};
     auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state, int extra = 0) {
         SDL_GPUShaderCreateInfo shader{};
         std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
@@ -125,7 +133,7 @@ void open(Display &d, bool fixedSize) {
         info.fragment_shader = handle;
         if (extra) {
             info.num_sampler_bindings = extra;
-            info.sampler_bindings = bindings + std::size(bindings) - extra;
+            info.sampler_bindings = bindings + (extra == 2 ? 1 : 0);
         }
         state = SDL_CreateGPURenderState(d.renderer, &info);
         check(state);
@@ -134,7 +142,8 @@ void open(Display &d, bool fixedSize) {
     load(DUST_SHADER, d.dustShader, d.dust);
     load(WEATHER_SHADER, d.weatherShader, d.weather, 2);
     load(PLANET_SHADER, d.shader, d.world, 3);
-    load(CHASE_SHADER, d.chaseShader, d.chase, 3);
+    load(CHASE_SHADER, d.chaseShader, d.chase, 4);
+    load(WASH_SHADER, d.washShader, d.wash);
     load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, 2);
 }
 
@@ -161,6 +170,58 @@ static SDL_Texture *sceneTarget(Display &d, int w, int h, int pixels, bool copy 
     return d.scene;
 }
 
+static void uploadFilm(Display &d, const Wash &w) {
+    if (d.filmReady && w.film == d.uploaded) return;
+    std::vector<SDL_Color> pixels(Coating::width * Coating::rows * Coating::panels);
+    auto byte = [](float v) { return Uint8(std::clamp(v * 255.f, 0.f, 255.f)); };
+    if (w.film) {
+        for (size_t i = 0; i < pixels.size(); ++i) {
+            const Film &f = w.film->cells[i];
+            pixels[i] = {byte(f.soil), byte(f.water), byte(f.foam), byte(f.mud * 2)};
+        }
+    }
+    check(SDL_UpdateTexture(d.film, nullptr, pixels.data(), Coating::width * sizeof(SDL_Color)));
+    d.uploaded = w.film;
+    d.filmReady = true;
+}
+
+static void washView(Display &d, const Scene &s, int w, int h) {
+    auto *r = d.renderer;
+    auto *target = sceneTarget(d,w,h,practicePixels);
+    const Wash &wash = s.wash;
+    Float4 camera[] = {
+        {s.eye, wash.ticks * dt},
+        {s.viewRight, double(target ? target->w : w)},
+        {s.viewUp, double(target ? target->h : h)},
+        {s.viewForward, double(s.camera == View::Chase)},
+        {wash.platform, double(wash.spraying)},
+        {s.gun.tip, double(wash.rinse)},
+        {s.gun.aim, s.gun.reach},
+        {{freightPort.width*.5,freightPort.height,deck}, wash.film->drainedWater}
+    };
+    if (target) check(SDL_SetRenderTarget(r, target));
+    check(SDL_SetGPURenderStateFragmentUniforms(d.wash, 0, camera, sizeof camera));
+    check(SDL_SetGPURenderState(r, d.wash));
+    check(SDL_RenderTexture(r, d.film, nullptr, nullptr));
+    check(SDL_SetGPURenderState(r, nullptr));
+    if (target) {
+        check(SDL_SetRenderTarget(r, nullptr));
+        check(SDL_RenderTexture(r, target, nullptr, nullptr));
+    }
+}
+
+static void present(Display &d, const char *capture) {
+    auto *r = d.renderer;
+    if (capture) {
+        auto *pixels = SDL_RenderReadPixels(r, nullptr);
+        check(pixels);
+        bool ok = SDL_SavePNG(pixels, capture);
+        SDL_DestroySurface(pixels);
+        check(ok);
+    }
+    check(SDL_RenderPresent(r));
+}
+
 void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto *r = d.renderer;
     int w, h;
@@ -168,6 +229,13 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     if (!w || !h) {
         if (capture) throw std::runtime_error("Cannot capture an empty render target");
         return;
+    }
+    if (s.wash.active || s.camera == View::Chase) uploadFilm(d,s.wash);
+    if (s.wash.active) {
+        washView(d,s,w,h);
+        auto vertices = prepareHud(s,ui,w,h);
+        if (!vertices.empty()) check(SDL_RenderGeometry(r,nullptr,vertices.data(),int(vertices.size()),nullptr,0));
+        return present(d,capture);
     }
     const bool bay = s.warehouseView || s.lookingIntoBay;
     auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
@@ -217,7 +285,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{double(s.headlights), double(s.floods), s.tint}, s.gearExtension},
         {s.worldToShip.v, s.worldToShip.w},
         {s.sunlight, double(s.cabinLight)},
-        {{s.stickX, s.stickY, 0}, 0},
+        {{s.stickX, s.stickY, s.wash.dust}, 0},
         {{double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)},
         {{s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke},
         {s.worldToShip.apply(unit(s.eye)), double(s.sunVisible)},
@@ -431,12 +499,5 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_RenderLine(r, dest.x + 9*k, h*.5f, dest.x + dx - 9*k, h*.5f));
         check(SDL_RenderLine(r, w*.5f, h*.5f - 6*k, w*.5f, h*.5f + 6*k));
     }
-    if (capture) {
-        auto *pixels = SDL_RenderReadPixels(r, nullptr);
-        check(pixels);
-        bool ok = SDL_SavePNG(pixels, capture);
-        SDL_DestroySurface(pixels);
-        check(ok);
-    }
-    check(SDL_RenderPresent(r));
+    present(d,capture);
 }

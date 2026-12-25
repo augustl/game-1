@@ -6,6 +6,9 @@ void send(Exchange &e, Controls c, bool changed, bool paused) {
     e.paused = paused;
     if (changed) e.lastInput = Clock::now();
     auto &p = e.pending;
+    p.serviceBay |= c.serviceBay;
+    p.foam = c.foam;
+    p.rinse = c.rinse;
     p.thrustAxes = c.thrustAxes;
     p.rotation = c.rotation;
     // A look delta must never become a steering command on button release.
@@ -60,6 +63,7 @@ void simulate(std::stop_token stop, Exchange &e) {
             if (e.paused) continue;
             stamp = e.lastInput;
             c = e.pending;
+            e.pending.serviceBay = false;
             e.pending.phone = PhoneAction::None;
             e.pending.toggleReverser = false;
             e.pending.clicks.reset();

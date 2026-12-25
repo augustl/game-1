@@ -45,7 +45,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (ui.paused || ui.help) break;
-            if (ui.scrubbing) break;
+            if (shown.wash.active || ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
                 auto p = menuPoint(event.button.x, event.button.y);
                 if (devPanel(shown.body).contains(p.x, p.y)) {
@@ -120,7 +120,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (ui.scrubbing) {
+            if (shown.wash.active) {
+                c.panX += event.motion.xrel;
+                c.panY += event.motion.yrel;
+                changed = true;
+            } else if (ui.scrubbing) {
                 auto p = menuPoint(event.motion.x, event.motion.y);
                 c.setSun = solarHit(shown.solar, p.x, p.y, true);
                 changed = true;
@@ -168,9 +172,16 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             if (event.key.repeat) break;
             changed = true;
             switch (event.key.scancode) {
+            case SDL_SCANCODE_F6:
+                if (!ui.paused && !ui.help && (shown.wash.active || canService(shown))) {
+                    c.serviceBay = true;
+                    release();
+                    ui = {};
+                }
+                break;
             case SDL_SCANCODE_F3:
             case SDL_SCANCODE_GRAVE:
-                if (!inBay(shown) && !shown.phone.held && !ui.help && !ui.paused) {
+                if (!shown.wash.active && !inBay(shown) && !shown.phone.held && !ui.help && !ui.paused) {
                     ui.dev = !ui.dev;
                     release();
                 }
@@ -252,15 +263,21 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     if (ui.paused || ui.help || (shown.phone.held && !scanning(shown.phone)) || shown.pilot.unconsciousTicks ||
         shown.phase == Phase::Crashed || c.phone == PhoneAction::Toggle)
         release();
+    if (shown.wash.active) {
+        auto buttons = SDL_GetMouseState(nullptr, nullptr);
+        c.foam = buttons & SDL_BUTTON_RMASK;
+        c.rinse = buttons & SDL_BUTTON_LMASK;
+    }
     c.look = ui.drag == SDL_BUTTON_RIGHT;
     if (ui.paused || ui.help) c = {.center = true};
     send(e, c, changed, ui.paused || ui.help);
     return true;
 }
 
-static void capturePointer(Display &d, const Overlay &ui) {
-    if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
-        check(SDL_SetWindowRelativeMouseMode(d.window, ui.drag != 0));
+static void capturePointer(Display &d, const Overlay &ui, bool wash = false) {
+    bool relative = ui.drag || (wash && !ui.paused && !ui.help);
+    if (SDL_GetWindowRelativeMouseMode(d.window) != relative)
+        check(SDL_SetWindowRelativeMouseMode(d.window, relative));
 }
 
 // Exercise button routing, capture and release through SDL.
@@ -864,6 +881,28 @@ static void stationViews(Display &d) {
     render(d, prepare(s, View::Chase), {}, "orbit-release.png");
 }
 
+static void washViews(Display &d, const std::string &dir) {
+    auto s = washStart();
+    auto shot = [&](const char *name, View view = View::Cab) {
+        render(d, prepare(s,view), {}, (dir+name).c_str());
+    };
+    shot("wash.png");
+    for (int i=0; i<180; ++i)
+        s = update(s, {.foam=true, .panX=1.65*std::cos(i*.04)});
+    shot("foam.png");
+    for (int i=0; i<200; ++i) s = update(s, {});
+    for (int i=0; i<55; ++i) s = update(s, {.rinse=true});
+    shot("rinse.png");
+    for (int i=0; i<160; ++i) s = update(s, {});
+    shot("drain.png");
+    for (int i=0; i<520; ++i) s = update(s, {.thrustAxes={0,0,-1}, .rotation={0,-1,0}});
+    s=update(s,{.panY=240});
+    shot("lift.png",View::Chase);
+    shot("roof.png");
+    s = update(s, {.serviceBay = true});
+    shot("serviced.png", View::Chase);
+}
+
 static void renderSmoke(Display &d) {
     auto properties = SDL_GetGPUDeviceProperties(d.gpu);
     std::printf("Device: %s\n", SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, "unknown"));
@@ -873,6 +912,7 @@ static void renderSmoke(Display &d) {
         render(d, scene, {}, (dir + name).c_str());
     };
     auto s = dispatch();
+    washViews(d,dir);
     capture(prepare(transferStart()), "transfer.png");
     capture(prepare(transferStart(openingShift(),true), View::Chase), "arrival.png");
     capture(prepare(orbitalStart()), "station-cab.png");
@@ -1272,8 +1312,9 @@ static void run(std::string_view option) {
     openingShift();
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    open(d, option == "--transfer-smoke" || option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
+    open(d, option == "--wash-smoke" || option == "--transfer-smoke" || option == "--orbit-smoke" || option == "--render-smoke" || option == "--dust-smoke" || option == "--smoke");
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--wash-smoke") return washViews(d,"");
     if (option == "--transfer-smoke") return transferViews(d);
     if (option == "--orbit-smoke") return stationViews(d);
     if (option == "--render-smoke") return renderSmoke(d);
@@ -1287,7 +1328,7 @@ static void run(std::string_view option) {
     if (option == "--weather-smoke") return checkWeatherViews(d);
     if (option == "--smoke") return smoke(d);
     Exchange e;
-    State start = option == "--transfer" || option == "--approach" ?
+    State start = option == "--wash" ? washStart() : option == "--transfer" || option == "--approach" ?
                   transferStart(openingShift(), option == "--approach") :
                   option == "--orbit" ? orbitalStart() : option == "--practice" ? State{} : option == "--pad" ? dispatch() :
                   option == "--receiving" ? receiving() :
@@ -1300,7 +1341,7 @@ static void run(std::string_view option) {
     auto lastInput = Clock::time_point{};
     auto shown = readSnapshot(e);
     while (poll(d, e, ui, shown->state)) {
-        capturePointer(d, ui);
+        capturePointer(d, ui, shown->state.wash.active);
         Cues sounds;
         auto snapshot = readSnapshot(e, &sounds);
         if (shown->state.ground.place != snapshot->state.ground.place ||
