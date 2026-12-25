@@ -31,7 +31,6 @@ static void phone() {
     other.ground.bridges[1] = {bridgeOpen, true};
     REQUIRE(prepare(update(other, {})).phone == prepare(start).phone);
     REQUIRE(opening().phone.assignment == Assignment::Delivery);
-    REQUIRE(opening(Job::Warehouse).phone.assignment == Assignment::Loading);
     auto s = update(start, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.held && !prepare(s).phoneDocked);
     REQUIRE(phoneHit(170, 12) == PhoneAction::None);
@@ -144,7 +143,7 @@ static void fullPowerApproach() {
     REQUIRE(altitude(s.position, moon) > 10 && s.fuelKg > 0);
     auto atWall = turn(right * (routeLength / moon.radius)).apply(s.position);
     REQUIRE(std::abs(atWall.z - ridgeWall.centre.z) < ridgeWall.halfSize.z + 4);
-    REQUIRE(fly(s, 360).job == Job::Warehouse);
+    REQUIRE(driving(fly(s, 360)));
     std::printf("Full power: %.1f km/h after 5 s, impact at %.2f s after lift command\n", h.speed * 3.6,
                 (s.tick - 1) * dt);
 }
@@ -196,7 +195,7 @@ static void fuel() {
     REQUIRE(dry.rate == last.rate && dry.attitude == falling.attitude && dry.output == EngineOutput{});
     REQUIRE(!prepare(dry).hud.canLift && !prepare(dry).hud.stop && prepare(dry).hud.fuelFraction == 0);
     auto crash = fly(dry, 12 * 120, {.thrustAxes = up});
-    REQUIRE(crash.phase == Phase::Crashed && fly(crash, 360).job == Job::Warehouse);
+    REQUIRE(crash.phase == Phase::Crashed && driving(fly(crash, 360)));
     REQUIRE(update(dry, {.reset = true}).fuelKg == openingShift().fuelKg);
 }
 
@@ -254,12 +253,12 @@ static void blackout() {
     auto impact = update(out, {.thrustAxes = up});
     REQUIRE(impact.phase == Phase::Crashed);
     auto rescue = fly(impact, 360);
-    REQUIRE(prepare(rescue).rescued && rescue.pilot == Pilot{});
-    REQUIRE(prepare(rescue).visionLoss == 0 && rescue.job == Job::Warehouse);
-    REQUIRE(!prepare(State{.job = Job::Warehouse}).rescued);
+    REQUIRE(driving(rescue) && rescue.pilot == Pilot{});
+    REQUIRE(prepare(rescue).visionLoss == 0 && rescue.job == Job::Dispatch);
+    REQUIRE(rescue.phone == opening().phone);
     out.job = Job::Arrived;
     auto later = fly(out, 361);
-    REQUIRE(later.phase == Phase::Crashed && !prepare(later).rescued);
+    REQUIRE(later.phase == Phase::Crashed && !driving(later));
 }
 
 static void firstRun() {
@@ -333,8 +332,8 @@ static void approaches() {
     auto impact = update(s, {});
     REQUIRE(impact.phase == Phase::Crashed && impact.job == Job::Dispatch);
     REQUIRE(fly(impact, 359).job == Job::Dispatch);
-    REQUIRE(fly(impact, 360).job == Job::Warehouse);
-    REQUIRE(update(impact, {.reset = true}).job == Job::Warehouse);
+    REQUIRE(driving(fly(impact, 360)));
+    REQUIRE(driving(update(impact, {.reset = true})));
 
     // Cross the entire wall in one tick. Its top and ends are real limits.
     s.position = local.apply({0, moon.radius + eyeHeight + 90, -70});
@@ -357,7 +356,7 @@ static void approaches() {
         spin.rate = axis * (360 * rad);
         auto crash = update(spin, {});
         REQUIRE(crash.phase == Phase::Crashed && crash.job == Job::Dispatch);
-        REQUIRE(fly(crash, 360).job == Job::Warehouse);
+        REQUIRE(driving(fly(crash, 360)));
     }
 
     // Sweep through a shed in a single tick at either base.
@@ -369,9 +368,7 @@ static void approaches() {
 }
 
 static void freeLook() {
-    for (Job job : {Job::Dispatch, Job::Warehouse}) {
-        auto start = dispatch();
-        start.job = job;
+    for (auto start : {dispatch(), opening()}) {
         auto glance = update(start, {.panX = -320, .panY = 160});
         REQUIRE(fly(glance, 60).cabLook.x == glance.cabLook.x);
         REQUIRE(fly(glance, 60).cabLook.y == glance.cabLook.y);
@@ -394,11 +391,9 @@ static void freeLook() {
 }
 
 static void orbitCamera() {
-    for (Job job : {Job::Dispatch, Job::Warehouse}) {
-        auto start = dispatch();
-        start.job = job;
+    for (auto start : {dispatch(), opening()}) {
         start = update(start, {.panX = 200, .zoomWheel = 3});
-        Vec pivot = job == Job::Warehouse ? start.bay.lifts[Central].truck.position + up * 1.45 : start.position;
+        Vec pivot = driving(start) ? start.bay.lifts[Central].truck.position + up * 1.45 : start.position;
         auto rest = prepare(start, View::Chase);
         double radius = length(rest.eye - pivot);
         auto moved = update(start, {.panX = 550, .panY = 100, .orbit = true});
@@ -417,8 +412,8 @@ static void orbitCamera() {
         REQUIRE(prepare(back, View::Chase).eye == rest.eye);
         REQUIRE(update(moved, {.reset = true}).orbit == Look{});
         auto low = update(start, {.panY = -2000, .orbit = true});
-        REQUIRE(prepare(low, View::Chase).eye.y > (job == Job::Warehouse ? 0 : start.body.radius));
-        if (job == Job::Warehouse) {
+        REQUIRE(prepare(low, View::Chase).eye.y > (driving(start) ? 0 : start.body.radius));
+        if (driving(start)) {
             low.bay.lifts[Central].truck.position.x = -8;
             auto wall = prepare(low, View::Chase);
             REQUIRE(wall.eye.x >= -9 && wall.eye.y > 5);
@@ -430,7 +425,7 @@ static void orbitCamera() {
 static void liftCameras() {
     auto s = dispatch();
     REQUIRE(!prepare(s).liftCameras);
-    s.job = Job::Warehouse;
+    s = opening();
     REQUIRE(prepare(s, View::Chase).liftCameras == prepare(s).liftCameras);
     auto start = prepare(s).liftCameras.value();
     REQUIRE(start.mast.y > s.bay.pallets[0].position.y + 1.58);
@@ -450,7 +445,7 @@ static void liftCameras() {
 }
 
 static void groundVehicles() {
-    State start{.job = Job::Warehouse};
+    State start = opening();
     Controls gas{.thrustAxes = forward}, reverse{.thrustAxes = forward * -1}, brake{.thrustAxes = up};
     auto first = update(start, gas);
     auto accelerating = fly(start, 120, gas);
@@ -541,7 +536,7 @@ static void brakingPitch() {
 }
 
 static void seatedDriver() {
-    State s{.job = Job::Warehouse};
+    State s = opening();
     auto start = fly(s, 60, {.thrustAxes = forward});
     REQUIRE(start.rider.lean.x > 0);
     auto braking = fly(start, 14, {.thrustAxes = up});
@@ -569,7 +564,7 @@ static void seatedDriver() {
 }
 
 static void hydraulics() {
-    State start{.job = Job::Warehouse};
+    State start = opening();
     Controls raise{.rotation = up * -1}, lower{.rotation = up};
     auto tap = update(start, raise);
     REQUIRE(tap.bay.lifts[Central].liftSpeed > 0 && tap.bay.lifts[Central].liftSpeed < .1);
@@ -600,7 +595,7 @@ static void warehouse() {
     s = fly(s, 800);
     REQUIRE(s.phase == Phase::Crashed && s.job == Job::Dispatch);
     s = fly(s, 360);
-    REQUIRE(s.job == Job::Warehouse && prepare(s).loadStatus == LoadStatus::Waiting);
+    REQUIRE(driving(s) && prepare(s).loadStatus == LoadStatus::Waiting);
     REQUIRE(!prepare(s).phoneDocked && !s.phone.held && !prepare(s).orderClosed);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.held);
@@ -647,13 +642,17 @@ static void warehouse() {
     REQUIRE(s.ground.place == Place::Foot);
     for (int i = 0; i < 900 && s.ground.feet.z > -5.6; ++i) s = update(s, {.thrustAxes = forward});
     Controls lock;
-    lock.clicks.set(size_t(Switch::Lock));
+    lock.clicks.set(size_t(Switch::PalletLever));
     s = update(s, lock);
     REQUIRE(prepare(s).loadStatus == LoadStatus::Secured && !prepare(s).orderClosed);
     Controls shut;
     shut.clicks.set(size_t(Switch::CloseHatch));
     s = fly(update(s, shut), doorTime);
-    REQUIRE(prepare(s).orderClosed && s.job == Job::Warehouse);
+    REQUIRE(!prepare(s).orderClosed && s.phone == home.phone);
+    REQUIRE(s.job == Job::Dispatch && !s.ground.shutter.travel);
+    Controls board;
+    board.clicks.set(size_t(Switch::OpenStair));
+    REQUIRE(update(s, board).ground.airstair.open);
     auto restarted = update(s, {.restart = true});
     REQUIRE(restarted.job == Job::Dispatch && restarted.tick == s.tick + 1);
 }

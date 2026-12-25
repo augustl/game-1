@@ -8,7 +8,7 @@
 enum class Item { Pump, Valve, Samples };
 constexpr std::string_view otherCartons[] = {"NR-120659", "NR-120658"};
 struct WorkOrder {
-    std::string owner, cargo, waybill, flightOrder, loadingOrder;
+    std::string owner, cargo, waybill, flightOrder;
     std::string_view origin, destination, pad;
     Depot target;
     Item item;

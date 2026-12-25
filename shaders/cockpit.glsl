@@ -796,7 +796,7 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
     vec3 p=origin-ray*(origin.z-.022)/(ray.z+1.e-8);
     int nearest=clamp(int(floor(p.x/(120.*w)+4.)),0,7);
     for(int i=max(0,nearest-1);i<=min(7,nearest+1);++i) {
-        if(i>=2 && i<=4) continue; // Door and taxi indicators.
+        if(i==0 || (i>=2 && i<=4)) continue; // Lock, door and taxi indicators.
         float x=(float(i)*120.-420.)*w;
         vec3 pivot=vec3(x,.006,.012);
         housing(h,origin,ray,vec3(x,.006,.009),vec3(.083,.081,.017),vec2(0),vec4(0),dark);

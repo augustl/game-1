@@ -38,8 +38,7 @@ void sign(State &s, Depot site) {
     auto &p = s.phone;
     auto &job = *p.order;
     p.scanCode = clerk(site);
-    if (p.assignment != Assignment::Delivery) p.notice = "GROUND CREW ONLY";
-    else if (paid(p)) p.notice = "ALREADY PAID";
+    if (paid(p)) p.notice = "ALREADY PAID";
     else if (job.target != site) p.notice = "WRONG DEPOT";
     else if (!p.verified) p.notice = "SCAN FREIGHT FIRST";
     else {
@@ -191,14 +190,15 @@ void usePhone(State &s, PhoneAction action) {
         p.scanCode.clear();
     }
     if (action == PhoneAction::Read && p.page == PhonePage::Scanner) scan(s);
-    if (p.assignment != Assignment::Delivery) return;
+    if (action == PhoneAction::Pickup && p.page == PhonePage::Job && p.verified && !paid(p))
+        p.pickedUp = true;
     if (action == PhoneAction::Gigs) p.page = PhonePage::Gigs;
     if (p.page == PhonePage::Gigs && paid(p) &&
         (action == PhoneAction::AcceptPallet || action == PhoneAction::AcceptParcel)) {
         auto offer = p.offers[action == PhoneAction::AcceptParcel ? 1 : 0];
         if (!offer || p.paid[int(offer->item)]) return;
         p.order = offer;
-        p.verified = false;
+        p.verified = p.pickedUp = false;
         p.page = PhonePage::Job;
         p.notice.clear();
         p.scanCode.clear();

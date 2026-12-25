@@ -33,9 +33,20 @@ static State unload(State s, Depot site, int index) {
     CHECK(s.ground.feet.y == 0 && length(s.ground.feet + up * 1.65 - serviceButton(1)) < 2.65);
     run(s, 41, right);
 
-    auto locked = s;
-    press(s, Switch::Unlock);
+    // Walk back to the open hatch and use the grip from just inside the jamb.
+    run(s, 23, right);
+    run(s, 86, forward);
+    Vec toGrip = palletGrip(true) - prepare(s).berthEye;
+    s.cabLook = {std::atan2(toGrip.x,-toGrip.z), -std::atan2(toGrip.y,std::hypot(toGrip.x,toGrip.z))};
+    auto hit = cockpitHit(prepare(s),0,0);
+    CHECK(hit == Switch::PalletLever);
+    press(s, hit);
     CHECK(!s.ground.secured);
+    s.cabLook = {};
+    run(s, 86, forward * -1);
+    run(s, 23, right * -1);
+    auto locked = s;
+    locked.ground.secured = true;
     for (State *test : {&locked, &s}) {
         auto &r = *test;
         run(r, 789, forward * -1);
@@ -61,7 +72,7 @@ static State unload(State s, Depot site, int index) {
     run(s, 360, up);
     s = update(s, {.seat = true});
     CHECK(s.ground.place == Place::Foot && s.bay.lifts[other] == parked);
-    CHECK(!prepare(s).orderClosed && !prepare(s).rescued);
+    CHECK(!prepare(s).orderClosed);
     return s;
 }
 
@@ -81,7 +92,7 @@ static void click(State &s, Vec feet, Vec point, Switch expected) {
 }
 
 static void tap(State &s, TouchArea area) {
-    auto action = phoneHit(area.x + area.w/2, area.y + area.h/2, s.phone.page);
+    auto action = phoneHit(area.x + area.w/2, area.y + area.h/2, s.phone);
     CHECK(action != PhoneAction::None);
     s = update(s, {.phone = action});
 }
@@ -117,7 +128,11 @@ static void checkScanner() {
     read(blocked, {0,0,7.0}, note);
     CHECK(!blocked.phone.verified);
     read(s, {0,0,5.4}, note);
-    CHECK(s.phone.verified && s.phone.scanCode == s.content.order->waybill);
+    CHECK(s.phone.verified && s.phone.scanCode == s.content.order->waybill && !s.phone.pickedUp);
+    tap(s, jobTab);
+    tap(s, pickupButton);
+    CHECK(s.phone.pickedUp && !paid(s.phone));
+    CHECK(s.bay.pallets[0].support == Support::Floor);
     sign(s);
     CHECK(!paid(s.phone) && s.phone.notice == "WRONG DEPOT");
     tap(s, gigsTab);
@@ -144,6 +159,9 @@ static State receipt(State s) {
     const auto pos = s.bay.pallets[0].position;
     read(s, pos + forward * 2, pos + Vec{0,1.02,-.725});
     CHECK(s.phone.verified);
+    tap(s, jobTab);
+    tap(s, pickupButton);
+    CHECK(s.phone.pickedUp);
     auto forks = s;
     forks.bay.pallets[0].support = Support::Forks;
     sign(forks);
@@ -183,7 +201,7 @@ static void accept(State &s, int i) {
     tap(s, gigsTab);
     tap(s, acceptButton(i));
     CHECK(s.phone.order == s.content.offers[i] && !paid(s.phone) && !s.phone.verified);
-    CHECK(!prepare(s).orderClosed && s.computer == computer);
+    CHECK(!prepare(s).orderClosed && !s.phone.pickedUp && s.computer == computer);
     toggle(s);
 }
 
@@ -267,6 +285,9 @@ static void parcel(State s) {
     CHECK(s.phone.notice == "WRONG CONSIGNMENT" && !s.phone.verified);
     read(s, feet, shelf(1));
     CHECK(s.phone.verified && s.phone.scanCode == s.phone.order->waybill);
+    tap(s, jobTab);
+    tap(s, pickupButton);
+    CHECK(s.phone.pickedUp);
     toggle(s);
     click(s, feet, shelf(0), Switch::ShelfLeft);
     click(s, feet, shelf(1), Switch::ShelfMiddle);
@@ -338,8 +359,7 @@ static void valve(State s) {
     CHECK(bridgeClear(s.bay, NorthRidge));
     s = update(s, {.seat = true});
     CHECK(s.ground.place == Place::Foot);
-    face(s, {-1.33,0,-6.5}, serviceButton(0));
-    press(s, Switch::Lock);
+    click(s, {-1.11,0,hatch+1.05}, palletGrip(false), Switch::PalletLever);
     CHECK(s.ground.secured);
     depart(s);
     const auto leftBehind = s.bay.lifts[NorthRidge];

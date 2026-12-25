@@ -23,7 +23,7 @@ Use contiguous arrays for data processed together. Use C++ resource ownership to
 | Physical world | [Bodies, pads, buildings and named locations](../src/world.hpp), [practice terrain](../shaders/terrain.glsl), [lunar terrain](../shaders/lunar.glsl), [control room geometry](../shaders/depot.glsl) |
 | Content | [The delivery, return jobs and dispatcher roster](../data/shift.toml) |
 
-The [loader](../src/content.cpp) reads the file once at startup. It resolves names and rejects unknown fields, invalid labels and duplicate tower assignments. The simulation keeps the resolved settings through resets and rescue. The phone retains the issued order. The flight computer starts with a direct route to the assigned pad. Editing the route leaves the waybill and delivery destination unchanged. Taxi controls and dock sensors use the ship's physical location.
+The [loader](../src/content.cpp) reads the file once at startup. It resolves names and rejects unknown fields, invalid labels and duplicate tower assignments. The simulation keeps the resolved settings through resets and rescue. The phone retains the issued order. The flight computer starts with a direct route to the assigned pad. The landing instruments follow the first pad on the active route or the nearest depot if no pad is selected. Editing the route leaves the waybill and delivery destination unchanged. Taxi controls and dock sensors use the ship's physical location.
 
 ### Change a shift
 
@@ -50,7 +50,7 @@ The left hand and phone use the same lift progress. The handset face and thumb u
 
 **Render one live cockpit at the berth.** The [warehouse](../shaders/warehouse.frag) and [planet](../shaders/planet.frag) passes trace the [same cockpit](../shaders/cockpit.glsl) and [lunar exterior](../shaders/exterior.glsl). On foot, `prepare` keeps the eye position in both planet and loading lane coordinates. This lets the player see the apron through the windows while using controls in the aisle. Looking aft while connected shows the live cargo aisle. On foot the seat can block part of the instrument bank. The wipers, lights and glovebox keep operating when the pilot stands up.
 
-The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The buttons on both sides of the jamb request a direction. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
+The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The exterior panel and the left aisle wall each have an OPEN and SHUT pair. Each button requests a direction. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
 
 The [departure replay](../tests/departure.cpp) clicks the same projections as the player and checks the journey from forklift to takeoff.
 
@@ -116,7 +116,7 @@ The worker runs physics in fixed steps of 1/120 second. If a frame takes several
 
 At the start of each frame, the display takes one snapshot of the game state itself. Every instrument, the camera and the view outside use that version. The simulation never has to prepare a scene that nobody will see.
 
-**Keep the phone independent.** Its drawing function takes only the phone record. Dispatch issues an assignment at the start of a shift. The phone keeps the assignment and selected tab through loading, taxi and flight. The cockpit owns navigation. The depot measures alignment at the rear sill, independent of the camera. Each depot owns a separate bridge stroke. The [ground simulation](../src/ground.cpp) advances the sequence and restrains the wheels while the clamps engage. The [display](../src/prepare.cpp) derives extension, clamp travel, pressure in the seal gap and shutter position from that same stroke. The bridge shares the warehouse atmosphere throughout. Both views place the shutter on the moving collar.
+**Keep the phone independent.** Its drawing function takes only the phone record. Dispatch issues an assignment at the start of a shift. The phone records a matching document scan and a separate manual pickup report. Only a signed receipt closes the order. Neither the hatch nor the restraint sends data to the phone. The cockpit owns navigation. The depot measures alignment at the rear sill, independent of the camera. Each depot owns a separate bridge stroke. The [ground simulation](../src/ground.cpp) advances the sequence and restrains the wheels while the clamps engage. The [display](../src/prepare.cpp) derives extension, clamp travel, pressure in the seal gap and shutter position from that same stroke. The bridge shares the warehouse atmosphere throughout. Both views place the shutter on the moving collar.
 
 Test `prepare` with small states. Picking up the phone frees the pointer and leaves the mount empty. SDL translates window coordinates into phone coordinates and sends the selected action to the simulation.
 

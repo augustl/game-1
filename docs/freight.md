@@ -2,7 +2,7 @@
 
 **Deliver the pump to North Ridge, get the receiver’s signature and choose a return job.** Dispatch 17 starts in Central’s Bay 04. Three pallets stay aboard the MF-10. The fourth is the pump on your waybill.
 
-Landing on Pad 02 with the pump aboard ends the opening challenge. The order stays open until the receiver signs. If you crash before that landing, a crew rescues you. Dispatch suspends your flight clearance and assigns you to load another ship at Central. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening flight.
+Landing on Pad 02 with the pump aboard ends the opening challenge. The order stays open until the receiver signs. If you crash before that landing, a crew rescues you. You restart in Bay 04 with the original order and can fly again immediately. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening flight.
 
 ## The work phone
 
@@ -12,11 +12,11 @@ Press **T** to raise or lower the phone with your left hand. In the pilot seat, 
 
 **To check a shipment, stand within 3 m of the document.** Tap **SCAN**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
 
-A successful scan records the document for that job. You can do it at either depot. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. H opens an optional control reference. All job information is available without sound.
+A successful scan records the document for that job. You can do it at either depot. To report collection, return to **WORK ORDER** and tap **CONFIRM PICKUP**. This optional report records your word. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. H opens an optional control reference. All job information is available without sound.
 
 ## Bay 04
 
-**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. To practise loading without flight clearance, run `./run --forklift`.
+**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. `./run --forklift` starts here with the same ship, phone and order as `./run`.
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
@@ -46,19 +46,19 @@ Slide the forks into the pallet pockets. Lift until the bottom of the skid clear
 
 **Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats. Both cameras and gauges keep working while you stand beside the empty seat.
 
-Find the yellow pushbuttons on the left pillar of the cargo opening. Release the right mouse button to click. Press **LOCK** in the top pair. Look for green restraint flags on the ship. If they stay amber, check that the pallet is on the deck and the forks are clear. Press **SHUT** under **HATCH** and watch the shutter roll down. This completes the ground crew shift. On Dispatch 17 you still have to fly the load.
+**Secure the pallet with the striped yellow lever just inside the hatch.** Face the left edge of the pallet from about a metre away. Click the raised grip. The handle folds down and exposes a green flag. If it stays up, check that the pallet rests on the deck and the forks are clear. Click the lowered grip to release the pallet. The overhead LOCKS window only shows the position.
 
-**The hatch and cargo locks work independently.** SHUT closes a clear hatch even if the last pallet is outside or unsecured. OPEN raises it again. You can operate the restraints with the hatch closed. Keep the forks and pallet clear of the shutter path.
+Press **SHUT** under **HATCH** on the left pillar. The shutter closes whenever its path is clear, even with an empty deck or a loose pallet. Press **OPEN** to reach the lever again. The doors and lever have no effect on the work order.
 
 ## Board the MF-10
 
 **The crew door folds down to form the airstair.** Stand just to the right of the buttons, clear of the door. Press **OPEN** under **AIRSTAIR**. The door swings out past horizontal. Wait for the handrails to rise and the six treads to level before walking up. The deck is 1.05 m above the floor.
 
-**Step about a metre into the aisle and look back at the door.** Press **SHUT** on the yellow panel to the left of the opening. The door stays open while someone stands on the steps. The cockpit indicator shows the door position.
+**Step about a metre into the aisle.** Press **SHUT** on the yellow panel on your left as you walk in. The door stays open while someone stands on the steps. The cockpit indicator shows the door position.
 
 The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
 
-Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Your right hand moves from your lap to the grip when you steer. To get back up, connect the bridge at either depot with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the inside door frame. Wait for the steps to unfold.
+Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Your right hand rests on the stick and moves with it, even when you raise the phone with your left hand. To get back up, connect the bridge at either depot with **PARK** set and **THRUST** isolated. Walk back along the same aisle and press **OPEN** on the same wall panel, now on your right. Wait for the steps to unfold.
 
 ## Disconnect and taxi
 
@@ -84,7 +84,7 @@ Once **LINK** appears, stop, set **PARK** and click **DOCK**. The bridge extends
 
 **Run `./run --receiving` to try the second half of Dispatch 17.** Start in the pilot seat at North Ridge with the bridge open. Leave PARK set and THRUST isolated.
 
-1. Open **HATCH** overhead. Press **F** and walk down the left aisle. Open the airstair from inside and go down. Press **FREE** under **LOCKS**. Scan the exposed shipping document if you have yet to verify the pump.
+1. Open **HATCH** overhead. Press **F** and walk down the left aisle. Open the airstair from inside and go down. Step close to the left edge of the pallet and click the striped handle to raise it. Scan the exposed shipping document if you have yet to verify the pump.
 2. Get into Lift 12. With the truck stopped, raise the empty forks to **117 cm**. The pockets sit above a 105 cm deck. The forks clear the deck at 113 cm and reach the underside of the load at 123 cm.
 3. Drive straight into the pockets and lift a little. Reverse until the pallet clears the sill. Keep the truck straight and lower the load for travel. Use V and right-drag to check the floor behind you.
 4. Centre the pallet in **A-12-1** under the suspended sign. Lower the forks fully and back clear. Stop and get out.
@@ -136,6 +136,19 @@ Use the Bay 04 pallet as the common unit. Keep the fork pockets, deck guides, re
 Try a compact local courier, a longer box body, a tractor with a detachable cargo module and a two-module combination. Add rows of pallet positions while keeping the cab and loading door familiar. Test the turning clearance at the depot, time spent loading, available thrust at gross mass and room to brake. A small ship should still win some jobs because it fits the pad or costs less to run.
 
 For the first compatibility test, unload one marked pallet from the smallest ship and secure it in the largest with the same forklift. Try a crane later to move the complete module with its contents still secured.
+
+## Pallet restraint proposal
+
+**Try two independent floor catches on the last pallet, one on each side.** The current lever operates both shoes together. It prevents forklift removal. Loose freight cannot slide in flight yet.
+
+Borrow two separate tasks from [air freight](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_120-85B.pdf), sections 2.4.1 and 2.4.3. The shipper secures goods to a pallet with a fitted net or other approved restraint. The loader secures the pallet to the aircraft with deck locks and side guides. Rollers help move freight during loading.
+
+1. Lower the skid between tapered guides. Seat its forward edge against a stop. Leave the fork pockets clear.
+2. Fold down a handle on each side. Each catch hooks over the pallet flange and blocks aft travel. A misaligned flange stops that handle short. A painted witness line across the joint shows whether the catch seated.
+3. Walk the aisles to inspect the catches and the load. Release both handles for unloading. Test one open catch under braking, lateral thrust and a change in vertical load. Let the pallet move as far as the remaining hardware permits.
+4. Leave the doors, wheel motors and thrust controls independent. Use a physical shift, a knock against a stop or damage to show what went wrong.
+
+For irregular loads, try [trailer restraints](https://www.law.cornell.edu/cfr/text/49/393.106). Clip a shoring bar into wall tracks behind a part load. Route rated straps through deck fittings and ratchet them tight. A bar alone cannot hold a load down in free fall. For larger interchangeable modules, try quarter-turn twistlocks in standard corner fittings.
 
 ## A complete lunar delivery
 

@@ -20,11 +20,17 @@ constexpr Vec pilotSeat{0, deck, hatch - 9.0};
 // The 2.05 m door swings past horizontal before the tip reaches the floor.
 constexpr double stepRun = 1.76, swingReach = 2.05;
 constexpr Vec pilotEye{0, deck + 1.49, pilotSeat.z};
-constexpr Vec stairPanel{-1.46, deck + 1.39, hatch - .25};
+// The aisle wall faces starboard. The hatch controls face aft.
+constexpr Vec stairPanel{-2.58, deck + 1.42, hatch - 2.05};
+constexpr Vec leverPivot{-1.16, deck + .43, hatch - .14};
+constexpr double leverThrow = .17;
+inline Vec palletGrip(bool secured) {
+    return leverPivot + up * (secured ? -leverThrow : leverThrow);
+}
 constexpr Vec servicePanel{-1.45, 1.65, hatch + .29};
 constexpr double servicePitch = .21, buttonOffset = .073, capRadius = .053;
 inline Vec stairButton(bool shut) {
-    return stairPanel + right * (shut ? -buttonOffset : buttonOffset);
+    return stairPanel + forward * (shut ? buttonOffset : -buttonOffset);
 }
 inline Vec serviceButton(int i) {
     return servicePanel + Vec{i % 2 ? buttonOffset : -buttonOffset, -servicePitch * (i / 2), 0};
@@ -37,7 +43,7 @@ constexpr VehicleSpec undercarriage{
     .rearSteer = false, .motorTorque = 4400, .regenTorque = 1250, .brakeTorque = 15000,
     .motorResponse = .22, .grip = .68, .spring = 300000, .damping = 45000, .travel = .26};
 
-State opening(Job job = Job::Dispatch, const Shift &content = openingShift());
+State opening(const Shift &content = openingShift());
 State receiving(const Shift &content = openingShift());
 void recordLanding(State &s, Vec normal);
 bool atBerth(const State &s);

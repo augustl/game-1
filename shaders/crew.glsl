@@ -2,19 +2,15 @@
 // The cap faces are the same discs the player picks in prepare.
 void serviceBox(vec3 top,bool inside) {
     float dx=boarding.z,rad=boarding.w;
-    float span=inside?0.:service.w;
+    float span=inside?0.:service.w*.5;
     if(!inRay(top-vec3(0,span,.08),vec3(.21,span+.19,.13))) return;
     box(top-vec3(0,span,.124),vec3(.17,span+.14,.065),dark,0);
     box(top+vec3(0,.158,-.054),vec3(.177,.016,.091),steel,0);
     box(top+vec3(0,.141,-.003),vec3(.115,.006,.023),light,0);
-    if(!inside) box(top-vec3(0,.595,.113),vec3(.034,.086,.026),dark,0);
-    for(int i=inside?2:0;i<3;i++) {
-        vec3 p=top-vec3(0,inside?0.:service.w*i,0);
+    if(!inside) box(top-vec3(0,.385,.113),vec3(.034,.086,.026),dark,0);
+    for(int i=inside?2:1;i<3;i++) {
+        vec3 p=top-vec3(0,inside?0.:service.w*(i-1),0);
         box(p-vec3(0,-.018,.066),vec3(.157,.103,.028),gold,6);
-        if(i==2 && accessState.z<.5) {
-            box(p-vec3(0,-.018,.033),vec3(.15,.098,.013),steel,9);
-            continue;
-        }
         float before=scene.t;
         box(p+vec3(0,.087,-.035),vec3(.109,.029,.005),dark,0);
         if(scene.t<before && scene.n.z>.99) {
@@ -64,14 +60,29 @@ void crewBay(float h,float y) {
     box(vec3(x,3.25,h+.168),vec3(.41,.045,.02),light,0);
     airstair(vec3(x,y,h),boarding.y,accessState.y);
     serviceBox(service.xyz,false);
-    // A second OPEN / SHUT pair faces into the crew aisle on the same jamb.
-    if(accessState.z>.5 && inRay(stairPanel.xyz,vec3(.21,.2,.21))) {
-        vec3 origin=ro,ray=dir,flip=vec3(-1,1,-1);
+    // Local +Z faces across the aisle. Local +X points towards the cockpit.
+    if(inRay(stairPanel.xyz,vec3(.21,.2,.21))) {
+        vec3 origin=ro,ray=dir;
+        mat3 wall=mat3(vec3(0,0,-1),vec3(0,1,0),vec3(1,0,0));
         float before=scene.t;
-        frame((origin-stairPanel.xyz)*flip,ray*flip);
+        frame((origin-stairPanel.xyz)*wall,ray*wall);
         serviceBox(vec3(0),true);
-        if(scene.t<before) scene.n*=flip;
+        if(scene.t<before) scene.n=wall*scene.n;
         frame(origin,ray);
+    }
+    // One folding handle drives the linked shoes at the last pallet.
+    vec3 hub=lever.xyz;
+    if(inRay(hub-vec3(0,0,.27),vec3(.14,.3,.29))) {
+        float lift=accessState.w>.5?-lever.w:lever.w;
+        box(hub-vec3(0,0,.31),vec3(.068,.076,.27),steel,3);
+        box(hub-vec3(0,0,.095),vec3(.113,.267,.033),dark,3);
+        box(hub+vec3(0,-lift,-.055),vec3(.084,.036,.01),ok,0);
+        tube(hub-vec3(0,0,.022),.064,0.,.05,steel);
+        box(hub+vec3(0,lift*.5,-.035),vec3(.024,abs(lift)*.5,.021),white,3);
+        tube(hub-vec3(0,0,.009),.028,0.,.023,dark);
+        box(hub+vec3(0,lift,-.029),vec3(.105,.05,.029),gold,3);
+        for(int i=-2;i<=2;++i)
+            box(hub+vec3(.034*i,lift,-.001),vec3(.005,.039,.002),dark,0);
     }
     if(gate<1.) {
         float a=1.31*(1.-gate);

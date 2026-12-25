@@ -64,7 +64,7 @@ static void perspective() {
     s.position.y += 40000;
     CHECK(listen(s, View::Chase).volume == 0);
     CHECK(listen(s).loops[size_t(Sound::Lift)].gain > 0);
-    s.job = Job::Warehouse;
+    s.ground.place = Place::Forklift;
     CHECK(listen(s).volume == 0);
 }
 

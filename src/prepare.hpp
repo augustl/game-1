@@ -67,9 +67,10 @@ std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dr
 
 constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
 constexpr TouchArea scanTab{30, 548, 136, 44}, gigsTab{174, 548, 136, 44};
+constexpr TouchArea pickupButton{30, 492, 280, 41};
 constexpr TouchArea viewfinder{36, 224, 268, 208}, readButton{30, 487, 280, 46};
 constexpr TouchArea acceptButton(int i) { return {38, 303. + i * 145, 264, 38}; }
-PhoneAction phoneHit(double x, double y, PhonePage page = PhonePage::Job);
+PhoneAction phoneHit(double x, double y, const Phone &phone = {});
 
 struct LiftCameras {
     Vec mast, leftTip;
@@ -101,7 +102,7 @@ constexpr TouchArea cooler{228, 11, 32, 44}, warmer{375, 11, 32, 44};
 // relative to the 960 x 210 face below the main instrument sheet.
 constexpr Vec overheadCentre{0,.48,-.45};
 constexpr double overheadScale = .00114;
-constexpr double overheadX(int i) { return 60. + (i >= 2 ? i + 3 : i) * 120; }
+constexpr double overheadX(int i) { return i == 0 ? 180. : 540. + i * 120; }
 constexpr TouchArea overheadKey(int i) { return {overheadX(i) - 46, 51, 92, 92}; }
 
 enum class Gear { Down, Raising, Up, Lowering };
@@ -235,9 +236,9 @@ struct Scene {
     TowerShift towers[depots.size()]{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
-    bool rescued{}, warehouseView{}, lookingIntoBay{};
+    bool warehouseView{}, lookingIntoBay{};
     Ground ground{};
-    bool atPad{}, atDock{}, clearForks{};
+    bool atPad{}, atDock{};
     Depot depot{};
     Vec berthEye{}; // Same viewpoint in the loading lane for controls and indoor geometry.
     Vec terminal{};

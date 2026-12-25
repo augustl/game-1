@@ -5,7 +5,7 @@
 #include "transfer.hpp"
 #include <algorithm>
 
-static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Phase phase, bool walking = false) {
+static void lookAround(Look &view, const Controls &c, bool exterior, bool forkliftView, Phase phase, bool walking = false) {
     auto &r = view.returning;
     const bool active = c.orbit == exterior;
     if (c.reset) {
@@ -19,8 +19,8 @@ static void lookAround(Look &view, const Controls &c, bool exterior, Job job, Ph
             // Wrap at the back so a tap always returns along the shorter arc.
             view.x = std::remainder(x, 360 * rad);
             // Stop dragging at ground level so reversing the mouse responds immediately.
-            double low = (job == Job::Warehouse ? -7 : phase == Phase::Parked ? -4 : -85) * rad;
-            view.y = std::clamp(y, low - chaseElevation(job), 85 * rad - chaseElevation(job));
+            double low = (forkliftView ? -7 : phase == Phase::Parked ? -4 : -85) * rad;
+            view.y = std::clamp(y, low - chaseElevation(forkliftView), 85 * rad - chaseElevation(forkliftView));
         } else {
             view.x = walking ? std::remainder(x, 360 * rad) : std::clamp(x, -3.14, 3.14);
             view.y = std::clamp(y, -1.57, 1.57);
@@ -354,7 +354,7 @@ State update(State s, Controls c) {
     actuateCovers(s.maintenance);
     ++s.tick;
     if (c.restart) {
-        auto fresh = opening(Job::Dispatch, s.content);
+        auto fresh = opening(s.content);
         fresh.tick = s.tick;
         return fresh;
     }
@@ -384,14 +384,10 @@ State update(State s, Controls c) {
         }
     }
     if (s.phase != Phase::Crashed) {
-        lookAround(s.cabLook, c, false, s.job, s.phase, s.ground.place == Place::Foot);
-        lookAround(s.orbit, c, true, driving(s) ? Job::Warehouse : s.job, s.phase);
-        if (c.reset && s.ground.shift && s.job != Job::Arrived && !s.ground.engines) {
-            State fresh = opening(s.job, s.content);
-            if (s.job == Job::Warehouse) {
-                fresh.impactTick = s.impactTick;
-                fresh.phone.assignment = s.phone.assignment;
-            }
+        lookAround(s.cabLook, c, false, driving(s), s.phase, s.ground.place == Place::Foot);
+        lookAround(s.orbit, c, true, driving(s), s.phase);
+        if (c.reset && s.ground.startedAtBerth && s.job == Job::Dispatch && !s.ground.engines) {
+            State fresh = opening(s.content);
             fresh.tick = s.tick;
             fresh.solar = s.solar;
             return fresh;
@@ -418,11 +414,7 @@ State update(State s, Controls c) {
         for (auto &o : s.maintenance.loops) circulate(o, 0, false, dt);
         // The parked ship keeps accessory power when the pilot stands up.
         s.cockpit = operate(s, {});
-        if (c.reset && !s.ground.shift && s.job == Job::Warehouse) {
-            s.bay = {};
-            s.rider = {};
-            s.phone.held = false;
-        } else if (driving(s)) {
+        if (driving(s)) {
             const Depot site = nearestDepot(s.position);
             const auto &lift = s.bay.lifts[site];
             double speed = lift.truck.speed, heading = lift.truck.heading;
@@ -450,12 +442,10 @@ State update(State s, Controls c) {
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
     if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
         if (c.reset || s.tick - s.impactTick >= 360) {
-            auto shift = opening(Job::Warehouse, s.content);
-            shift.phone.assignment = Assignment::GroundCrew;
-            shift.impactTick = s.impactTick;
-            shift.tick = s.tick;
-            shift.solar = s.solar;
-            return shift;
+            auto retry = opening(s.content);
+            retry.tick = s.tick;
+            retry.solar = s.solar;
+            return retry;
         }
         return s;
     }
@@ -499,8 +489,6 @@ State update(State s, Controls c) {
     const Vec command = aim(s, c);
     s.ground.taxiStick = taxiMode ? Stick{std::clamp(-command.z, -1., 1.),
                                          std::clamp(-command.x, -1., 1.)} : Stick{};
-    bool steeringInput = taxiMode ? s.ground.taxiStick != Stick{} : stickPosition(s) != Stick{};
-    player.grip = std::clamp(player.grip + (steeringInput ? 2 : -1), 0, 30);
     const auto &type = s.ship.type;
     if (s.body == moon && s.phase == Phase::Flying &&
         followCollar(s, !s.phone.held && c.clicks[size_t(Switch::Dock)])) {

@@ -1021,8 +1021,6 @@ void barcode(Canvas &p, double x, double y, double width, double height, std::st
 }
 
 void handset(Canvas &p, const Phone &phone) {
-    const bool reassigned = phone.assignment == Assignment::GroundCrew;
-    const bool bay = reassigned || phone.assignment == Assignment::Loading;
     const bool trial = phone.assignment == Assignment::DockTrial;
     const bool transfer = phone.assignment == Assignment::Transfer;
     const bool test = transfer || trial || phone.assignment == Assignment::Practice;
@@ -1070,15 +1068,15 @@ void handset(Canvas &p, const Phone &phone) {
     button(billTab, "WAYBILL", bill);
     if (!test) {
         button(scanTab, "SCAN", scan);
-        if (!bay) button(gigsTab, "GIGS", board);
+        button(gigsTab, "GIGS", board);
     }
     p.box(30, 174, 280, 33, ink);
     const auto *job = phone.order.get();
     std::string heading = test ? "TEST FLIGHT" : board ? "OPEN BOARD" : scan ? "SCAN / 1D" :
-                               bay ? job->loadingOrder : job->flightOrder;
+                               job->flightOrder;
     p.text(40, 185, heading, 11, white);
     p.text(300, 185, board ? std::to_string(phone.balance) + " CR" :
-           done ? "PAID" : phone.verified ? "VERIFIED" : "ISSUED", 11, yellow, 1);
+           done ? "PAID" : phone.pickedUp ? "PICKED UP" : phone.verified ? "VERIFIED" : "ISSUED", 11, yellow, 1);
     auto row = [&](int i, const char *key, std::string_view value) {
         int height = bill || test ? 42 : 35;
         int y = 207 + i * height;
@@ -1132,7 +1130,7 @@ void handset(Canvas &p, const Phone &phone) {
         row(0, "CARGO", job->cargo);
         row(1, "PACK", job->item == Item::Samples ? "1 CARTON" : "1 PALLET");
         row(2, "PICK", pickBin(job->item));
-        row(3, "DROP", bay ? "MF-10 / 17" : dropBin(job->item));
+        row(3, "DROP", dropBin(job->item));
         p.box(30, 385, 280, 147, white);
         barcode(p, 46, 398, 248, 58, job->waybill, ink);
         p.text(170, 472, job->waybill, 12, ink, .5);
@@ -1170,18 +1168,18 @@ void handset(Canvas &p, const Phone &phone) {
             stroke({{105,506},{266,495}});
         }
     } else {
-        row(0, "DUTY", bay ? "GROUND CREW" : "PILOT / MF-10 17");
+        row(0, "DUTY", "PILOT / MF-10 17");
         row(1, "FROM", job->origin);
         row(2, "PICK", pickBin(job->item));
         row(3, "CARGO", job->cargo);
-        row(4, "TO", bay ? "SHIP 17" : job->destination);
-        row(5, "DROP", bay ? "CARGO DECK" : dropBin(job->item));
-        if (reassigned) row(6, "REPORT", "PILOT RESCUED");
-        else if (!bay) row(6, "SIGN", clerk(job->target));
+        row(4, "TO", job->destination);
+        row(5, "DROP", dropBin(job->item));
+        row(6, "SIGN", clerk(job->target));
         p.box(30, 465, 280, 67, white);
         p.text(41, 477, job->owner, 10, navy);
-        if (!bay) p.text(298, 477, std::to_string(job->credits) + " CR", 10, navy, 1);
-        p.text(41, 503, bay ? "LOAD / LOCK / SHUT" : "SCAN CARGO AND STAFF ID", 11, ink);
+        p.text(298, 477, std::to_string(job->credits) + " CR", 10, navy, 1);
+        if (phone.verified && !phone.pickedUp) button(pickupButton, "CONFIRM PICKUP", true);
+        else p.text(41, 503, phone.pickedUp ? "SCAN RECEIVER ID" : "SCAN CARGO AND STAFF ID", 11, ink);
     }
     p.text(170, 616, "RUGGED   /   CT 4", 10, dim, .5);
     p.line(289, 37, 307, 44, edge);
@@ -1331,7 +1329,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
         if (a.travel && a.travel < doorTime) return "MOVING";
         return a.travel ? "OPEN" : closed;
     };
-    const std::string_view states[] = {g.secured ? "LOCKED" : s.clearForks ? "FREE" : "FORKS",
+    const std::string_view states[] = {g.secured ? "LOCKED" : "FREE",
         travel(g.shutter,"SHUT"), travel(g.airstair,"SHUT"),
         g.parking ? "SET" : "FREE",
         s.station.display || s.station.mode == Capture::Armed ? s.station.status :
@@ -1347,16 +1345,18 @@ static void departurePanels(Canvas &p, const Scene &s) {
         p.text(x+120,14,group[j],13,paper,.5);
         for (double dx : {14.,226.}) screw(p,x+dx,18);
     }
-    // The crew door has a position indicator here. Both controls are by the steps.
+    // The local lever and stair controls have position indicators only.
+    p.text(60, 57, "LOCKS", 14, paper, .5);
+    p.plate(11, 86, 98, 41, 4, rubber);
+    p.text(60, 99, states[0], 14, mint, .5);
     p.text(360, 57, "AIRSTAIR", 14, paper, .5);
     p.plate(288, 86, 144, 41, 4, rubber);
     p.text(360, 99, states[2], 16, mint, .5);
     p.text(540, 57, "STICK", 13, paper, .5);
     p.plate(490, 86, 100, 41, 4, rubber);
     p.text(540, 99, stickModes[int(s.steering)], 13, mint, .5);
-    for (int i = 0; i < 6; ++i) {
-        if (i == 2) continue;
-        auto b = overheadKey(i < 2 ? i : i - 1);
+    for (int i : {1,3,4,5}) {
+        auto b = overheadKey(i == 1 ? 0 : i - 2);
         double x = b.x + b.w*.5;
         p.text(x,46,names[i],14,paper,.5);
         p.plate(x-36,66,72,66,5,black);
@@ -1364,13 +1364,13 @@ static void departurePanels(Canvas &p, const Scene &s) {
         p.text(x,146,states[i],12,mint,.5);
     }
     // Printed legends, independent of the actuator position.
-    const char *actions[] = {"LOCK", "FREE", "OPEN", "SHUT", "OPEN", "SHUT"};
-    for (int i = 0; i < 3; ++i) {
+    const char *actions[] = {"OPEN", "SHUT"};
+    for (int i = 1; i < 3; ++i) {
         double y = 90 * i;
         p.box(980,y,180,90,black);
         p.text(1070,y+6,names[i],18,paper,.5);
         for (int j = 0; j < 2; ++j)
-            p.text(1025+90*j,y+47,actions[i*2+j],19,paper,.5);
+            p.text(1025+90*j,y+47,actions[j],19,paper,.5);
     }
     char line[48];
     if (s.station.display) {
@@ -1430,8 +1430,8 @@ void groundHelp(Canvas &p, const Scene &s) {
             {"W A S D", "WALK"}, {"SHIFT", "WALK SLOWLY"}, {"RIGHT DRAG", "LOOK AROUND"},
             {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "FACE FORWARD"},
             {"LEFT CLICK", "USE / PICK / PLACE"}, {"F", "SIT IN NEARBY SEAT"}});
-        helpColumn(p, 667, "REAR PANEL", {
-            {"LOCK", "SECURE PALLET"}, {"FREE", "RELEASE PALLET"},
+        helpColumn(p, 667, "CARGO AND ACCESS", {
+            {"LEVER DOWN", "SECURE PALLET"}, {"LEVER UP", "RELEASE PALLET"},
             {"HATCH OPEN", "RAISE SHUTTER"}, {"HATCH SHUT", "LOWER SHUTTER"},
             {"AIRSTAIR", "CREW ACCESS"}, {"OPEN", "LOWER STEPS"}, {"SHUT", "STOW STEPS"}});
     } else if (lift) {
@@ -1449,7 +1449,7 @@ void groundHelp(Canvas &p, const Scene &s) {
             {"WASD / ARROWS", "MOVE STICK"}, {"SPACE", "BRAKE"},
             {"RIGHT DRAG", "LOOK UP AT SWITCHES"}, {"F", "LEAVE SEAT AT BERTH"}, {"V", "CAB / CHASE VIEW"}});
         helpColumn(p, 667, "OVERHEAD SWITCHES", {
-            {"LOCKS", "SECURE / RELEASE LOAD"}, {"HATCH", "CARGO SHUTTER"},
+            {"LOCKS", "POSITION ONLY"}, {"HATCH", "CARGO SHUTTER"},
             {"AIRSTAIR", "POSITION ONLY"}, {"STICK", "MODE INDICATOR"},
             {"PARK", "PARKING BRAKE"}, {"DOCK", "CONNECT / RELEASE IN PARK"}, {"THRUST", "ARM / ISOLATE ENGINES"}});
     }

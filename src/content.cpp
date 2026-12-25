@@ -59,6 +59,7 @@ Shift parseShift(std::string text) {
     checkKeys(root.get(), {"delivery", "dispatchers", "gigs"});
     auto *job = toml_table_in(root.get(), "delivery");
     if (!job) throw std::runtime_error("Missing [delivery]");
+    // Accept the retired loading_order key in existing shift files.
     checkKeys(job, {"origin", "destination", "owner", "cargo", "waybill",
                     "flight_order", "loading_order", "fuel_kg", "credits"});
     auto origin = field(job, "origin");
@@ -73,7 +74,7 @@ Shift parseShift(std::string text) {
     shift.fuelKg = double(fuel.u.i);
     shift.order = std::make_shared<const WorkOrder>(WorkOrder{
         label(job, "owner"), label(job, "cargo"), waybill(job),
-        label(job, "flight_order"), label(job, "loading_order"),
+        label(job, "flight_order"),
         loadingBayLabel, depots[target].waybillName, depots[target].padLabel,
         target, Item::Pump, credits(job)});
 
@@ -93,7 +94,7 @@ Shift parseShift(std::string text) {
         if (bill == shift.order->waybill || (other && other->waybill == bill))
             throw std::runtime_error("Duplicate waybill " + bill);
         offer = std::make_shared<const WorkOrder>(WorkOrder{
-            shift.order->owner, label(gig, "cargo"), bill, label(gig, "flight_order"), {},
+            shift.order->owner, label(gig, "cargo"), bill, label(gig, "flight_order"),
             depots[NorthRidge].waybillName, depots[Central].waybillName, depots[Central].padLabel,
             Central, parcel ? Item::Samples : Item::Valve, credits(gig)});
     }

@@ -263,8 +263,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const double scannerHeight = scanner ? .5 * viewfinder.h * scale + 1 : 0;
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
-                   double(s.job != Job::Warehouse)}, double(s.ground.secured)};
-    constexpr int warehouseSlots = 29;
+                   0}, double(s.ground.secured)};
+    constexpr int warehouseSlots = 30;
     auto pose = [&](const Pallet &p) {
         return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
     };
@@ -350,6 +350,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{stairX, stepRun, buttonOffset}, capRadius},
         {s.berthEye, double(s.lookingIntoBay)},
         {stairPanel, 0},
+        {leverPivot, leverThrow},
         {{s.zoom, double(s.bay.truck.braking), double(s.depot)}, 360. / s.bayFocal},
         pose(s.pallets[1]),
         {inbound, double(s.counter.shelf[0])}, {s.depot == Central ? palletStand : outbound, double(s.counter.shelf[1])},

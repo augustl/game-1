@@ -20,7 +20,6 @@ owner = "RIDGE HAULAGE"
 cargo = "SPARE PARTS"
 waybill = "RIDGE-000017"
 flight_order = "FL-0100"
-loading_order = "WH-0100"
 fuel_kg = 80
 credits = 230
 
@@ -60,13 +59,14 @@ static void alternateShift() {
     operateComputer(s, {NavKey::Execute});
     CHECK(s.computer.active == directRoute(NorthRidge));
     CHECK(prepare(s).phone.order->destination == "CENTRAL 01");
+    CHECK(prepare(s).hud.targetPad == Fix::Ridge);
     auto wrong = land(s, NorthRidge);
-    CHECK(!wrong.computer.active.count && prepare(wrong).hud.targetPad == Fix::Central);
+    CHECK(!wrong.computer.active.count && prepare(wrong).hud.targetPad == Fix::Ridge);
     CHECK(wrong.phase == Phase::Parked && wrong.job == Job::Dispatch);
-    CHECK(prepare(wrong).depot == NorthRidge && !prepare(wrong).hud.onPad);
+    CHECK(prepare(wrong).depot == NorthRidge && prepare(wrong).hud.onPad);
     CHECK(onFlightPad(wrong));
     CHECK(land(s, Central).job == Job::Arrived);
-    auto empty = opening(Job::Dispatch, s.content);
+    auto empty = opening(s.content);
     CHECK(atBerth(empty) && empty.ground.bridges[Central].connecting);
     empty.ground.place = Place::Pilot;
     empty.ground.engines = true;
@@ -81,8 +81,8 @@ static void alternateShift() {
     CHECK(update(s, {.reset = true}).fuelKg == 80);
     s.phase = Phase::Crashed;
     auto rescue = update(s, {.reset = true});
-    CHECK(rescue.phone.assignment == Assignment::GroundCrew);
-    CHECK(rescue.phone.order->loadingOrder == "WH-0100");
+    CHECK(driving(rescue) && rescue.phone.assignment == Assignment::Delivery);
+    CHECK(rescue.phone.order == scene.phone.order);
     auto restart = update(rescue, {.restart = true});
     CHECK(restart.content == s.content && restart.fuelKg == 80);
     CHECK(restart.phone.assignment == Assignment::Delivery && restart.phone.order == scene.phone.order);

@@ -22,6 +22,8 @@ Use the [commit skill](.agents/skills/commit/SKILL.md) for commit messages and r
 
 Base each restriction on a specific physical limit, a safety interlock the equipment actually has, or a real access control. Keep work orders and job completion separate from equipment operation. Show actual equipment state on the instruments. Avoid generic readiness lamps that tell the player whether they followed the planned sequence. Test what happens when the player skips a step, reverses it or acts out of order.
 
+**Scenarios set the starting conditions in an open world.** Set the player's location, equipment, cargo and phone records at the start. A pilot can change course, leave a job unfinished or use a different vehicle. Use the same equipment rules in every scenario. Check that a detour changes neither the waybill nor the agreed destination.
+
 Keep the phone independent of ship and depot systems. The handset displays its own assignment and user input. Put live readings on the equipment that measures them.
 
 For example, SHUT closes a clear cargo hatch whether the bay is empty or the pallet is loose. Forks in the opening can block the shutter. Closing it leaves the locks alone.

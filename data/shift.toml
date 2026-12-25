@@ -6,7 +6,6 @@ owner = "CENTRAL FREIGHT"
 cargo = "PUMP ASSEMBLY"
 waybill = "CENTRAL-000017"
 flight_order = "FL-0017"
-loading_order = "WH-0017"
 fuel_kg = 54
 credits = 360
 

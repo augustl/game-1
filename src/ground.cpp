@@ -111,7 +111,6 @@ static void changeSeat(State &s, Place place, Vec feet, double heading) {
         move = {seat, leaving ? feet : s.ground.feet, leaving ? next : s.cabLook,
                 leaving ? s.cabLook : next, seatTicks};
     }
-    s.player.grip = 0;
     s.ground.place = place;
     s.ground.feet = feet;
     s.cabLook = next;
@@ -143,7 +142,7 @@ void walk(State &s, const Controls &c) {
                     changeSeat(s, Place::Forklift, {}, 0);
                     return;
                 }
-            if (s.job != Job::Warehouse && length(g.feet - pilotSeat) < 1.36) {
+            if (length(g.feet - pilotSeat) < 1.36) {
                 changeSeat(s, Place::Pilot, {}, 0);
                 return;
             }
@@ -169,22 +168,17 @@ void groundControls(State &s, const Controls &c) {
     const bool stopped = s.phase == Phase::Parked && !g.gear.speed;
     if (stopped && !g.engines && g.parking) {
         const bool connected = atBerth(s);
-        // A weatherproof button requests one direction. Only the overhead toggles.
-        auto command = [&](bool &state, Switch rocker, Switch start, Switch stop) {
-            if (g.place == Place::Pilot && hit(rocker)) state = !state;
-            if (g.place == Place::Foot) {
-                if (hit(start)) state = true;
-                if (hit(stop)) state = false;
-            }
-        };
-        if (onDeck(s.bay) && (!connected || forksClear(s.bay.lifts[site])))
-            command(g.secured, Switch::Restraints, Switch::Lock, Switch::Unlock);
-        // SHUT only operates the shutter. The cargo locks have their own switch.
-        if (connected && hatchClear(s.bay, site))
-            command(g.shutter.open, Switch::Shutter, Switch::OpenHatch, Switch::CloseHatch);
+        if (g.place == Place::Foot && hit(Switch::PalletLever) && g.shutter.travel == doorTime &&
+            onDeck(s.bay) && forksClear(s.bay.lifts[site]))
+            g.secured = !g.secured;
+        if (connected && hatchClear(s.bay, site)) {
+            if (g.place == Place::Pilot && hit(Switch::Shutter)) g.shutter.open = !g.shutter.open;
+            if (g.place == Place::Foot && hit(Switch::OpenHatch)) g.shutter.open = true;
+            if (g.place == Place::Foot && hit(Switch::CloseHatch)) g.shutter.open = false;
+        }
         bool clear = g.place != Place::Foot || std::abs(g.feet.x - stairX) > .87 ||
                      g.feet.z > hatch + swingReach + .25 || g.feet.z < hatch - .45;
-        if (g.place == Place::Foot && s.job != Job::Warehouse && clear) {
+        if (g.place == Place::Foot && clear) {
             if (hit(Switch::OpenStair)) g.airstair.open = true;
             if (hit(Switch::CloseStair)) g.airstair.open = false;
         }

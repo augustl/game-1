@@ -18,12 +18,13 @@ static void press(State &s, Switch sw) {
 // Project the real switches into the cab or the walking view, then click.
 static void click(State &s, Switch sw) {
     auto scene = prepare(s);
-    int i = int(sw) - int(Switch::Restraints);
+    int i = int(sw) - int(Switch::Shutter);
     Vec point;
     double focal;
     if (scene.warehouseView) {
-        Vec cap = scene.berthEye.z < hatch ? stairButton(sw == Switch::CloseStair)
-                                      : serviceButton(int(sw) - int(Switch::Lock));
+        Vec cap = sw == Switch::PalletLever ? palletGrip(s.ground.secured)
+                : scene.berthEye.z < hatch ? stairButton(sw == Switch::CloseStair)
+                : serviceButton(int(sw) - int(Switch::OpenHatch));
         point = cap - scene.berthEye;
         focal = 360 / .62;
     } else {
@@ -82,8 +83,8 @@ static void bridgeCycle() {
 }
 
 static void emptyHatch() {
-    for (auto job : {Job::Dispatch, Job::Warehouse}) {
-        auto s = opening(job);
+    {
+        auto s = opening();
         s.ground.place = Place::Foot;
         s.ground.feet = {-1.45, 0, hatch + 1.4};
         click(s, Switch::CloseHatch);
@@ -187,7 +188,7 @@ static State board() {
     run(s,300,{},1);
     CHECK(s.bay.pallets[0].support == Support::Ship && s.ship.massKg == freighter.referenceKg);
     CHECK(!s.ground.secured && !prepare(s).orderClosed);
-    press(s,Switch::Restraints);
+    press(s,Switch::PalletLever);
     CHECK(!s.ground.secured);
     run(s,300,forward*-1);
     CHECK(driving(update(s,{.seat=true})));
@@ -203,14 +204,22 @@ static State board() {
     click(s,Switch::CloseHatch);
     run(s,doorTime);
     CHECK(!s.ground.shutter.travel && !s.ground.secured);
-    click(s,Switch::Lock);
-    click(s,Switch::Lock);
-    CHECK(s.ground.secured);
-    click(s,Switch::Unlock);
-    CHECK(!s.ground.secured && !s.ground.shutter.travel);
-    click(s,Switch::Lock);
+    press(s,Switch::PalletLever);
+    CHECK(!s.ground.secured);
     click(s,Switch::OpenHatch);
-    run(s,doorTime/2);
+    run(s,doorTime);
+    // Approach from the bridge. The lever is beyond reach at the outside controls.
+    Vec aim = palletGrip(false) - prepare(s).berthEye;
+    CHECK(cockpitHit(prepare(s), aim.x * (360/.62) / -aim.z, 0) == Switch::None);
+    run(s, 18, right);
+    run(s, 67, forward);
+    click(s,Switch::PalletLever);
+    CHECK(s.ground.secured);
+    click(s,Switch::PalletLever);
+    CHECK(!s.ground.secured);
+    click(s,Switch::PalletLever);
+    run(s, 67, forward * -1);
+    run(s, 18, right * -1);
     CHECK(s.ground.shutter.open && s.ground.secured);
     click(s,Switch::CloseHatch);
     click(s,Switch::OpenStair);
@@ -232,10 +241,17 @@ static State board() {
     run(s,100,forward);
     CHECK(s.ground.feet.y > 0 && s.ground.feet.y < deck);
     run(s,95,forward);
-    s.cabLook = {2.61,.21,1.45};
+    // Both buttons are visible on entry without turning around.
+    CHECK(s.cabLook == Look{});
     click(s, Switch::CloseStair);
     run(s, doorTime);
     CHECK(!s.ground.airstair.travel);
+    // A crew member approaching from the cockpit can use the same panel.
+    auto leaving = s;
+    leaving.ground.feet = {stairX,deck,hatch-2.9};
+    leaving.cabLook.x = 180 * rad;
+    click(leaving, Switch::OpenStair);
+    CHECK(leaving.ground.airstair.open);
     click(s, Switch::OpenStair);
     run(s, doorTime);
     CHECK(s.ground.airstair.travel == doorTime);
@@ -292,13 +308,15 @@ static void depart() {
     s=update(s,{.panY=-345});
     // The overhead window shows the door position and has no switch behind it.
     auto cab = prepare(s);
-    Vec indicator = s.attitude.apply(overheadCentre - right * (120 * overheadScale));
-    double scale = focalLength * cockpitScale / dot(indicator, cab.viewForward);
-    CHECK(cockpitHit(cab, scale * dot(indicator, cab.viewRight),
-                     -scale * dot(indicator, cab.viewUp)) == Switch::None);
+    for (int column : {120,420}) {
+        Vec indicator = s.attitude.apply(overheadCentre - right * (column * overheadScale));
+        double scale = focalLength * cockpitScale / dot(indicator, cab.viewForward);
+        CHECK(cockpitHit(cab, scale * dot(indicator, cab.viewRight),
+                         -scale * dot(indicator, cab.viewUp)) == Switch::None);
+    }
     auto loose = s;
     loose.ground.airstair = {true, doorTime};
-    click(loose, Switch::Restraints);
+    loose.ground.secured = false;
     click(loose, Switch::Dock);
     CHECK(atBerth(loose) && !loose.ground.secured);
     click(loose, Switch::Parking);
@@ -316,7 +334,7 @@ static void depart() {
     aft.cabLook = {2.8, .1};
     CHECK(prepare(aft).lookingIntoBay);
     auto unsecured = s;
-    click(unsecured, Switch::Restraints);
+    unsecured.ground.secured = false;
     click(unsecured, Switch::Dock);
     CHECK(!unsecured.ground.secured && prepare(unsecured).dock.status == "CLOSING");
     CHECK(bridgeClear(s.bay, Central));
@@ -502,9 +520,12 @@ static void playerMotion() {
     s = update(s,{.phone=PhoneAction::Toggle});
     run(s,phoneTicks);
     CHECK(prepare(s).phoneDocked && prepare(s).player == rest);
+    CHECK(rest.right.hand.x > .4);
     s = update(s,{.mouseX=90});
-    run(s,20);
-    CHECK(prepare(s).player.right.hand.x > rest.right.hand.x + .2);
+    CHECK(prepare(s).player.right.hand.x > rest.right.hand.x + .01);
+    s = update(s,{.center=true});
+    run(s,60);
+    CHECK(prepare(s).player.right.hand == rest.right.hand);
 }
 
 int main() {

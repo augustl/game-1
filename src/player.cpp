@@ -101,10 +101,11 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
                             : Vec{.343, -.53, -.41 - .09 * lift.liftSpeed};
         } else {
             double fore = s.cockpit.steering == Steering::Taxi ? stick.y : -stick.y;
-            Vec handle = Vec{.436,-.555,-.37} + unit({.31 * stick.x,1,.27 * fore}) * .10;
-            double reach = side < 0 ? 0 : ease(s.player.grip / 30.);
-            grip = blend({side * .169,-.482,-.24}, handle, reach);
-            grip.y += .065 * std::sin(reach * 180 * rad);
+            // Match the gimbal and handle in sideStick, even with the controls centred.
+            Vec axis = unit({.31 * stick.x,1,.27 * fore});
+            Vec across = unit(cross(axis,{-.56,0,.83}));
+            grip = side < 0 ? Vec{-.169,-.482,-.24}
+                            : Vec{.423,-.547,-.381} + axis * .098 + cross(across,axis) * .025;
         }
         a.hand = blend(hand,body.apply(grip) - lean,ease((t - .24) / .76));
         if (side > 0 && walking && (s.bay.carried >= 0 || s.bay.carriedCell))

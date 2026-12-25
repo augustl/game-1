@@ -1,12 +1,14 @@
 # Playable milestones
 
-**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now runs through unloading, a signed receipt and a choice of return jobs. Keep the phone, warehouse markings and instruments as the player’s sources of information. The [orbital docking trial](flight.md#orbital-docking) runs separately from the shift.
+**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now runs through unloading, a signed receipt and a choice of return jobs. Keep the phone, warehouse markings and instruments as the player’s sources of information. The [orbital docking trial](flight.md#orbital-docking) starts beside a station in the same system.
 
 ## Opening shift
 
-Dispatch 17 starts on the forklift with one pallet left to load. A pilot who lands on Pad 02 with the pump keeps flight clearance. If the pilot crashes before that landing, a rescue crew saves them. The new work order in [Bay 04](freight.md#bay-04) records the rescue and suspended flight clearance. The shift ends when the player secures the last pallet on another ship and shuts the hatch. Both outcomes are possible with the normal controls.
+**A scenario sets the starting conditions in an open world.** Dispatch 17 starts on the forklift with one pallet left to load. You can change vehicles, leave freight behind or fly elsewhere. A crash before landing the pump on Pad 02 restarts the delivery in [Bay 04](freight.md#bay-04). The work order stays open until the receiver signs.
 
-Later, give the ground crew a short route back to flying. Try a supervisor who can redirect a worker who wanders off shift or takes too long. Keep instructions in the workplace and make any spoken information available as text. The base should feel like a large, inhabited hometown even if the player can only visit a few work areas.
+Let the player report events to dispatch. Pickup confirmation is optional today. Later, a contract may ask the pilot to report departure by phone. A missing report can affect the paperwork or the fee. The ship still works.
+
+Extend the route computer to let a pilot near a station select Home, choose a landing site and plan the burns. The pilot can already leave the station and fly between worlds manually. Test a diversion with the original order still open.
 
 Try the route with a first-time pilot and no coaching. Watch how they find the destination, judge when to brake and work out what to do after a crash. Revisit traffic and other approach hazards after that playtest.
 
@@ -23,7 +25,9 @@ The ship starts ready to fly. A later experiment can add a separate [cold and da
 
 ## 2. Walk between vehicles
 
-**Playable in Bay 04.** Load the last pallet, withdraw the forks, walk to the rear switch box and secure the cargo. Lower the airstair and inspect the cargo from either aisle. The pilot can return to the forklift before departure without changing jobs. The [ground controls](freight.md#disconnect-and-taxi) release the sealed bridge for taxi to Pad 01. Both depots accept the first [standard docking port](freight.md#standard-docking-ports).
+**Playable in Bay 04.** Load the last pallet, withdraw the forks, secure the cargo with the lever beside the pallet. Lower the airstair and inspect the cargo from either aisle. The pilot can return to the forklift before departure without changing jobs. The [ground controls](freight.md#disconnect-and-taxi) release the sealed bridge for taxi to Pad 01. Both depots accept the first [standard docking port](freight.md#standard-docking-ports).
+
+Try [independent deck catches](freight.md#pallet-restraint-proposal) and a [two-camera dock monitor](ship-systems.md#dock-camera-proposal) next.
 
 The first MF-10 is a local day cab. Keep the service controls within reach and leave the centreline for standard freight. Try a bunk, compact washroom and galley on a future long-haul variant.
 

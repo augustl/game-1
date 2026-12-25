@@ -58,7 +58,10 @@ std::optional<Wind> windHit(double x, double y) {
     return std::nullopt;
 }
 
-PhoneAction phoneHit(double x, double y, PhonePage page) {
+PhoneAction phoneHit(double x, double y, const Phone &phone) {
+    auto page = phone.page;
+    if (page == PhonePage::Job && phone.verified && !paid(phone) && !phone.pickedUp && pickupButton.contains(x,y))
+        return PhoneAction::Pickup;
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
     if (scanTab.contains(x, y)) return PhoneAction::Scanner;
@@ -110,22 +113,32 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (1. / (s.bayFocal * s.zoom)));
         Vec eye = s.berthEye;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
-        if (ray.z > 0 && eye.z < stairPanel.z && eye.x < -1.5 && eye.x > -2.7 &&
-            s.ground.feet.y == deck && s.job != Job::Warehouse) {
-            double t = (stairPanel.z - eye.z) / ray.z;
+        if (ray.x < 0 && eye.x > stairPanel.x && eye.x < -1.5 && s.ground.feet.y == deck) {
+            double t = (stairPanel.x - eye.x) / ray.x;
             Vec point = eye + ray * t;
             if (t <= 2.65) {
                 if (length(point - stairButton(false)) <= capRadius) return Switch::OpenStair;
                 if (length(point - stairButton(true)) <= capRadius) return Switch::CloseStair;
             }
         }
-        if (ray.z >= 0 || eye.z <= servicePanel.z) return Switch::None;
+        if (ray.z >= 0 || eye.z <= hatch) return Switch::None;
+        if (s.ground.shutter.travel == doorTime) {
+            Vec grip = palletGrip(s.ground.secured);
+            double reach = (grip.z - eye.z) / ray.z;
+            Vec delta = eye + ray * reach - grip;
+            // The outside switch housing can hide the grip from the stair side.
+            double atPanel = eye.x + ray.x * ((servicePanel.z - eye.z) / ray.z);
+            if (reach <= 1.65 && (eye.z < servicePanel.z || atPanel > servicePanel.x + .17) &&
+                std::abs(delta.x) <= .105 && std::abs(delta.y) <= .05)
+                return Switch::PalletLever;
+        }
+        if (eye.z <= servicePanel.z) return Switch::None;
         double t = (servicePanel.z - eye.z) / ray.z;
         if (t > 2.65) return Switch::None;
         Vec point = eye + ray * t;
-        for (int i = 0; i < (s.job == Job::Warehouse ? 4 : 6); ++i)
+        for (int i = 0; i < 4; ++i)
             if (length(point - serviceButton(i)) <= capRadius)
-                return Switch(int(Switch::Lock) + i);
+                return Switch(int(Switch::OpenHatch) + i);
         return Switch::None;
     }
     const auto q = s.cabinToView;
@@ -141,9 +154,9 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     if (dot(direction,n) < 0) {
         Vec h = origin - overheadCentre - n * .030;
         Vec point = h - direction * (dot(h,n) / dot(direction,n));
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < 4; ++i)
             if (overheadKey(i).contains(480 + point.x / overheadScale, 105 - dot(point,axis) / overheadScale))
-                return Switch(int(Switch::Restraints) + i);
+                return Switch(int(Switch::Shutter) + i);
     }
     if (ray.z >= 0) return Switch::None;
     auto relativeHit = [&](Vec centre) {
@@ -189,7 +202,7 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
     const double distance = bay ? 7.8 : 21.;
     const Vec pivot = bay ? scene.bay.truck.position + up * 1.45 : s.position;
     const double azimuth = (bay ? 43 : s.job == Job::Orbit ? 138 : 21.5) * rad + s.orbit.x;
-    const double elevation = chaseElevation(bay ? Job::Warehouse : s.job) + s.orbit.y;
+    const double elevation = chaseElevation(bay) + s.orbit.y;
     const Rotation heading = vehicle * turn(up * -azimuth);
     Vec arm = heading.apply({0, distance * std::sin(elevation), distance * std::cos(elevation)});
     if (bay) {
@@ -513,19 +526,15 @@ Scene prepare(const State &s, View camera) {
         prepareBay(bay);
         bay.ground = s.ground;
         bay.dock = dockView(s, site);
-        bay.clearForks = forksClear(lift);
         bay.camera = camera;
         bay.job = s.job;
         bay.body = s.body;
         bay.phone = s.phone;
         bay.zoom = player.zoom;
-        bay.rescued = s.phone.assignment == Assignment::GroundCrew;
         bay.baySeconds = s.tick * dt;
         bay.loadStatus = loadStatus(s.bay, site);
         if (bay.loadStatus == LoadStatus::OnDeck && s.ground.secured)
             bay.loadStatus = LoadStatus::Secured;
-        if (s.job == Job::Warehouse)
-            bay.orderClosed = bay.loadStatus == LoadStatus::Secured && !s.ground.shutter.travel;
         Rotation yaw = turn(up * (-lift.truck.heading));
         if (camera == View::Chase) {
             chaseView(bay, s, yaw);
@@ -550,16 +559,13 @@ Scene prepare(const State &s, View camera) {
     if (length(across) < 1e-7) across = s.attitude.apply(right);
     across = unit(across);
     const Vec ahead = cross(vertical, across);
-    // Following the initial delivery, use the selected landing pad or the local field.
-    Depot reference = s.content.destination;
-    if (s.job == Job::Arrived) {
-        reference = site;
-        const auto &route = s.computer.active;
-        for (int i = 0; i < route.count; ++i) {
-            if (!waypoint(route.legs[i]).pad) continue;
-            reference = route.legs[i] == Fix::Central ? Central : NorthRidge;
-            break;
-        }
+    // Only the active route selects a pad. With no pad programmed, use the local field.
+    Depot reference = site;
+    const auto &route = s.computer.active;
+    for (int i = 0; i < route.count; ++i) {
+        if (!waypoint(route.legs[i]).pad) continue;
+        reference = route.legs[i] == Fix::Central ? Central : NorthRidge;
+        break;
     }
     const Vec target = s.body == practice ? up : padNormal(reference);
     const Vec home = target * (radius + eyeHeight) - s.position;
@@ -694,7 +700,6 @@ Scene prepare(const State &s, View camera) {
             .crashFade = lost ? std::clamp((double(s.tick - s.impactTick) - 200) / 130., 0., 1.) : 0};
     scene.ground = s.ground;
     scene.depot = site;
-    scene.clearForks = forksClear(lift);
     scene.atPad = s.phase == Phase::Parked && onFlightPad(s);
     scene.atDock = atBerth(s);
     auto frame = terminalFrame(scene.depot);
@@ -758,14 +763,12 @@ Scene prepare(const State &s, View camera) {
         scene.viewRight = gaze.apply(right);
         scene.viewUp = gaze.apply(up);
         scene.viewForward = gaze.apply(forward);
-        scene.rescued = s.phone.assignment == Assignment::GroundCrew;
         scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay, site);
     }
     // Keep the aisle in view while crossing the backrest.
     scene.lookingIntoBay = !walking && scene.atDock && camera == View::Cab &&
                            (s.player.move.remaining || scene.worldToShip.apply(scene.viewForward).z > .25);
     prepareBay(scene);
-    if (walking && s.job == Job::Warehouse) scene.orderClosed = s.ground.secured && !s.ground.shutter.travel;
     if (camera == View::Chase) {
         // The exterior model places the headrest 2.29 m behind the nose.
         Vec exteriorSeat{0, 3.46, -9.15};

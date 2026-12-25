@@ -457,11 +457,11 @@ vec3 illuminate(vec3 origin,vec3 d) {
     c+=(accessState.w>.5?green:warm)*pool(latch,n,-d,paint,polish)*1.2/(1.+dot(latch,latch)*.45);
     // A small shrouded work light illuminates the engraved controls.
     vec3 station=service.xyz-p;
-    if(abs(station.x)<.2 && abs(station.y-.21)<.39 && abs(station.z)<.125)
+    if(abs(station.x)<.2 && abs(station.y-.105)<.29 && abs(station.z)<.125)
         c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,n.z));
     station=stairPanel.xyz-p;
-    if(abs(station.x)<.2 && abs(station.y)<.17 && abs(station.z)<.125)
-        c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,-n.z));
+    if(abs(station.x)<.125 && abs(station.y)<.17 && abs(station.z)<.2)
+        c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,n.x));
     // The work lamps catch the polished patches of floor below the hatch.
     if(floorHit) {
         vec3 mirror=reflect(d,n);

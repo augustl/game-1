@@ -89,7 +89,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 const double k = panelScale(w, h);
                 auto centre = handsetOffset(prepare(shown).player.phoneRaise);
                 c.phone = phoneHit((event.button.x - w * .5) / k + 170 - centre.x,
-                                   (event.button.y - h * .5) / k + 328 - centre.y, shown.phone.page);
+                                   (event.button.y - h * .5) / k + 328 - centre.y, shown.phone);
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
                 if (event.button.button == SDL_BUTTON_LEFT && !driving(shown)) {
@@ -649,7 +649,7 @@ static void departureViews(Display &d) {
     s.ground.feet = {stairX,deck,hatch-.5};
     render(d,prepare(s),{},"bay-aisle.png");
     s.ground.feet = {stairX,deck,hatch-1.32};
-    s.cabLook = {2.61,.21,1.45};
+    s.cabLook = {-.55,.21,1.45};
     render(d,prepare(s),{},"bay-stair-panel.png");
     s.cabLook = {0,.17};
     s.ground.feet = {-1.52,deck,hatch-7.15};
@@ -745,7 +745,7 @@ static Scene lunarView(double east, double z, double height, double azimuth, dou
     Vec normal = unit({east, moon.radius, z});
     s.position = normal * (moon.radius + groundHeight(normal, moon) + eyeHeight + height);
     s.attitude = turn(up * (-azimuth * rad));
-    s.orbit = {-21.5 * rad, pitch * rad - chaseElevation(s.job)};
+    s.orbit = {-21.5 * rad, pitch * rad - chaseElevation(false)};
     return prepare(s, View::Chase);
 }
 
@@ -985,6 +985,20 @@ static void renderSmoke(Display &d) {
     taxi.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,52});
     capture(prepare(taxi, View::Chase), "taxi-lane.png");
     capture(prepare(opening()), "warehouse.png");
+    auto ramp = receiving();
+    ramp.ground.place = Place::Foot;
+    ramp.ground.shutter = {true,doorTime};
+    ramp.ground.feet = {-1.06,0,hatch+.96};
+    ramp.cabLook = {-.16,.13};
+    capture(prepare(ramp), "pallet-locked.png");
+    ramp.ground.secured = false;
+    capture(prepare(ramp), "pallet-free.png");
+    ramp.ground.airstair = {true,doorTime};
+    ramp.ground.feet = {stairX,deck,hatch-1.32};
+    ramp.cabLook = {};
+    capture(prepare(ramp), "aisle.png");
+    ramp.cabLook = {-.99,.4};
+    capture(prepare(ramp), "stair-panel.png");
     s.cabLook = {.26,.93};
     capture(prepare(s), "pilot.png");
     auto foot = settle(update(opening(),{.seat=true}),seatTicks);
@@ -1309,8 +1323,7 @@ static void smoke(Display &d) {
     render(d, prepare({}), {.help = true}, "help.png");
 
     for (auto mode : {0, 1, 2}) {
-        State vehicle = dispatch();
-        if (mode) vehicle.job = Job::Warehouse;
+        State vehicle = mode ? opening() : dispatch();
         const char *label = mode == 0 ? "Ship chase" : mode == 1 ? "Forklift chase" : "Forklift cab";
         timeView(d, label, prepare(vehicle, mode == 2 ? View::Cab : View::Chase));
     }
@@ -1391,7 +1404,7 @@ static void run(std::string_view option) {
                   transferStart(openingShift(), option == "--approach") :
                   option == "--orbit" ? orbitalStart() : option == "--practice" ? State{} : option == "--pad" ? dispatch() :
                   option == "--receiving" ? receiving() :
-                  opening(option == "--forklift" ? Job::Warehouse : Job::Dispatch);
+                  opening();
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
     Overlay ui;
     Playback audio;
@@ -1403,8 +1416,7 @@ static void run(std::string_view option) {
         capturePointer(d, ui, shown->state.wash.active && !shown->state.wash.hands);
         Cues sounds;
         auto snapshot = readSnapshot(e, &sounds);
-        if (shown->state.ground.place != snapshot->state.ground.place ||
-            (shown->state.job != Job::Warehouse && snapshot->state.job == Job::Warehouse)) {
+        if (shown->state.ground.place != snapshot->state.ground.place) {
             ui.camera = View::Cab;
             ui.dev = ui.scrubbing = false;
         }

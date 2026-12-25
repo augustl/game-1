@@ -3,10 +3,8 @@
 
 Cues soundCues(const State &a, const State &b, const Controls &c) {
     Cues events;
-    if (c.restart || c.reset || b.job == Job::Warehouse) {
-        events.set(size_t(Cue::Reset), c.restart || c.reset || a.job != b.job);
-        return events;
-    }
+    if (c.restart || c.reset || (a.phase == Phase::Crashed && b.phase != Phase::Crashed))
+        return events.set(size_t(Cue::Reset));
     if (a.phase == Phase::Crashed) return events;
     if (b.phase == Phase::Crashed) return events.set(size_t(Cue::Impact));
     if (a.phase == Phase::Flying && b.phase == Phase::Parked) events.set(size_t(Cue::Touchdown));

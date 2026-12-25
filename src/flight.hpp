@@ -12,7 +12,7 @@
 #include <vector>
 
 constexpr double dt = 1.0 / 120, eyeHeight = 3;
-enum class Job { Practice, Dispatch, Arrived, Warehouse, Orbit, Transfer, Approach };
+enum class Job { Practice, Dispatch, Arrived, Orbit, Transfer, Approach };
 inline bool unlimited(Job job) {
     return job == Job::Practice || job == Job::Transfer || job == Job::Approach;
 }
@@ -31,10 +31,10 @@ constexpr double safeSink = 3, safeDrift = 2, safeTilt = 12 * rad;
 
 enum class Phase { Parked, Flying, Crashed };
 enum class Mouse { Stick, Impulse };
-enum class PhoneAction { None, Toggle, Job, Waybill, Scanner, Gigs, Read, AcceptPallet, AcceptParcel };
+enum class PhoneAction { None, Toggle, Job, Waybill, Scanner, Gigs, Read, Pickup, AcceptPallet, AcceptParcel };
 enum class PhonePage { Job, Waybill, Scanner, Gigs };
 // Dispatch issues a work order at the start of a shift. The handset has no telemetry link.
-enum class Assignment { Practice, DockTrial, Transfer, Delivery, Loading, GroundCrew };
+enum class Assignment { Practice, DockTrial, Transfer, Delivery };
 struct Phone {
     Assignment assignment{Assignment::Practice};
     bool held{};
@@ -43,7 +43,7 @@ struct Phone {
     Offers offers{};
     std::array<bool, 3> paid{};
     int balance{};
-    bool verified{};
+    bool verified{}, pickedUp{};
     std::string notice{}, scanCode{};
     bool operator==(const Phone &) const = default;
 };
@@ -53,8 +53,8 @@ enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
     Taxi, Rcs, Gimbal,
-    Restraints, Shutter, Parking, Dock, Engines,
-    Lock, Unlock, OpenHatch, CloseHatch, OpenStair, CloseStair,
+    Shutter, Parking, Dock, Engines,
+    PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
@@ -121,8 +121,8 @@ struct Look {
     bool operator==(const Look &) const = default;
 };
 
-constexpr double chaseElevation(Job job) {
-    return (job == Job::Warehouse ? 30 : 17) * rad;
+constexpr double chaseElevation(bool forkliftView) {
+    return (forkliftView ? 30 : 17) * rad;
 }
 
 constexpr int reverserTravel = int(1 / dt);
@@ -188,7 +188,7 @@ struct Player {
     SeatMove move{};
     double stride{};
     Vec step{}; // Smoothed direction in the warehouse, zero at rest.
-    int phoneLift{}, grip{};
+    int phoneLift{};
     bool operator==(const Player &) const = default;
 };
 struct Actuator {
@@ -207,7 +207,7 @@ struct Stick {
 };
 struct Ground {
     Place place{Place::Pilot};
-    bool shift{}; // The current job started at the loading berth.
+    bool startedAtBerth{}; // The current job started at the loading berth.
     Vec feet{};
     bool secured{true};
     Actuator shutter{}, airstair{};
@@ -284,7 +284,7 @@ struct State {
 };
 
 inline bool driving(const State &s) {
-    return s.ground.place == Place::Forklift || (s.job == Job::Warehouse && s.ground.place != Place::Foot);
+    return s.ground.place == Place::Forklift;
 }
 inline bool inBay(const State &s) { return driving(s) || s.ground.place == Place::Foot; }
 State dispatch(const Shift &content = openingShift());
