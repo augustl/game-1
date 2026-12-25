@@ -110,6 +110,7 @@ Run the `playground` executable in the build directory or its `Release` subdirec
 
 ## Design notes
 
+- [Core game design rules](docs/game-design.md) explain how the player can leave a job open, change course and operate the same equipment from any start.
 - [Playable milestones](docs/roadmap.md) set a flight or job to complete at each stage.
 - [Flight and world design](docs/flight.md) covers controls, gravity and journey times.
 - [Fuel cells](docs/fuel-cells.md) covers the opening fuel allowance and manual cartridge changes.

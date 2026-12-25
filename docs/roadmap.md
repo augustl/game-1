@@ -4,7 +4,7 @@
 
 ## Opening shift
 
-**A scenario sets the starting conditions in an open world.** Dispatch 17 starts on the forklift with one pallet left to load. You can change vehicles, leave freight behind or fly elsewhere. A crash before landing the pump on Pad 02 restarts the delivery in [Bay 04](freight.md#bay-04). The work order stays open until the receiver signs.
+**[A scenario sets the starting conditions in an open world.](game-design.md)** Dispatch 17 starts on the forklift with one pallet left to load. You can change vehicles, leave freight behind or fly elsewhere. A crash before landing the pump on Pad 02 restarts the delivery in [Bay 04](freight.md#bay-04). The work order stays open until the receiver signs.
 
 Let the player report events to dispatch. Pickup confirmation is optional today. Later, a contract may ask the pilot to report departure by phone. A missing report can affect the paperwork or the fee. The ship still works.
 
@@ -69,7 +69,7 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 ## From company pilot to ship owner
 
-**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** A crash costs the pilot the keys and leads to a forklift shift. A pilot can earn credits during the shift. Buying a ship is still planned.
+**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** After the opening rescue, the pilot starts back on the forklift with access to the ship and the original order. Buying a ship is still planned.
 
 The [service lock](freight.md#service-the-main-and-lift-drives) has a lift, a wash lance and replaceable drive parts. Keep the service record and the spare parts with the ship and depot when saving a shift. Next, let the pilot drive into the service lock, close the pressure doors and bring the bay up to pressure before getting out. Try [inspection jobs](freight.md#cleaning-and-inspection-ideas) later.
 
