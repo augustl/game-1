@@ -324,6 +324,9 @@ static void depart(State &s) {
     run(s, 64, forward);
     s = update(s, {.seat = true});
     CHECK(s.ground.place == Place::Pilot);
+    CHECK(!cellOnline(s) && prepare(s).onBattery);
+    for (int i=0; i<startTicks; ++i) s = update(s,{.heldButton=Switch::Start});
+    CHECK(cellOnline(s));
     run(s, bridgeOpen);
     CHECK(!atBerth(s) && s.ground.bridges[site].stroke == 0);
     CHECK(s.bay.counters[site].rack[0] == spareFuelKg && !s.bay.counters[site].rack[1]);

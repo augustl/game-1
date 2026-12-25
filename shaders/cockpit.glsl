@@ -708,6 +708,19 @@ void guardRail(inout Panel h,vec3 o,vec3 r,vec3 a,vec3 b) {
     }
 }
 
+// The operator lifts the white end of each toggle towards the engraved label.
+void toggleBat(inout Panel h,vec3 o,vec3 r,vec3 pivot,bool on,vec3 cap) {
+    float angle=on?-.57:.57;
+    mat3 hinge=mat3(vec3(1,0,0),vec3(0,cos(angle),sin(angle)),vec3(0,-sin(angle),cos(angle)));
+    vec3 a=(o-pivot)*hinge,b=r*hinge;
+    housing(h,o,r,pivot,vec3(.038,.038,.012),vec2(0),vec4(0),alloy*1.6);
+    guardRail(h,o,r,pivot,pivot+hinge*vec3(0,0,.036));
+    float t=h.t;
+    housing(h,a,b,vec3(0,0,.046),vec3(.034,.017,.023),vec2(0),vec4(0),cap);
+    housing(h,a,b,vec3(0,0,.047),vec3(.021,.003,.002),vec2(0),vec4(0),gasket);
+    if(h.t<t) h.normal=hinge*h.normal;
+}
+
 bool roofConsole(vec3 o,vec3 r,out vec3 result,out float distance) {
     if(atSeat() && (r.y<.4)) return false;
     // The flat section continues aft from the switch bank into the headliner.
@@ -717,6 +730,23 @@ bool roofConsole(vec3 o,vec3 r,out vec3 result,out float distance) {
     housing(h,a,b,vec3(0,0,0),vec3(1.146,.397,.065),vec2(0),vec4(0),alloy);
     if(h.t>1.e5) return false;
     housing(h,a,b,vec3(0,.014,.006),vec3(.716,.217,.012),vec2(0),vec4(0,935,760,142),gasket);
+    vec3 projected=a-b*((a.z-.035)/(b.z+1.e-8));
+    int column=clamp(int(floor(projected.x/.116+3.)),0,5);
+    for(int i=max(0,column-1);i<=min(5,column+1);++i) {
+        float x=(float(i)-2.5)*.116;
+        vec3 pivot=vec3(x,.014,.017);
+        if(i==3 || i==4) {
+            bool start=i==3;
+            bool down=contactors[i-3]>.5;
+            housing(h,a,b,pivot,vec3(.074,.071,.014),vec2(0),vec4(0),gasket);
+            housing(h,a,b,pivot+vec3(0,0,down?.003:.015),vec3(.052,.048,.019),
+                    vec2(0),vec4(0),start?vec3(.09,.56,.39):vec3(.71,.08,.04));
+            if(!start) {
+                for(int k=-1;k<=1;k+=2)
+                    housing(h,a,b,pivot+vec3(.033*k,0,.023),vec3(.007,.067,.025),vec2(0),vec4(0),alloy);
+            }
+        } else toggleBat(h,a,b,pivot,masters[min(i,3)]>.5,i==0?safety:vec3(.85,.82,.72));
+    }
     for(int k=-1;k<=1;k+=2) {
         float x=k*.46;
         housing(h,a,b,vec3(x,0,.005),vec3(.184,.377,.012),vec2(0),vec4(0),gasket);
@@ -732,11 +762,12 @@ bool roofConsole(vec3 o,vec3 r,out vec3 result,out float distance) {
     h.normal=base*h.normal;
     distance=h.t;
     result=shadeCabin(h,r);
+    if(h.pixel.x<0. && abs(p.x)<.35 && abs(p.y-.014)<.06)
+        result+=h.paint*(.11+.26*max(0.,dot(h.normal,normalize(vec3(-.37,-1.,.48)))));
     return true;
 }
 
-// Tilt the entire assembly down towards the pilot. Work in panel coordinates
-// for the rails, four removable sections and independently hinged rockers.
+// Tilt the light switches and service rockers down towards the pilot.
 bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
     if(atSeat() && (r.y<.23 || r.z>-.16)) return roofConsole(o,r,result,distance);
     mat3 basis=mat3(vec3(1,0,0),normalize(vec3(0,1,1)),normalize(vec3(0,-1,1)));
@@ -752,16 +783,17 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
     }
     if(h.t>1.e5) return roofConsole(o,r,result,distance);
     float w=overhead.w;
-    for(int i=0;i<4;i++) {
-        float x=(float(i)*240.-360.)*w;
-        housing(h,origin,ray,vec3(x,0,0),vec3(238.*w,210.*w,.023),
-                vec2(0),vec4(i*240,720,240,210),metal);
+    housing(h,origin,ray,vec3(0),vec3(960.*w,210.*w,.023),
+            vec2(0),vec4(0,720,960,210),metal);
+    vec3 p=origin-ray*(origin.z-.030)/(ray.z+1.e-8);
+    float u=p.x/w+480.;
+    int column=clamp(int(floor(u/100.)),0,5);
+    if(u<680.) for(int i=max(0,column-1);i<=min(5,column+1);++i) {
+        float x=(float(i)*100.-430.)*w;
+        bool on=rockers[i/3][i%3]>.5;
+        toggleBat(h,origin,ray,vec3(x,.005,.012),on,i==2?vec3(.96,.22,.07):enamel);
     }
-    // Test the nearest column and its neighbours for oblique views.
-    vec3 p=origin-ray*(origin.z-.022)/(ray.z+1.e-8);
-    int nearest=clamp(int(floor(p.x/(120.*w)+4.)),0,7);
-    for(int i=max(0,nearest-1);i<=min(7,nearest+1);++i) {
-        if(i<5) continue;
+    if(u>520.) for(int i=5;i<8;++i) {
         float x=(float(i)*120.-420.)*w;
         vec3 pivot=vec3(x,.006,.012);
         housing(h,origin,ray,vec3(x,.006,.009),vec3(.083,.081,.017),vec2(0),vec4(0),dark);
@@ -774,7 +806,7 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
                 guardRail(h,origin,ray,bottom,vec3(dx,-.038,.001));
             }
         }
-        bool on=rockers[i/4][i%4]>.5;
+        bool on=rockers[2][i-4]>.5;
         float angle=on?.36:-.36;
         mat3 hinge=mat3(vec3(1,0,0),vec3(0,cos(angle),sin(angle)),vec3(0,-sin(angle),cos(angle)));
         vec3 a=(origin-pivot)*hinge,b=ray*hinge;
@@ -785,7 +817,7 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
         for(int k=-1;k<=1;++k)
             housing(h,a,b,vec3(0,.006*k,.020),vec3(.043,.0023,.003),vec2(0),vec4(0),dark);
         housing(h,a,b,vec3(0,-.022,.019),vec3(.032,.006,.002),vec2(0),vec4(0),
-                on?vec3(.14,1.,.68):dark);
+                on && contactors.z>.5?vec3(.14,1.,.68):dark);
         if(h.t<t) h.normal=hinge*h.normal;
     }
     h.paint=panelColor(h);
@@ -795,7 +827,11 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
     vec3 q=origin+h.t*ray;
     if(h.pixel.x>=0.) {
         vec2 pos=vec2(mod(h.pixel.x,120.)-60.,h.pixel.y-820.);
-        if(h.pixel.x>=240. && h.pixel.x<600.) return true;
+        if(h.pixel.x<600.) {
+            pos.x=mod(h.pixel.x,100.)-50.;
+            result*=.58+.42*smoothstep(15.,39.,length(pos-vec2(2.,5.)));
+            return true;
+        }
         float shade=length(max(abs(pos-vec2(5.,7.))-vec2(36.,34.),0.));
         result*=.48+.52*smoothstep(0.,13.,shade);
     } else {
@@ -803,6 +839,31 @@ bool switchBank(vec3 o,vec3 r,out vec3 result,out float distance) {
         result+=.017*hash(floor(q.xy*1600.));
     }
     return true;
+}
+
+// A tyre-shaped gear selector, with a through axle and two bright hubs.
+void gearSelector(inout Panel h,vec3 o,vec3 r) {
+    vec3 pivot=firstButton.xyz-vec3(0,.5*restUp.w,0);
+    housing(h,o,r,pivot,vec3(.128,.112,.025),vec2(0),vec4(3,150,84,88),gasket);
+    vec3 centre=pivot+vec3(.015,rockers[1].w>.5?.043:-.013,.048);
+    for(int k=-1;k<=1;k+=2)
+        guardRail(h,o,r,pivot+vec3(-.014+.004*k,0,0),centre+vec3(.004*k,0,0));
+    vec3 d=o-centre;
+    float a=max(1.e-8,dot(r.yz,r.yz)),b=dot(d.yz,r.yz);
+    float disc=b*b-a*(dot(d.yz,d.yz)-.000529);
+    if(disc<0.) return;
+    float t=(-b-sqrt(disc))/a;
+    vec3 q=d+t*r;
+    if(t>0. && t<h.t && abs(q.x)<.023) {
+        float rib=smoothstep(.001,.002,abs(mod(q.x+.0045,.009)-.0045));
+        h=Panel(t,vec2(-1),mix(gasket,enamel,rib),normalize(vec3(0,q.yz)));
+    }
+    t=(-sign(r.x)*.023-d.x)/(r.x+1.e-8);
+    float dist=length(d.yz+t*r.yz);
+    if(t>0. && t<h.t && dist<.023) {
+        vec3 paint=dist<.006?gasket:dist<.016?alloy*1.8:dist<.018?gasket:enamel;
+        h=Panel(t,vec2(-1),paint,vec3(-sign(r.x),0,0));
+    }
 }
 
 // The panel bank is fixed to the hull. Coordinates are metres from the
@@ -858,7 +919,8 @@ bool flightDeck(vec3 v,inout Panel hit) {
     if(!atSeat() || v.x<.62*v.z) {
         housing(hit,eyeLocal,v,firstButton.xyz+vec3(0,-2.5*restUp.w,-.006),
                 vec3(.148,.36,.035),vec2(0),vec4(0),rubber);
-        for(int i=0;i<6;++i)
+        gearSelector(hit,eyeLocal,v);
+        for(int i=2;i<6;++i)
             housing(hit,eyeLocal,v,firstButton.xyz-vec3(0,float(i)*restUp.w,0),
                     size,vec2(0),vec4(3,150+i*48,84,40),rubber);
     }
@@ -872,7 +934,7 @@ bool flightDeck(vec3 v,inout Panel hit) {
     if(hit.t>=1.e6) return false;
     vec3 face=panelColor(hit);
 #ifdef VIEW_CABIN
-    if(rearLens.w>.5 && all(lessThan(abs(hit.pixel-vec2(640,592)),vec2(104,57))))
+    if(contactors.w>.5 && rearLens.w>.5 && all(lessThan(abs(hit.pixel-vec2(640,592)),vec2(104,57))))
         face=sternMonitor(hit.pixel);
 #endif
     // The atlas coordinates follow each face as the pilot looks around.

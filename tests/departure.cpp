@@ -435,6 +435,10 @@ static State board() {
     visit = update(visit, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::West)}, {NavKey::Execute}}});
     auto seated = prepare(visit);
     CHECK(helpPage(seated).title == "MF-10 / GROUND OPERATIONS");
+    CHECK(helpPage(prepare(coldStart())).title == "MF-10 / ELECTRICAL POWER");
+    auto stopped = dispatch();
+    press(stopped, Switch::Stop);
+    CHECK(helpPage(prepare(stopped)).title == "MF-10 / ELECTRICAL POWER");
     CHECK(seated.computer.active.legs[0] == Fix::West && seated.hud.taxiDisplay);
     visit = update(visit,{.seat=true});
     CHECK(visit.ground.place == Place::Foot);
@@ -461,13 +465,18 @@ static void depart() {
     s = update(s, {.taps = {{NavKey::Insert}, {NavKey::Choose, int(Fix::Central)}, {NavKey::Execute}}});
     CHECK(s.computer.active.count == 2 && s.computer.active.legs[0] == Fix::Central);
     s=update(s,{.panY=-345});
-    // The overhead window shows the door position and has no switch behind it.
-    auto cab = prepare(s);
-    for (int column : {120,420}) {
-        Vec indicator = s.attitude.apply(overheadCentre - right * (column * overheadScale));
-        double scale = focalLength * cockpitScale / dot(indicator, cab.viewForward);
-        CHECK(cockpitHit(cab, scale * dot(indicator, cab.viewRight),
-                         -scale * dot(indicator, cab.viewUp)) == Switch::None);
+    // Check both rows from the overhead preset using their actual control centres.
+    auto cab = prepare(update(s,{.pilotView=PilotView::Overhead}));
+    auto hit = [&](Vec local,Switch key) {
+        Vec point = s.attitude.apply(local - cockpitRest.apply(cab.cabinEye));
+        double scale = focalLength * cockpitScale / dot(point,cab.viewForward);
+        double x = scale*dot(point,cab.viewRight), y = -scale*dot(point,cab.viewUp);
+        CHECK(std::abs(x)<640 && std::abs(y)<360);
+        CHECK(pointerHit(cab,x,y).control == key);
+    };
+    for (int i=0; i<6; ++i) {
+        hit(lightKey(i), lightKeys[i]);
+        hit(powerKey(i), powerKeys[i]);
     }
     auto loose = s;
     loose.ground.airstair = {true, doorTime};

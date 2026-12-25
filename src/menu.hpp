@@ -12,6 +12,7 @@ struct Scenario {
 inline constexpr Scenario scenarios[] = {
     {"--forklift", "DISPATCH 17", "CENTRAL / BAY 04", [] { return opening(); }},
     {"--pad", "LUNAR DEPARTURE", "PAD 01", [] { return dispatch(); }},
+    {"--cold", "COLD AND DARK", "PAD 01", coldStart},
     {"--receiving", "RECEIVING DOCK", "NORTH RIDGE", [] { return receiving(); }},
     {"--orbit", "ORBITAL DOCKING", "LUNAR ORBIT", [] { return orbitalStart(); }},
     {"--transfer", "INTERPLANETARY TRANSFER", "TO HOME", [] { return transferStart(); }},
@@ -30,7 +31,7 @@ constexpr TouchArea menuButton(bool title, int i, double width, double height) {
     double x = std::max(48., (width - 1480) / 2);
     if (i == 0) return {x, top + 148, 434, 58};
     if (i == quitButton) return {x, top + 627, 115, 43};
-    return {x, top + 220 + (i - 1) * 47, 434, 47};
+    return {x, top + 220 + (i - 1) * 44, 434, 44};
 }
 
 inline int menuHit(bool title, double width, double height, double x, double y) {

@@ -16,6 +16,33 @@ static AudioScene listen(const State &s, View view = View::Cab) {
     return prepareAudio(s, prepare(s, view));
 }
 
+static void starter() {
+    auto s = coldStart();
+    auto silent = listen(s);
+    for (auto sound : {Sound::Cabin, Sound::Pump, Sound::Motor, Sound::Servo})
+        CHECK(silent.loops[size_t(sound)].gain == 0);
+    for (int i : {0,1,2}) {
+        Controls c;
+        c.clicks.set(size_t(powerKeys[i]));
+        auto next = update(s,c);
+        auto cues = soundCues(s,next,c);
+        CHECK(cues.flags[size_t(Cue::Switch)]);
+        CHECK(cues.sources[size_t(Cue::Switch)] == pilotEye + powerKey(i));
+        s = next;
+    }
+    for (int i = 0; i < flowTicks; ++i) s = update(s,{});
+    CHECK(listen(s).loops[size_t(Sound::Pump)].gain > 0);
+    auto motor = [&] { return listen(s).loops[size_t(Sound::Motor)]; };
+    CHECK(motor().gain == 0);
+    for (int i = 0; i < startTicks / 2; ++i) s = update(s,{.heldButton = Switch::Start});
+    auto half = motor();
+    CHECK(half.gain > 0);
+    s = update(s,{.heldButton = Switch::Start});
+    CHECK(motor().rate > half.rate);
+    for (int i = 0; i < startTicks / 2; ++i) s = update(s,{.heldButton = Switch::Start});
+    CHECK(motor().gain == 0);
+}
+
 static void compressor() {
     constexpr auto index = size_t(Sound::Compressor);
     auto s = dispatch();
@@ -404,6 +431,7 @@ static void playback() {
 }
 
 int main() {
+    starter();
     compressor();
     perspective();
     mechanisms();

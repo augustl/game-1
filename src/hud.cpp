@@ -734,9 +734,18 @@ void cabinFittings(Canvas &p, const Scene &s) {
         p.text(45, y + 8, label, 11, paper, .5);
         p.box(25, y + 27, 40, 5, lamp);
     };
-    button(0, "HEAD", s.headlights ? mint : rubber);
-    button(1, "FLOOD", s.floods ? mint : rubber);
-    button(2, "WIPE 1X", s.blade > 0 ? mint : rubber);
+    // The wheel grip protrudes from the left slot in the fascia.
+    p.plate(3,150,84,88,5,metal);
+    p.plate(28,156,16,76,4,black);
+    p.text(66,158,"UP",10,paper,.5);
+    p.text(66,219,"DN",10,paper,.5);
+    p.box(52,176,27,32,rubber);
+    if (s.bus) {
+        Color lamp = s.gear == Gear::Down ? mint : s.gear == Gear::Up ? dim : amber;
+        p.box(56,181,19,6,lamp);
+        p.box(56,196,19,6,lamp);
+    }
+    button(2, "WIPE 1X", s.bus && s.blade > 0 ? mint : rubber);
     constexpr std::string_view modes[] = {"OFF", "AUTO", "MED", "FAST"};
     dial(p, 314, int(s.wiper) / 3.);
     for (int i = 0; i < 4; ++i) {
@@ -748,16 +757,24 @@ void cabinFittings(Canvas &p, const Scene &s) {
     dial(p, 362, s.tint);
     p.text(8, 345, "TINT", 8, paper);
     tintReadout(p, int(std::round(100 * s.tint)));
-    button(5, "GEAR", s.gear == Gear::Down ? mint : s.gear == Gear::Up ? rubber : amber);
+    p.plate(3,390,84,40,4,rubber);
+    p.text(45,396,"GEAR",10,paper,.5);
+    if (s.bus) p.text(45,413,s.gear == Gear::Down ? "DOWN" : s.gear == Gear::Up ? "UP" : "TRANSIT",
+                      9,s.gear == Gear::Down ? mint : amber,.5);
     p.plate(780, 356, 157, 58, 6, rubber);
     p.box(786, 362, 145, 46, lcd);
-    p.text(793, 368, s.onBattery ? "BATT" : "CELL", 10, s.onBattery ? amber : dim);
-    p.text(793, 387, "28 V", 10, paper);
-    p.text(925, 375, fmt("%.1f A", s.busAmps), 13, mint, 1);
+    if (s.bus) {
+        p.text(793, 368, s.onBattery ? "BATT" : "CELL", 10, s.onBattery ? amber : dim);
+        p.text(793, 387, "28 V", 10, paper);
+        p.text(925, 375, fmt("%.1f A", s.busAmps), 13, mint, 1);
+    } else {
+        p.box(7,357,30,20,rubber);
+        p.box(6,302,40,24,rubber);
+    }
     p.plate(632, 356, 132, 58, 6, edge);
     p.plate(636, 360, 124, 50, 4, metal);
     p.text(698, 374, s.gloveboxOpen ? "CLOSE" : "OPEN", 18, paper, .5);
-    p.box(673, 398, 50, 4, s.gloveboxOpen ? mint : amber);
+    p.box(673, 398, 50, 4, !s.bus ? rubber : s.gloveboxOpen ? mint : amber);
 
     // The moving switch handle points at one of three engraved legends.
     p.ox = selector.x;
@@ -773,24 +790,28 @@ void cabinFittings(Canvas &p, const Scene &s) {
         p.text(64, y - 9, stickModes[i], 17, paper);
     }
 
-    // Backlit rocker switches and a single-zone thermostat.
+    // Cabin light switch, access indicators and single-zone thermostat.
     p.ox = strip.x;
     p.oy = strip.y;
     p.plate(0, 0, strip.w, strip.h, 7, rubber);
     p.plate(2, 2, strip.w - 4, strip.h - 4, 5, metal);
-    auto light = [&](int i, std::string_view label, bool on, Color indicator) {
-        auto r = rocker(i);
-        p.plate(r.x, r.y, r.w, r.h, 3, black);
-        p.box(r.x + 2, r.y + (on ? 5 : 2), 36, 43, metal);
-        p.box(r.x + 2, r.y + (on ? 48 : 2), 36, 3, edge);
-        p.text(r.x + 20, 17, label, 9, paper, .5);
-        p.box(r.x + 8, 34, 24, 6, on ? indicator : rubber);
+    auto r = rocker(0);
+    p.plate(r.x,r.y,r.w,r.h,3,black);
+    p.box(r.x+2,r.y+(s.cabinLight ? 5 : 2),36,43,metal);
+    p.text(r.x+20,17,"CAB",9,paper,.5);
+    p.box(r.x+8,34,24,6,s.cabinLight ? mint : rubber);
+    const auto &g = s.ground;
+    auto position = [](Actuator a) {
+        return a.travel == doorTime ? "OPEN" : a.travel ? "MOVE" : "SHUT";
     };
-    light(0, "CAB", s.cabinLight, mint);
-    light(1, "HAZ", s.hazards, s.amberFlash ? amber : orange);
-    light(2, "NAV", s.nav, mint);
-    light(3, "BCN", s.beacon, s.redFlash ? paper : alarm);
-    light(4, "STRB", s.strobe, s.whiteFlash ? paper : dim);
+    const char *labels[] = {"LOCKS","HATCH","STAIR"};
+    const char *states[] = {g.secured ? "LOCK" : "FREE",position(g.shutter),position(g.airstair)};
+    for (int i=0; i<3; ++i) {
+        double x = 76 + i*58;
+        p.text(x,13,labels[i],9,paper,.5);
+        p.plate(x-27,29,54,25,3,rubber);
+        if (s.bus) p.text(x,36,states[i],10,mint,.5);
+    }
     for (auto key : {cooler, warmer}) {
         p.plate(key.x, key.y, key.w, key.h, 4, rubber);
         bool heat = key.x == warmer.x;
@@ -803,6 +824,7 @@ void cabinFittings(Canvas &p, const Scene &s) {
     p.text(365, 13, fmt("%.1f", s.insideC), 10, paper, 1);
     p.text(305, 36, "OUT", 9, dim);
     p.text(365, 36, fmt("%.0f", s.outsideC), 10, paper, 1);
+    if (!s.bus) p.box(264,6,107,54,rubber);
     p.ox = p.oy = 0;
 
     // Freight slip on the floor.
@@ -922,7 +944,8 @@ void flightComputer(Canvas &p, const Scene &s) {
 }
 
 void flightDeck(Canvas &p, const Scene &s) {
-    flightComputer(p, s);
+    if (s.displays) flightComputer(p, s);
+    else p.box(tablet.x,tablet.y,tablet.w,tablet.h,black);
     cabinFittings(p, s);
     auto &a = s.hud;
 
@@ -944,12 +967,26 @@ void flightDeck(Canvas &p, const Scene &s) {
     for (double x : {394., 606.}) screw(p, x, 376);
 
     liftPlacard(p, s);
+    phoneDock(p, s.phone, s.phoneDocked);
+    if (s.bus) {
+        oilMonitor(p,s);
+        if (a.fuelFraction) fuelGauge(p,*a.fuelFraction);
+    } else {
+        p.box(108,292,268,79,rubber);
+        p.box(771,425,161,75,rubber);
+    }
+    if (!s.displays) {
+        p.box(949,289,240,110,rubber);
+        p.box(155,501,152,201,rubber);
+        p.box(312,496,197,206,rubber);
+        p.box(515,490,250,211,rubber);
+        p.box(771,501,161,201,rubber);
+        return;
+    }
     engineMonitor(p, s);
-    oilMonitor(p, s);
     if (s.station.display) alignment(p, s.station.relative);
     else motionMonitor(p, a);
     attitude(p, s);
-    if (a.fuelFraction) fuelGauge(p, *a.fuelFraction);
     bezel(p, 774, 503, 155, 194);
     const bool docking = s.station.display;
     const Vec rates = docking ? s.station.relative.spin * (1/rad) : s.rates;
@@ -983,7 +1020,6 @@ void flightDeck(Canvas &p, const Scene &s) {
                                         : mint,
            .5);
     navUnit(p, s);
-    phoneDock(p, s.phone, s.phoneDocked);
     if (lost) {
         p.box(329, 514, 163, 170, rubber);
         p.text(410, 529, "IMPACT LOG", 12, alarm, .5);
@@ -1393,7 +1429,7 @@ static void dockSign(Canvas &p, const Scene &s) {
 static void departurePanels(Canvas &p, const Scene &s) {
     const auto &g = s.ground;
     const auto &dock = s.dock;
-    const char *names[] = {"LOCKS","HATCH","AIRSTAIR","PARK","ORBIT","THRUST"};
+    const char *names[] = {"HATCH","AIRSTAIR","PARK","ORBIT","THRUST"};
     // Screen-printed plates below the forklift instruments on the sheet.
     p.ox = 1648;
     p.oy = 620;
@@ -1421,7 +1457,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
     for (int i = 1; i < 3; ++i) {
         double y = 90 * i;
         p.box(980,y,180,90,black);
-        p.text(1070,y+6,names[i],18,paper,.5);
+        p.text(1070,y+6,names[i-1],18,paper,.5);
         for (int j = 0; j < 2; ++j)
             p.text(1025+90*j,y+47,actions[j],19,paper,.5);
     }
@@ -1450,68 +1486,72 @@ static void departurePanels(Canvas &p, const Scene &s) {
         return;
     }
 
-    auto travel = [](Actuator a, const char *closed) {
-        if (a.travel && a.travel < doorTime) return "MOVING";
-        return a.travel ? "OPEN" : closed;
+    // Six light switches share a rail with the three guarded service rockers.
+    p.box(0,0,960,210,rubber);
+    auto section = [&](int x,int width,const char *name) {
+        p.plate(x+2,3,width-4,204,8,metal);
+        p.text(x+width/2,14,name,14,paper,.5);
+        p.line(x+14,36,x+width-14,36,edge,2);
+        for (int dx : {15,width-15}) screw(p,x+dx,18);
     };
-    const std::string_view states[] = {g.secured ? "LOCKED" : "FREE",
-        travel(g.shutter,"SHUT"), travel(g.airstair,"SHUT"),
-        g.parking ? "SET" : "FREE",
+    section(0,300,"01   WORK LIGHTS");
+    section(300,300,"02   SIGNALS");
+    section(600,360,"03   SERVICES");
+    const char *lamps[] = {"HEAD","FLOOD","HAZ","NAV","BCN","STRB"};
+    bool lit[] = {s.headlights,s.floods,s.amberFlash,s.nav,s.redFlash,s.whiteFlash};
+    const Color lenses[] = {paper,paper,amber,mint,alarm,paper};
+    for (int i=0; i<6; ++i) {
+        int x = 50 + 100*i;
+        p.text(x,47,lamps[i],14,paper,.5);
+        p.plate(x-28,73,56,56,11,rubber);
+        p.plate(x-21,80,42,42,10,edge);
+        p.plate(x-22,148,44,13,4,black);
+        p.box(x-18,151,36,7,lit[i] ? lenses[i] : rubber);
+    }
+    p.text(150,179,"LANDING   /   APRON",11,dim,.5);
+    p.text(450,179,"POSITION   /   ANTI COLL",11,dim,.5);
+    const std::string_view states[] = {g.parking ? "SET" : "FREE",
         s.station.display || s.station.mode == Capture::Armed ? s.station.status : "FREE",
         attached(s.station.mode) ? "INHIBIT" : g.engines ? "ARMED" : "SAFE"};
-    p.box(0,0,960,210,rubber);
-    for (int j = 0; j < 4; ++j) {
-        double x = 240 * j;
-        p.plate(x+2,3,236,204,8,metal);
-        p.line(x+24,36,x+216,36,paper,1.4);
-        const char *group[] = {"01   CARGO", "02   ACCESS", "03   TAXI", "04   SERVICES"};
-        p.text(x+120,14,group[j],13,paper,.5);
-        for (double dx : {14.,226.}) screw(p,x+dx,18);
-    }
-    // The local lever and stair controls have position indicators only.
-    p.text(60, 57, "LOCKS", 14, paper, .5);
-    p.plate(11, 86, 98, 41, 4, rubber);
-    p.text(60, 99, states[0], 14, mint, .5);
-    p.text(360, 57, "AIRSTAIR", 14, paper, .5);
-    p.plate(288, 86, 144, 41, 4, rubber);
-    p.text(360, 99, states[2], 16, mint, .5);
-    p.text(540, 57, "STICK", 13, paper, .5);
-    p.plate(490, 86, 100, 41, 4, rubber);
-    p.text(540, 99, stickModes[int(s.steering)], 13, mint, .5);
-    p.text(180,57,"HATCH",13,paper,.5);
-    p.plate(131,86,98,41,4,rubber);
-    p.text(180,99,states[1],13,mint,.5);
-    for (int i : {3,4,5}) {
-        auto b = overheadKey(i - 2);
-        double x = b.x + b.w*.5;
-        p.text(x,46,names[i],14,paper,.5);
+    for (int i=0; i<3; ++i) {
+        double x = overheadX(i+1);
+        p.text(x,46,names[i+2],14,paper,.5);
         p.plate(x-36,66,72,66,5,black);
         p.box(x-45,140,90,25,black);
-        p.text(x,146,states[i],12,mint,.5);
+        if (s.bus) p.text(x,146,states[i],12,mint,.5);
     }
-    char line[48];
-    if (s.station.display) {
-        p.text(840,179,fmt("L%02.0f  /  ORBIT",s.station.number),13,paper,.5);
-    } else if (dock.approach.contact) {
-        std::snprintf(line,sizeof line,"GAP  %.0F KPA", dock.gapKPa);
-        p.text(840,179,line,13,amber,.5);
+    if (s.bus) {
+        p.text(660,179,stickModes[int(s.steering)],12,mint,.5);
+        if (s.station.display)
+            p.text(840,179,fmt("L%02.0f  /  ORBIT",s.station.number),12,paper,.5);
+        else if (dock.approach.contact)
+            p.text(840,179,fmt("GAP  %.0f KPA",dock.gapKPa),12,amber,.5);
+        else p.text(840,179,fmt("%.1f KM/H",3.6*std::abs(g.gear.speed)),12,mint,.5);
     }
-    std::snprintf(line,sizeof line,"%04.1F KM/H",3.6*std::abs(g.gear.speed));
-    p.text(600,179,line,13,mint,.5);
-    p.text(360,179,s.atPad ? "ON PAD" : s.atDock ? (s.depot == NorthRidge ? "RIDGE" : "BAY 04") : "MF-10",13,paper,.5);
+    // The starter and trip button spring back. The other handles latch.
     p.oy = 935;
-    p.plate(0,0,760,142,8,black);
-    for (int side : {0,1}) {
-        int x = 32 + side*367;
-        p.text(x,15,side ? "02   PAD DEPARTURE" : "01   BAY DEPARTURE",14,amber);
-        p.line(x,38,x+325,38,dim);
-        const char *bay[] = {"LOAD SECURED    HATCH LOCKED", "STAIR LOCKED    PARK SET",
-                             "DOCK            RELEASE", "BRIDGE          STOWED"};
-        const char *pad[] = {"STICK TAXI      PARK FREE", "PAD CENTRE      STOP / PARK",
-                             "STICK RCS       THRUST ARMED", "LIFT CLEAR      GEAR UP"};
-        for (int i=0; i<4; ++i) p.text(x,50+21*i,side ? pad[i] : bay[i],12,paper);
-        for (double y : {14.,128.}) screw(p,side ? 744 : 16,y);
+    p.plate(0,0,760,142,8,rubber);
+    const char *masters[] = {"BATT","FEED","COOL","HOLD START","STOP","AVION"};
+    const auto &e = s.power;
+    for (int i=0; i<6; ++i) {
+        double x = 380 + (i-2.5)*123;
+        p.plate(x-59,3,118,136,5,metal);
+        p.text(x,11,masters[i],i==3 ? 11 : 15,i==3 ? amber : paper,.5);
+        p.plate(x-51,106,102,26,3,black);
+        if (!s.bus) continue;
+        std::string label;
+        switch(i) {
+        case 0: label = s.onBattery ? "BATT 28V" : "CELL 28V"; break;
+        case 1: label = s.fuelAvailable ? fmt("%.1f BAR",4.*e.pressure/primeTicks) : "NO FUEL"; break;
+        case 2: label = fmt("%.0f L/M",40.*e.flow/flowTicks); break;
+        case 3: label = e.starter == startTicks ? "RUN" : fmt("%.0f %%",100.*e.starter/startTicks); break;
+        case 4: label = fmt("%.1f A",s.busAmps); break;
+        case 5: label = e.avionics ? "ON" : "OFF"; break;
+        }
+        bool low = (i==1 && e.pressure<primeTicks*3/4) || (i==2 && e.flow<flowTicks*3/4);
+        p.text(x,113,label,12,low || (i==0 && s.onBattery) ? amber : mint,.5);
     }
+    for (double x : {9.,751.}) for (double y : {13.,129.}) screw(p,x,y);
     p.oy = 0;
 }
 

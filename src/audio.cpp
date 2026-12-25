@@ -5,6 +5,11 @@
 // The dashboard is tilted with the resting gaze. The overhead and the
 // chair are already in ship axes. Keep the source fixed as the head turns.
 static Vec switchPosition(Switch sw, const State &s) {
+    for (int i=0; i<6; ++i) {
+        if (sw == lightKeys[i]) return pilotEye + lightKey(i);
+        if (sw == powerKeys[i]) return pilotEye + powerKey(i);
+    }
+    if (sw == Switch::Gear) return pilotEye + cockpitRest.apply(gearHandle(s.cockpit.gearUp));
     if (sw < Switch::Glovebox)
         return pilotEye + cockpitRest.apply(firstButton - up * (int(sw) * buttonStep));
     if (sw == Switch::Glovebox) return pilotEye + cockpitRest.apply(gloveButton);
@@ -262,14 +267,20 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     const float load = std::min(1.f, float(scene.busAmps) / 100);
     const float wind = std::min(1.f, float(length(s.velocity)) / 180);
     const bool reverse = s.output.main < 0;
-    if (cab) {
+    if (cab && scene.bus) {
         layer[size_t(Sound::Cabin)] = {.125f, .94f};
-        layer[size_t(Sound::Pump)] = {scene.onBattery ? 0 : .068f + .07f * load + .04f * power,
-                                     .79f + .15f * load + .11f * power};
+        float flow = float(s.power.flow)/flowTicks;
+        float pressure = float(s.power.pressure)/primeTicks;
+        layer[size_t(Sound::Pump)] = {(.068f + .07f * load + .04f * power)*(.65f*flow+.35f*pressure),
+                                     .48f + .31f*flow + .15f * load + .11f * power};
+        if (s.power.starter && !cellOnline(s)) {
+            float rpm = float(s.power.starter)/startTicks;
+            layer[size_t(Sound::Motor)] = {.24f*rpm,.34f+1.45f*rpm,4300};
+        }
     }
     // The feed compressor spins up with ACT before ignition. Loading either
     // engine raises its pitch again. Only the cabin carries the unloaded whirr.
-    const float throttle = scene.onBattery ? 0 : float(s.actualThrottle);
+    const float throttle = cellOnline(s) ? float(s.actualThrottle) : 0;
     const float thrust = std::max(drive, lift);
     layer[size_t(Sound::Compressor)] = {cab ? .067f * std::sqrt(throttle) + .105f * thrust : .15f * thrust,
                                         .49f + .51f * throttle + .37f * thrust, cab ? 1800.f : 3700.f};
@@ -286,9 +297,9 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     layer[size_t(Sound::Rain)] = {float(scene.rain) * (cab ? .15f : .09f)};
     const bool reversing = s.reverser.ticksLeft && !s.output.main;
     const bool gear = scene.gear == Gear::Raising || scene.gear == Gear::Lowering;
-    if (reversing || gear)
+    if (scene.bus && (reversing || gear))
         layer[size_t(Sound::Servo)] = {.21f, reversing ? .93f : .62f, cab ? 1600.f : 8200.f};
-    else if (cab && s.cockpit.wipeTicks)
+    else if (cab && scene.bus && s.cockpit.wipeTicks)
         layer[size_t(Sound::Servo)] = {.052f, .48f + .18f * float(scene.blade), 730};
     // Sound reaches the loading lane through both openings. A closed
     // door still conducts a muffled hum through the connected structure.

@@ -1,16 +1,34 @@
 # Start the ship from cold and dark
 
-The pilot should be able to start with the ship powered down and bring each system online from the cockpit. Keep a ready-to-fly option for short sessions and flight tests. The default for normal play is still open.
+**Choose Cold and Dark or run `./run --cold` to start the MF-10 by hand on Pad 01.** The parking brake is set and the fuel cell is in its socket. Stay in the pilot seat. The work phone runs on its own battery. For a quick flight, choose Lunar Departure or run `./run --pad`.
 
-**Every switch should have a job.** A pilot who understands the ship should be able to work out why the drive will not start from the instruments. The checklist helps the pilot learn those dependencies.
+1. Press **2** to look up. Click **BATT**. Check for **BATT 28V** under the switch.
+2. Switch on **FEED** and **COOL**. Watch the pressure and flow rise. You need at least **3 bar** and **30 L/M**. The numbers turn green when each pump reaches its minimum.
+3. Hold the green **START** button with the left mouse button until the display reads **RUN**. This takes about 1.5 seconds once both pumps are ready. Check for **CELL 28V**.
+4. Switch on **AVION** for the flight displays and computer. Set the work lights and signals for departure.
+5. With the ship stopped on the pad, arm **THRUST**. Press **1** to look forward. Check the oil pressure for both engines. Set 15% throttle and hold **Space** for a [lunar takeoff](flight.md#controls).
+
+Press **F1** for the electrical reference while the ship is on battery power or the displays are dark. **R** resets to the powered flight shortcut. To repeat the cold start, shut down or choose Cold and Dark again.
+
+## Recover a failed start
+
+**Check the pump readings and the source under BATT.** The switches keep their positions without power. You can turn the pumps on first and then connect the battery. Releasing START early lets the starter wind down. Hold it again to continue.
+
+**NO FUEL** means the socket is empty or the cartridge is spent. After a [cell change](fuel-cells.md#exchange-a-cartridge), check both pumps and hold **START** again. The new cell stays off until you start it.
+
+If pressure or flow falls below its minimum, the cell stops and thrust disconnects. A connected battery keeps the instruments and gear motor running. Restore the supply, hold **START** until **RUN**, then arm **THRUST** again. You can do this in flight. The ship keeps moving throughout.
+
+## Shut down
+
+**Stop, set PARK and isolate THRUST.** Leave BATT on for a powered shutdown. Press the guarded red **STOP** button and check for **BATT 28V**. Turn off FEED, COOL, the lights and AVION. Disconnect BATT last. Opening the battery switch alone leaves a running cell online.
 
 ## Accessory power
 
-**The MF-10 starts with accessory power on.** In Bay 04 the thrusters are isolated. The overhead controls operate the parking brake, orbital latch and thrust enable. The [rear panel](freight.md#disconnect-and-taxi) operates the cargo shutter and loading bridge. LOCKS shows the position of the manual pallet restraint. The [stick selector](flight.md#steering-modes) connects the stick to the wheel motors and steering in TAXI. The airstair controls sit on the outside pillar and the left aisle wall. The flight shortcuts start with thrust enabled. The meter above the [switches](flight.md#cockpit-switches) shows the source, voltage and current on the 28 V accessory bus. CELL means the fuel cell supplies electricity as well as propulsion. BATT means the backup battery supplies accessories after the cell runs dry. The battery cannot power the engines.
+**The battery can run the pumps and wheel motors. Only the cell can supply thrust.** AVION controls the flight displays and computer. You can fly manually with AVION off. With both sources disconnected, the gear, wipers and glovebox motor stop in place. The rear door controls remain available.
 
-With the cabin at its set temperature and the interior lights on, the meter reads 12 A. The headlights add 30 A and the floodlights add 20 A. The gear motor draws another 40 A while moving. The wipers, glovebox motor, exterior signals and climate control also change the reading.
+The [cockpit meters](flight.md#cockpit-switches) show the source and current on the 28 V bus. With the cabin at its set temperature, both pumps, avionics and cabin lights draw 12 A together. The starter adds 35 A, headlights 30 A, floodlights 20 A and gear motor 40 A while moving.
 
-These are prototype load estimates. The bus stays at 28 V. The game does not yet charge accessory use against flight fuel, drain the backup battery or simulate overloads.
+The prototype uses a battery for startup and has no separate auxiliary power unit. Voltage stays at 28 V. The game does not yet charge accessory use against flight fuel, drain the battery or simulate overloads.
 
 ## Cargo monitors
 
@@ -30,31 +48,6 @@ The ship cameras look aft, so port appears on the right. REAR uses a simple hori
 
 Stop, set **PARK**, isolate **THRUST** and shut both doors. To release the bridge, lock the hatch from outside and the airstair from inside. Click once to [connect or release](freight.md#disconnect-and-taxi). The line under the **BAY** picture shows the bridge motion or an interlock such as **ROLLING**, **PARK OFF** or **HATCH OPEN**. Clear the cause and press **DOCK** again.
 
-The aisle lamps show the closed and locked positions separately. **SEAL FAULT** records a leak during the last pressure test. The overhead **LOCKS** window still reports only the pallet restraint.
+The aisle lamps show the closed and locked positions separately. **SEAL FAULT** records a leak during the last pressure test. The **LOCKS** window beside the cabin light switch still reports only the pallet restraint.
 
 While the contacts touch, the overhead gauge shows pressure in the small gap at the seal. The sign on the warehouse shows the pressure inside the bridge. The overhead **ORBIT** switch operates the separate station latch.
-
-## A possible departure
-
-The first design to try uses a battery, an auxiliary power unit (APU) and a cooling loop. The [fuel cells](fuel-cells.md) supply the drive once it is running. A battery or ground connection powers the first controls. Check that a cell is seated and locked before pressurizing the feed line.
-
-| Pilot action | Expected response |
-| --- | --- |
-| Connect the battery or ground power | The electrical panel lights up. The pilot can check voltage. |
-| Start the APU | The auxiliary supply comes online and can carry the pumps. |
-| Switch on the coolant pumps | The flow gauge rises. The drive can start once flow is sufficient. |
-| Check the cell lock and start the main power supply | The main bus takes the load. The pilot can disconnect external power. |
-| Power the flight instruments and check the controls | The pilot can verify the instruments and confirm that thrust demand is zero. |
-| Arm the thrusters | The ship accepts thrust commands. |
-
-These components are proposals. Choose pumps and startup checks that serve the final drive design. A ship with adequate ground power might skip the APU entirely.
-
-## What happens if the pilot skips a step?
-
-Suppose the pilot tries to start the drive with the pumps off. The drive stays off. The panel shows low coolant flow. The pilot can start the pumps, check the gauge and try again without restarting the whole procedure.
-
-The simulation checks actual power, coolant flow and control positions. The display reads those same facts. A ready-to-fly start supplies a valid initial state with the same systems running. A saved flight preserves the actual switch positions and system state.
-
-## First test
-
-Start from a dark panel, recover from a missed pump check and reach the same flight-ready state as a quick start. After landing, disarm the thrusters and shut down safely. This test comes after the [first flight](roadmap.md#1-flight-playground).

@@ -52,7 +52,7 @@ The left hand and phone use the same lift progress. The handset face and thumb u
 
 **The connector powers BAY and DOCK RDY at the same instant.** Both use `approach(s).contact`. A DOCK request records the gap, lateral offset and yaw for the moving collar. The exterior follows that pose even if the pilot pulls away before the clamps engage. Inside, the forklift and crew use a straight lane across the sealed bridge.
 
-The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The exterior panel and the left aisle wall each have an OPEN and SHUT pair. The pressure interlock permits OPEN only while the bridge holds the seal with the pressure shutter fully open. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
+The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The exterior panel and the left aisle wall each have an OPEN and SHUT pair. The pressure interlock permits OPEN only while the bridge holds the seal with the pressure shutter fully open. The STAIR indicator beside CAB reads actuator travel. The pilot can walk on the steps only at full travel.
 
 **Each pressure door has independent motor and bolt travel.** The hatch handle faces the warehouse. The airstair handle faces the aisle. The handles can turn only on shut doors with the bridge fully open. The bridge checks both bolt positions before it closes its shutter. At the end of pump-down, a simulated leak leaves 20% of warehouse pressure in the gap. The clamps hold and the bridge reverses. The fault lamps retain the last test result. Gasket wear and continuous gas flow remain future work.
 

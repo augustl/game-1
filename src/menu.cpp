@@ -63,6 +63,19 @@ HelpPage helpPage(const Scene &s) {
                     {"MAST", "UPPER CAMERA"}, {"L TIP", "LEFT FORK CAMERA"},
                     {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}}}};
     constexpr auto views = "1   FORWARD    2   OVERHEAD PANEL    3   FLIGHT COMPUTER    RIGHT TAP   FORWARD";
+    if (!s.displays || s.onBattery || (s.phase == Phase::Flying && !s.ground.engines))
+        return {"MF-10 / ELECTRICAL POWER",
+                {"START FROM COLD", {
+                    {"2", "OVERHEAD PANEL"}, {"BATT", "CHECK 28 V"},
+                    {"FEED", "WAIT FOR 3 BAR"}, {"COOL", "WAIT FOR 30 L/M"},
+                    {"HOLD START", "HOLD LEFT UNTIL RUN"}, {"AVION", "FLIGHT DISPLAYS"},
+                    {"THRUST", s.phase == Phase::Flying ? "REARM IN FLIGHT" : "ARM ON PAD"}}},
+                {"POWER AND SHUTDOWN", {
+                    {"CELL 28V", "CELL SUPPLIES BUS"}, {"BATT 28V", "BATTERY SUPPLIES BUS"},
+                    {"NO FUEL", "CHECK CELL AT REAR"}, {"THRUST", "ISOLATE ENGINES"},
+                    {"STOP", "STOP CELL"}, {"FEED / COOL", "PUMPS OFF"},
+                    {"AVION / BATT", "SWITCH OFF LAST"}}},
+                {"T", "PHONE"}, views, "AFTER A CELL CHANGE    CHECK FEED AND COOL    HOLD START AGAIN"};
     if (!s.ground.engines)
         return {"MF-10 / GROUND OPERATIONS",
                 {"DRIVING", {
@@ -71,7 +84,7 @@ HelpPage helpPage(const Scene &s) {
                     {"RIGHT DRAG", "LOOK UP AT SWITCHES"}, {"F", "LEAVE SEAT"}, {"V", "CAB / CHASE VIEW"}}},
                 {"LEFT MONITOR / OVERHEAD", {
                     {"HOLD REAR BAY", "CAMERAS"}, {"HATCH", "BESIDE AIRSTAIR"},
-                    {"AIRSTAIR", "POSITION ONLY"}, {"ORBIT", "STATION LATCH"},
+                    {"LIGHTS", "OVERHEAD TOGGLES"}, {"ORBIT", "STATION LATCH"},
                     {"PARK", "PARKING BRAKE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "ARM / ISOLATE ENGINES"}}},
                 {"T", "PHONE"}, views};
     const bool gimbal = s.steering == Steering::Gimbal, taxi = s.steering == Steering::Taxi;
@@ -85,7 +98,7 @@ HelpPage helpPage(const Scene &s) {
                 {"DRAG / ARROWS", taxi ? "DRIVE AND STEER" : gimbal ? "PITCH AND YAW" : "PITCH AND ROLL"},
                 {"Q / E", taxi ? "DISCONNECTED" : gimbal ? "ROLL" : "YAW"},
                 {"M", "STICK / IMPULSE"}, {"RIGHT DRAG", "LOOK OR ORBIT"},
-                {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"}, {"V", "CAB / CHASE VIEW"}}},
+                {"DRAG + WHEEL", "ZOOM"}, {"GEAR WHEEL", "DRAG UP / DOWN"}, {"V", "CAB / CHASE VIEW"}}},
             {"T", "PHONE"}, views, s.phase == Phase::Parked
             ? "F6   SERVICE LIFT WHEN UNDOCKED    F3   DEVELOPER MENU"
             : "LAND UNDER 3 M/S DOWN   2 M/S DRIFT   12 DEG TILT      F3   DEVELOPER MENU"};

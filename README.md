@@ -38,7 +38,9 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument switches to [landing guidance](docs/flight.md#landing-display) on final approach. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
-**To see [lunar dust](docs/flight.md#lunar-dust), press V and drag the mouse up with the right button held to lower the camera.** Hold Space at 20% throttle for a few seconds. Look toward the low sun through the plume. For a night flight, turn on the headlights and floods in the cab and select Night with F3.
+**Choose Cold and Dark or run `./run --cold` to [start the ship yourself](docs/ship-systems.md).** Press **2**. Switch on **BATT**, **FEED** and **COOL**. Once both pump readings turn green, hold **START** until **RUN**. Switch on **AVION** and arm **THRUST**. Press **1** to look forward.
+
+**To see [lunar dust](docs/flight.md#lunar-dust), press V and drag the mouse up with the right button held to lower the camera.** Hold Space at 20% throttle for a few seconds. Look toward the low sun through the plume. For a night flight, press **2**, turn on **HEAD** and **FLOOD** and select Night with F3.
 
 **The route follows a valley between two graded depots.** Halfway to North Ridge, look right for a deep impact basin. Press **V** and right-drag to see the rim. **ALT M** shows clearance over the [local terrain](docs/flight.md#the-moon-and-practice-planet). It drops as you approach rising ground, even in level flight.
 
@@ -52,7 +54,7 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Dispatch 17 already has a route to Pad 02.** The magenta bars on the horizon guide your flight path. White numbers show ground speed and altitude, with targets in magenta below them. You fly every manoeuvre. Press **3** to look down at the [flight computer](docs/flight.md#flight-computer). On the moon, press F3 to try AR glasses.
 
-Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector ahead of the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
+Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. In flight, drag the small wheel above **WIPE 1X** up or down to move the landing gear. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector ahead of the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
 Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. The ship keeps moving if you stand up during taxi or flight. **T** raises or lowers the phone. Press **F1** for the current controls. **V** switches between the cab and chase views in both vehicles. **Esc** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash before the first successful landing with the pump, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again. Resets discard the current shift and its earnings.
 
@@ -76,7 +78,7 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
 3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
 4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take a valve block, a carton of core samples or both to Central.
-5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The phone has no link to the ship.
+5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. If you changed the cell, return to the pilot seat and hold **START** overhead until **RUN**. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The phone has no link to the ship.
 6. At Central, deliver the freight and scan **S. Ito’s staff ID** once per order. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.
 
 ## Edit the opening shift
@@ -96,6 +98,8 @@ brew install cmake sdl3 glslang spirv-cross
 Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out of Git. To hear them, install FFmpeg (`brew install ffmpeg` on macOS) and run `./run` in the checkout that holds the files. The build converts each changed clip to 48 kHz stereo PCM under `build/audio/`. The forklift and warehouse sounds work without FFmpeg or the local recordings.
 
 In T3 Code, import **Copy local assets** from [t3.json](t3.json) once per project. Before the agent starts in a new worktree, the script uses `rsync` to copy untracked files under `assets/` from the project root, including ignored files. Run it again in an existing worktree to fill in missing files. It leaves existing files alone.
+
+Run `./run --cold-smoke` to start from battery power, lift off and move the gear lever both ways. Inspect the panels in `build/cold-*.png`.
 
 Run `./run --menu-smoke` to check scenario selection, pause and help. Inspect the title, pause and control reference screens in `build/menu*.png`.
 
@@ -119,7 +123,7 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 Install CMake, glslang and SPIRV-Cross on the build machine. Activate the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) in your shell. We tested SDK 7.0.5. The first build downloads SDL 3. The script also recognises an SDK installed and activated in `build-web/emsdk`.
 
-Add `?start=pad` to the URL for [first flight](#first-flight). Other starts use the same names as the native options without the leading dashes, including `receiving`, `orbit`, `practice`, `approach`, `transfer`, `maintenance` and `wash`.
+Add `?start=pad` to the URL for [first flight](#first-flight). Other starts use the same names as the native options without the leading dashes, including `cold`, `receiving`, `orbit`, `practice`, `approach`, `transfer`, `maintenance` and `wash`.
 
 The title page cycles through two stills [captured in-engine](docs/rendering.md#refresh-the-title-page). **Play** starts the download, then the game shows the same loading stages as the native build. If the [local sound pack](#build-and-test) is present, it downloads the effects during **AUDIO**. Click the game or press a key to enable sound if the browser blocks autoplay. The forklift and warehouse sounds work even without the pack.
 

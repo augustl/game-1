@@ -14,6 +14,7 @@ std::optional<double> stoppingDistance(double sink, double braking) {
 // through the short engine response, then solve the rest at steady thrust.
 static std::optional<double> liftStop(const State &s, double sink, double verticalAccel, double gravity) {
     if (sink <= 0) return 0;
+    if (!s.ground.engines || !cellOnline(s)) return std::nullopt;
     double throttle = s.actualThrottle, lift = s.output.lift;
     double distance = 0, impulse = 0;
     const double limit = powerLimit(s.maintenance.loops[1]);
@@ -188,10 +189,20 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         if (std::abs(p.x) <= selectorWidth / 2 && row >= 0 && row < 3)
             return Switch(int(Switch::Taxi) + int(row));
     }
+    if (direction.y > 0) {
+        for (int i=0; i<6; ++i) {
+            Vec d = powerKey(i) - origin;
+            Vec miss = d - direction * (d.y / direction.y);
+            if (std::abs(miss.x)<.052 && std::abs(miss.z)<.053) return powerKeys[i];
+        }
+    }
     Vec n = unit({0,-1,1}), axis = unit({0,1,1});
     if (dot(direction,n) < 0) {
         Vec h = origin - overheadCentre - n * .030;
         Vec point = h - direction * (dot(h,n) / dot(direction,n));
+        for (int i=0; i<6; ++i)
+            if (std::abs(point.x - lightKey(i).x)<.052 && std::abs(dot(point,axis))<.057)
+                return lightKeys[i];
         for (int i : {1, 2, 3})
             if (overheadKey(i).contains(480 + point.x / overheadScale, 105 - dot(point,axis) / overheadScale))
                 return Switch(int(Switch::Parking) + i - 1);
@@ -205,12 +216,13 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         return std::abs(p.x) <= buttonWidth / 2 && std::abs(p.y) <= buttonHeight / 2;
     };
     if (hits(gloveButton)) return Switch::Glovebox;
-    for (int i = 0; i < int(Switch::Glovebox); ++i)
+    Vec lever = relativeHit(gearHandle(s.gearLeverUp));
+    if (std::abs(lever.x)<.043 && std::abs(lever.y)<.031) return Switch::Gear;
+    for (int i = int(Switch::Wipe); i <= int(Switch::Tint); ++i)
         if (hits(firstButton - up * (i * buttonStep))) return Switch(i);
     Vec p = relativeHit(stripCentre);
     double u = strip.w / 2 + p.x / stripScale, v = strip.h / 2 - p.y / stripScale;
-    for (int i = 0; i < 5; ++i)
-        if (rocker(i).contains(u, v)) return Switch(int(Switch::Cabin) + i);
+    if (rocker(0).contains(u, v)) return Switch::Cabin;
     if (cooler.contains(u, v)) return Switch::Cooler;
     if (warmer.contains(u, v)) return Switch::Warmer;
     return Switch::None;
@@ -223,8 +235,13 @@ static double travel(int ticks, int total) {
 
 // Approximate accessory demand on a regulated 28 V bus. The drive draws
 // directly from the cell and does not pass through this meter.
-static double busAmps(const Cockpit &c, Gear gear, bool amber, bool red, bool white) {
-    double watts = 280 + 56 * c.cabinLight + 840 * c.headlights + 560 * c.floods;
+static double busAmps(const State &s, Gear gear, bool amber, bool red, bool white) {
+    if (!busLive(s)) return 0;
+    const auto &c = s.cockpit;
+    const auto &p = s.power;
+    double watts = 28 + 112*p.avionics + 56*p.feed + 84*p.coolant;
+    if (p.starting && !cellOnline(s)) watts += 980;
+    watts += 56 * c.cabinLight + 840 * c.headlights + 560 * c.floods;
     watts += 28 * c.nav + 84 * amber + 56 * red + 140 * white;
     watts += 420 * std::min(1., std::abs(c.setC - c.insideC));
     if (c.wipeTicks) watts += c.wiper == Wiper::Fast ? 140 : 84;
@@ -375,7 +392,7 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
     d.targetSpeed = d.landing ? 0 : std::min(60., std::sqrt(3 * remaining + (pad ? 0 : 100)));
     const double decel = s.ship.type.reverseN * powerLimit(s.maintenance.loops[0]) / s.ship.massKg;
     double deploy = (s.reverser.reverseSelected ? s.reverser.ticksLeft : reverserTravel) * dt;
-    d.reverseAvailable = decel > 0;
+    d.reverseAvailable = s.ground.engines && cellOnline(s) && decel > 0;
     if (d.reverseAvailable) d.brakeDistance = h.speed * deploy + .5 * h.speed * h.speed / decel;
     d.brakeFuel = h.speed * s.ship.massKg / exhaustSpeed;
     d.brake = h.speed > d.targetSpeed + .5;
@@ -399,7 +416,7 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
                    std::clamp((d.targetHeight - h.clearance) * .35, -4., 6.);
     d.verticalCue = (climb - h.climb) / 4;
     h.director = d;
-    if (!s.pilot.glasses || h.taxiDisplay || scene.camera != View::Cab || inBay(s)) return;
+    if (!scene.glasses || h.taxiDisplay || scene.camera != View::Cab || inBay(s)) return;
     auto &ar = scene.corridor;
     ar.along = along;
     ar.vertical = target;
@@ -531,13 +548,14 @@ static bool visibleGlass(const Scene &s, int width, int height, double radius,
 }
 
 bool aisleMonitorVisible(const Scene &s, int width, int height) {
-    if (!s.warehouseView || s.ground.place != Place::Foot) return false;
+    if (!s.bus || !s.warehouseView || s.ground.place != Place::Foot) return false;
     Vec delta = aisleScreen - s.berthEye;
     return delta.x < 0 && visibleGlass(s,width,height,.19,dot(delta,s.viewRight),
                                        dot(delta,s.viewUp),dot(delta,s.viewForward));
 }
 
 bool freightMonitorVisible(const Scene &s, int width, int height) {
+    if (!s.bus) return false;
     if (s.camera != View::Cab || ((s.warehouseView || s.lookingIntoBay) && !s.bayWithCockpit)) return false;
     Vec delta = freightScreen - cockpitRest.apply(s.cabinEye);
     if (dot(delta, freightScreen) <= 0) return false;
@@ -617,10 +635,19 @@ Scene prepare(const State &s, View camera) {
                 : cab.retractionTicks == gearTravel ? Gear::Up
                 : cab.gearUp                        ? Gear::Raising
                                                     : Gear::Lowering;
-    bool amber = cab.hazards && s.tick % 90 < 45;
-    bool red = cab.beacon && s.tick % 144 < 24;
-    bool white = cab.strobe && s.tick % 120 < 10;
+    const bool live = busLive(s);
+    bool amber = live && cab.hazards && s.tick % 90 < 45;
+    bool red = live && cab.beacon && s.tick % 144 < 24;
+    bool white = live && cab.strobe && s.tick % 120 < 10;
     auto prepareBay = [&](Scene &scene) {
+        scene.power = s.power;
+        scene.bus = live;
+        scene.onBattery = live && !cellOnline(s);
+        scene.displays = avionicsLive(s);
+        scene.fuelAvailable = hasFuel(s);
+        scene.gearLeverUp = cab.gearUp;
+        scene.lightSwitches = {cab.headlights,cab.floods,cab.hazards,cab.nav,cab.beacon,cab.strobe};
+        scene.busAmps = busAmps(s, gear, amber, red, white);
         for (size_t i = 0; i < scene.buttonDepth.size(); ++i) {
             int left = s.ground.rearButtons[i];
             double t = std::min({1., double(buttonCycle + 1 - left) / buttonStroke,
@@ -657,8 +684,6 @@ Scene prepare(const State &s, View camera) {
         prepareBay(bay);
         bay.ground = s.ground;
         bay.dock = dockView(s, site);
-        bay.onBattery = !unlimited(s.job) && s.fuelKg == 0;
-        bay.busAmps = busAmps(cab, gear, amber, red, white);
         bay.camera = camera;
         bay.job = s.job;
         bay.body = s.body;
@@ -704,7 +729,7 @@ Scene prepare(const State &s, View camera) {
     const Vec home = target * (radius + eyeHeight) - s.position;
 
     Instruments h;
-    h.taxiDisplay = !s.ground.engines && s.body == moon;
+    h.taxiDisplay = s.phase == Phase::Parked && !s.ground.engines && s.body == moon;
     h.clearance = std::max(0., clearance(s.position, s.body) + gearRetraction(s.cockpit));
     h.climb = dot(vertical, s.velocity);
     h.speed = length(s.velocity - vertical * h.climb);
@@ -782,7 +807,7 @@ Scene prepare(const State &s, View camera) {
             .ship = s.ship,
             .phone = s.phone,
             .computer = s.computer,
-            .glasses = s.pilot.glasses,
+            .glasses = avionicsLive(s) && s.pilot.glasses,
             .phoneDocked = !walking && !s.phone.held && !s.player.phoneLift,
             .orderClosed = false,
             .zoom = player.zoom,
@@ -792,14 +817,12 @@ Scene prepare(const State &s, View camera) {
             .blade = bladeTravel(cab.wipeTicks),
             .swept = travel(cab.sweptTicks, wipeStroke),
             .gloveboxOpen = cab.gloveboxOpen,
-            .headlights = cab.headlights,
-            .floods = cab.floods,
-            .cabinLight = cab.cabinLight,
-            .nav = cab.nav,
+            .headlights = live && cab.headlights,
+            .floods = live && cab.floods,
+            .cabinLight = live && cab.cabinLight,
+            .nav = live && cab.nav,
             .wiper = cab.wiper,
             .tint = cab.tint,
-            .busAmps = busAmps(cab, gear, amber, red, white),
-            .onBattery = h.fuelFraction == 0,
             .hazards = cab.hazards,
             .beacon = cab.beacon,
             .strobe = cab.strobe,
@@ -937,6 +960,7 @@ std::optional<NavTap> tabletHit(const Scene &s, double x, double y) {
     double u = tablet.w / 2 + dot(p, horizontal) / tabletScale;
     double v = tablet.h / 2 - dot(p, cross(normal, horizontal)) / tabletScale;
     if (u < 0 || v < 0 || u >= tablet.w || v >= tablet.h) return {};
+    if (!s.displays) return NavTap{};
     const Page page = s.computer.page;
     for (int i = 0; i < 5; ++i) {
         if (navTab(i).contains(u, v)) return NavTap{NavKey::Tab, i};

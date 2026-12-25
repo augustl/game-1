@@ -29,7 +29,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 tabletCentre, tabletArt;
     vec4 alongLeg, legUp, padRing, gates[4]; // Eye-relative AR, count and ring flag in w.
     vec4 layer;   // cumulus base and top in metres, weather buffer size
-    vec4 rockers[2]; // Unused fourth slot in the first row carries stair skid travel (m).
+    vec4 rockers[3]; // Light switches, then services. First two w carry stair wear and gear lever.
+    vec4 masters, contactors; // Battery, feed, coolant, avionics. Start, stop, bus and displays.
     vec4 accessState, terminal, terminalX, terminalZ;
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset

@@ -202,12 +202,13 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     }
                     auto hit = target.control;
                     if (hit == Switch::None && inBay(shown)) break;
-                    if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode) {
+                    if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode || hit == Switch::Gear) {
                         ui.drag = SDL_BUTTON_LEFT;
                         ui.knob = hit;
                     } else {
                         c.clicks.set(size_t(hit));
-                        if (rearButton(hit, true) >= 0) ui.heldButton = hit;
+                        if (rearButton(hit, true) >= 0 || hit == Switch::Start || hit == Switch::Stop)
+                            ui.heldButton = hit;
                         changed = true;
                     }
                 } else if (event.button.button == SDL_BUTTON_RIGHT) {
@@ -256,6 +257,12 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 ui.stepped |= steps != 0;
                 c.wiperSteps += steps;
                 changed = true;
+            } else if (ui.knob == Switch::Gear) {
+                ui.detentMotion -= event.motion.yrel;
+                if (!ui.stepped && (shown.cockpit.gearUp ? ui.detentMotion < -18 : ui.detentMotion > 18)) {
+                    c.clicks.set(size_t(Switch::Gear));
+                    ui.stepped = changed = true;
+                }
             } else if (ui.knob == Switch::Tint) {
                 c.tintDelta -= event.motion.yrel / 140.;
                 changed = true;
@@ -389,7 +396,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
         c.rinse = buttons & SDL_BUTTON_LMASK;
     }
     c.look = ui.drag == SDL_BUTTON_RIGHT;
-    if (c.look || c.thrustAxes != Vec{}) ui.heldButton = Switch::None;
+    if (c.look || (inBay(shown) && c.thrustAxes != Vec{})) ui.heldButton = Switch::None;
     c.heldButton = ui.heldButton;
     send(e, c, changed, false);
     return true;
@@ -653,8 +660,14 @@ static void checkSwitches(Display &d, State s) {
     }
     s.cabLook = {};
     if (s.cockpit.steering != Steering::Gimbal) throw std::runtime_error("Gimbal selector missed");
-    click(117, 527, Switch::Head);
-    click(117, 553, Switch::Flood);
+    s = update(s,{.pilotView=PilotView::Overhead});
+    for (int i=0; i<6; ++i) {
+        auto scene = prepare(s);
+        Vec point = s.attitude.apply(lightKey(i) - cockpitRest.apply(scene.cabinEye));
+        double scale = focalLength / dot(point, scene.viewForward);
+        click(640 + scale * dot(point, scene.viewRight), 360 - scale * dot(point, scene.viewUp), lightKeys[i]);
+    }
+    s = update(s,{.pilotView=PilotView::Forward});
     click(117, 587, Switch::Wipe);
     for (int i = 0; i < 48; ++i) s = update(s, {});
     render(d, prepare(s), {}, "switches.png");
@@ -687,12 +700,7 @@ static void checkSwitches(Display &d, State s) {
     if (!poll(d, tint, ui, s) || tint.pending.tintDelta != 1 || ui.drag)
         throw std::runtime_error("Tint drag missed");
     s = update(s, tint.pending);
-    click(117, 690, Switch::Gear);
     click(406, 448, Switch::Cabin);
-    click(448, 448, Switch::Hazards);
-    click(489, 448, Switch::Nav);
-    click(530, 448, Switch::Beacon);
-    click(572, 448, Switch::Strobe);
     click(612, 448, Switch::Cooler);
     click(750, 448, Switch::Warmer);
     for (int i = 0; i < 120; ++i) s = update(s, {});
@@ -1581,6 +1589,72 @@ static void freightViews(Display &d) {
     capture("stock-empty.png");
 }
 
+// Exercise the same hold, release and drag events as the pilot.
+static void coldViews(Display &d) {
+    State s = coldStart();
+    int w,h;
+    check(SDL_GetWindowSize(d.window,&w,&h));
+    Overlay ui;
+    auto frame = [&](const char *name) { render(d,prepare(s),ui,name); };
+    auto mouse = [&](Vec at, Switch expected, int hold=0, int drag=0) {
+        auto scene = prepare(s);
+        Vec v = s.attitude.apply(at - cockpitRest.apply(scene.cabinEye));
+        double f = focalLength*cockpitScale*scene.zoom*panelScale(w,h)/dot(v,scene.viewForward);
+        SDL_Event e{};
+        e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        e.button.button = SDL_BUTTON_LEFT;
+        e.button.x = w*.5+f*dot(v,scene.viewRight);
+        e.button.y = h*.5-f*dot(v,scene.viewUp);
+        if (windowHit(scene,w,h,e.button.x,e.button.y).control != expected)
+            throw std::runtime_error("Missed overhead control " + std::to_string(int(expected)));
+        check(SDL_PushEvent(&e));
+        if (drag) {
+            SDL_Event motion{};
+            motion.type = SDL_EVENT_MOUSE_MOTION;
+            motion.motion.yrel = float(drag);
+            check(SDL_PushEvent(&motion));
+        }
+        Exchange input;
+        if (!poll(d,input,ui,s)) throw std::runtime_error("Interrupted panel test");
+        s = update(s,input.pending);
+        for (int i=1; i<hold; ++i) {
+            s = update(s,{.heldButton=input.pending.heldButton});
+            if (i==90) frame("cold-cranking.png");
+        }
+        e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+        check(SDL_PushEvent(&e));
+        Exchange release;
+        if (!poll(d,release,ui,s) || ui.drag || ui.heldButton!=Switch::None)
+            throw std::runtime_error("Control failed to release");
+        s = update(s,release.pending);
+    };
+    frame("cold-cabin.png");
+    s = update(s,{.pilotView=PilotView::Overhead});
+    frame("cold-roof.png");
+    render(d, prepare(s), {.screen = Screen::Help}, "cold-help.png");
+    for (int i : {0,1,2}) mouse(powerKey(i),powerKeys[i]);
+    s = settle(s,flowTicks);
+    frame("cold-primed.png");
+    mouse(powerKey(3),Switch::Start,startTicks);
+    mouse(powerKey(5),Switch::Avionics);
+    for (int i : {0,1,3,4}) mouse(lightKey(i),lightKeys[i]);
+    mouse(overheadCentre + right*(420*overheadScale),Switch::Engines);
+    if (!s.ground.engines || !prepare(s).displays) throw std::runtime_error("Cold start failed");
+    frame("cold-running.png");
+    s = update(s,{.pilotView=PilotView::Forward});
+    frame("cold-panel.png");
+    s = update(s,{.wheel=5});
+    for (int i=0; i<370; ++i) s = update(s,{up});
+    if (s.phase!=Phase::Flying) throw std::runtime_error("No lift after start");
+    mouse(cockpitRest.apply(gearHandle(false)),Switch::Gear,0,-35);
+    if (!s.cockpit.gearUp || s.stickX || s.stickY) throw std::runtime_error("Gear lever missed");
+    s.cabLook = {-.81,.22,2.5};
+    frame("cold-gear.png");
+    mouse(cockpitRest.apply(gearHandle(true)),Switch::Gear,0,35);
+    if (s.cockpit.gearUp) throw std::runtime_error("Gear lever failed to lower");
+    frame("cold-down.png");
+}
+
 static void smoke(Display &d) {
     openCursors(d);
 #ifdef __APPLE__
@@ -2062,7 +2136,7 @@ static void menuSmoke(Display &d) {
 static void run(std::string_view option) {
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    const bool capture = option == "--menu-smoke" || option == "--freight-smoke" || option == "--departure-smoke" || option == "--weather-smoke" ||
+    const bool capture = option == "--cold-smoke" || option == "--menu-smoke" || option == "--freight-smoke" || option == "--departure-smoke" || option == "--weather-smoke" ||
                          option == "--maintenance-smoke" || option == "--wash-smoke" ||
                          option == "--transfer-smoke" || option == "--orbit-smoke" ||
                          option == "--render-smoke" || option == "--dust-smoke" ||
@@ -2071,6 +2145,7 @@ static void run(std::string_view option) {
     if (!open(d, mode)) return;
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
     if (option == "--menu-smoke") return menuSmoke(d);
+    if (option == "--cold-smoke") { coldViews(d); return checkSwitches(d,dispatch()); }
     if (option == "--freight-smoke") return freightViews(d);
     if (option == "--title-shots") return titleShots(d);
     if (option == "--lunar-bench") return lunarBenchmark(d);

@@ -120,9 +120,9 @@ For a night launch, turn on **HEAD** and **NAV**, then press **V** and orbit the
 
 ## Steering modes
 
-**Look down to the right and click a label on the sloped panel just ahead of the stick.** The orange tab slides up for TAXI, to the middle for RCS or down for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The overhead STICK window repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.
+**Look down to the right and click a label on the sloped panel just ahead of the stick.** The orange tab slides up for TAXI, to the middle for RCS or down for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The readout below PARK repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.
 
-Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you move it. The two flight shortcuts start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press F1 to check the controls.
+Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you move it. Lunar Departure and Cold and Dark start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press F1 to check the controls.
 
 | Mode | Vertical stick or up / down | Horizontal stick or left / right | Q / E | When you can steer |
 | --- | --- | --- | --- | --- |
@@ -187,7 +187,7 @@ Set 100% at launch, hold Space immediately for 1.2 seconds and then hold W for f
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
-**Land with the gear down and locked.** The MF-10 starts with the gear down. If you retract it during flight, click **GEAR** again at least two seconds before touchdown. Wait for the green lamp. Contact with the gear up or moving counts as a crash even at low speed.
+**Land with the gear down and locked.** Check the gear after orbital starts and before landing. If the gear is up, drag the small wheel above **WIPE 1X** down at least two seconds before touchdown. Check for green lamps and **GEAR DOWN**. Contact with the gear up or moving counts as a crash even at low speed.
 
 **Keep each wheel assembly within 3 m/s down and 2 m/s of skid at touchdown.** Keep tilt within 12 degrees. A level ship can still skid if you leave it yawing. Pitch or roll can drive one leg down too fast. Hitting a beacon or building in flight destroys the ship.
 
@@ -264,6 +264,8 @@ Wind applies a sideways force. The flight model still omits general aerodynamic 
 
 ## Cockpit switches
 
+**Press 2 for the overhead panel.** The top row controls [startup and shutdown](ship-systems.md). The lower bank groups the six exterior lights on the left and **PARK**, **ORBIT** and **THRUST** under **SERVICES** on the right. Press **1** to see the gear lever and the **LOCKS**, **HATCH** and **STAIR** indicators beside **CAB**.
+
 **Use the pointer to operate the MF-10.** Look at the switch, release the right button and click it. Press V to look over the ship from behind. The flight controls still work. Return to the cockpit to read the instruments or operate switches.
 
 | Marking | What it does |
@@ -273,7 +275,7 @@ Wind applies a sideways force. The flight model still omits general aerodynamic 
 | WIPE 1X | Run the two windscreen wipers once |
 | Wiper knob | Drag up or down through OFF, AUTO, MED and FAST, or click to cycle. AUTO waits four seconds between sweeps. The blades park after switch-off. |
 | TINT | Drag up to cut glare or down to clear the glass. The amber digits show the setting from 0 to 100%. |
-| GEAR | Raise or lower the landing gear in flight. The lamp is green when locked down, amber in transit and dark when stowed. Weight on the gear prevents retraction. |
+| GEAR | Hold the left button on the wheel above WIPE 1X and drag up or down. The lamps show green when locked down and amber in transit. Check the position below TINT. Weight on the gear prevents retraction. |
 | CAB | Switch the interior lights on or off. The instruments have their own backlights. |
 | HAZ | Flash the amber hazard lights |
 | NAV | Switch on steady red port, green starboard and white tail lights |
@@ -286,6 +288,8 @@ Sunlight enters through the windows. The window frames and wipers cast shadows. 
 The [28 V meter](ship-systems.md#accessory-power) shows how much current the equipment draws. Try switching on the headlights while parked.
 
 ## Flight computer
+
+**Switch on AVION overhead to power the flight computer and instruments.** The computer keeps its route when switched off.
 
 **Dispatch 17 starts with North Ridge 02 active.** Press **3** to look down at the screen beside the right armrest. Click the screen to change the route. Flight continues while you work. Tap the right button to look forward again.
 

@@ -231,9 +231,10 @@ void groundControls(State &s, const Controls &c) {
     }
     for (auto a : {&g.shutter, &g.airstair})
         a->travel = std::clamp(a->travel + (a->open ? 1 : -1), 0, doorTime);
-    if (!inBay(s) && s.phase == Phase::Parked) {
-        if (hit(Switch::Parking)) g.parking = !g.parking;
-        if (hit(Switch::Engines) && stopped && (g.engines || onFlightPad(s)))
+    if (!inBay(s)) {
+        if (s.phase == Phase::Parked && hit(Switch::Parking)) g.parking = !g.parking;
+        if (hit(Switch::Engines) && cellOnline(s) &&
+            (s.phase == Phase::Flying || (stopped && (g.engines || onFlightPad(s)))))
             g.engines = !g.engines;
     }
     // Before a clamp has taken hold the truck can leave the contact shoes.

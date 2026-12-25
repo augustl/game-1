@@ -74,6 +74,7 @@ void operateComputer(State &s, NavTap tap) {
 }
 
 void sequenceRoute(State &s) {
+    if (!avionicsLive(s)) return;
     auto &c = s.computer;
     if (!c.active.count) return;
     const Fix id = c.active.legs[0];

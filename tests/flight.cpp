@@ -514,6 +514,70 @@ Controls click(Switch button) {
     return c;
 }
 
+void electricalPower() {
+    auto s = coldStart();
+    auto press = [&](Switch key) { s = update(s, click(key)); };
+    auto holdStart = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) s = update(s, {.heldButton = Switch::Start});
+    };
+    CHECK(!prepare(s).bus && !prepare(s).displays && prepare(s).busAmps == 0);
+    CHECK(update(s, {.phone = PhoneAction::Toggle}).phone.held);
+    press(Switch::Engines);
+    s.throttle = .25;
+    press(Switch::Head);
+    press(Switch::Feed);
+    s = burn(s, up, primeTicks);
+    CHECK(!s.ground.engines && s.output == EngineOutput{} && !s.power.pressure);
+    CHECK(!prepare(s).headlights && prepare(s).lightSwitches[0]);
+    press(Switch::Battery);
+    CHECK(prepare(s).headlights && prepare(s).onBattery && !prepare(s).displays);
+    holdStart(startTicks);
+    CHECK(s.power.pressure == primeTicks && !s.power.flow && !s.power.starter);
+    press(Switch::Coolant);
+    s = burn(s, {}, flowTicks);
+    auto primed = s;
+    s.bay.socket = false;
+    holdStart(startTicks);
+    CHECK(!prepare(s).fuelAvailable && !s.power.starter);
+    s = primed;
+    holdStart(startTicks - 1);
+    CHECK(!cellOnline(s) && s.power.starter == startTicks - 1);
+    s = burn(s, {}, startTicks / 2);
+    CHECK(!s.power.starter);
+    holdStart(startTicks);
+    press(Switch::Battery);
+    CHECK(cellOnline(s) && prepare(s).bus && !prepare(s).onBattery);
+    press(Switch::Engines);
+    s = burn(s, up, 370);
+    CHECK(s.phase == Phase::Flying && !prepare(s).displays);
+    press(Switch::Avionics);
+    CHECK(prepare(s).displays);
+    press(Switch::Gear);
+    press(Switch::Coolant);
+    CHECK(cellOnline(s)); // Residual flow keeps the contactor closed briefly.
+    s = burn(s, {}, flowTicks / 8);
+    CHECK(!busLive(s) && !s.ground.engines && !prepare(s).displays);
+    CHECK(s.output == EngineOutput{});
+    int travel = s.cockpit.retractionTicks;
+    s = burn(s, {}, 10);
+    CHECK(travel > 0 && s.cockpit.retractionTicks == travel);
+    press(Switch::Battery);
+    CHECK(prepare(s).onBattery && prepare(s).displays && s.cockpit.retractionTicks > travel);
+    auto instruments = prepare(s).hud;
+    CHECK(!instruments.taxiDisplay && instruments.director && !instruments.director->reverseAvailable);
+    press(Switch::Coolant);
+    s = burn(s, {}, flowTicks);
+    CHECK(!cellOnline(s));
+    holdStart(startTicks);
+    CHECK(cellOnline(s) && !s.ground.engines && s.phase == Phase::Flying);
+    press(Switch::Engines);
+    CHECK(s.ground.engines);
+    press(Switch::Stop);
+    CHECK(!cellOnline(s) && !s.ground.engines && prepare(s).onBattery);
+    press(Switch::Battery);
+    CHECK(!prepare(s).bus && !prepare(s).headlights);
+}
+
 void gimbals() {
     const auto selectGimbal = click(Switch::Gimbal);
     auto idle = update(airborne(500), selectGimbal);
@@ -1194,6 +1258,7 @@ int main() {
     reversers();
     approaches();
     instruments();
+    electricalPower();
     gimbals();
     cockpit();
     solarTime();

@@ -17,6 +17,7 @@ The last fuel goes to all active thrusters in proportion to their demand. When t
 1. Connect the [loading bridge](freight.md#back-into-a-dock) and leave the engines isolated. Walk down the airstair with your hands empty.
 2. Face the ship and click the orange cell to the right of the cargo opening. Walk to the two-slot rack beside **RECEIVING**. Click the empty slot to put the old cell there.
 3. Click the spare. Take it back to the ship and click the empty socket. Check the new reading.
+4. Back in the pilot seat, press **2**. Check **BATT 28V** and both pump readings. Hold **START** until **RUN** and check for **CELL 28V**. See [startup and troubleshooting](ship-systems.md) if the cell stays off.
 
 A cell keeps its remaining contents through every transfer. An empty socket supplies no thrust. When the bridge finishes retracting, the depot replaces each cartridge below 54 kg in the rack with a 54 kg spare. The cell in the ship and any cell you carry keep their fuel.
 

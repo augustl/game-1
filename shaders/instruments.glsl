@@ -87,6 +87,7 @@ void cameraMonitor(inout Panel h,vec3 o,vec3 r,vec3 c,vec2 tilt,sampler2D feed,
     vec3 p=o+h.t*r-c;
     vec2 uv=.5+vec2(dot(x,p),-dot(y,p))/vec2(.32,.18);
     if(abs(dot(p,n))<.0002 && all(lessThan(abs(uv-.5),vec2(.5)))) {
+        if(contactors.z<.5) return;
         float grey=lens>1.5 && (!linked || uv.y>.75) ?
             textureLod(faces,(vec2(980,720)+uv*vec2(180,88))/sheetSize,0.).r : textureLod(feed,uv,0.).r;
         grey*=.95+.05*cos(uv.y*678.58);
@@ -96,7 +97,7 @@ void cameraMonitor(inout Panel h,vec3 o,vec3 r,vec3 c,vec2 tilt,sampler2D feed,
         h.paint=panelColor(h);
         float row=(h.pixel.y-728.)/50.;
         h.pixel=vec2(-1);
-        if(floor(row)==lens && fract(row)<.18) h.paint=vec3(.32,1.,.78);
+        if(contactors.z>.5 && floor(row)==lens && fract(row)<.18) h.paint=vec3(.32,1.,.78);
         h.normal=vec3(0);
     }
 }

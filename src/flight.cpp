@@ -171,10 +171,10 @@ static void fireEngines(State &s, Controls c) {
     const Vec axes = c.thrustAxes;
     const bool main = axes.z < 0 && !c.fine;
     s.primaryThrustRequested = main || axes.y > 0;
-    s.actualThrottle = nextThrottle(s.actualThrottle, s.throttle);
+    s.actualThrottle = nextThrottle(s.actualThrottle, cellOnline(s) ? s.throttle : 0);
     auto &out = s.output;
     auto &r = s.reverser;
-    if (c.toggleReverser && !r.ticksLeft && !(main && s.actualThrottle > 0)) {
+    if (busLive(s) && c.toggleReverser && !r.ticksLeft && !(main && s.actualThrottle > 0)) {
         r.reverseSelected = !r.reverseSelected;
         r.ticksLeft = reverserTravel;
     }
@@ -184,7 +184,7 @@ static void fireEngines(State &s, Controls c) {
                           std::min(s.actualThrottle, powerLimit(s.maintenance.loops[0])), .24);
     else
         out.main = follow(out.main, 0, .05);
-    if (r.ticksLeft && out.main == 0) --r.ticksLeft;
+    if (busLive(s) && r.ticksLeft && out.main == 0) --r.ticksLeft;
     out.lift = nextLift(out.lift, std::min(s.actualThrottle, powerLimit(s.maintenance.loops[1])), axes.y > 0);
 
     // Jets are on or off. Integrate each full-power fine pulse within this tick.
@@ -246,6 +246,10 @@ static double burnFuel(State &s, double mainN, double liftN, Vec deltaRate) {
     const double requested = impulse / exhaustSpeed;
     const double used = std::min(s.fuelKg, requested);
     s.fuelKg -= used;
+    if (s.fuelKg == 0) {
+        s.power.starter = 0;
+        s.ground.engines = false;
+    }
     s.ship.massKg -= used;
     return used / requested;
 }
@@ -304,6 +308,29 @@ static void wetGlass(Windscreen &glass, double rain, int before, int after) {
     }
 }
 
+static void electrical(State &s, const Controls &c) {
+    auto &p = s.power;
+    const bool seated = !inBay(s) && !s.phone.held;
+    auto pressed = [&](Switch key) { return seated && c.clicks[size_t(key)]; };
+    if (pressed(Switch::Battery)) p.battery = !p.battery;
+    if (pressed(Switch::Feed)) p.feed = !p.feed;
+    if (pressed(Switch::Coolant)) p.coolant = !p.coolant;
+    if (pressed(Switch::Avionics)) p.avionics = !p.avionics;
+    p.starting = seated && (c.heldButton == Switch::Start || pressed(Switch::Start));
+    p.stopping = seated && (c.heldButton == Switch::Stop || pressed(Switch::Stop));
+
+    const bool live = busLive(s);
+    p.pressure = std::clamp(p.pressure + (live && p.feed && hasFuel(s) ? 1 : -2), 0, primeTicks);
+    p.flow = std::clamp(p.flow + (live && p.coolant ? 1 : -2), 0, flowTicks);
+    // The contactor holds itself closed once the starter reaches full speed.
+    // Releasing early lets it wind down. Low flow trips a running cell.
+    if (p.stopping || !live || !hasFuel(s) || p.pressure < primeTicks*3/4 || p.flow < flowTicks*3/4)
+        p.starter = 0;
+    else if (!cellOnline(s))
+        p.starter = std::clamp(p.starter + (p.starting ? 1 : -2), 0, startTicks);
+    if (!cellOnline(s)) s.ground.engines = false;
+}
+
 static Cockpit operate(const State &s, const Controls &input) {
     auto clicks = input.clicks;
     auto cab = s.cockpit;
@@ -320,7 +347,7 @@ static Cockpit operate(const State &s, const Controls &input) {
     if (clicks[size_t(Switch::Strobe)]) cab.strobe = !cab.strobe;
     int adjust = int(clicks[size_t(Switch::Warmer)]) - int(clicks[size_t(Switch::Cooler)]);
     cab.setC = std::clamp(cab.setC + adjust, 16, 28);
-    cab.insideC += (cab.setC - cab.insideC) * dt / 8;
+    if (busLive(s)) cab.insideC += (cab.setC - cab.insideC) * dt / 8;
     // Outside is the roof skin in vacuum. Approximate radiative equilibrium
     // with a 200 K shaded floor and a 390 K sun-facing surface.
     const Vec sun = sunDirection(s.solar);
@@ -333,6 +360,12 @@ static Cockpit operate(const State &s, const Controls &input) {
     if (clicks[size_t(Switch::Head)]) cab.headlights = !cab.headlights;
     if (clicks[size_t(Switch::Flood)]) cab.floods = !cab.floods;
     if (clicks[size_t(Switch::Glovebox)]) cab.gloveboxOpen = !cab.gloveboxOpen;
+    if (s.phase == Phase::Flying && clicks[size_t(Switch::Gear)]) cab.gearUp = !cab.gearUp;
+    if (!busLive(s)) {
+        if (double rain = rainfall(s); rain > 0 || cab.glass.wet > 0)
+            wetGlass(cab.glass, rain, cab.wipeTicks, cab.wipeTicks);
+        return cab;
+    }
     cab.coverTicks = std::clamp(cab.coverTicks + (cab.gloveboxOpen ? 1 : -1), 0, coverTravel);
     cab.tint = std::clamp(cab.tint + input.tintDelta, 0., 1.);
     if (input.wiperSteps || clicks[size_t(Switch::WipeMode)]) {
@@ -351,7 +384,6 @@ static Cockpit operate(const State &s, const Controls &input) {
     }
     if (double rain = rainfall(s); rain > 0 || cab.glass.wet > 0)
         wetGlass(cab.glass, rain, s.cockpit.wipeTicks, cab.wipeTicks);
-    if (s.phase == Phase::Flying && clicks[size_t(Switch::Gear)]) cab.gearUp = !cab.gearUp;
     cab.retractionTicks = std::clamp(cab.retractionTicks + (cab.gearUp ? 1 : -1), 0, gearTravel);
     return cab;
 }
@@ -409,7 +441,7 @@ State update(State s, Controls c) {
         if (c.pilotView && s.ground.place == Place::Pilot && !s.phone.held) {
             switch (*c.pilotView) {
             case PilotView::Forward: s.cabLook = {}; break;
-            case PilotView::Overhead: s.cabLook = {0, -1.03}; break;
+            case PilotView::Overhead: s.cabLook = {0, -1.23}; break;
             case PilotView::Computer: s.cabLook = {1.375, .202, 3}; break;
             }
         }
@@ -421,6 +453,7 @@ State update(State s, Controls c) {
             fresh.solar = s.solar;
             return fresh;
         }
+        electrical(s, c);
         groundControls(s, c);
         handleFreight(s, c);
         Place before = s.ground.place;
@@ -498,7 +531,7 @@ State update(State s, Controls c) {
         return initial;
     }
     if (s.phase == Phase::Crashed) return s;
-    if (!s.phone.held)
+    if (!s.phone.held && avionicsLive(s))
         for (auto tap : c.taps) operateComputer(s, tap);
     const double startRetraction = gearRetraction(s.cockpit);
     s.cockpit = operate(s, s.phone.held ? Controls{} : c);
@@ -524,11 +557,11 @@ State update(State s, Controls c) {
     const Vec startRate = s.rate;
     const Vec startVelocity = s.velocity;
     const Vec command = aim(s, c);
-    s.ground.taxiStick = taxiMode ? Stick{std::clamp(-command.z, -1., 1.),
+    s.ground.taxiStick = taxiMode && busLive(s) ? Stick{std::clamp(-command.z, -1., 1.),
                                          std::clamp(-command.x, -1., 1.)} : Stick{};
     const auto &type = s.ship.type;
     if (s.body == moon && s.phase == Phase::Flying &&
-        followCollar(s, !s.phone.held && c.clicks[size_t(Switch::Dock)])) {
+        followCollar(s, busLive(s) && !s.phone.held && c.clicks[size_t(Switch::Dock)])) {
         // The contact interlock cuts thrust. The levers and reverser still move.
         c.thrustAxes = {};
         s.output = {};

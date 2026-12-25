@@ -55,12 +55,13 @@ struct Phone {
     bool operator==(const Phone &) const = default;
 };
 
-// The first six controls form the vertical switch bank on the left.
+// Cockpit controls precede the rear service panel.
 enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
     Taxi, Rcs, Gimbal,
     Parking, Dock, Engines,
+    Battery, Feed, Coolant, Start, Stop, Avionics,
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
@@ -161,6 +162,15 @@ inline Vec sunDirection(SolarClock clock) {
 enum class FreightCamera { Hold, Rear, Dock };
 enum class Steering { Taxi, Rcs, Gimbal };
 enum class Wiper { Off, Interval, Medium, Fast };
+// The 28 V bus can run from the battery or a self-sustaining cell.
+constexpr int primeTicks = 120, flowTicks = 240, startTicks = 180;
+struct Power {
+    bool battery{true}, feed{true}, coolant{true}, avionics{true};
+    int pressure{primeTicks}, flow{flowTicks}, starter{startTicks};
+    bool starting{}, stopping{};
+    bool operator==(const Power &) const = default;
+};
+
 struct Cockpit {
     bool headlights{}, floods{}, gloveboxOpen{};
     double tint{};
@@ -287,6 +297,7 @@ struct State {
     OrbitalDock collar{};
     Phone phone{};
     Cockpit cockpit{};
+    Power power{};
     Computer computer{}, otherComputer{};
     SolarClock solar{};
     Weather weather{Weather::Clouds};
@@ -314,7 +325,12 @@ inline bool driving(const State &s) {
     return s.ground.place == Place::Forklift;
 }
 inline bool inBay(const State &s) { return driving(s) || s.ground.place == Place::Foot; }
+inline bool hasFuel(const State &s) { return s.bay.socket && (unlimited(s.job) || s.fuelKg > 0); }
+inline bool cellOnline(const State &s) { return s.power.starter == startTicks && hasFuel(s); }
+inline bool busLive(const State &s) { return s.power.battery || cellOnline(s); }
+inline bool avionicsLive(const State &s) { return busLive(s) && s.power.avionics; }
 State dispatch(const Shift &content = openingShift());
+State coldStart();
 inline double altitude(Vec p, Body body) {
     return length(p) - body.radius - eyeHeight;
 }

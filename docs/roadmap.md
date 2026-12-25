@@ -21,7 +21,7 @@ Try the route with a first-time pilot and no coaching. Watch how they find the d
 3. Try the [flight controls](flight.md#controls). Compare two ways to control rotation with the mouse. Test a short hop, a sideways approach and a long braking manoeuvre.
 4. Run the [two-loop experiment](architecture.md#the-two-loop-experiment). Check that physics continues during a slow frame and measure how long a control input takes to appear on screen.
 
-The ship starts ready to fly. A later experiment can add a separate [cold and dark start](ship-systems.md). Keep quick resets for flight tests.
+Choose [Cold and Dark](ship-systems.md) to start the ship from the overhead panel. Lunar Departure and quick resets still start ready to fly.
 
 ## 2. Walk between vehicles
 

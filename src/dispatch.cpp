@@ -11,6 +11,15 @@ State dispatch(const Shift &content) {
     return s;
 }
 
+State coldStart() {
+    State s = dispatch();
+    s.power = {false,false,false,false,0,0,0};
+    s.ground.engines = false;
+    s.ground.parking = true;
+    s.cockpit.cabinLight = false;
+    return s;
+}
+
 static void atDock(State &s, Depot site) {
     s.cockpit.steering = Steering::Taxi;
     s.ground.parking = true;

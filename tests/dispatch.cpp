@@ -378,8 +378,8 @@ static void freeLook() {
     simulateFrame(e, remainder, dt);
     auto overhead = readSnapshot(e)->state;
     REQUIRE(overhead.cabLook.x == 0 && overhead.cabLook.y < -1 && overhead.cabLook.zoom == 1);
-    REQUIRE(cockpitHit(prepare(overhead), 150, 0) == Switch::Parking);
-    REQUIRE(cockpitHit(prepare(overhead), 350, 0) == Switch::Engines);
+    REQUIRE(cockpitHit(prepare(overhead), 150, 96) == Switch::Parking);
+    REQUIRE(cockpitHit(prepare(overhead), 350, 96) == Switch::Engines);
     send(e, {.panX=20}, true, false);
     simulateFrame(e, remainder, dt * 2);
     REQUIRE(readSnapshot(e)->state.cabLook.x > 0);

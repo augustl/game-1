@@ -113,7 +113,20 @@ constexpr TouchArea cooler{228, 11, 32, 44}, warmer{375, 11, 32, 44};
 // relative to the 960 x 210 face below the main instrument sheet.
 constexpr Vec overheadCentre{0,.48,-.45};
 constexpr double overheadScale = .00114;
-constexpr double overheadX(int i) { return i == 0 ? 180. : 540. + i * 120; }
+constexpr double overheadX(int i) { return 540. + i * 120; }
+constexpr std::array lightKeys{Switch::Head, Switch::Flood, Switch::Hazards,
+                               Switch::Nav, Switch::Beacon, Switch::Strobe};
+constexpr std::array powerKeys{Switch::Battery, Switch::Feed, Switch::Coolant,
+                               Switch::Start, Switch::Stop, Switch::Avionics};
+constexpr Vec roofCentre{0,.563,-.169};
+constexpr Vec powerKey(int i) { return {(i-2.5)*.116, roofCentre.y-.038, roofCentre.z+.014}; }
+inline Vec lightKey(int i) {
+    return overheadCentre + right*((50.+100*i-480)*overheadScale) + Vec{0,-.019,.027};
+}
+constexpr Vec gearPivot{firstButton.x,firstButton.y - buttonStep*.5,firstButton.z};
+inline Vec gearHandle(bool raised) {
+    return gearPivot + Vec{.015,raised ? .043 : -.013,.048};
+}
 constexpr TouchArea overheadKey(int i) { return {overheadX(i) - 46, 51, 92, 92}; }
 
 enum class Gear { Down, Raising, Up, Lowering };
@@ -229,7 +242,9 @@ struct Scene {
     bool gloveboxOpen{}, headlights{}, floods{}, cabinLight{}, nav{};
     Wiper wiper{};
     double tint{}, busAmps{};
-    bool onBattery{};
+    Power power{};
+    bool bus{}, onBattery{}, displays{}, fuelAvailable{}, gearLeverUp{};
+    std::array<bool,6> lightSwitches{};
     bool hazards{}, beacon{}, strobe{}, amberFlash{}, redFlash{}, whiteFlash{};
     int setC{};
     double insideC{}, outsideC{};

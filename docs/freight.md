@@ -63,7 +63,7 @@ Slide the forks into the pallet pockets. Lift until the bottom of the skid clear
 
 **Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats. Both cameras and gauges keep working while you stand beside the empty seat.
 
-**Secure the pallet with the striped yellow lever just inside the hatch.** Face the left edge of the pallet from about a metre away. Click the raised grip. The handle folds down and exposes a green flag. If it stays up, check that the pallet rests on the deck and the forks are clear. Click the lowered grip to release the pallet. The overhead LOCKS window only shows the position.
+**Secure the pallet with the striped yellow lever just inside the hatch.** Face the left edge of the pallet from about a metre away. Click the raised grip. The handle folds down and exposes a green flag. If it stays up, check that the pallet rests on the deck and the forks are clear. Click the lowered grip to release the pallet. The LOCKS window beside CAB only shows the position.
 
 **Lock the cargo hatch from outside before boarding.** Either panel can close it. The yellow panels on the outside pillar and the left aisle wall match. The top row operates **HATCH** and the bottom row operates **AIRSTAIR**. Each row has separate **OPEN** and **SHUT** buttons.
 

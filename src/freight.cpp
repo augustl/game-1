@@ -194,6 +194,7 @@ void handleFreight(State &s, const Controls &c) {
         if (w.socket && !w.carriedCell) {
             w.carriedCell = s.fuelKg;
             w.socket = false;
+            s.power.starter = 0;
             s.ship.massKg -= s.fuelKg;
             s.fuelKg = 0;
         } else if (!w.socket && w.carriedCell) {

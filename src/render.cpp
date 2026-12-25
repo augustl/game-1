@@ -221,8 +221,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const auto &person = s.player;
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[s.depot];
-    constexpr int flightSlots = 108, baySlots = 39;
+    constexpr int flightSlots = 111, baySlots = 39;
     static_assert(std::tuple_size_v<Pallets> == 10); // camera.glsl
+    const auto &lights = s.lightSwitches;
     const Float4 prefix[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
@@ -273,8 +274,11 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.corridor.gates[0], 0}, {s.corridor.gates[1], 0},
         {s.corridor.gates[2], 0}, {s.corridor.gates[3], 0},
         {{cloudBase, cloudTop, skyWidth}, skyHeight},
-        {{double(s.ground.secured),double(s.ground.shutter.open),double(s.ground.airstair.open)},s.ground.stairDragMetres},
+        {{double(lights[0]),double(lights[1]),double(lights[2])},s.ground.stairDragMetres},
+        {{double(lights[3]),double(lights[4]),double(lights[5])},double(s.gearLeverUp)},
         {{0,double(s.ground.parking),double(s.station.mode != Capture::Free)},double(s.ground.engines)},
+        {{double(s.power.battery),double(s.power.feed),double(s.power.coolant)},double(s.power.avionics)},
+        {{double(s.power.starting),double(s.power.stopping),double(s.bus)},double(s.displays)},
         access,
         {s.terminal, s.dock.extension},
         {s.terminalX, dockStop}, {s.terminalZ, depotFace},
