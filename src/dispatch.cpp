@@ -29,6 +29,7 @@ State opening(const Shift &content) {
     s.ground.place = Place::Forklift;
     s.ground.secured = false;
     s.ground.shutter = {true, doorTime};
+    s.ground.airstair = {};
     return s;
 }
 

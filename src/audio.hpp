@@ -5,10 +5,10 @@
 
 // The simulation keeps short cues until the display collects them. Multiple
 // identical cues in a stalled frame sound once when the display catches up.
-enum class Cue { Switch, ButtonDown, ButtonUp, HatchStop, StairStop, Reset, Ignite, Lift, Release, Hydraulic, Lock, Touchdown, Impact, Count };
+enum class Cue { Switch, ButtonDown, ButtonUp, HatchStop, StairStop, Bolt, Reset, Ignite, Lift, Release, Hydraulic, Lock, Touchdown, Impact, Count };
 struct Cues {
     std::bitset<size_t(Cue::Count)> flags;
-    std::array<Vec, size_t(Cue::StairStop)+1> sources{}; // In the same metres as the cargo deck.
+    std::array<Vec, size_t(Cue::Bolt)+1> sources{}; // In the same metres as the cargo deck.
 };
 Cues soundCues(const State &before, const State &after, const Controls &input);
 void collect(Cues &pending, Cues incoming);

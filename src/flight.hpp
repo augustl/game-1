@@ -57,7 +57,7 @@ enum class Switch {
     Parking, Dock, Engines,
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
-    ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
+    HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
 
@@ -196,11 +196,17 @@ struct Player {
     int phoneLift{};
     bool operator==(const Player &) const = default;
 };
+constexpr int lockTicks = 72;
 struct Actuator {
     bool open{};
     int travel{};
+    bool locking{};
+    int bolts{};
+    bool leaking{}, sealFault{}; // Physical defect and result of the last pressure test.
+    bool locked() const { return !travel && bolts == lockTicks; }
     bool operator==(const Actuator &) const = default;
 };
+constexpr Actuator latchedDoor{.locking=true, .bolts=lockTicks};
 struct Bridge {
     int stroke{}; // Timed depot sequence, from stowed to fully open.
     bool connecting{};
@@ -218,7 +224,7 @@ struct Ground {
     Vec feet{};
     FreightCamera aisleCamera{FreightCamera::Dock};
     bool secured{true};
-    Actuator shutter{}, airstair{};
+    Actuator shutter{latchedDoor}, airstair{latchedDoor};
     std::array<int,9> rearButtons{}; // Travel ticks left on four outside caps, four inside and DOCK.
     double stairDragMetres{};
     bool parking{}, engines{true}, serviceBrake{};

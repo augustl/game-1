@@ -1419,6 +1419,27 @@ static void departurePanels(Canvas &p, const Scene &s) {
     const auto &g = s.ground;
     const auto &dock = s.dock;
     const char *names[] = {"LOCKS","HATCH","AIRSTAIR","PARK","ORBIT","THRUST"};
+    // Screen-printed plates below the forklift instruments on the sheet.
+    p.ox = 1648;
+    p.oy = 620;
+    p.box(0,0,320,232,rubber);
+    p.text(189,15,"HATCH",14,paper,.5);
+    p.text(276,15,"STAIR",14,paper,.5);
+    p.line(8,44,312,44,metal,3);
+    p.line(233,10,233,221,metal,2);
+    p.text(13,68,"CLOSED",18,paper);
+    p.text(13,126,"LOCKED",18,paper);
+    p.text(13,184,"SEAL FAULT",15,amber);
+    p.oy = 860;
+    p.box(0,0,212,212,rubber);
+    p.text(151,12,"LOCK",16,paper,.5);
+    p.text(135,183,"UNLOCK",14,paper,.5);
+    for (int i=0; i<=8; ++i) {
+        double a = i * 7.5 * rad;
+        p.line(53+129*std::cos(a),53+129*std::sin(a),
+               53+138*std::cos(a),53+138*std::sin(a),i%3 ? metal : paper,3);
+    }
+    p.ox = 0;
     p.oy = 720;
     // Printed legends, independent of the actuator position.
     const char *actions[] = {"OPEN", "SHUT"};
@@ -1509,7 +1530,7 @@ static void departurePanels(Canvas &p, const Scene &s) {
         int x = 32 + side*367;
         p.text(x,15,side ? "02   PAD DEPARTURE" : "01   BAY DEPARTURE",14,amber);
         p.line(x,38,x+325,38,dim);
-        const char *bay[] = {"LOAD LOCKED     HATCH SHUT", "AIRSTAIR SHUT   PARK SET",
+        const char *bay[] = {"LOAD SECURED    HATCH LOCKED", "STAIR LOCKED    PARK SET",
                              "DOCK            RELEASE", "BRIDGE          STOWED"};
         const char *pad[] = {"STICK TAXI      PARK FREE", "PAD CENTRE      STOP / PARK",
                              "STICK RCS       THRUST ARMED", "LIFT CLEAR      GEAR UP"};
@@ -1553,7 +1574,7 @@ void groundHelp(Canvas &p, const Scene &s) {
             {"LEFT CLICK", "USE / PICK / PLACE"}, {"F", "SIT IN NEARBY SEAT"}});
         helpColumn(p, 667, "CARGO AND ACCESS", {
             {"LEVER DOWN", "SECURE PALLET"}, {"LEVER UP", "RELEASE PALLET"},
-            {"HATCH OPEN", "RAISE SHUTTER"}, {"HATCH SHUT", "LOWER SHUTTER"},
+            {"HATCH LOCK", "OUTSIDE HANDLE"}, {"STAIR LOCK", "INSIDE HANDLE"},
             {"AIRSTAIR", "OPEN / SHUT STEPS"}, {"DOCK", "CONNECT / RELEASE"}, {"BAY", "DEPOT CAMERA"}});
     } else if (lift) {
         helpColumn(p, 174, "DRIVING", {

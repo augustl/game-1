@@ -54,6 +54,19 @@ inline Vec serviceButton(int i, bool inside = false) {
     return centre + across * (i % 2 ? buttonOffset : -buttonOffset) - up * (servicePitch * (i / 2));
 }
 constexpr int doorTime = 180;
+// Spindle centres on the two pressure doors when shut. +Z faces the warehouse.
+constexpr Vec hatchSpindle{-.98, 1.70, hatch+.01};
+constexpr Vec stairSpindle{stairX+.09, deck+1.45, hatch-.04};
+constexpr double handleLength = .19;
+inline double lockAngle(Actuator door) {
+    double t = double(door.bolts) / lockTicks;
+    return 90*rad * t*t*(3-2*t);
+}
+inline double handleDepth(Actuator door) {
+    // The grip lifts out of its recess during the quarter turn.
+    return .047 + .058 * std::sin(2*lockAngle(door));
+}
+double gapPressureFraction(const Ground &g, const Bridge &b);
 constexpr VehicleSpec undercarriage{
     .massKg = freighter.referenceKg, .centreHeight = 2.8,
     .wheelbase = 2 * freighter.gearHalfLength, .track = 2 * freighter.gearHalfWidth,

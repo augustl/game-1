@@ -54,6 +54,8 @@ The left hand and phone use the same lift progress. The handset face and thumb u
 
 The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The exterior panel and the left aisle wall each have an OPEN and SHUT pair. The pressure interlock permits OPEN only while the bridge holds the seal with the pressure shutter fully open. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
 
+**Each pressure door has independent motor and bolt travel.** The hatch handle faces the warehouse. The airstair handle faces the aisle. The handles can turn only on shut doors with the bridge fully open. The bridge checks both bolt positions before it closes its shutter. At the end of pump-down, a simulated leak leaves 20% of warehouse pressure in the gap. The clamps hold and the bridge reverses. The fault lamps retain the last test result. Gasket wear and continuous gas flow remain future work.
+
 The [departure replay](../tests/departure.cpp) clicks the same projections as the player and checks the journey from forklift to takeoff.
 
 **Both depots keep their own truck, shelves, tray and cell rack.** Each movable pallet has one position, angle and support. On the floor or forks it belongs to a depot. On the ship it moves with the deck. The aligned bridge puts both in a common frame at the berth. Taking the weight off the deck removes 720 kg from the ship.

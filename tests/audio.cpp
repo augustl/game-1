@@ -135,6 +135,28 @@ static void panelClicks() {
     }
 }
 
+static void lockSounds() {
+    for (bool inside : {false,true}) {
+        auto s = receiving();
+        s.ground.place = Place::Foot;
+        s.ground.feet = inside ? Vec{stairX,deck,hatch-1.4} : Vec{-.98,0,hatch+1.2};
+        auto spindle = inside ? stairSpindle : hatchSpindle;
+        for (int cycle=0; cycle<2; ++cycle) {
+            for (int i=0; i<lockTicks; ++i) {
+                Controls c;
+                if (!i) c.clicks.set(size_t(inside ? Switch::StairLock : Switch::HatchLock));
+                auto next = update(s,c);
+                auto cues = soundCues(s,next,c);
+                CHECK(cues.flags[size_t(Cue::Switch)] == (i == 0));
+                CHECK(cues.flags[size_t(Cue::Bolt)] == (i == lockTicks-1));
+                if (!i) CHECK(cues.sources[size_t(Cue::Switch)] == spindle);
+                if (i == lockTicks-1) CHECK(cues.sources[size_t(Cue::Bolt)] == spindle);
+                s = next;
+            }
+        }
+    }
+}
+
 static void acoustics() {
     auto s = opening();
     auto hum = [](const AudioScene &scene) { return scene.loops[size_t(Sound::Cabin)]; };
@@ -234,6 +256,7 @@ int main() {
     perspective();
     mechanisms();
     panelClicks();
+    lockSounds();
     acoustics();
     playback();
 }

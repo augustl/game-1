@@ -48,9 +48,9 @@ Slide the forks into the pallet pockets. Lift until the bottom of the skid clear
 
 **Secure the pallet with the striped yellow lever just inside the hatch.** Face the left edge of the pallet from about a metre away. Click the raised grip. The handle folds down and exposes a green flag. If it stays up, check that the pallet rests on the deck and the forks are clear. Click the lowered grip to release the pallet. The overhead LOCKS window only shows the position.
 
-You can shut the cargo hatch before or after boarding. The yellow panels on the outside pillar and the left aisle wall match. The top row operates **HATCH** and the bottom row operates **AIRSTAIR**. Each row has separate **OPEN** and **SHUT** buttons.
+**Lock the cargo hatch from outside before boarding.** Either panel can close it. The yellow panels on the outside pillar and the left aisle wall match. The top row operates **HATCH** and the bottom row operates **AIRSTAIR**. Each row has separate **OPEN** and **SHUT** buttons.
 
-Press **SHUT** under **HATCH** to close the shutter. The shutter closes whenever its path is clear, even with an empty deck or a loose pallet. Press **OPEN** to reach the lever again. The doors and lever have no effect on the work order.
+Press **SHUT** under **HATCH** to close the shutter. The shutter closes whenever its path is clear, even with an empty deck or a loose pallet. When it stops, click the yellow grip on the shutter to the right of the panel. It turns a quarter turn from **UNLOCK** to **LOCK** and seats in its recess. The bolts slide into the frame. To reopen the hatch, turn the grip back down and press **OPEN**. The doors and lever have no effect on the work order.
 
 The buttons spring back when you let go. The click comes from the button even if an interlock stops the door. If the forks block the hatch, back them out and press **SHUT** again. Holding the button sends the command only once.
 
@@ -58,7 +58,9 @@ The buttons spring back when you let go. The click comes from the button even if
 
 **The crew door folds down to form the airstair.** Stand just to the right of the buttons, clear of the door. Press **OPEN** under **AIRSTAIR**. The door swings out past horizontal. Wait for the handrails to rise and the six treads to level before walking up. The deck is 1.05 m above the floor.
 
-**Step about a metre into the aisle.** Press **SHUT** under **AIRSTAIR** on the yellow panel on your left as you walk in. The door stays open while someone stands on the steps. The cockpit indicator shows the door position.
+**Walk two metres into the aisle.** Press **SHUT** under **AIRSTAIR** on the yellow panel on your left as you walk in. The door stays open while someone stands on the steps. Turn to face the door and click the white handle to lock it. The cockpit indicator shows the door position.
+
+**Check the six lamps beside the inside buttons.** Each column covers one door. Green **CLOSED** means the door reached its stop. Green **LOCKED** means the bolts engaged. If the hatch is shut but unlocked, go back down the steps to turn its handle. An amber **SEAL FAULT** records a failed pressure test.
 
 The four pallets run along the centreline. The aisles meet behind the pilot seat. Cross over to inspect the right side of the load. The restraint flags sit below the rails. The three forward pallets are fixed in this prototype. The fourth adds 720 kg to the ship when it settles on the deck.
 
@@ -68,13 +70,13 @@ Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Y
 
 **The bridge stays at warehouse pressure, 101 kPa, even when stowed.** Its pressure shutter travels with the ship end of the bridge. Only the narrow gap between that shutter and the ship's rear doors changes pressure. The rest of the ship is already outside in vacuum.
 
-1. Keep **PARK** set and **THRUST** isolated. At the top of the steps, walk about two metres along the left aisle and face the wall. Press **SHUT** under **AIRSTAIR**. Select **HOLD** and press **SHUT** under **HATCH** to watch the cargo shutter close.
-2. When both doors finish closing, select **BAY** and press **DOCK** once. If the bridge stays put, check **REAR** for the depot sign. If it reads **BLOCKED**, move the forklift or pallet off the bridge. An empty ship can leave.
+1. Keep **PARK** set and **THRUST** isolated. Check that both doors show **CLOSED** and **LOCKED**.
+2. Select **BAY** and press **DOCK** once. If the bridge stays put, check **REAR** for the depot sign. If it reads **BLOCKED**, move the forklift or pallet off the bridge. An empty ship can leave.
 3. Watch the bridge retract. The pressure shutter closes first. The clamps hold while the depot empties the gap, then release. The whole sequence takes six seconds.
 4. Walk forward and press **F** by the pilot seat. Check **BAY** or **REAR** on the left monitor. Select **TAXI** ahead of the stick and release **PARK** overhead. Push forward to drive, pull back to reverse and move sideways to steer. WASD and the arrows move the same stick. Release it for regenerative braking. Hold Space for the service brake.
 5. Follow the yellow line to Pad 01. The centre instrument shows ground speed and distance along the lane. At 20 km/h allow at least 15 m to brake. Stop near the centre, set **PARK**, select **RCS** and arm **THRUST**. Space now commands lift. Check the [flight controls](flight.md#controls) before departure.
 
-**The clamps hold the ship even with the wheel motors running.** Once the clamps release, the ship can move while the bridge is still retracting. The prototype allows half a second for the pressure in the gap to change. It uses a timer and rigid stops. It does not simulate seal leaks, damaged clamps or impact damage from reversing into the buffers.
+**The clamps hold the ship even with the wheel motors running.** Once the clamps release, the ship can move while the bridge is still retracting. The depot pumps down the gap for half a second. If pressure stays high, the clamps hold and the bridge restores pressure and reopens. The amber lamp stays on until a successful test. Tests can introduce a leak in either gasket. The game starts with intact gaskets and does not yet simulate wear or damage.
 
 ## Back into a dock
 
@@ -92,7 +94,7 @@ Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear p
 
 **Run `./run --receiving` to try the second half of Dispatch 17.** Start in the pilot seat at North Ridge with the bridge open. Leave PARK set and THRUST isolated.
 
-1. Press **F** and walk aft down the left aisle. Select **HOLD** and press **OPEN** under **HATCH**. Press **OPEN** under **AIRSTAIR** and go down. Step close to the left edge of the pallet and click the striped handle to raise it. Scan the exposed shipping document if you have yet to verify the pump.
+1. Press **F** and walk aft down the left aisle. Click the white handle on the crew door to unlock it. Press **OPEN** under **AIRSTAIR** and go down. Turn the yellow grip on the cargo hatch to **UNLOCK** and press **OPEN** under **HATCH**. Step close to the left edge of the pallet and click the striped handle to raise it. Scan the exposed shipping document if you have yet to verify the pump.
 2. Get into Lift 12. With the truck stopped, raise the empty forks to **117 cm**. The pockets sit above a 105 cm deck. The forks clear the deck at 113 cm and reach the underside of the load at 123 cm.
 3. Drive straight into the pockets and lift a little. Reverse until the pallet clears the sill. Keep the truck straight and lower the load for travel. Use V and right-drag to check the floor behind you.
 4. Centre the pallet in **A-12-1** under the suspended sign. Lower the forks fully and back clear. Stop and get out.
@@ -113,7 +115,7 @@ Check the fuel remaining at the rear socket before picking up a carton. You can 
 
 **For the samples**, find C / EXPRESS on the left as you face the ship. Scan the slip while the carton sits on the shelf. Put the phone away and click the carton to carry it. Click an empty shelf slot or the yellow tray to put it down. You can carry one item at a time. The carton stays with you when you sit down.
 
-Board, shut both doors and release the bridge at the rear panel. On the [flight computer](flight.md#flight-computer), open **ROUTE**, tap **+ ADD WAYPOINT**, choose **CENTRAL** on **DATA** and tap **EXEC**. Taxi to Pad 02. Central is south of North Ridge. Check throttle, reversers and the hover mark before taking off. The ship is lighter with just the samples.
+Shut and lock the hatch outside. Board, shut and lock the airstair inside, then release the bridge at the rear panel. On the [flight computer](flight.md#flight-computer), open **ROUTE**, tap **+ ADD WAYPOINT**, choose **CENTRAL** on **DATA** and tap **EXEC**. Taxi to Pad 02. Central is south of North Ridge. Check throttle, reversers and the hover mark before taking off. The ship is lighter with just the samples.
 
 At Central, face along the yellow line away from the warehouse and reverse to the buffers. Connect and unload with Lift 07 or put the carton on the receiving tray. Scan **S. Ito’s staff ID** for payment. The prototype keeps credits for the current run only.
 

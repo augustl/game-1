@@ -113,6 +113,23 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (1. / (s.bayFocal * s.zoom)));
         Vec eye = s.berthEye;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
+        // Only the exposed side of a shut door has a handle. Match the
+        // projecting lever, including its hub, in the local face plane.
+        const bool inside = s.ground.feet.z <= hatch;
+        const auto &door = inside ? s.ground.airstair : s.ground.shutter;
+        double side = inside ? -1. : 1.;
+        if (!door.travel && ray.z * side < 0) {
+            Vec hub = (inside ? stairSpindle : hatchSpindle) - forward * (side * handleDepth(door));
+            double t = (hub.z - eye.z) / ray.z;
+            Vec delta = eye + ray*t - hub;
+            Vec arm{side * std::sin(lockAngle(door)), -std::cos(lockAngle(door)), 0};
+            double along = std::clamp(dot(delta, arm), 0., handleLength);
+            // The outside button box can hide the handle from the steps.
+            double atPanel = eye.x + ray.x * ((servicePanel.z - eye.z) / ray.z);
+            bool visible = inside ? eye.x < -1.5 : eye.z <= servicePanel.z || atPanel > servicePanel.x + .17;
+            if (visible && t > 0 && t < 2.35 && length(delta - arm*along) < .047)
+                return inside ? Switch::StairLock : Switch::HatchLock;
+        }
         auto doorButton = [&](bool inside) {
             Vec normal = inside ? right : forward * -1;
             for (int i = 0; i < 4; ++i) {
@@ -417,13 +434,16 @@ static DockView dockView(const State &s, Depot site) {
         else if (g.engines) monitor = "THRUST ARMED";
         else if (g.airstair.travel) monitor = "STAIR OUT";
         else if (g.shutter.travel) monitor = "HATCH OPEN";
+        else if (stroke == bridgeOpen && !g.shutter.locked()) monitor = "HATCH UNLOCKED";
+        else if (stroke == bridgeOpen && !g.airstair.locked()) monitor = "STAIR UNLOCKED";
+        else if (stroke == bridgeOpen && (g.shutter.sealFault || g.airstair.sealFault)) monitor = "SEAL FAULT";
         else if (stroke == bridgeOpen) monitor = status == "BLOCKED" ? "BLOCKED" : "DOCKED / 101 KPA";
     }
     auto fraction = [stroke](int a, int b) {
         return std::clamp(double(stroke - a) / (b - a), 0., 1.);
     };
     return {a, fraction(0, extended), fraction(extended, clamped),
-            DockView::bridgeKPa * fraction(clamped, sealEqualized), fraction(sealEqualized, bridgeOpen),
+            DockView::bridgeKPa * gapPressureFraction(g,b), fraction(sealEqualized, bridgeOpen),
             status, banner, monitor};
 }
 

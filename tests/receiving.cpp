@@ -26,16 +26,21 @@ static State unload(State s, Depot site, int index) {
     run(s, 61, right * -1);
     run(s, 388, forward * -1);
     CHECK(s.ground.feet.z < hatch && s.ground.feet.z > hatch - 1.3);
-    press(s, Switch::OpenHatch);
+    press(s, Switch::StairLock);
+    run(s,lockTicks);
     press(s, Switch::OpenStair);
     run(s, doorTime);
     run(s, 165, forward * -1);
     CHECK(s.ground.feet.y == 0 && length(s.ground.feet + up * 1.65 - serviceButton(1)) < 2.65);
     run(s, 41, right);
 
-    // Walk back to the open hatch and use the grip from just inside the jamb.
+    // Walk up to the outside lock, open the hatch and reach the pallet grip.
     run(s, 23, right);
     run(s, 86, forward);
+    press(s, Switch::HatchLock);
+    run(s,lockTicks);
+    press(s, Switch::OpenHatch);
+    run(s,doorTime);
     Vec toGrip = palletGrip(true) - prepare(s).berthEye;
     s.cabLook = {std::atan2(toGrip.x,-toGrip.z), -std::atan2(toGrip.y,std::hypot(toGrip.x,toGrip.z))};
     auto hit = cockpitHit(prepare(s),0,0);
@@ -151,6 +156,8 @@ static void checkScanner() {
     read(s, {0,0,-6.3}, {0,deck+1.02,hatch-.16});
     CHECK(!s.phone.verified);
     toggle(s);
+    press(s, Switch::HatchLock);
+    run(s,lockTicks);
     press(s, Switch::OpenHatch);
     run(s, doorTime);
     read(s, {0,0,-6.3}, {0,deck+1.02,hatch-.16});
@@ -219,11 +226,17 @@ static void depart(State &s) {
     const auto dest = site == Central ? NorthRidge : Central;
     press(s, Switch::CloseHatch);
     run(s, doorTime);
+    if (!s.ground.shutter.locked()) {
+        click(s, {-.98,0,hatch+1.2}, hatchSpindle-up*.16, Switch::HatchLock);
+        run(s,lockTicks);
+    }
     face(s, {stairX,0,hatch + 2.6}, {stairX,1.65,hatch});
     run(s, 200, forward);
     CHECK(s.ground.feet.y == deck && s.ground.feet.z < hatch - .45);
     press(s, Switch::CloseStair);
     run(s,doorTime);
+    press(s,Switch::StairLock);
+    run(s,lockTicks);
     press(s,Switch::BridgeRequest);
     run(s, 368, forward);
     run(s, 64, right);
@@ -372,7 +385,9 @@ static void parcel(State s) {
     toggle(s);
     click(s,desk,tray,Switch::Tray);
     CHECK(s.bay.carried == 1 && s.bay.counters[Central].tray == -1);
-    s.ground.feet = {stairX,0,hatch+2.6};
+    s.ground.feet = {stairX,deck,hatch-1.5};
+    press(s,Switch::StairLock);
+    run(s,lockTicks);
     press(s,Switch::OpenStair);
     run(s,doorTime);
     depart(s);

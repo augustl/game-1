@@ -162,6 +162,22 @@ void walk(State &s, const Controls &c) {
     }
 }
 
+double gapPressureFraction(const Ground &g, const Bridge &b) {
+    if (b.stroke < clamped) return 0;
+    double pressure = std::min(1., double(b.stroke - clamped) / (sealEqualized - clamped));
+    // A leaking gasket leaves residual pressure even at full pump stroke.
+    if ((!b.connecting && (g.shutter.leaking || g.airstair.leaking)) ||
+        (b.connecting && (g.shutter.sealFault || g.airstair.sealFault)))
+        pressure = .2 + .8 * pressure;
+    return pressure;
+}
+
+static void turnHandle(Actuator &door, bool clicked) {
+    if (clicked && !door.travel && !door.open && (door.bolts == 0 || door.bolts == lockTicks))
+        door.locking = !door.locking;
+    door.bolts = std::clamp(door.bolts + (door.locking ? 1 : -1), 0, lockTicks);
+}
+
 void groundControls(State &s, const Controls &c) {
     auto &g = s.ground;
     const Depot site = nearestDepot(s.position);
@@ -183,14 +199,18 @@ void groundControls(State &s, const Controls &c) {
         if (hit(Switch::RearCamera)) g.aisleCamera = FreightCamera::Rear;
         if (hit(Switch::DockCamera)) g.aisleCamera = FreightCamera::Dock;
     }
+    const bool connected = atBerth(s);
+    const bool canTurn = g.place == Place::Foot && connected && bridge.connecting;
+    turnHandle(g.shutter, canTurn && !inside && hit(Switch::HatchLock));
+    turnHandle(g.airstair, canTurn && inside && hit(Switch::StairLock));
     const bool stopped = s.phase == Phase::Parked && !g.gear.speed;
     if (stopped && !g.engines && g.parking) {
-        const bool connected = atBerth(s);
         if (g.place == Place::Foot && hit(Switch::BridgeRequest) &&
             !g.shutter.travel && !g.airstair.travel) {
             const auto a = approach(s);
             if (a.contact && !bridge.stroke) bridge = {0, true, a.gap, a.offset, a.yaw};
-            else if (connected && bridgeClear(s.bay, site)) bridge.connecting = false;
+            else if (connected && g.shutter.locked() && g.airstair.locked() && bridgeClear(s.bay, site))
+                bridge.connecting = false;
         }
         if (g.place == Place::Foot && hit(Switch::PalletLever) && g.shutter.travel == doorTime &&
             onDeck(s.bay) && forksClear(s.bay.lifts[site]))
@@ -199,13 +219,13 @@ void groundControls(State &s, const Controls &c) {
         // in this tick drops the interlock before either door can open.
         const bool sealed = connected && bridge.connecting;
         if (sealed && hatchClear(s.bay, site)) {
-            if (g.place == Place::Foot && hit(Switch::OpenHatch)) g.shutter.open = true;
+            if (g.place == Place::Foot && !g.shutter.bolts && hit(Switch::OpenHatch)) g.shutter.open = true;
             if (g.place == Place::Foot && hit(Switch::CloseHatch)) g.shutter.open = false;
         }
         bool clear = g.place != Place::Foot || std::abs(g.feet.x - stairX) > .87 ||
                      g.feet.z > hatch + swingReach + .25 || g.feet.z < hatch - .45;
         if (g.place == Place::Foot && clear) {
-            if (sealed && hit(Switch::OpenStair)) g.airstair.open = true;
+            if (sealed && !g.airstair.bolts && hit(Switch::OpenStair)) g.airstair.open = true;
             if (hit(Switch::CloseStair)) g.airstair.open = false;
         }
     }
@@ -227,6 +247,13 @@ void groundControls(State &s, const Controls &c) {
             for (auto &cell : s.bay.counters[i].rack)
                 if (cell && *cell < spareFuelKg) cell = spareFuelKg;
         b.stroke = std::clamp(b.stroke + (b.connecting ? 1 : -1), 0, bridgeOpen);
+        if (!b.connecting && b.stroke == clamped) {
+            // Test before releasing any clamp. On failure, refill the gap and
+            // reopen the bridge so the crew can reach both sides of the doors.
+            g.shutter.sealFault = g.shutter.leaking;
+            g.airstair.sealFault = g.airstair.leaking;
+            if (gapPressureFraction(g,b) > .01) b.connecting = true;
+        }
         if (!b.stroke) b = {};
     }
 }

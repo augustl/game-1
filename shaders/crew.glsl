@@ -46,6 +46,67 @@ void serviceBox(vec3 top,vec4 depths) {
     }
 }
 
+// The lever turns in the plane of its own leaf. The grip rises out of
+// the pocket during travel and seats under the rim at either detent.
+void lockHandle(vec3 pivot,mat3 face,float angle,float depth,bool stair) {
+    if(!inRay(pivot,vec3(.31))) return;
+    vec3 origin=ro,ray=dir;
+    frame((origin-pivot)*face,ray*face);
+    float start=scene.t;
+    vec3 centre=vec3(.09,-.09,0);
+    box(centre,vec3(.188,.188,.019),steel,0);
+    float plate=scene.t;
+    box(centre+vec3(0,0,.02),vec3(.18,.18,.003),dark,0);
+    if(scene.t<plate && scene.n.z>.99) {
+        vec2 uv=(ro+dir*scene.t-centre).xy/vec2(.36,-.36)+.5;
+        scene.c=textureLod(faces,(vec2(1648,860)+212.*uv)/sheetSize,0.).rgb;
+    }
+    for(int j=-1;j<=1;j+=2) {
+        box(centre+vec3(.182*j,0,.029),vec3(.009,.19,.031),steel,0);
+        box(centre+vec3(0,.182*j,.029),vec3(.18,.009,.031),steel,0);
+    }
+    tube(vec3(0,0,depth),.049,0.,depth,steel);
+    if(scene.t<start) scene.n=face*scene.n;
+    float c=cos(angle),s=sin(angle);
+    mat3 arm=face*mat3(c,s,0,-s,c,0,0,0,1);
+    frame((origin-pivot)*arm,ray*arm);
+    start=scene.t;
+    float len=gripSize.z;
+    box(vec3(0,-len*.5,depth),vec3(.022,len*.5,.016),steel,0);
+    tube(vec3(0,0,depth+.022),.038,0.,.043,dark);
+    tube(vec3(0,0,depth+.026),.016,0.,.006,white);
+    if(stair) {
+        box(vec3(0,-len+.054,depth),vec3(.026,.082,.023),white,0);
+        box(vec3(0,-len-.016,depth),vec3(.031,.019,.025),orange,0);
+    } else {
+        box(vec3(0,-len+.044,depth),vec3(.033,.079,.024),gold,0);
+        for(int i=0;i<5;++i)
+            box(vec3(0,-len+.014*i,depth+.024),vec3(.029,.002,.002),dark,0);
+    }
+    if(scene.t<start) scene.n=arm*scene.n;
+    frame(origin,ray);
+}
+
+// Six separate lenses on the aisle wall. Closed and locked are limit
+// switches. Only the gap pressure test can light a fault lamp.
+void sealPanel() {
+    vec3 centre=vec3(-.422,-.076,-.034);
+    box(centre-vec3(0,0,.061),vec3(.211,.158,.06),steel,0);
+    float before=scene.t;
+    box(centre,vec3(.20,.145,.004),dark,0);
+    if(scene.t<before && scene.n.z>.99) {
+        vec2 uv=(ro+dir*scene.t-centre).xy/vec2(.4,-.29)+.5;
+        scene.c=textureLod(faces,(vec2(1648,620)+vec2(320,232)*uv)/sheetSize,0.).rgb;
+    }
+    for(int i=0;i<2;++i) for(int row=0;row<3;++row) {
+        vec3 lamp=centre+vec3(.03625+.10875*i,.049-.0725*row,.014);
+        bool on=row==0?accessState[i]==0.:doorLamps[2*(row-1)+i]>.5;
+        tube(lamp,.03,0.,.012,steel);
+        vec3 lens=row==2?vec3(2.5,1.22,.045):vec3(.09,1.7,.46);
+        tube(lamp+vec3(0,0,.006),.022,0.,.008,on?lens:dark*.36);
+    }
+}
+
 void cargoHold(float h,float y) {
     float x=boarding.x;
     float gate=accessState.x;
@@ -64,14 +125,23 @@ void cargoHold(float h,float y) {
     box(vec3(x,3.42,h+.075),vec3(.58,.31,.08),dark,3);
     box(vec3(x,3.25,h+.168),vec3(.41,.045,.02),light,0);
     airstair(vec3(x,y,h),boarding.y,accessState.y);
+    vec3 sill=vec3(x,y,h);
+    mat3 leaf=stairFrame(atan(boarding.y,-y)*smoothstep(0.,1.,accessState.y));
+    // A cam retracts the lever behind the treads as the door starts down.
+    if(accessState.y<.22) {
+        float recess=.079*smoothstep(0.,.22,accessState.y);
+        lockHandle(sill+leaf*(stairLock.xyz-sill+vec3(0,0,recess)),
+                   leaf*mat3(-1,0,0,0,1,0,0,0,-1),stairLock.w,gripSize.y,true);
+    }
     serviceBox(service.xyz,outsideButtons);
     // Local +Z faces across the aisle. Local +X points towards the cockpit.
-    if(inRay(stairPanel.xyz-vec3(0,service.w*.5,0),vec3(.21,.19+service.w*.5,.21))) {
+    if(inRay(stairPanel.xyz+vec3(0,-service.w*.5,.22),vec3(.21,.19+service.w*.5,.44))) {
         vec3 origin=ro,ray=dir;
         mat3 wall=mat3(vec3(0,0,-1),vec3(0,1,0),vec3(1,0,0));
         float before=scene.t;
         frame((origin-stairPanel.xyz)*wall,ray*wall);
         serviceBox(vec3(0),insideButtons);
+        sealPanel();
         if(scene.t<before) scene.n=wall*scene.n;
         frame(origin,ray);
     }
@@ -91,6 +161,16 @@ void cargoHold(float h,float y) {
     }
     if(gate<1.) {
         float a=1.31*(1.-gate);
+        vec3 spindle=hatchLock.xyz+vec3(0,2.62*gate,0);
+        if(spindle.y<3.86) lockHandle(spindle,mat3(1),hatchLock.w,gripSize.x,false);
+        // Side bolts enter the jambs as the cargo handle turns.
+        for(int side=-1;side<=1;side+=2) for(int j=0;j<3;++j) {
+            float level=1.42+.92*j+2.62*gate;
+            if(level>3.65) continue;
+            float pin=1.20+.11*sin(hatchLock.w);
+            box(vec3(side*pin,level,h+.039),vec3(.118,.022,.02),steel*1.5,0);
+            box(vec3(side*1.171,level,h+.036),vec3(.067,.048,.036),dark,0);
+        }
         box(vec3(0,3.67-a,h-.04),vec3(1.34,a,.043),white,10);
         box(vec3(0,3.67-2.*a,h+.02),vec3(1.34,.047,.035),gold,2);
     }

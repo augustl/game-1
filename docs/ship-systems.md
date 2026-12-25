@@ -28,7 +28,9 @@ The ship cameras look aft, so port appears on the right. REAR uses a simple hori
 
 **The orange DOCK button beside the airstair sends a request through the reversing contacts.** The monitors only select pictures. The warehouse operates the bridge, clamps, seal valves and pressure shutter. The ship operates its own hatch and airstair. The work phone has no connection to either machine.
 
-Stop, set **PARK**, isolate **THRUST** and shut both doors. Click once to [connect or release](freight.md#disconnect-and-taxi). The line under the **BAY** picture shows the bridge motion or an interlock such as **ROLLING**, **PARK OFF** or **HATCH OPEN**. Clear the cause and press **DOCK** again.
+Stop, set **PARK**, isolate **THRUST** and shut both doors. To release the bridge, lock the hatch from outside and the airstair from inside. Click once to [connect or release](freight.md#disconnect-and-taxi). The line under the **BAY** picture shows the bridge motion or an interlock such as **ROLLING**, **PARK OFF** or **HATCH OPEN**. Clear the cause and press **DOCK** again.
+
+The aisle lamps show the closed and locked positions separately. **SEAL FAULT** records a leak during the last pressure test. The overhead **LOCKS** window still reports only the pallet restraint.
 
 While the contacts touch, the overhead gauge shows pressure in the small gap at the seal. The sign on the warehouse shows the pressure inside the bridge. The overhead **ORBIT** switch operates the separate station latch.
 

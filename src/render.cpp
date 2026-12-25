@@ -465,11 +465,16 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {aisleScreen, double(s.ground.aisleCamera)},
         {{bulkheadHalfWidth, bulkheadZ, doorwayHalfWidth}, doorwayZ},
         {{s.buttonDepth[0],s.buttonDepth[1],s.buttonDepth[2]},s.buttonDepth[3]},
-        {{s.buttonDepth[4],s.buttonDepth[5],s.buttonDepth[6]},s.buttonDepth[7]}};
+        {{s.buttonDepth[4],s.buttonDepth[5],s.buttonDepth[6]},s.buttonDepth[7]},
+        {hatchSpindle,lockAngle(s.ground.shutter)},
+        {stairSpindle,lockAngle(s.ground.airstair)},
+        {{handleDepth(s.ground.shutter),handleDepth(s.ground.airstair),handleLength},0},
+        {{double(s.ground.shutter.locked()),double(s.ground.airstair.locked()),
+          double(s.ground.shutter.sealFault)},double(s.ground.airstair.sealFault)}};
     // camera.glsl shares the first 108 vectors. The warehouse tail starts
-    // at truck and ends at the door buttons. Flight uses dust and station instead.
+    // at truck and ends at the door lamps. Flight uses dust and station instead.
     constexpr int flightSlots = 108;
-    static_assert(std::size(base) == flightSlots + 36);
+    static_assert(std::size(base) == flightSlots + 40);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
     constexpr int stationSlots = 5 + 2 * std::size(yard);

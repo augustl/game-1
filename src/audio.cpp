@@ -57,6 +57,13 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     };
     if (stops(a.ground.shutter,b.ground.shutter)) at(Cue::HatchStop, shutterMotor);
     if (stops(a.ground.airstair,b.ground.airstair)) at(Cue::StairStop, stairMotor);
+    auto bolt = [&](Actuator old, Actuator now, Vec spindle) {
+        if (old.locking != now.locking) at(Cue::Switch, spindle);
+        if (old.bolts != now.bolts && (now.bolts == 0 || now.bolts == lockTicks))
+            at(Cue::Bolt, spindle);
+    };
+    bolt(a.ground.shutter,b.ground.shutter,hatchSpindle);
+    bolt(a.ground.airstair,b.ground.airstair,stairSpindle);
     if (a.ground.secured != b.ground.secured) at(Cue::Switch,palletGrip(b.ground.secured));
     if (!b.phone.held && !a.pilot.unconsciousTicks && !a.wash.active) {
         for (int i = 0; i <= int(Switch::DockCamera); ++i)
@@ -187,6 +194,7 @@ static void trigger(Mixer &m, const Cues &events, bool local) {
     point(Cue::Switch, Sound::Switch, .41f, .87f);
     point(Cue::ButtonDown, Sound::Switch, .55f, .76f);
     point(Cue::ButtonUp, Sound::Switch, .26f, 1.24f);
+    point(Cue::Bolt, Sound::Lock, .52f, .77f);
     point(Cue::HatchStop, Sound::Lock, .36f, 1.17f);
     point(Cue::StairStop, Sound::Lock, .31f, .89f);
     if (cues[size_t(Cue::Ignite)]) play(Sound::Ignition, .32f, .91f);

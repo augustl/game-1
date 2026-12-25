@@ -530,6 +530,9 @@ vec3 illuminate(vec3 origin,vec3 d) {
     vec3 station=service.xyz-p;
     if(abs(station.x)<.2 && abs(station.y-.105)<.29 && abs(station.z)<.125)
         c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,n.z));
+    vec3 grip=hatchLock.xyz+vec3(.09,-.09,2.62*accessState.x)-p;
+    if(abs(grip.x)<.19 && abs(grip.y)<.19 && abs(grip.z)<.15)
+        c+=paint*vec3(.69,.64,.55)*max(0.,n.z);
     station=stairPanel.xyz-p;
     if(abs(station.x)<.125 && abs(station.y-service.w*.5)<.29 && abs(station.z)<.2)
         c+=paint*vec3(1.12,1.06,.91)*(.36+.64*max(0.,n.x));

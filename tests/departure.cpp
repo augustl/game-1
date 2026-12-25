@@ -29,6 +29,13 @@ static void click(State &s, Switch sw) {
     if (scene.warehouseView) {
         Vec cap = sw == Switch::PalletLever ? palletGrip(s.ground.secured)
                 : serviceButton(int(sw) - int(Switch::OpenHatch), scene.berthEye.z < hatch);
+        if (sw == Switch::HatchLock || sw == Switch::StairLock) {
+            bool stair = sw == Switch::StairLock;
+            auto door = stair ? s.ground.airstair : s.ground.shutter;
+            double sign = stair ? -1 : 1;
+            cap = (stair ? stairSpindle : hatchSpindle) - forward * (sign * handleDepth(door))
+                + (door.locked() ? right*sign : up*-1.) * .16;
+        }
         for (int k = 0; k < int(std::size(aisleKeys)); ++k)
             if (sw == aisleKeys[k]) cap = aisleKey(k);
         point = cap - scene.berthEye;
@@ -80,7 +87,7 @@ static void bridgeWalls() {
 static void bridgeCycle() {
     auto s = opening();
     atPanel(s);
-    s.ground.shutter = {};
+    s.ground.shutter = s.ground.airstair = latchedDoor;
     // Check both directions, including the ticks either side of each handoff.
     constexpr int cycleTicks = int(6 / dt);
     for (bool connecting : {false, true}) {
@@ -98,6 +105,85 @@ static void bridgeCycle() {
             CHECK(atBerth(s) == open);
             CHECK((dock.status == "STOWED") == (!connecting && tick == cycleTicks));
         }
+    }
+}
+
+static void turnLock(State &s, Switch sw) {
+    auto look = s.cabLook;
+    s.cabLook = sw == Switch::StairLock ? Look{180*rad,.2} : Look{};
+    click(s,sw);
+    run(s,lockTicks-1);
+    s.cabLook = look;
+}
+
+static void pressureDoors() {
+    auto s = opening();
+    s.ground.place = Place::Foot;
+    s.ground.feet = {-.98,0,hatch+1.2};
+    press(s,Switch::HatchLock);
+    CHECK(!s.ground.shutter.locking);
+    press(s,Switch::CloseHatch);
+    run(s,doorTime/2);
+    press(s,Switch::HatchLock);
+    CHECK(!s.ground.shutter.locking);
+    run(s,doorTime);
+    press(s,Switch::StairLock);
+    CHECK(!s.ground.airstair.locking);
+    atPanel(s);
+    press(s,Switch::HatchLock);
+    CHECK(!s.ground.shutter.locking && prepare(s).dock.monitor == "HATCH UNLOCKED");
+    click(s,Switch::BridgeRequest);
+    CHECK(atBerth(s));
+    // Walk back out to recover a missed hatch lock without resetting.
+    click(s,Switch::OpenStair);
+    run(s,doorTime);
+    s.cabLook = {};
+    run(s,248,forward*-1);
+    CHECK(s.ground.feet.y == 0);
+    run(s,48,right);
+    run(s,56,forward);
+    turnLock(s,Switch::HatchLock);
+    CHECK(s.ground.shutter.locked());
+    press(s,Switch::OpenHatch);
+    CHECK(!s.ground.shutter.open);
+    turnLock(s,Switch::HatchLock);
+    CHECK(!s.ground.shutter.bolts);
+    turnLock(s,Switch::HatchLock);
+    run(s,56,forward*-1);
+    run(s,48,right*-1);
+    run(s,248,forward);
+    CHECK(s.ground.feet.y == deck);
+    s.cabLook = {-90*rad,.02};
+    click(s,Switch::CloseStair);
+    run(s,doorTime);
+    CHECK(prepare(s).dock.monitor == "STAIR UNLOCKED");
+    click(s,Switch::BridgeRequest);
+    CHECK(atBerth(s));
+    press(s,Switch::StairLock);
+    run(s,lockTicks/2);
+    click(s,Switch::OpenStair);
+    click(s,Switch::BridgeRequest);
+    CHECK(!s.ground.airstair.open && !s.ground.airstair.locked() && atBerth(s));
+    run(s,lockTicks);
+    CHECK(s.ground.airstair.locked());
+    for (bool stair : {true,false}) {
+        auto leak = s;
+        auto &door = stair ? leak.ground.airstair : leak.ground.shutter;
+        door.leaking = true;
+        CHECK(!door.sealFault);
+        click(leak,Switch::BridgeRequest);
+        run(leak,bridgeOpen-clamped-1);
+        auto test = prepare(leak).dock;
+        CHECK(test.gapKPa > 0 && test.clamps == 1 && test.door == 0);
+        CHECK(leak.ground.airstair.sealFault == stair && leak.ground.shutter.sealFault != stair);
+        run(leak,bridgeOpen-clamped);
+        CHECK(atBerth(leak) && prepare(leak).dock.monitor == "SEAL FAULT");
+        door.leaking = false;
+        click(leak,Switch::BridgeRequest);
+        press(leak,Switch::StairLock);
+        CHECK(leak.ground.airstair.locked());
+        run(leak,bridgeOpen);
+        CHECK(!door.sealFault && !leak.ground.bridges[0].stroke);
     }
 }
 
@@ -169,6 +255,10 @@ static void emptyHatch() {
     CHECK(atBerth(s)); // An open hatch would vent the ship.
     click(s, Switch::CloseHatch);
     run(s, doorTime);
+    s.ground.feet = {-.98,0,hatch+1.2};
+    turnLock(s,Switch::HatchLock);
+    atPanel(s);
+    turnLock(s,Switch::StairLock);
     auto blocked = s;
     blocked.bay.lifts[Central].truck.position.z = bridgeThreshold + forkReach;
     CHECK(hatchClear(blocked.bay, Central) && prepare(blocked).dock.status == "BLOCKED");
@@ -271,14 +361,18 @@ static State board() {
     click(s,Switch::PalletLever);
     CHECK(!s.ground.secured);
     click(s,Switch::PalletLever);
+    click(s,Switch::CloseHatch);
+    run(s,doorTime);
+    turnLock(s,Switch::HatchLock);
+    CHECK(s.ground.shutter.locked());
     run(s, 67, forward * -1);
     run(s, 18, right * -1);
-    CHECK(s.ground.shutter.open && s.ground.secured);
+    CHECK(s.ground.shutter.locked() && s.ground.secured);
     click(s,Switch::OpenStair);
     run(s,doorTime/2);
     click(s,Switch::CloseStair);
     run(s,doorTime);
-    CHECK(!s.ground.airstair.travel && s.ground.shutter.travel == doorTime);
+    CHECK(!s.ground.airstair.travel && s.ground.shutter.locked());
     click(s,Switch::OpenStair);
     click(s,Switch::OpenStair);
     run(s,doorTime);
@@ -293,7 +387,7 @@ static State board() {
     run(s,100,forward);
     CHECK(s.ground.feet.y > 0 && s.ground.feet.y < deck);
     run(s,95,forward);
-    // Board with the cargo hatch open. Both SHUT buttons are within reach on entry.
+    // Both SHUT buttons remain within reach on entry.
     CHECK(s.cabLook == Look{});
     click(s, Switch::CloseHatch);
     click(s, Switch::CloseHatch);
@@ -311,6 +405,8 @@ static State board() {
     run(s, doorTime);
     CHECK(s.ground.airstair.travel == doorTime);
     click(s, Switch::CloseStair);
+    run(s,doorTime);
+    turnLock(s,Switch::StairLock);
     s.cabLook = {};
     run(s,300,forward);
     CHECK(!s.ground.airstair.travel);
@@ -459,7 +555,7 @@ static void surfaceInstruments() {
     click(s,Switch::HoldCamera);
     CHECK(s.ground.aisleCamera == FreightCamera::Hold);
     click(s,Switch::OpenHatch);
-    CHECK(s.ground.shutter.open);
+    CHECK(!s.ground.shutter.open && s.ground.shutter.locked());
     CHECK(prepare(s).freightCamera == FreightCamera::Rear && s.phone == phone);
     CHECK(prepare(orbitalStart()).hud.surface == SurfacePage::Navigation);
     CHECK(prepare(State{}).hud.surface == SurfacePage::Navigation);
@@ -586,6 +682,7 @@ static void automaticLink() {
         both.clicks.set(size_t(Switch::OpenStair));
         release = update(release,both);
         CHECK(!release.ground.airstair.open && !release.ground.bridges[site].connecting);
+        turnLock(s,Switch::StairLock);
         click(s,Switch::OpenStair);
         run(s,doorTime);
         CHECK(s.ground.airstair.travel == doorTime);
@@ -593,6 +690,7 @@ static void automaticLink() {
         CHECK(atBerth(s));
         click(s,Switch::CloseStair);
         run(s,doorTime);
+        turnLock(s,Switch::StairLock);
         click(s,Switch::BridgeRequest);
         run(s,bridgeOpen);
         CHECK(!atBerth(s) && approach(s).contact);
@@ -657,7 +755,7 @@ static void receivingBay() {
     CHECK(atBerth(s) && !s.ground.bridges[0].stroke && s.job == Job::Arrived);
     CHECK(length(s.position-position)<1.e-6);
     press(s,Switch::OpenHatch);
-    CHECK(s.ground.shutter.open);
+    CHECK(!s.ground.shutter.open && s.ground.shutter.locked());
     press(s,Switch::CloseHatch);
     CHECK(!s.ground.shutter.travel);
     press(s,Switch::BridgeRequest);
@@ -824,6 +922,7 @@ int main() {
     playerMotion();
     bridgeWalls();
     bridgeCycle();
+    pressureDoors();
     rearButtons();
     emptyHatch();
     depart();
