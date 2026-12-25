@@ -84,11 +84,13 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 ### Check Vulkan on a Mac
 
-**Run `./test-vulkan` after rendering changes and before shipping.** Start Docker Desktop first. The script renders the same maintenance, wash bay, transfer, station, cockpit, chase, crater, dust, weather, warehouse and scanner views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
+**Use Metal during development.** Run the smoke test for the area you changed or use `./run --render-smoke` for the full set of native captures in `build/visual/metal/`.
+
+**Run `./test-vulkan` before shipping or when investigating a Vulkan issue.** Start Docker Desktop first. The script renders the same views with Metal on the Mac and Vulkan in a Linux container. The first run downloads the build tools and compiles the shaders. Later runs reuse the Docker image and the build in `build-vulkan/`.
 
 Open `build/visual/comparison.png` to see Metal on the left and Vulkan on the right. The check fails on low contrast or large colour differences across a frame. It averages 8 × 8 pixel blocks to tolerate small driver differences. Check the full-size images under `build/visual/` for fine details or errors shared by both builds.
 
-The container uses Mesa Lavapipe to run Vulkan on the CPU. This checks the Linux shader and draw paths without a frame rate requirement. It cannot verify hardware drivers or Windows. To capture just the local backend, run `./run --render-smoke`.
+The container uses Mesa Lavapipe to run Vulkan on the CPU. Compiling and rendering the scenes can take several minutes. This checks the Linux shader and draw paths without a frame rate requirement. It cannot verify hardware drivers or Windows.
 
 ### Native build
 
