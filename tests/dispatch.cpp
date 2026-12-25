@@ -430,6 +430,25 @@ static void orbitCamera() {
 static void liftCameras() {
     auto s = dispatch();
     REQUIRE(!prepare(s).liftCameras);
+    REQUIRE(!liftMonitorVisible(prepare(s), 1280, 720));
+    auto shift = opening();
+    REQUIRE(liftMonitorVisible(prepare(shift), 1280, 720));
+    shift.cabLook.x = 180 * rad;
+    REQUIRE(!liftMonitorVisible(prepare(shift), 1280, 720));
+    shift.cabLook = {.25, 0, 3};
+    REQUIRE(!liftMonitorVisible(prepare(shift), 1280, 720));
+    REQUIRE(liftMonitorVisible(prepare(shift), 2560, 720));
+
+    // The front of the display still works on foot. Looking through its
+    // back from the other side of the mast needs neither camera.
+    shift.ground.place = Place::Foot;
+    shift.ground.feet = forkliftParking + Vec{-.5, 0, 2};
+    shift.cabLook = {};
+    REQUIRE(liftMonitorVisible(prepare(shift), 1280, 720));
+    shift.ground.feet.z -= 5;
+    shift.cabLook.x = 180 * rad;
+    REQUIRE(!liftMonitorVisible(prepare(shift), 1280, 720));
+
     s.job = Job::Warehouse;
     REQUIRE(prepare(s, View::Chase).liftCameras == prepare(s).liftCameras);
     auto start = prepare(s).liftCameras.value();
@@ -440,6 +459,7 @@ static void liftCameras() {
     // Turn right a quarter turn and lift one metre. Both lenses stay on the truck.
     s.bay.lifts[Central].truck.heading = 90 * rad;
     s.bay.lifts[Central].lift += 1;
+    REQUIRE(liftMonitorVisible(prepare(s), 1280, 720));
     auto now = prepare(s).liftCameras.value();
     auto moved = [&](Vec p) {
         Vec v = p - s.bay.lifts[Central].truck.position;

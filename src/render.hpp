@@ -13,7 +13,7 @@ struct Display {
     SDL_Window *window{};
     SDL_GPUDevice *gpu{};
     SDL_Renderer *renderer{};
-    SDL_Texture *faces{}, *film{};
+    SDL_Texture *faces{}, *film{}, *feeds{};
     SDL_GPUShader *washShader{};
     SDL_GPURenderState *wash{};
     std::shared_ptr<const Coating> uploaded{};
@@ -29,8 +29,11 @@ struct Display {
     SDL_GPURenderState *dust{};
     SDL_GPUShader *weatherShader{};
     SDL_GPURenderState *weather{};
-    SDL_GPUShader *shader{}, *chaseShader{}, *bayShader{};
-    SDL_GPURenderState *world{}, *chase{}, *warehouse{};
+    SDL_GPUShader *bayShader{}, *feedShader{};
+    SDL_GPURenderState *warehouse{}, *cameras{};
+    bool interiorReady{};
+    SDL_GPUShader *shader{}, *chaseShader{}, *interiorShader{};
+    SDL_GPURenderState *world{}, *chase{}, *interior{};
     ~Display();
     Display() = default;
     Display(const Display &) = delete;

@@ -5,7 +5,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 root = Path("visual")
 scenes = ("oil", "covers", "open", "rack", "refill", "oil-ok",
-          "wash", "foam", "rinse", "drain", "lift", "roof", "serviced", "transfer", "arrival", "station", "station-cab", "cockpit", "chase", "crater", "floor", "dust", "dust-cab", "weather", "warehouse", "pilot", "empty-lift", "scanner")
+          "wash", "foam", "rinse", "drain", "lift", "roof", "serviced", "transfer", "arrival", "station", "station-cab", "cockpit", "chase", "crater", "floor", "dust", "dust-cab", "weather", "warehouse", "pilot", "empty-lift", "aisle", "scanner")
 drivers = ("metal", "vulkan")
 sheet = Image.new("RGB", (1280, 24 + 360 * len(scenes)))
 draw = ImageDraw.Draw(sheet)

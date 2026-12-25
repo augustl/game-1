@@ -48,7 +48,7 @@ The left hand and phone use the same lift progress. The handset face and thumb u
 
 [Ground operations](../src/ground.cpp) use metres in the loading bay. The centre of the gear starts 65.1 m behind Pad 01, with the sill 4.9 m aft of the centre. Taxi motion advances the ship in the local tangent plane and projects it back onto the body. The flight state retains position, orientation and velocity throughout. The receiving bay faces west so it clears the inbound flight path.
 
-**Render one live cockpit at the berth.** The [warehouse](../shaders/warehouse.frag) and [planet](../shaders/planet.frag) passes trace the [same cockpit](../shaders/cockpit.glsl) and [lunar exterior](../shaders/exterior.glsl). On foot, `prepare` keeps the eye position in both planet and loading lane coordinates. This lets the player see the apron through the windows while using controls in the aisle. Looking aft while connected shows the live cargo aisle. On foot the seat can block part of the instrument bank. The wipers, lights and glovebox keep operating when the pilot stands up.
+**Render one live cockpit at the berth.** The interior view and [planet](../shaders/planet.frag) pass trace the [same cockpit](../shaders/cockpit.glsl) and [lunar exterior](../shaders/exterior.glsl). On foot, `prepare` keeps the eye position in both planet and loading lane coordinates. This lets the player see the apron through the windows while using controls in the aisle. Looking aft while connected shows the live cargo aisle. On foot the seat can block part of the instrument bank. The wipers, lights and glovebox keep operating when the pilot stands up.
 
 The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the angle of the door, treads and handrails. The buttons on both sides of the jamb request a direction. The overhead indicator reads actuator travel. The pilot can walk on the steps only at full travel.
 
@@ -137,7 +137,11 @@ Keep a few real graphics tests for projection, clipping and legibility. A correc
 
 Each prepared scene describes the whole frame. The renderer must be able to jump straight from tick 100 to tick 150. It can draw a cockpit, an orbital map or a forklift view without replaying changes to a second copy of the game.
 
-The renderer draws live instrument faces into one texture when the view includes instruments. Both vehicles use the same shader code to place those faces on solid housings. A ray that hits the forklift monitor samples the mast or fork camera from the same snapshot. Moving the driver's head changes the angle of the monitor while the lenses stay on the truck. The small monochrome feeds use one light and skip the warehouse shadows, reflections and haze.
+The renderer draws live instrument faces into one texture when the view includes instruments. Both vehicles use the same shader code to place those faces on solid housings. Moving the driver's head changes the angle of the forklift monitor while the lenses stay on the truck.
+
+**The [warehouse shader](../shaders/warehouse.frag) has three builds.** The floor view covers the forklift and the warehouse side of the sill. The interior view adds the flight deck and the landscape beyond its windows. Only that view needs terrain maps in the bay. Both views test rays against the same cargo, truck and bridge. A ray that misses a group’s bounds or hits something closer skips the parts in that group.
+
+The third build draws both monochrome camera feeds from the same snapshot as the main view. Each lens traces 192 × 108 pixels with one light. The renderer skips this pass when the monitor faces away or lies outside the view. When the driver looks back, the monitor shows the current frame. Zooming in enlarges the sensor pixels and leaves the printed labels sharp.
 
 The ship chase view and warehouse share the MF-10 docking frame, sill and airstair. Only the chase view needs the outer hull and engine mounts. The shutter and airstair keep their positions through takeoff. In chase view, only rays through the cab windows test the simplified seat, dashboard and bulkhead. A ray that crosses two windows can reach the scenery beyond the ship. The glass responds to the tint control. Near the depot the chase view draws just the dock sign on the instrument sheet. It skips the detailed cockpit interior. The cockpit and chase views use separate builds of the planet shader.
 
@@ -176,6 +180,16 @@ The [lighting pass](../shaders/dust.frag) reuses the practice sky texture for tw
 Reuse textures, fonts, meshes, pipelines and buffers. Release them when the GPU and all readers have finished with them. If a visual effect needs earlier frames, define when to clear that history, such as after a reset.
 
 Drawing a new image and uploading all its assets have different costs. Start by rebuilding the small scene description each frame. Measure preparation time, uploads and GPU time separately before adding caches or comparing consecutive scenes.
+
+**Measure the first frame separately from steady flight.** SDL can compile a pipeline on its first draw. At dispatch the renderer submits a triangle with no area to prepare the interior pipeline before the pilot walks through the hatch. The [smoke test](../src/main.cpp) times the opening forklift view after warming up and waits for the GPU at both ends of the measurement. Compare the same scene size and presentation settings. A hidden 1280 × 720 window traces fewer rays than a 1920 × 1080 bay on a high-density display.
+
+### Experiment for larger environments
+
+**Try one rack row before choosing how to draw a city.** Today each pixel traces a ray against groups of [solids](../shaders/freighter.glsl). The shader finds the nearest surface, then lights it. Adding more shelves or people increases the number of candidates a ray can meet. First measure the cost of finding the surface separately from shadows and haze.
+
+For a comparison, describe the rack once as local boxes with dimensions and material IDs. Draw the same row with the current ray tests and with repeated copies of a cube mesh using the GPU depth buffer. Keep the camera, lighting, seams and edge highlights the same. Increase the number of rows and check both frame time and the view past a moving load. A mixed renderer needs a common measure of depth so a fork can hide a rack and a rack can hide a person.
+
+Keep layouts and asset IDs in the world definition. Derive visible objects, poses and transforms from one snapshot in `prepare`. The renderer can reuse geometry and choose how to draw it without changing simulation ownership or replaying skipped ticks.
 
 ## Interiors seen from outside
 

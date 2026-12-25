@@ -71,6 +71,10 @@ constexpr TouchArea viewfinder{36, 224, 268, 208}, readButton{30, 487, 280, 46};
 constexpr TouchArea acceptButton(int i) { return {38, 303. + i * 145, 264, 38}; }
 PhoneAction phoneHit(double x, double y, PhonePage page = PhonePage::Job);
 
+// Front of the dual camera monitor, relative to the sprung chassis.
+constexpr Vec monitorFront{-.524, 1.773, -.369}, monitorNormal{.36, .22, 1};
+constexpr double monitorWidth = .368, monitorHeight = .481;
+
 struct LiftCameras {
     Vec mast, leftTip;
     bool operator==(const LiftCameras &) const = default;
@@ -235,7 +239,7 @@ struct Scene {
     TowerShift towers[depots.size()]{};
     Vec padLamps[4]{}; // Ship-relative positions of nearby perimeter lights, in metres.
     double visionLoss{}, crashFade{};
-    bool rescued{}, warehouseView{}, lookingIntoBay{};
+    bool rescued{}, warehouseView{}, lookingIntoBay{}, bayWithCockpit{};
     Ground ground{};
     bool atPad{}, atDock{}, clearForks{};
     Depot depot{};
@@ -266,6 +270,7 @@ std::optional<double> stoppingDistance(double sink, double braking);
 // Pointer offset from the centre in design pixels.
 Switch cockpitHit(const Scene &scene, double x, double y);
 Scene prepare(const State &s, View camera = View::Cab);
+bool liftMonitorVisible(const Scene &s, int width, int height);
 
 // The tablet is mounted outboard of the right armrest, facing the resting eye.
 constexpr Vec tabletCentre{.81, -.36, -.16};

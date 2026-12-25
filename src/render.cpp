@@ -3,6 +3,7 @@
 #include "hud.hpp"
 #include "weather.hpp"
 #include <algorithm>
+#include <initializer_list>
 #include <memory>
 #include <stdexcept>
 
@@ -13,8 +14,12 @@ void check(bool ok) {
 Display::~Display() {
     if (wash) SDL_DestroyGPURenderState(wash);
     if (washShader) SDL_ReleaseGPUShader(gpu, washShader);
+    if (cameras) SDL_DestroyGPURenderState(cameras);
+    if (feedShader) SDL_ReleaseGPUShader(gpu, feedShader);
     if (warehouse) SDL_DestroyGPURenderState(warehouse);
     if (bayShader) SDL_ReleaseGPUShader(gpu, bayShader);
+    if (interior) SDL_DestroyGPURenderState(interior);
+    if (interiorShader) SDL_ReleaseGPUShader(gpu, interiorShader);
     if (chase) SDL_DestroyGPURenderState(chase);
     if (chaseShader) SDL_ReleaseGPUShader(gpu, chaseShader);
     if (world) SDL_DestroyGPURenderState(world);
@@ -32,6 +37,7 @@ Display::~Display() {
     if (atmosphere) SDL_DestroyTexture(atmosphere);
     if (noise) SDL_DestroyTexture(noise);
     if (film) SDL_DestroyTexture(film);
+    if (feeds) SDL_DestroyTexture(feeds);
     if (faces) SDL_DestroyTexture(faces);
     if (renderer) SDL_DestroyRenderer(renderer);
     if (gpu) SDL_DestroyGPUDevice(gpu);
@@ -82,6 +88,9 @@ void open(Display &d, bool fixedSize) {
     check(d.faces);
     check(SDL_SetTextureScaleMode(d.faces, SDL_SCALEMODE_LINEAR));
     check(SDL_SetTextureBlendMode(d.faces, SDL_BLENDMODE_NONE));
+    d.feeds = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, 192, 216);
+    check(d.feeds);
+    check(SDL_SetTextureBlendMode(d.feeds, SDL_BLENDMODE_NONE));
     d.film = SDL_CreateTexture(d.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
                                Coating::width, Coating::rows * Coating::panels);
     check(d.film);
@@ -112,11 +121,8 @@ void open(Display &d, bool fixedSize) {
     d.skySampler = SDL_CreateGPUSampler(d.gpu, &sampler);
     check(d.skySampler);
     // SDL binds the source first, followed by the textures in shader order.
-    // The weather and warehouse passes use only the two terrain maps.
-    SDL_GPUTextureSamplerBinding bindings[] = {
-        {gpuTexture(d.atmosphere), d.skySampler}, {gpuTexture(d.heights), d.skySampler},
-        {gpuTexture(d.detail), d.skySampler}, {gpuTexture(d.film), d.skySampler}};
-    auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state, int extra = 0) {
+    auto load = [&](const char *path, SDL_GPUShader *&handle, SDL_GPURenderState *&state,
+                    std::initializer_list<SDL_Texture *> textures = {}) {
         SDL_GPUShaderCreateInfo shader{};
         std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
                                                          SDL_free);
@@ -126,25 +132,27 @@ void open(Display &d, bool fixedSize) {
         shader.format = format;
         shader.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
         shader.num_uniform_buffers = 1;
-        shader.num_samplers = 1 + extra;
+        shader.num_samplers = 1 + textures.size();
         handle = SDL_CreateGPUShader(d.gpu, &shader);
         check(handle);
         SDL_GPURenderStateCreateInfo info{};
         info.fragment_shader = handle;
-        if (extra) {
-            info.num_sampler_bindings = extra;
-            info.sampler_bindings = bindings + (extra == 1 ? 3 : extra == 2 ? 1 : 0);
-        }
+        std::vector<SDL_GPUTextureSamplerBinding> bindings;
+        for (auto *texture : textures) bindings.push_back({gpuTexture(texture), d.skySampler});
+        info.num_sampler_bindings = bindings.size();
+        info.sampler_bindings = bindings.data();
         state = SDL_CreateGPURenderState(d.renderer, &info);
         check(state);
     };
     load(HEIGHT_SHADER, d.heightShader, d.bake);
     load(DUST_SHADER, d.dustShader, d.dust);
-    load(WEATHER_SHADER, d.weatherShader, d.weather, 2);
-    load(PLANET_SHADER, d.shader, d.world, 3);
-    load(CHASE_SHADER, d.chaseShader, d.chase, 4);
-    load(WASH_SHADER, d.washShader, d.wash, 1);
-    load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, 2);
+    load(WEATHER_SHADER, d.weatherShader, d.weather, {d.heights, d.detail});
+    load(PLANET_SHADER, d.shader, d.world, {d.atmosphere, d.heights, d.detail});
+    load(CHASE_SHADER, d.chaseShader, d.chase, {d.atmosphere, d.heights, d.detail, d.film});
+    load(WASH_SHADER, d.washShader, d.wash, {d.film});
+    load(FEEDS_SHADER, d.feedShader, d.cameras);
+    load(WAREHOUSE_SHADER, d.bayShader, d.warehouse, {d.feeds});
+    load(INTERIOR_SHADER, d.interiorShader, d.interior, {d.heights, d.detail, d.feeds});
 }
 
 struct Float4 {
@@ -253,7 +261,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         return present(d,capture);
     }
     const bool bay = s.warehouseView || s.lookingIntoBay;
-    auto *pass = bay ? d.warehouse : s.camera == View::Chase ? d.chase : d.world;
+    auto *pass = bay ? (s.bayWithCockpit ? d.interior : d.warehouse)
+                     : (s.camera == View::Chase ? d.chase : d.world);
     const bool scanner = s.player.phoneRaise == 1 && scanning(s.phone) && s.ground.place == Place::Foot && !ui.paused && !ui.help;
     auto *target = bay ? sceneTarget(d, w, h, 1920 * 1080, scanner)
                        : (s.body == practice || s.system.detail < 1) ? sceneTarget(d, w, h, practicePixels) : nullptr;
@@ -264,7 +273,6 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     auto lift = s.liftCameras.value_or(LiftCameras{});
     Float4 access{{double(s.ground.shutter.travel)/doorTime, double(s.ground.airstair.travel)/doorTime,
                    double(s.job != Job::Warehouse)}, double(s.ground.secured)};
-    constexpr int warehouseSlots = 29;
     auto pose = [&](const Pallet &p) {
         return Float4{present(p, s.depot) ? p.position : Vec{0, -100, 0}, p.angle};
     };
@@ -355,9 +363,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {shelf(1), double(s.counter.shelf[2])}, {tray, double(s.counter.tray)},
         {badge, double(s.counter.rack[0].has_value())}, {rack(0), double(s.counter.rack[1].has_value())},
         {cellSocket, double(s.socket)}, {cartonHalf, double(s.carried)},
-        {{s.baySeconds, double(s.ground.place == Place::Foot), double(s.carriedCell.has_value())}, double(s.phone.held)}};
-    constexpr auto flightSlots = std::size(base) - warehouseSlots;
-    // The ship and warehouse passes use different tails on the camera block.
+        {{s.baySeconds, double(s.ground.place == Place::Foot), double(s.carriedCell.has_value())}, double(s.phone.held)},
+        {monitorFront, monitorWidth}, {monitorNormal, monitorHeight}};
+    // camera.glsl shares the first 100 vectors. The warehouse tail starts
+    // at truck and ends at monitorNormal. Flight uses dust and station instead.
+    constexpr int flightSlots = 100;
+    static_assert(std::size(base) == flightSlots + 31);
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
     constexpr int stationSlots = 5 + 2 * std::size(yard);
@@ -398,8 +409,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
             camera[flightSlots - 8 + i] = {{arc[0], arc[1], arc[2]}, arc[3]};
         }
     }
-    // A forklift camera lives in warehouse coordinates and cannot see the landscape.
-    if (s.ground.place != Place::Forklift && s.system.detail > 0) {
+    // Only the flight deck has windows onto the landscape.
+    if ((!bay || s.bayWithCockpit) && s.system.detail > 0) {
         const bool lunar = s.body == moon;
         const double altitude = length(s.eye) - s.body.radius;
         // Widen the lunar maps above the local hills to cover the visible hemisphere.
@@ -483,6 +494,15 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_SetRenderTarget(r, nullptr));
     }
 
+    if (bay && liftMonitorVisible(s, width, height)) {
+        check(SDL_SetRenderTarget(r, d.feeds));
+        check(SDL_SetGPURenderStateFragmentUniforms(d.cameras, 0, camera, sizeof base));
+        check(SDL_SetGPURenderState(r, d.cameras));
+        check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));
+        check(SDL_SetGPURenderState(r, nullptr));
+        check(SDL_SetRenderTarget(r, nullptr));
+    }
+
     // The airless moon can reuse the practice sky target as a volume atlas.
     if (!bay && s.dust.count) {
         check(SDL_SetRenderTarget(r, d.atmosphere));
@@ -493,6 +513,18 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         check(SDL_SetRenderTarget(r, nullptr));
     }
     if (target) check(SDL_SetRenderTarget(r, target));
+    // SDL creates the graphics pipeline on its first draw for this target.
+    // Compile the interior with the opening bay. A triangle with no area
+    // covers no pixels and avoids a stall when the player crosses the sill.
+    if (bay && s.job != Job::Warehouse && !d.interiorReady) {
+        if (!s.bayWithCockpit) {
+            SDL_Vertex triangle[3]{};
+            check(SDL_SetGPURenderStateFragmentUniforms(d.interior, 0, camera, sizeof base));
+            check(SDL_SetGPURenderState(r, d.interior));
+            check(SDL_RenderGeometry(r, d.faces, triangle, 3, nullptr, 0));
+        }
+        d.interiorReady = true;
+    }
     check(SDL_SetGPURenderStateFragmentUniforms(pass, 0, camera, bay ? sizeof base : sizeof camera));
     check(SDL_SetGPURenderState(r, pass));
     check(SDL_RenderTexture(r, d.faces, nullptr, nullptr));

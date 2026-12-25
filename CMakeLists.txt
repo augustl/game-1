@@ -113,8 +113,11 @@ if(BUILD_PLAYGROUND)
   fragment_shader(planet planet shaders/station.glsl ${surface_shaders} ${exterior_shaders} shaders/cockpit.glsl)
   fragment_shader(wash wash shaders/service.glsl shaders/freighter.glsl shaders/grime.glsl shaders/airstair.glsl shaders/random.glsl)
   fragment_shader(chase planet shaders/service.glsl shaders/grime.glsl shaders/station.glsl ${surface_shaders} ${exterior_shaders} shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl)
-  fragment_shader(warehouse warehouse shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
-                  ${surface_shaders} ${exterior_shaders} shaders/cockpit.glsl)
+  set(bay_shaders shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
+                  shaders/camera.glsl shaders/random.glsl shaders/cabin-light.glsl shaders/terminal.glsl shaders/depot.glsl)
+  fragment_shader(feeds warehouse ${bay_shaders})
+  fragment_shader(warehouse warehouse ${bay_shaders} shaders/player.glsl)
+  fragment_shader(interior warehouse ${bay_shaders} ${surface_shaders} ${exterior_shaders} shaders/cockpit.glsl)
   target_link_libraries(playground PRIVATE flight SDL3::SDL3)
   if(WIN32 AND TARGET SDL3::SDL3-shared)
     add_custom_command(TARGET playground POST_BUILD
