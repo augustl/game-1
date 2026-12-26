@@ -32,7 +32,7 @@ constexpr double safeSink = 3, safeDrift = 2, safeTilt = 12 * rad;
 
 enum class Phase { Parked, Flying, Crashed };
 enum class Mouse { Stick, Impulse };
-// Cockpit controls precede the rear service panel.
+// Keep each group in panel order. The thrust bank uses the layout in prepare.hpp.
 enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,
@@ -42,8 +42,12 @@ enum class Switch {
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
-    FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat, None
+    FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat,
+    Throttle, Reverse, Fine, Main, Lift, Port, Aft, Down, Starboard, LeftPedal, RightPedal, None
 };
+constexpr bool momentaryFlightKey(Switch sw) {
+    return sw >= Switch::Main && sw <= Switch::RightPedal;
+}
 using Clicks = std::bitset<size_t(Switch::None)>;
 
 // The developer clock changes the angle of sunlight at Central.
@@ -63,7 +67,7 @@ struct Windscreen {
     bool operator==(const Windscreen &) const = default;
 };
 
-enum class PilotView { Forward, Overhead, Computer };
+enum class PilotView { Forward, Overhead, Computer, Throttle };
 
 struct Controls {
     Vec thrustAxes{}; // right, up, aft
@@ -159,6 +163,7 @@ struct Cockpit {
     double insideC{21}, outsideC{12};
     FreightCamera freightCamera{FreightCamera::Rear};
     Steering steering{Steering::Rcs};
+    bool fineLatched{};
     bool gearUp{};
     int retractionTicks{}; // Zero when down and locked.
     int coverTicks{}, wipeTicks{}, sweptTicks{};
@@ -297,7 +302,8 @@ struct State {
     Vec rate{}; // radians per second about body axes, equal principal moments
     Phase phase{Phase::Parked};
     bool fine{};
-    double throttle{}, actualThrottle{}; // Wheel setting and actuator position.
+    double throttle{}, actualThrottle{}; // Lever setting and actuator position.
+    Vec thrustKeys{}, rotationKeys{}; // Physical controls before engine interlocks and axis remapping.
     double load{body.surfaceG / g};
     Reverser reverser{};
     EngineOutput output{};

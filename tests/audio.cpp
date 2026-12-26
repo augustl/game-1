@@ -446,7 +446,19 @@ static void playback() {
     CHECK(output[1599].right < 0);
 }
 
+static void thrustButtons() {
+    auto idle = dispatch();
+    Controls lift{.heldButton = Switch::Lift};
+    auto held = update(idle, lift);
+    auto press = soundCues(idle, held, lift);
+    CHECK(press.flags[size_t(Cue::ButtonDown)]);
+    CHECK(length(press.sources[size_t(Cue::ButtonDown)] - pilotEye - thrustKey(2)) < 1e-8);
+    CHECK(!soundCues(held, update(held, lift), lift).flags[size_t(Cue::ButtonDown)]);
+    CHECK(soundCues(held, update(held, {}), {}).flags[size_t(Cue::ButtonUp)]);
+}
+
 int main() {
+    thrustButtons();
     starter();
     ringback();
     compressor();

@@ -112,6 +112,37 @@ constexpr double armPadTop = -.552;
 constexpr Vec selectorCentre{.32, -.54, -.476};
 constexpr Vec selectorNormal{0, .8, .6}, selectorUp{0, .6, -.8};
 constexpr double selectorPitch = .04, selectorWidth = .15;
+// The left quadrant slides forward from idle. The raised switch bank
+// faces the pilot across the end of the slot. Coordinates rotate with the chair.
+constexpr Vec idleGrip{-.397, -.475, -.157};
+constexpr double throttleTravel = .15;
+inline Vec throttleGrip(double setting) { return idleGrip + forward * (throttleTravel * setting); }
+constexpr Vec thrustBank{-.297, -.543, -.454};
+constexpr Vec bankRight{1, 0, 0}, bankUp{0, .6, -.8}, bankNormal{0, .8, .6};
+constexpr std::array thrustKeys{Switch::Reverse, Switch::Main, Switch::Lift, Switch::Fine,
+                                Switch::Port, Switch::Aft, Switch::Down, Switch::Starboard};
+using KeyPositions = std::bitset<thrustKeys.size()>;
+inline KeyPositions thrustKeyPositions(const State &s) {
+    Vec v = s.thrustKeys;
+    KeyPositions keys;
+    keys[0] = s.reverser.reverseSelected;
+    keys[1] = v.z < 0;
+    keys[2] = v.y > 0;
+    keys[3] = s.fine;
+    keys[4] = v.x < 0;
+    keys[5] = v.z > 0;
+    keys[6] = v.y < 0;
+    keys[7] = v.x > 0;
+    return keys;
+}
+inline Vec thrustKey(int i) {
+    return thrustBank + bankRight * ((i%4-1.5)*.054) + bankUp * (i<4 ? .031 : -.031);
+}
+inline double pedalTravel(const State &s, int side) {
+    if (!s.ground.engines) return side < 0 && s.ground.serviceBrake;
+    return std::max(0., -side * s.rotationKeys.y);
+}
+inline Vec pedalFace(int side, double push) { return {.125*side, -1.012, -.674-.047*push}; }
 constexpr TouchArea selector{780, 935, 174, 138};
 constexpr TouchArea strip{354, 421, 412, 66};
 constexpr TouchArea rocker(int i) { return {5. + i * 44, 6, 40, 54}; }
@@ -247,6 +278,8 @@ struct Scene {
     Phase phase;
     Mouse mode;
     double throttle, actualThrottle, load, stickX, stickY;
+    KeyPositions pressedKeys{};
+    double leftPedal{}, rightPedal{};
     double sink, drift, tiltAtImpact;
     bool fine;
     Steering steering;

@@ -77,6 +77,14 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             if (c.clicks[i] || (Switch(i) == Switch::WipeMode && c.wiperSteps))
                 at(Cue::Switch, switchPosition(Switch(i),a));
     }
+    if (a.ground.place==Place::Pilot && b.ground.place==Place::Pilot) {
+        auto was = thrustKeyPositions(a), is = thrustKeyPositions(b);
+        for (int i=0; i<8; ++i) {
+            if (was[i]==is[i]) continue;
+            Vec key = pilotEye + seatPivot + turn(up*chairAngle(b)).apply(thrustKey(i)-seatPivot);
+            at(is[i] ? Cue::ButtonDown : Cue::ButtonUp, key, .32f);
+        }
+    }
     for (size_t i=0; i<b.bay.pallets.size(); ++i) {
         const auto &p = b.bay.pallets[i];
         if (p.leaking && !a.bay.pallets[i].leaking) at(Cue::Rupture,p.position + up*1.57);

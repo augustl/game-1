@@ -404,6 +404,7 @@ State update(State s, Controls c) {
         service(s, c);
         return s;
     }
+    s.thrustKeys = s.rotationKeys = {};
     const double previousChair = chairAngle(s);
     actuateCovers(s.maintenance);
     ++s.tick;
@@ -443,6 +444,7 @@ State update(State s, Controls c) {
             switch (*c.pilotView) {
             case PilotView::Forward: s.cabLook = {}; break;
             case PilotView::Overhead: s.cabLook = {0, -1.23}; break;
+            case PilotView::Throttle: s.cabLook = {-.80, .567, 1.74}; break;
             case PilotView::Computer: s.cabLook = {1.375, .202, 3}; break;
             }
         }
@@ -540,7 +542,21 @@ State update(State s, Controls c) {
     const double retraction = gearRetraction(s.cockpit);
     const Steering steering = s.cockpit.steering;
     const bool taxiMode = steering == Steering::Taxi && s.phase == Phase::Parked;
-    s.ground.serviceBrake = !s.ground.engines && c.thrustAxes.y > 0;
+    // Physical keys share the same inputs as the keyboard. Apply the
+    // thrust bank after the taxi mapping so LIFT never operates a brake.
+    auto clicked = [&](Switch key) { return !s.phone.held && c.clicks[size_t(key)]; };
+    auto pressed = [&](Switch key) { return clicked(key) || (!s.phone.held && c.heldButton == key); };
+    if (clicked(Switch::Fine)) s.cockpit.fineLatched = !s.cockpit.fineLatched;
+    c.fine |= s.cockpit.fineLatched;
+    c.toggleReverser |= clicked(Switch::Reverse);
+    auto axis = [&](double keyboard, Switch positive, Switch negative) {
+        return std::clamp(keyboard + pressed(positive) - pressed(negative), -1., 1.);
+    };
+    const bool pedalBrake = !s.ground.engines && pressed(Switch::LeftPedal);
+    s.ground.serviceBrake = !s.ground.engines && (c.thrustAxes.y > 0 || pedalBrake);
+    if (s.ground.engines)
+        c.rotation.y = axis(c.rotation.y, Switch::LeftPedal, Switch::RightPedal);
+    s.rotationKeys = c.rotation;
     if (!s.ground.engines) {
         // WASD and the arrows move the same two-axis stick during taxi.
         if (taxiMode) {
@@ -551,6 +567,10 @@ State update(State s, Controls c) {
         c.toggleReverser = false;
         s.output = {};
     }
+    s.thrustKeys = {axis(c.thrustAxes.x, Switch::Starboard, Switch::Port),
+                    axis(c.thrustAxes.y, Switch::Lift, Switch::Down),
+                    axis(c.thrustAxes.z, Switch::Aft, Switch::Main)};
+    if (s.ground.engines) c.thrustAxes = s.thrustKeys;
     s.fine = c.fine;
     s.throttle = std::clamp(s.throttle + c.wheel * (c.fine ? .01 : .05), 0., 1.);
     // A return to zero via different wheel steps can leave a rounding residue.

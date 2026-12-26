@@ -664,6 +664,66 @@ void gimbals() {
     CHECK(dry.rate == last.rate && dry.output == EngineOutput{});
 }
 
+void powerControls() {
+    auto s = update(dispatch(), {.pilotView = PilotView::Throttle});
+    auto hit = [&](const Scene &scene, Vec key) {
+        Vec ray = s.attitude.apply(key - cockpitRest.apply(scene.cabinEye));
+        double k = focalLength * cockpitScale * scene.zoom / dot(ray, scene.viewForward);
+        double x = k * dot(ray, scene.viewRight), y = -k * dot(ray, scene.viewUp);
+        CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
+        CHECK(!tabletHit(scene, x, y));
+        return cockpitHit(scene, x, y);
+    };
+    Vec hand = prepare(s).player.left.hand;
+    for (double setting : {0., .5, 1.}) {
+        auto moved = update(s, {.wheel = setting * 20});
+        auto view = prepare(moved);
+        CHECK(view.throttle == setting && (setting == 0 || view.actualThrottle < setting));
+        CHECK(moved.output == EngineOutput{} && moved.fuelKg == s.fuelKg);
+        CHECK(near(length(view.player.left.hand - hand), setting * throttleTravel));
+        CHECK(hit(view, throttleGrip(setting) + right * .061) == Switch::Throttle);
+        for (int i = 0; i < 8; ++i) CHECK(hit(view, thrustKey(i)) == thrustKeys[i]);
+    }
+    s = airborne(500);
+    s.cabLook = {0,.84,1.4};
+    for (int side : {-1,1}) {
+        auto pedal = side < 0 ? Switch::LeftPedal : Switch::RightPedal;
+        CHECK(hit(prepare(s), pedalFace(side,0)) == pedal);
+        for (auto mode : {Steering::Rcs, Steering::Gimbal}) {
+            auto ship = s;
+            ship.cockpit.steering = mode;
+            auto pushed = update(ship, {.thrustAxes = up, .heldButton = pedal});
+            CHECK(pushed == update(ship, {.thrustAxes = up, .rotation = up * -side}));
+            auto view = prepare(pushed);
+            CHECK(view.leftPedal - view.rightPedal == -side);
+            CHECK(hit(view, pedalFace(side,1)) == pedal);
+        }
+    }
+    auto arrows = prepare(update(s, {.rotation = {1,0,-1}}));
+    CHECK(arrows.stickX == 1 && arrows.stickY == -1);
+    for (auto [key, axis] : {std::pair{Switch::Main, forward}, {Switch::Lift, up},
+                            {Switch::Aft, forward * -1}, {Switch::Port, right * -1},
+                            {Switch::Starboard, right}, {Switch::Down, up * -1}}) {
+        auto pushed = update(s, {.heldButton = key});
+        CHECK(pushed == update(s, {axis}) && pushed == update(s, click(key)));
+        CHECK(prepare(pushed).pressedKeys.count() == 1);
+        CHECK(prepare(update(pushed, {})).pressedKeys.none());
+    }
+    auto firing = click(Switch::Reverse);
+    firing.heldButton = Switch::Main;
+    CHECK(!update(s, firing).reverser.reverseSelected);
+    CHECK(update(s, click(Switch::Reverse)) == update(s, {.toggleReverser = true}));
+    auto fine = update(s, click(Switch::Fine));
+    fine = update(fine, {.heldButton = Switch::Main});
+    CHECK(fine.fine && !fine.output.main && near(fine.output.jets.z, -.2));
+    CHECK(!update(fine, click(Switch::Fine)).fine);
+    auto cold = update(coldStart(), {.wheel = 10, .heldButton = Switch::Lift});
+    CHECK(cold.throttle == .5 && !cold.actualThrottle && !cold.ground.serviceBrake);
+    CHECK(cold.output == EngineOutput{} && prepare(cold).pressedKeys[2]);
+    CHECK(update(cold, {.heldButton = Switch::LeftPedal}).ground.serviceBrake);
+    CHECK(!update(cold, {.heldButton = Switch::RightPedal}).ground.serviceBrake);
+}
+
 void cockpit() {
     auto s = dispatch();
     auto checkStick = update(s, {.mouseX = 75, .mouseY = -180});
@@ -1320,6 +1380,7 @@ int main() {
     instruments();
     electricalPower();
     gimbals();
+    powerControls();
     cockpit();
     solarTime();
     towerCrew();

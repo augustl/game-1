@@ -82,8 +82,8 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         double raise = speed * std::max(0., side * std::cos(stride));
         Vec ankle = body.apply({side * .128,-1.565,.075}) + s.player.step * (.275 * swing) + up * (.105 * raise);
         Vec knee = body.apply({side * .14,-1.14,-.003}) + s.player.step * (.133 * swing) + up * (.07 * raise);
-        double pedal = side < 0 ? s.ground.serviceBrake : s.ground.parking;
-        Vec boot = truck ? Vec{side * .17,-1.11,-.54} : Vec{side * .172,-1.121,-.422 - .047 * pedal};
+        double pedal = pedalTravel(s, side);
+        Vec boot = truck ? Vec{side * .17,-1.11,-.54} : Vec{side * .125,-1.105,-.486 - .047 * pedal};
         a.ankle = blend(ankle,body.apply(boot) - lean,seated);
         if (truck && move.remaining) {
             // Transfer weight to the outside tread before swinging the
@@ -100,7 +100,8 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         }
         a.toe = a.ankle + body.apply({0,.075 * seated,-.14});
         // The pilot's knees line up with the pedals inside the armrests.
-        a.knee = blend(knee,body.apply({side * (truck ? .18 : .155),-.61,-.342}) - lean,seated);
+        Vec bent = truck ? Vec{side * .18,-.61,-.342} : Vec{side * .16,-.68,-.287};
+        a.knee = blend(knee,body.apply(bent) - lean,seated);
         a.shoulder = p.chest + body.apply(torso.apply({side * .202,.059,0}));
         Vec hand = body.apply({side * .298,-.79,-.031}) - s.player.step * (.19 * swing);
         Vec grip;
@@ -115,7 +116,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
             // Match the gimbal and handle in sideStick, even with the controls centred.
             Vec axis = unit({.31 * stick.x,1,.27 * fore});
             Vec across = unit(cross(axis,{-.56,0,.83}));
-            grip = side < 0 ? Vec{-.169,-.482,-.24}
+            grip = side < 0 ? throttleGrip(s.throttle) + Vec{-.027,.019,.023}
                             : stickPivot + axis * .098 + cross(across,axis) * .025;
         }
         a.hand = blend(hand,body.apply(grip) - lean,ease((t - .24) / .76));
@@ -134,10 +135,11 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         bend = bend - reach * (dot(bend, reach) / std::max(.001,dot(reach, reach)));
         double fold = std::sqrt(std::max(.001,.30 * .30 - .25 * dot(reach,reach)));
         a.elbow = a.shoulder + reach * .5 + bend * (fold / std::max(.001, length(bend)));
-        if (!truck && side > 0) {
+        if (!truck) {
             // Settle the sleeve on the pad. Let the elbow slide with the wrist.
-            Vec rest{.332, armPadTop + .077, grip.z + .307};
-            a.elbow = blend(a.elbow, body.apply(rest) - lean, ease((t - .60) / .40));
+            Vec rest{side * .332, armPadTop + .077, grip.z + .307};
+            double support = side < 0 ? 1 - ease(p.phoneRaise * 3) : 1.;
+            a.elbow = blend(a.elbow, body.apply(rest) - lean, support * ease((t - .60) / .40));
         }
     }
     return {eye,gaze,zoom,truck ? 0. : seated,p};

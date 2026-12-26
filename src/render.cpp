@@ -221,7 +221,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const auto &person = s.player;
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[s.depot];
-    constexpr int flightSlots = 140, baySlots = 42;
+    constexpr int flightSlots = 142, baySlots = 42;
     const auto &spill = s.spill;
     constexpr int spots = std::tuple_size_v<decltype(spill.spots)>;
     static_assert(spots == 12); // camera.glsl
@@ -289,8 +289,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{freightPort.width / 2, freightPort.height, bridgeLength}, tailArm},
         {{bridge.gap, bridge.offset, bridge.yaw}, terminalEnd(s.depot)},
         {overheadCentre, overheadScale},
-        {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
+        {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,s.rightPedal},s.leftPedal},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
+        {throttleGrip(s.throttle),throttleGrip(.5).z}, {thrustBank,double(s.pressedKeys.to_ulong())},
         {person.hips,person.phoneRaise}, {person.chest,person.seatYaw}, {person.head,person.harness}, {person.facing,seatPivot.z},
         {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
         {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},

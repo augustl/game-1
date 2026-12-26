@@ -100,6 +100,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     auto pilotView = [&](PilotView view) {
         if (shown.ground.place != Place::Pilot || shown.wash.active || shown.phone.held ||
             shown.pilot.unconsciousTicks || shown.phase == Phase::Crashed) return;
+        if (momentaryFlightKey(ui.heldButton) || ui.knob == Switch::Throttle) release();
         ui.camera = View::Cab;
         c.pilotView = view;
         c.orbit = c.recenterView = false;
@@ -202,12 +203,13 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     }
                     auto hit = target.control;
                     if (hit == Switch::None && inBay(shown)) break;
-                    if (hit == Switch::None || hit == Switch::Tint || hit == Switch::WipeMode || hit == Switch::Gear) {
+                    if (hit == Switch::None || hit == Switch::Throttle || hit == Switch::Tint ||
+                        hit == Switch::WipeMode || hit == Switch::Gear) {
                         ui.drag = SDL_BUTTON_LEFT;
                         ui.knob = hit;
                     } else {
                         c.clicks.set(size_t(hit));
-                        if (rearButton(hit, true) >= 0 || hit == Switch::Start || hit == Switch::Stop)
+                        if (rearButton(hit, true) >= 0 || momentaryFlightKey(hit) || hit == Switch::Start || hit == Switch::Stop)
                             ui.heldButton = hit;
                         changed = true;
                     }
@@ -263,6 +265,10 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                     c.clicks.set(size_t(Switch::Gear));
                     ui.stepped = changed = true;
                 }
+            } else if (ui.knob == Switch::Throttle) {
+                // Two hundred pixels from idle to full. Fine control also scales the drag.
+                c.wheel -= event.motion.yrel / 10.;
+                changed = true;
             } else if (ui.knob == Switch::Tint) {
                 c.tintDelta -= event.motion.yrel / 140.;
                 changed = true;
@@ -298,6 +304,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             case SDL_SCANCODE_1: pilotView(PilotView::Forward); break;
             case SDL_SCANCODE_2: pilotView(PilotView::Overhead); break;
             case SDL_SCANCODE_3: pilotView(PilotView::Computer); break;
+            case SDL_SCANCODE_4: pilotView(PilotView::Throttle); break;
             case SDL_SCANCODE_F6:
                 if (shown.wash.active || canService(shown)) {
                     c.serviceBay = true;
@@ -334,7 +341,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 break;
             case SDL_SCANCODE_V:
                 if (shown.ground.place == Place::Foot) break;
-                if (ui.drag == SDL_BUTTON_RIGHT || ui.knob != Switch::None) release();
+                if (ui.drag == SDL_BUTTON_RIGHT || ui.knob != Switch::None || momentaryFlightKey(ui.heldButton)) release();
                 if (!shown.pilot.unconsciousTicks)
                     ui.camera = ui.camera == View::Cab ? View::Chase : View::Cab;
                 break;
@@ -608,6 +615,8 @@ static void checkMouse(Display &d) {
     if (s.cabLook.y >= -1) throw std::runtime_error("Overhead view missed");
     preset(SDL_SCANCODE_3);
     if (s.cabLook.x <= 1 || s.cabLook.zoom != 3) throw std::runtime_error("Computer view missed");
+    preset(SDL_SCANCODE_4);
+    if (s.cabLook.x >= 0 || s.cabLook.y <= 0) throw std::runtime_error("Throttle view missed");
     preset(SDL_SCANCODE_1);
     if (s.cabLook != Look{} || s.rate != rate) throw std::runtime_error("Forward view missed");
     for (auto camera : {View::Cab, View::Chase}) {
@@ -1717,7 +1726,7 @@ static void coldViews(Display &d) {
         e.button.x = w*.5+f*dot(v,scene.viewRight);
         e.button.y = h*.5-f*dot(v,scene.viewUp);
         if (windowHit(scene,w,h,e.button.x,e.button.y).control != expected)
-            throw std::runtime_error("Missed overhead control " + std::to_string(int(expected)));
+            throw std::runtime_error("Missed cockpit control " + std::to_string(int(expected)));
         check(SDL_PushEvent(&e));
         if (drag) {
             SDL_Event motion{};
@@ -1730,7 +1739,7 @@ static void coldViews(Display &d) {
         s = update(s,input.pending);
         for (int i=1; i<hold; ++i) {
             s = update(s,{.heldButton=input.pending.heldButton});
-            if (i==90) frame("cold-cranking.png");
+            if (i==90) frame(expected==Switch::Start ? "cold-cranking.png" : "cold-lifting.png");
         }
         e.type = SDL_EVENT_MOUSE_BUTTON_UP;
         check(SDL_PushEvent(&e));
@@ -1754,8 +1763,27 @@ static void coldViews(Display &d) {
     frame("cold-running.png");
     s = update(s,{.pilotView=PilotView::Forward});
     frame("cold-panel.png");
-    s = update(s,{.wheel=5});
-    for (int i=0; i<370; ++i) s = update(s,{up});
+    s = update(s,{.pilotView=PilotView::Throttle});
+    frame("cold-throttle.png");
+    mouse(throttleGrip(0) + right*.061,Switch::Throttle,0,-50);
+    if (s.throttle!=.25 || s.stickX || s.stickY) throw std::runtime_error("Throttle drag missed");
+    frame("cold-quarter.png");
+    mouse(thrustKey(0),Switch::Reverse);
+    mouse(thrustKey(3),Switch::Fine);
+    if (!s.fine || !s.reverser.reverseSelected) throw std::runtime_error("Missed thrust switches");
+    frame("cold-fine.png");
+    mouse(thrustKey(3),Switch::Fine);
+    mouse(thrustKey(2),Switch::Lift,370);
+    if (s.primaryThrustRequested || s.fine) throw std::runtime_error("Thrust key failed to release");
+    mouse(thrustKey(0),Switch::Reverse);
+    mouse(throttleGrip(.25),Switch::Throttle,0,-150);
+    if (s.throttle != 1 || s.stickX || s.stickY) throw std::runtime_error("Full travel missed");
+    frame("cold-full.png");
+    s.cabLook = {0,.84,1.4};
+    frame("cold-pedals.png");
+    mouse(pedalFace(-1,0),Switch::LeftPedal,2);
+    if (s.rate.y<=0 || prepare(s).leftPedal) throw std::runtime_error("Left pedal missed");
+    s = update(s,{.pilotView=PilotView::Forward});
     if (s.phase!=Phase::Flying) throw std::runtime_error("No lift after start");
     mouse(cockpitRest.apply(gearHandle(false)),Switch::Gear,0,-35);
     if (!s.cockpit.gearUp || s.stickX || s.stickY) throw std::runtime_error("Gear lever missed");

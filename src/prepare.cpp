@@ -210,8 +210,33 @@ Switch cockpitHit(const Scene &s, double x, double y) {
     }
     const Rotation toSeat = turn(up * -s.player.seatYaw);
     Vec seatRay = toSeat.apply(direction);
+    Vec seatedEye = seatPivot + toSeat.apply(origin - seatPivot);
+    if (seatRay.y < -.001) {
+        Vec grip = throttleGrip(s.throttle);
+        Vec p = seatedEye + seatRay * ((grip.y-seatedEye.y)/seatRay.y) - grip;
+        if (std::abs(p.x) <= .091 && std::abs(p.z) <= .05) return Switch::Throttle;
+    }
+    if (dot(seatRay,bankNormal) < -.001) {
+        Vec p = seatedEye - thrustBank;
+        p = p - seatRay * (dot(p,bankNormal)/dot(seatRay,bankNormal));
+        for (int i=0; i<8; ++i) {
+            Vec d = p - (thrustKey(i)-thrustBank);
+            if (std::abs(dot(d,bankRight)) < .025 && std::abs(dot(d,bankUp)) < .026)
+                return thrustKeys[i];
+        }
+    }
+    if (direction.z < -.001 && direction.y < -.001) {
+        for (int side : {-1,1}) {
+            double travel = side < 0 ? s.leftPedal : s.rightPedal;
+            Vec p = origin - pedalFace(side,travel);
+            Vec normal{0,.55-.23*travel,1};
+            Vec d = p - direction * (dot(p,normal)/dot(direction,normal));
+            if (std::abs(d.x)<.091 && length(Vec{0,d.y,d.z})<.116)
+                return side<0 ? Switch::LeftPedal : Switch::RightPedal;
+        }
+    }
     if (dot(seatRay, selectorNormal) < 0) {
-        Vec p = seatPivot + toSeat.apply(origin - seatPivot) - selectorCentre;
+        Vec p = seatedEye - selectorCentre;
         p = p - seatRay * (dot(p, selectorNormal) / dot(seatRay, selectorNormal));
         double row = 1.5 - dot(p, selectorUp) / selectorPitch;
         if (std::abs(p.x) <= selectorWidth / 2 && row >= 0 && row < 3)
@@ -680,8 +705,10 @@ Scene prepare(const State &s, View camera) {
     }
     const Depot site = nearestDepot(s.position);
     const auto &lift = s.bay.lifts[site];
-    const Stick stick = s.cockpit.steering == Steering::Taxi && s.phase == Phase::Parked
-                            ? s.ground.taxiStick : stickPosition(s);
+    Stick stick = stickPosition(s);
+    stick.x = std::clamp(stick.x-s.rotationKeys.z, -1., 1.);
+    stick.y = std::clamp(stick.y-s.rotationKeys.x, -1., 1.);
+    if (s.cockpit.steering == Steering::Taxi && s.phase == Phase::Parked) stick = s.ground.taxiStick;
     const Ride chassis = ride(lift.truck, forklift);
     const auto player = playerView(s, lift, chassis, stick);
     if (s.player.move.remaining || s.player.phoneLift) camera = View::Cab;
@@ -859,6 +886,9 @@ Scene prepare(const State &s, View camera) {
             .load = s.load,
             .stickX = stick.x,
             .stickY = stick.y,
+            .pressedKeys = thrustKeyPositions(s),
+            .leftPedal = pedalTravel(s, -1),
+            .rightPedal = pedalTravel(s, 1),
             .sink = s.impactSink,
             .drift = s.impactDrift,
             .tiltAtImpact = s.impactTilt / rad,

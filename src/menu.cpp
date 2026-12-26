@@ -87,7 +87,7 @@ HelpPage helpPage(const Scene &s) {
                     {"RIGHT DRAG", "LOOK OR ORBIT"}, {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"},
                     {"MAST", "UPPER CAMERA"}, {"L TIP", "LEFT FORK CAMERA"},
                     {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}}}};
-    constexpr auto views = "1   FORWARD    2   OVERHEAD PANEL    3   FLIGHT COMPUTER    RIGHT TAP   FORWARD";
+    constexpr auto views = "1 FORWARD   2 OVERHEAD   3 COMPUTER   4 THROTTLE   RIGHT TAP FORWARD";
     if (!s.displays || s.onBattery || (s.phase == Phase::Flying && !s.ground.engines))
         return {"MF-10 / ELECTRICAL POWER",
                 {"START FROM COLD", {
@@ -105,7 +105,7 @@ HelpPage helpPage(const Scene &s) {
         return {"MF-10 / GROUND OPERATIONS",
                 {"DRIVING", {
                     {"STICK", "SELECT TAXI BY SEAT"}, {"LEFT DRAG", "DRIVE AND STEER"},
-                    {"WASD / ARROWS", "MOVE STICK"}, {"SPACE", "BRAKE"},
+                    {"WASD / ARROWS", "MOVE STICK"}, {"SPACE", "BRAKE / LEFT PEDAL"},
                     {"RIGHT DRAG", "LOOK UP AT SWITCHES"}, {"F", "LEAVE SEAT"}, {"V", "CAB / CHASE VIEW"}}},
                 {"LEFT MONITOR / OVERHEAD", {
                     {"HOLD REAR BAY", "CAMERAS"}, {"HATCH", "BESIDE AIRSTAIR"},
@@ -117,11 +117,11 @@ HelpPage helpPage(const Scene &s) {
             {"THRUST", {
                 {"W / S", "MAIN 5.5G / JET 0.1G"}, {"A / D", "STRAFE LEFT / RIGHT"},
                 {"SPACE / CTRL", "LIFT 1.25G / DOWN"}, {"X", "SET REVERSE AT IDLE"},
-                {"WHEEL / - +", "MAIN + LIFT THROTTLE"}, {"SHIFT", "FINE JETS AND TURNS"},
+                {"WHEEL / - +", "THROTTLE OR DRAG LEVER"}, {"SHIFT", "FINE JETS AND TURNS"},
                 {"C", "RCS / GIMBAL ON BURN"}}},
             {"STICK AND VIEW", {
                 {"DRAG / ARROWS", taxi ? "DRIVE AND STEER" : gimbal ? "PITCH AND YAW" : "PITCH AND ROLL"},
-                {"Q / E", taxi ? "DISCONNECTED" : gimbal ? "ROLL" : "YAW"},
+                {"Q / E", taxi ? "DISCONNECTED" : gimbal ? "ROLL PEDALS" : "YAW PEDALS"},
                 {"M", "STICK / IMPULSE"}, {"RIGHT DRAG", "LOOK OR ORBIT"},
                 {"DRAG + WHEEL", "ZOOM"}, {"GEAR WHEEL", "DRAG UP / DOWN"}, {"V", "CAB / CHASE VIEW"}}},
             {"T", "PHONE"}, views, s.phase == Phase::Parked

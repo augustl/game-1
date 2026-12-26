@@ -393,6 +393,52 @@ vec3 floorSlips(vec3 c,vec2 p) {
     return c;
 }
 
+// Left armrest. A mechanical index travels with SET, even with the bus off.
+void quadrant(inout Panel h,vec3 o,vec3 r) {
+    if(!crosses(o,r,vec3(-.34,-.57,-.32),vec3(.18,.15,.27))) return;
+    float x=powerGrip.x,z=powerGrip.z;
+    vec3 track=vec3(x+.030,powerGrip.w,-.553);
+    mounted(h,upright,o,r,track,vec3(.223,.308,.12),vec2(0),alloy*.71);
+    mounted(h,upright,o,r,track+vec3(-.026,0,.004),vec3(.066,.209,.007),vec2(0),gasket);
+    mounted(h,upright,o,r,track+vec3(-.026,0,.006),vec3(.025,.195,.007),vec2(0),gasket*.3);
+    for(int i=-1;i<=1;i+=2)
+        mounted(h,upright,o,r,track+vec3(-.026+.035*i,0,.009),vec3(.006,.215,.011),vec2(0),alloy*1.34);
+    // The printed scale is inboard, clear of the left glove.
+    float before=h.t;
+    mat3 top=mat3(1,0,0, 0,0,-1, 0,1,0);
+    housing(h,o*top,r*top,vec3(x+.090,-track.y,-.548),vec3(.086,.208,.008),
+            vec2(0),vec4(1866,984,46,94),gasket);
+    if(h.t<before) {
+        h.normal=top*h.normal;
+        h.paint=panelColor(h);
+    }
+    mounted(h,upright,o,r,vec3(x+.029,z,-.531),vec3(.114,.024,.016),vec2(0),gasket);
+    mounted(h,upright,o,r,vec3(x+.055,z,-.529),vec3(.113,.006,.004),vec2(0),safety);
+    mounted(h,upright,o,r,vec3(x,z,-.478),vec3(.031,.04,.073),vec2(0),alloy);
+    mounted(h,upright,o,r,powerGrip.xzy,vec3(.153,.068,.047),vec2(0),gasket*1.53);
+    mounted(h,upright,o,r,vec3(x+.061,z,-.469),vec3(.028,.063,.056),vec2(0),safety);
+    for(int i=0;i<4;i++)
+        mounted(h,upright,o,r,vec3(x+.035-.016*i,z,-.472),vec3(.005,.063,.009),vec2(0),alloy);
+
+    mounted(h,upright,o,r,track+vec3(0,-.182,-.071),vec3(.16,.192,.077),vec2(0),alloy*.76);
+    // Two latching keys flank six independent spring-return pushbuttons.
+    mat3 bank=mat3(1,0,0, 0,.6,-.8, 0,.8,.6);
+    vec3 a=(o-thrustBank.xyz)*bank,b=r*bank;
+    before=h.t;
+    housing(h,a,b,vec3(0,0,-.018),vec3(.236,.15,.094),vec2(0),vec4(0),alloy*.7);
+    housing(h,a,b,vec3(0,0,-.014),vec3(.222,.135,.012),vec2(0),vec4(0),gasket);
+    for(int i=0;i<8;i++) {
+        bool down=(int(thrustBank.w)&(1<<i))!=0;
+        vec3 cap=vec3((float(i%4)-1.5)*.054,i<4?.031:-.031,down?-.009:0.);
+        housing(h,a,b,cap,vec3(.049,.051,.021),vec2(0),
+                vec4(1866+56*(i%2),860+31*(i/2),54,30),i==0?safety:alloy);
+    }
+    if(h.t<before) {
+        h.normal=bank*h.normal;
+        h.paint=panelColor(h);
+    }
+}
+
 void cupTray(inout Panel hit,vec3 o,vec3 r) {
     vec3 tray=vec3(-.555,-.62,-.065);
     if(!crosses(o,r,tray+vec3(.05,.06,0),vec3(.15,.18,.20))) return;
@@ -452,7 +498,7 @@ void seat(inout Panel seatHit,vec3 o,vec3 r) {
     if(crosses(o,r,vec3(0,-1.12,.02),vec3(.17,.37,.185)))
         housing(seatHit,o,r,vec3(0,-1.12,.205),vec3(.34,.74,.37),vec2(0),vec4(0),alloy*.62);
     mat2 swivel=chairFrame(o,r);
-    if(!crosses(o,r,vec3(-.06,-.5,-.11),vec3(.60,.41,.56))) return;
+    if(!crosses(o,r,vec3(-.06,-.5,-.11),vec3(.60,.41,.63))) return;
     float base=seatHit.t;
     housing(seatHit,o,r,vec3(0,-.48,.375),vec3(.56,.65,.109),vec2(0,-.16),vec4(0),alloy*.76);
     for(int j=-1;j<=1;j+=2)
@@ -480,6 +526,7 @@ void seat(inout Panel seatHit,vec3 o,vec3 r) {
         mounted(seatHit,upright,o,r,vec3(.344*k,.025,armrest.w),vec3(.16,.326,.048),
                 vec2(0),gasket);
     }
+    quadrant(seatHit,o,r);
     cupTray(seatHit,o,r);
     sideStick(seatHit,o,r);
     if(seatHit.t<base) seatHit.normal.xz=swivel*seatHit.normal.xz;
@@ -623,12 +670,12 @@ void footwell(inout Panel h,vec3 o,vec3 r) {
     mounted(h,upright,o,r,vec3(0,-.42,-1.23),vec3(.79,1.14,.27),vec2(0),alloy*.57);
     mounted(h,upright,o,r,vec3(0,-.43,-1.218),vec3(.705,1.08,.02),vec2(0),gasket*1.6);
     for(int i=-1;i<=1;i+=2) {
-        float x=.172*i;
+        float x=.125*i;
         mounted(h,upright,o,r,vec3(.38*i,-.43,-1.176),vec3(.036,1.12,.083),vec2(0),alloy);
         mounted(h,upright,o,r,vec3(x,-.55,-1.206),vec3(.188,.57,.029),vec2(0),alloy*.88);
-        housing(h,o,r,vec3(x,-1.089,-.693),vec3(.067,.245,.065),vec2(0,-.39),vec4(0),alloy);
+        housing(h,o,r,vec3(x,-1.089,-.757),vec3(.067,.245,.065),vec2(0,-.39),vec4(0),alloy);
         float push=i<0 ? tyres.w : tyres.z;
-        vec3 cap=vec3(x,-1.044,-.61-.047*push);
+        vec3 cap=vec3(x,-1.012,-.674-.047*push);
         float t=h.t;
         housing(h,o,r,cap,vec3(.183,.232,.048),vec2(0,.55-.23*push),vec4(0),alloy*1.44);
         if(h.t<t) {

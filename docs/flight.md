@@ -69,7 +69,24 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 | S, A, D or Left Ctrl | Manoeuvring jet | 9.81 kN per axis | 0.1g |
 | Shift and W, A, S or D | Pulsed jet | 1.962 kN average per axis | 0.02g average |
 
-**The wheel sets the throttle for both main and lift engines.** The amber **SET** row follows the wheel immediately. The green **ACT** row shows the throttle mechanism catching up. In the cab, the compressor whirr rises with **ACT** even before you fire an engine. Listen for a second rise in pitch as thrust builds. Moving the throttle alone uses no fuel.
+### Left armrest
+
+**Press 4 and drag the orange grip up to increase throttle or down to reduce it.** The lever sets power for both main and lift engines. The wheel and minus / plus keys move the same lever. The index on the rail shows the setting even with the power off.
+
+**Hold a thrust button to fire the engine.** Release it to stop the command. The buttons move when you use the keyboard too. Use the keys to combine inputs, for example to keep lifting while you drag the lever.
+
+| Button | Keyboard | Action |
+| --- | --- | --- |
+| MAIN | W | Fire the main engine in the selected direction |
+| REV | X | Select forward or reverse at idle. Wait for the [reversers](#braking-with-the-reversers) to finish moving |
+| LIFT | Space | Fire the lift engines |
+| LEFT / RIGHT | A / D | Strafe |
+| AFT / DOWN | S / Left Ctrl | Fire the aft or downward manoeuvring jet |
+| FINE | Hold Shift | Pulse the horizontal jets, reduce steering input and slow the lever |
+
+Click **FINE** once to keep fine control on. Click again to release it. Holding Shift also enables fine control for as long as you hold the key. While either is active, **MAIN** reads **JET** and fires the small forward jet.
+
+**Watch ACT catch up to SET.** The amber **SET** row follows the lever immediately. The green **ACT** row shows the throttle mechanism catching up. In the cab, the compressor whirr rises with **ACT** even before you fire an engine. Listen for a second rise in pitch as thrust builds. Moving the throttle alone uses no fuel.
 
 **Allow time for thrust to build and fade.** With the throttle settled, hold W or Space and watch **MAIN**, **REV** or **LIFT**. The engine keeps pushing briefly after release. Scrolling down with the key held takes longer because the throttle also has to move.
 
@@ -133,6 +150,8 @@ Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you 
 **Try GIMBAL on the pad.** Press V, select GIMBAL and hold Q. Look at the orange nozzle rims at the rear. One tilts up and the other tilts down. Release Q to centre them. The nozzles can move up to 5 degrees from centre in about an eighth of a second, with THRUST armed and the engines idle.
 
 Set the throttle above the white hover mark and hold Space to lift off. Once clear of the pad, move the stick sideways to turn the nose. The two lift nozzles tilt in opposite directions. As you add forward thrust with W, the main nozzles turn together. Start with small inputs. The main engines can turn the ship much faster at high throttle. Deflecting a nozzle can also change your flight path.
+
+**Look down and hold the left or right pedal to yaw in RCS or roll in GIMBAL.** Q and E press the same pedals. With THRUST isolated, hold the left pedal or Space to brake. The LIFT button stays connected to the lift engines.
 
 **Switch back to RCS to steer during a coast.** As the engines spool down, the gimbals lose authority. The jets never take over automatically. Centring the stick lets the nozzles return to neutral. Use opposite input to stop a turn. With THRUST isolated, WASD moves the stick in TAXI and Space applies the service brake. With THRUST armed, WASD and Space command thrust. The mouse and arrows still follow the selector.
 
@@ -219,7 +238,7 @@ Press F1 to pause and check the controls. F1 or Esc closes help. Press Esc durin
 | Q / E | Yaw in RCS, roll in GIMBAL |
 | Scroll wheel or minus / plus | Change main and lift throttle by up to 5 percentage points per wheel event or 5 per keypress |
 | Hold Shift | Use fine horizontal jets and 20% rotation input. Adjust throttle in 1 point steps |
-| 1 / 2 / 3 | Look forward / up at the overhead panel / down at the flight computer |
+| 1 / 2 / 3 / 4 | Look forward / at the overhead panel / at the flight computer / at the left armrest |
 | Right-drag | Look around the cab or orbit the ship in chase view. Release to keep the angle |
 | Hold right mouse button and scroll | Zoom between 1× and 3× without changing throttle |
 | Tap right mouse button | Return to view 1 and normal zoom, even from chase view |
@@ -229,7 +248,7 @@ Press F1 to pause and check the controls. F1 or Esc closes help. Press Esc durin
 | F3 or backtick | Open or close the [developer lighting menu](#developer-lighting-menu) |
 | F5 | Start a new lunar dispatch |
 
-**Release W before releasing Shift.** While the panel reads **FINE**, W uses a small forward jet even with the reversers deployed. Releasing Shift with W held fires the main engine in its selected direction. Lift stays available at the selected throttle in both modes.
+**Release W before switching off fine control.** While the panel reads **FINE**, W uses a small forward jet even with the reversers deployed. Leaving fine control with W held fires the main engine in its selected direction. Lift stays available at the selected throttle in both modes.
 
 **Hold the left mouse button away from the switches to move the stick on the right armrest.** Try it on the pad to check the travel. In flight, hold the stick off centre to apply torque. Release the button to centre the stick. The pilot must apply opposite torque to stop the rotation.
 

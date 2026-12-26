@@ -790,6 +790,24 @@ void cabinFittings(Canvas &p, const Scene &s) {
         p.text(64, y - 9, stickModes[i], 17, paper);
     }
 
+    // Legends occupy the narrow strip beside the hatch lock artwork.
+    const char *keys[] = {"REV", s.fine ? "JET" : "MAIN", "LIFT", "FINE", "LEFT", "AFT", "DOWN", "RIGHT"};
+    for (int i=0; i<8; ++i) {
+        p.ox = 1866 + 56*(i%2);
+        p.oy = 860 + 31*(i/2);
+        p.box(0,0,54,30,s.pressedKeys[i] ? amber : i==0 ? Color{.55,.13,.05,1} : metal);
+        p.text(27,10,keys[i],i==7 ? 9 : 10,s.pressedKeys[i] ? black : paper,.5);
+        p.box(10,24,34,2,s.pressedKeys[i] ? black : edge);
+    }
+    p.ox = 1866;
+    p.oy = 984;
+    p.box(0,0,46,94,rubber);
+    for (int i=0; i<=20; ++i) {
+        double y = 47 + (10-i)*3.39;
+        p.box(2,y-.5,i%5 ? 6 : 13,1,paper);
+        if (i%5==0) p.text(43,y-4,fmt("%.0f",i*5),8,paper,1);
+    }
+
     // Cabin light switch, access indicators and single-zone thermostat.
     p.ox = strip.x;
     p.oy = strip.y;
