@@ -221,7 +221,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const auto &person = s.player;
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[s.depot];
-    constexpr int flightSlots = 142, baySlots = 42;
+    const auto pose = liftPose(s.bay);
+    constexpr int flightSlots = 142, baySlots = 44;
     const auto &spill = s.spill;
     constexpr int spots = std::tuple_size_v<decltype(spill.spots)>;
     static_assert(spots == 12); // camera.glsl
@@ -340,7 +341,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
           double(s.ground.shutter.sealFault)},double(s.ground.airstair.sealFault)},
         {{s.tram.z,s.tram.opening,double(s.district.door)/flatTravel},double(s.district.light)},
         {{double(s.district.model),double(s.district.meal),double(s.district.heating)/heatTicks},double(s.district.desk)},
-        {lunchPosition,double(s.district.carried)}};
+        {lunchPosition,double(s.district.carried)},
+        {pose.turn.v,pose.turn.w}, {s.showWarehouse ? pose.apply(s.bay.truck.position) : Vec{0,-100,0},0}};
     static_assert(std::size(prefix) == flightSlots + baySlots);
     Float4 base[std::size(prefix) + 2 * std::tuple_size_v<Pallets>]{};
     std::copy_n(prefix, std::size(prefix), base);
@@ -358,6 +360,8 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         if (p.support != Support::Ship && (!s.showWarehouse || p.site != s.depot)) continue;
         auto *entry = base + flightSlots + baySlots + 2 * count++;
         entry[0] = {p.position, std::cos(p.angle)};
+        if (p.support == Support::Forks && s.bay.tip.angle)
+            base[flightSlots + baySlots - 1].w = float(count);
         const int form = p.tag ? 6 + (i - 2) : i; // After the two orders, three cartons and staff ID.
         const auto kind = p.tag ? p.tag->kind : Freight::General;
         entry[1] = {{std::sin(p.angle), double(form), double(kind)},

@@ -18,11 +18,30 @@ constexpr VehicleSpec forklift{
     .spring = 360000, .damping = 28500, .travel = .018};
 constexpr double palletKg = 720;
 
+// Once a pair of wheels unloads, the whole truck pivots about the
+// remaining contact edge. Side is -1 for left, +1 for right, 0 for front.
+struct Tip {
+    int side{};
+    double angle{}, rate{};
+    bool grounded{};
+    bool operator==(const Tip &) const = default;
+};
 struct Lift {
     Vehicle truck{.position = forkliftParking};
     double lift{.09}, liftSpeed{}; // metres and metres per second
+    Tip tip{};
+    bool onSide() const { return tip.side && tip.grounded; }
     bool operator==(const Lift &) const = default;
 };
+
+// Map warehouse points on the upright truck to the tipped frame.
+struct LiftPose {
+    Vec pivot;
+    Rotation turn;
+    Vec apply(Vec p) const { return pivot + turn.apply(p - pivot); }
+    Vec undo(Vec p) const { return pivot + Rotation{turn.w, turn.v * -1}.apply(p - pivot); }
+};
+LiftPose liftPose(const Lift &lift);
 
 // The side lanes hold stock for other drivers. Its inventory tag stays
 // with the skid, even if it crosses the moon on the wrong truck.

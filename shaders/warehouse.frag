@@ -358,6 +358,13 @@ void steeringWheel() {
     }
 }
 
+// Rotation about the supporting tyres applies to the rigid assembly.
+// Only the cab has an additional small suspension deflection.
+vec3 tip(vec3 v,float signW) {
+    vec3 q=truckTip.xyz;
+    return v+2.*cross(q,cross(q,v)+signW*truckTip.w*v);
+}
+
 vec3 tilt(vec3 v,float signW) {
     vec3 q=chassisTilt.xyz;
     return v+2.*cross(q,cross(q,v)+signW*chassisTilt.w*v);
@@ -446,7 +453,7 @@ void vehicle(bool cab) {
             box(mid,vec3(.81,.08,.08),steel,0);
         }
     }
-    // The mast stays level with the deck and carries the upper camera.
+    // The mast follows the axles and carries the upper camera.
     float lift=equipment.x;
     box(vec3(0,lift+2.85,-.96),vec3(.74,.05,.045),steel,0);
     box(vec3(0,lift+2.85,-.96),vec3(.095,.065,.08),dark,0);
@@ -473,6 +480,8 @@ void vehicle(bool cab) {
 }
 
 Panel liftCab(vec3 origin,vec3 ray) {
+    origin=tip(origin,-1.);
+    ray=tip(ray,-1.);
     origin.xz=yaw(truck.w)*origin.xz;
     ray.xz=yaw(truck.w)*ray.xz;
     origin=sprungOrigin(origin);
@@ -513,9 +522,11 @@ vec3 gasMist(vec3 c,vec3 eye,vec3 ray,float depth) {
         int index=int(cargoCount[j])-1;
         if(index<0) break;
         vec4 pose=skids[index*2],info=skids[index*2+1];
-        vec3 o=eye-pose.xyz-vec3(0,1.599,0);
+        vec3 o=eye-pose.xyz,r=ray;
+        if(index+1==int(truckBase.w)) { o=tip(o,-1.); r=tip(r,-1.); }
+        o.y-=1.599;
         vec3 centre=o-vec3(0,1.1,0);
-        float mid=-dot(centre,ray),span=1.85-dot(centre,centre)+mid*mid;
+        float mid=-dot(centre,r),span=1.85-dot(centre,centre)+mid*mid;
         if(span<=0.) continue;
         float lo=max(0.,mid-sqrt(span)),hi=min(depth,mid+sqrt(span));
         if(lo>=hi) continue;
@@ -523,7 +534,7 @@ vec3 gasMist(vec3 c,vec3 eye,vec3 ray,float depth) {
         float reach=min(2.25,travel*3.)*sqrt(pressure);
         float stepSize=(hi-lo)/18.,density=0.;
         for(int k=0;k<18;k++) {
-            vec3 p=o+ray*(lo+(float(k)+.5)*stepSize);
+            vec3 p=o+r*(lo+(float(k)+.5)*stepSize);
             if(p.y<=0. || p.y>=reach) continue;
             vec2 drift=vec2(pose.w,info.x);
             vec2 q=p.xz-drift*p.y*.19;
@@ -558,16 +569,18 @@ vec3 local(vec3 v,float angle) {
 }
 
 float shadow(vec3 p,vec3 ray) {
-    vec3 vehiclePos=local(p-truck.xyz,truck.w),v=local(ray,truck.w);
+    vec3 vehiclePos=local(tip(p-truckBase.xyz,-1.),truck.w),v=local(tip(ray,-1.),truck.w);
     float amount=visibility(vehiclePos-vec3(0,.66,0),v,vec3(.84,.5,1.1));
     amount*=visibility(vehiclePos-vec3(0,2.6,0),v,vec3(.85,.1,.99));
     for(int i=0;i<int(cargoCount.x);++i) {
         vec4 pose=skids[2*i];
-        vec3 q=p-pose.xyz-vec3(0,.85,0);
+        vec3 q=p-pose.xyz,r=ray;
+        if(i+1==int(truckBase.w)) { q=tip(q,-1.); r=tip(r,-1.); }
+        q.y-=.85;
         if(q.y>1. || dot(q.xz,q.xz)>16.) continue;
         float sn=skids[2*i+1].x;
         mat2 m=mat2(pose.w,-sn,sn,pose.w);
-        amount*=visibility(vec3(m*q.xz,q.y),vec3(m*ray.xz,ray.y),vec3(1.,.71,.72));
+        amount*=visibility(vec3(m*q.xz,q.y),vec3(m*r.xz,r.y),vec3(1.,.71,.72));
     }
     float h=equipment.z;
     if(p.z<h+3.) {
@@ -702,24 +715,29 @@ void hold(vec3 d) {
 
 void loadingFloor(vec3 origin,vec3 d,bool cab,bool outside) {
     // The mast and a carried pallet can hide the loads beyond them.
-    vec3 offset=local(origin-truck.xyz,truck.w);
-    frame(offset,local(d,truck.w));
+    vec3 offset=local(tip(origin-truckBase.xyz,-1.),truck.w);
+    frame(offset,local(tip(d,-1.),truck.w));
     float previous=scene.t;
     // Omit the hidden undercarriage only once the eye is inside the guard.
     if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab && abs(offset.x)<.5);
-    if(scene.t<previous) scene.n.xz=yaw(-truck.w)*scene.n.xz;
+    if(scene.t<previous) scene.n=tip(local(scene.n,-truck.w),1.);
     frame(origin,d);
     for(int i=0;i<int(cargoCount.x);++i) {
         vec4 pose=skids[2*i],info=skids[2*i+1];
-        if(!inRay(pose.xyz+vec3(0,.8,0),vec3(1.27,.8,1.27))) continue;
+        bool carried=i+1==int(truckBase.w);
+        if(!carried && !inRay(pose.xyz+vec3(0,.8,0),vec3(1.27,.8,1.27))) continue;
         mat2 m=mat2(pose.w,-info.x,info.x,pose.w);
         vec3 q=origin-pose.xyz,r=d;
+        if(carried) { q=tip(q,-1.); r=tip(r,-1.); }
         q.xz=m*q.xz;
         r.xz=m*r.xz;
         frame(q,r);
         float before=scene.t;
         if(inRay(vec3(0,.8,0),vec3(1.03,.8,.74))) pallet(info);
-        if(scene.t<before) scene.n.xz=scene.n.xz*m;
+        if(scene.t<before) {
+            scene.n.xz=scene.n.xz*m;
+            if(carried) scene.n=tip(scene.n,1.);
+        }
         frame(origin,d);
     }
     if(outside) {
@@ -811,6 +829,7 @@ void main() {
         vec3 radial=uv.x*right-vec3(0,uv.y,0);
         d=cos(angle)*ahead+sin(angle)*radial/max(radius,1.e-6);
     }
+    d=tip(d,1.);
     frame(origin,d);
     scene=Hit(1.e6,vec3(0),vec3(0));
     loadingFloor(origin,d,mastEye.w>.5,true);
@@ -838,7 +857,7 @@ void main() {
     vec3 origin=berthEye.xyz,d=bayRay(uv);
     // The panel stays fitted when the driver gets out.
     bool cab=mastEye.w>.5;
-    Panel panel=truck.y>-50.?liftCab(origin-truck.xyz,d):noPanel();
+    Panel panel=truck.y>-50.?liftCab(origin-truckBase.xyz,d):noPanel();
     vec2 st=(panel.pixel-monitor.xy)/monitor.zw;
     // The phone lens sits in front of the glove. Keep the operator
     // out of the centre crop copied into its viewfinder.

@@ -478,6 +478,12 @@ State update(State s, Controls c) {
             player.step = player.step * .88 + direction * .12;
         }
     }
+    // An empty seat cannot stop a truck halfway through a fall.
+    for (Depot site : {Central, NorthRidge}) {
+        const auto &lift = s.bay.lifts[site];
+        if (!lift.tip.angle || lift.onSide() || (driving(s) && site == nearestDepot(s.position))) continue;
+        s.bay = drive(s.bay, site, s.ground.secured, 0, 0, 0, true, moon.surfaceG, dt);
+    }
     // Walking consumes the player's input, never the ship's simulation tick.
     if (s.ground.place == Place::Foot && s.ground.feet.z <= hatch) {
         c = {.center = true, .reset = c.reset};

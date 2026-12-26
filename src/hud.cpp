@@ -1116,9 +1116,10 @@ void liftCab(Canvas &p, const Scene &s) {
     // Lift encoder and a depot sticker with the standard deck height.
     bool docked = s.ground.place == Place::Forklift && s.phoneDocked;
     bool enabled = docked && s.phone.licence.forklift;
-    p.box(1085,483,88,27,enabled ? metal : amber);
-    p.text(1129,491,!docked ? "DOCK ID" : !enabled ? "F DENIED" :
-           s.depot == Central ? "F / 07" : "F / 12",10,enabled ? mint : rubber,.5);
+    bool tilt = s.bay.tip.angle > 3 * rad;
+    p.box(1085,483,88,27,enabled && !tilt ? metal : amber);
+    p.text(1129,491,!docked ? "DOCK ID" : !enabled ? "F DENIED" : tilt ? "TILT" :
+           s.depot == Central ? "F / 07" : "F / 12",10,enabled && !tilt ? mint : rubber,.5);
     p.box(1092, 517, 74, 54, metal);
     p.box(1095, 520, 68, 48, {.62, .68, .49, 1});
     p.text(1129, 526, fmt("%03.0f", s.bay.lift * 100), 18, rubber, .5);

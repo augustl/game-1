@@ -651,9 +651,59 @@ static void seatedDriver() {
     // Nose dives under impact. The seat is behind the centre of pitch.
     REQUIRE(prepare(bump).chassis.tilt.v.x < 0);
     REQUIRE(prepare(bump).eye.y > prepare(still).eye.y);
-    REQUIRE(prepare(bump).liftCameras == prepare(still).liftCameras);
-    REQUIRE(prepare(bump, View::Chase).eye == prepare(still, View::Chase).eye);
+    // The tines strike the floor and lift the back wheels briefly.
+    REQUIRE(bump.bay.lifts[Central].tip.angle > 0 && !still.bay.lifts[Central].tip.angle);
+    auto mast = prepare(still).liftCameras->mast;
+    REQUIRE(prepare(bump).liftCameras->mast == liftPose(bump.bay.lifts[Central]).apply(mast));
+    REQUIRE(prepare(bump, View::Chase).eye.y > prepare(still, View::Chase).eye.y);
     REQUIRE(update(bump, {.reset = true}).rider == SeatedBody{});
+}
+
+static void stability() {
+    auto pickIron = [](double reach) {
+        auto s = opening();
+        auto &iron = s.bay.pallets[3];
+        s.bay.lifts[Central].truck.position = iron.position - right * reach;
+        s.bay.lifts[Central].truck.heading = iron.angle;
+        return fly(s, 720, {.rotation = up * -1});
+    };
+    auto steady = pickIron(forkReach);
+    REQUIRE(carrying(steady.bay, Central) && !steady.bay.lifts[Central].tip.angle);
+    auto nose = pickIron(forkReach + .32);
+    const auto &lift = nose.bay.lifts[Central];
+    REQUIRE(lift.tip.grounded && !lift.tip.side && lift.tip.angle > 20 * rad);
+    Vec edge = liftPose(lift).apply(nose.bay.pallets[3].position + right * .73 + up * 1.6);
+    REQUIRE(edge.x <= 9.5 && edge.x > 9.49);
+    REQUIRE(prepare(nose).pallets[3].position == liftPose(lift).apply(nose.bay.pallets[3].position));
+    REQUIRE(fly(nose, 120, {forward + right}).bay.lifts[Central].truck.heading == lift.truck.heading);
+    auto recovered = fly(nose, 480, {.rotation = up});
+    REQUIRE(recovered.bay.lifts[Central].tip == Tip{} && !carrying(recovered.bay,Central));
+    REQUIRE(fly(recovered, 120, {forward * -1}).bay.lifts[Central].truck.speed < 0);
+
+    auto turnWithPump = [](double height, int direction, int ticks) {
+        auto s = opening();
+        auto &lift = s.bay.lifts[Central];
+        lift.truck.position = {-2. * direction,0,8};
+        lift.truck.speed = 1.8;
+        lift.lift = height;
+        s.bay.pallets[0] = {lift.truck.position + forward * forkReach + up * (height-slot), 0, Support::Forks};
+        return fly(s, ticks, {forward + right * direction});
+    };
+    for (int side : {-1,1}) {
+        auto low = turnWithPump(.25, side, 660);
+        REQUIRE(!low.bay.lifts[Central].tip.angle && low.bay.lifts[Central].truck.speed > 1.7);
+        auto high = turnWithPump(2.25, side, 660);
+        auto &down = high.bay.lifts[Central];
+        REQUIRE(down.onSide() && down.tip.side == -side && !down.truck.speed);
+        REQUIRE(std::abs(prepare(high).viewRight.y) > .95);
+        REQUIRE(fly(high, 120, {forward,up}).bay.lifts[Central] == down);
+        REQUIRE(update(high, {.seat = true}).ground.place == Place::Foot);
+        REQUIRE(!update(high, {.reset = true}).bay.lifts[Central].tip.angle);
+    }
+    auto fall = turnWithPump(2.25, 1, 510);
+    REQUIRE(!fall.bay.lifts[Central].onSide() && fall.bay.lifts[Central].tip.angle > 60 * rad);
+    fall = update(fall, {.seat = true});
+    REQUIRE(fall.ground.place == Place::Foot && fly(fall, 180).bay.lifts[Central].onSide());
 }
 
 static void hydraulics() {
@@ -766,6 +816,7 @@ int main() {
     groundVehicles();
     brakingPitch();
     seatedDriver();
+    stability();
     hydraulics();
     warehouse();
     std::puts("Dispatch and warehouse checks passed");

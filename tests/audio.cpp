@@ -345,6 +345,13 @@ static void warehouse() {
         hits += c.flags[size_t(Cue::Bump)];
     }
     CHECK(hits == 1 && joints == 2);
+    auto falling = opening();
+    falling.bay.lifts[Central].tip = {1,89.9*rad,.65};
+    auto down = update(falling,{});
+    auto thud = soundCues(falling,down,{});
+    CHECK(down.bay.lifts[Central].onSide() && thud.flags[size_t(Cue::Bump)]);
+    CHECK(thud.sources[size_t(Cue::Bump)].y < .2);
+    CHECK(!soundCues(down,update(down,{}),{}).flags[size_t(Cue::Bump)]);
     CHECK(!layer(Sound::Motor).gain && !layer(Sound::Scrape).gain);
     int pickups = 0;
     for (int i=0; i<70; ++i) {

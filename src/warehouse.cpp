@@ -126,9 +126,107 @@ static double floorHeight(double z) {
     return std::abs(u) < 1 ? .5 * jointHeight * (1 + std::cos(u * std::numbers::pi)) : 0;
 }
 
+LiftPose liftPose(const Lift &lift) {
+    const auto &tip = lift.tip;
+    if (!tip.angle) return {};
+    Rotation yaw = turn(up * -lift.truck.heading);
+    Vec pivot = tip.side ? right * (tip.side * (forklift.track / 2 + .15))
+                         : forward * (forklift.wheelbase / 2) + up * forklift.radius;
+    Vec axis = tip.side ? forward * tip.side : right * -1;
+    return {lift.truck.position + yaw.apply(pivot), turn(yaw.apply(axis) * tip.angle)};
+}
+
+// Compare the overturning moment with the restoring moment at each
+// support edge. A brief brake tap need not roll the truck all the way over.
+static void balance(Lift &lift, const Vehicle &before, Payload load, double offset,
+                    double gravity, double seconds) {
+    auto &tip = lift.tip;
+    const auto &v = lift.truck;
+    const double mass = forklift.massKg + load.massKg;
+    const double height = (forklift.massKg * forklift.centreHeight + load.massKg * load.height) / mass;
+    // The iron counterweight puts the unloaded centre 14 cm behind the midpoint.
+    const double ahead = (load.massKg * load.ahead - forklift.massKg * .14) / mass;
+    const double across = load.massKg * offset / mass;
+    const double braking = (before.speed - v.speed) / seconds;
+    const double outward = -v.speed * (v.heading - before.heading) / seconds;
+    const double front = forklift.wheelbase / 2 - ahead;
+    const double half = forklift.track / 2;
+    if (!tip.angle) {
+        double pitch = braking * height - gravity * front;
+        double roll = outward * height + gravity * across;
+        if (pitch <= 0 && std::abs(roll) <= gravity * half) return;
+        tip.side = std::abs(roll) - gravity * half > pitch ? (roll > 0 ? 1 : -1) : 0;
+    }
+    const double arm = tip.side ? half - tip.side * across : front;
+    const double push = tip.side ? tip.side * outward : braking;
+    const double c = std::cos(tip.angle), s = std::sin(tip.angle);
+    double moment = push * (height*c + arm*s) - gravity * (arm*c - height*s);
+    // Approximate inertia about the edge with a distributed truck body.
+    double inertia = .46 + height*height + arm*arm;
+    const double previousAngle = tip.angle;
+    tip.rate += (moment / inertia - .48 * tip.rate) * seconds;
+    tip.angle += tip.rate * seconds;
+    if (tip.angle <= 0) {
+        tip = {};
+        return;
+    }
+
+    // The tines or the leading runner catch the floor. Lowering the
+    // carriage then puts weight back on the rear wheels.
+    double limit = 90 * rad;
+    if (!tip.side) {
+        double floor = overDeck(lift) ? deck : 0;
+        auto contact = [&](double above, double ahead) {
+            double y = above - forklift.radius, x = ahead - forklift.wheelbase / 2;
+            return std::atan2(y, x) + std::asin((forklift.radius - floor) / std::hypot(x, y));
+        };
+        limit = contact(lift.lift - .08, forkReach + 1.01);
+        if (load.massKg)
+            limit = std::min(limit, contact(lift.lift - slot, load.ahead + .73));
+    }
+    if (limit <= 0) {
+        tip = {};
+        return;
+    }
+    // The raised mast or the far edge of the load can reach a side
+    // wall before the truck reaches the floor. Check the swept corners.
+    Rotation yaw = turn(up * -v.heading);
+    auto touchesWall = [&](double angle) {
+        Lift trial = lift;
+        trial.tip.angle = angle;
+        auto pose = liftPose(trial);
+        auto outside = [&](Vec point) {
+            Vec p = pose.apply(v.position + yaw.apply(point));
+            return std::abs(p.x) > 9.5 || p.z > 15;
+        };
+        for (double side : {-1., 1.}) {
+            if (outside({side * .74, lift.lift + 2.9, -.96})) return true;
+            if (load.massKg && outside({offset + side * 1.02, load.height + .8, -load.ahead - .73}))
+                return true;
+        }
+        return false;
+    };
+    if (touchesWall(std::min(limit, tip.angle))) {
+        double hi = std::min(limit, tip.angle);
+        double lo = previousAngle < hi && !touchesWall(previousAngle) ? previousAngle : 0;
+        for (int i = 0; i < 12; ++i) {
+            double mid = .5 * (lo + hi);
+            if (touchesWall(mid)) hi = mid;
+            else lo = mid;
+        }
+        limit = lo;
+    }
+    tip.grounded = tip.angle >= limit;
+    if (tip.grounded) {
+        tip.angle = limit;
+        tip.rate = 0;
+    }
+}
+
 Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double steer, double lever,
                 bool brake, double gravity, double seconds) {
     auto &lift = w.lifts[site];
+    if (lift.onSide()) return w;
     double payloadKg = 0;
     for (const auto &p : w.pallets)
         if (p.site == site && p.support == Support::Forks) payloadKg = grossKg(p);
@@ -136,8 +234,15 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
     const Vehicle previousTruck = lift.truck;
     Warehouse next = w;
     auto &truck = next.lifts[site].truck;
+    // A raised rear axle cannot steer. A grounded skid drags on the floor.
+    if (lift.tip.side && lift.tip.angle > 30 * rad) lever = 0;
+    bool dragging = lift.tip.grounded || lift.tip.angle > 30 * rad;
     truck = roll(previousTruck, forklift, forklift.massKg + payloadKg, gravity,
-                 loaded ? 1.8 : 2.8, pedal, steer, brake, seconds);
+                 loaded ? 1.8 : 2.8, dragging ? 0 : pedal, steer, brake || dragging, seconds);
+    if (!lift.tip.side && lift.tip.angle > .01) {
+        truck.heading = previousTruck.heading;
+        truck.position = previousTruck.position + facing(truck.heading) * (.5 * (truck.speed + previousTruck.speed) * seconds);
+    }
     Pallet *carried = nullptr;
     for (auto &p : next.pallets) {
         if (p.site != site || p.support != Support::Forks) continue;
@@ -171,6 +276,7 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
     double height = std::clamp(travelTo, .09, 2.25);
     if (overDeck(lift)) height = std::max(height, deck + .08);
     Payload payload{};
+    double offset = 0;
     for (auto &p : w.pallets) {
         if (!present(p, site)) continue;
         if (!loaded && overPallet(lift, p)) {
@@ -189,7 +295,12 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
         const double surface = inHold(p) ? deck : 0;
         p.position.y = std::max(surface, height - slot);
         if (height <= surface + slot) p.support = inHold(p) ? Support::Ship : Support::Floor;
-        else payload = {grossKg(p), p.position.y + .8, dot(p.position - lift.truck.position, facing(lift.truck.heading))};
+        else {
+            Vec delta = p.position - lift.truck.position;
+            Vec ahead = facing(lift.truck.heading);
+            payload = {grossKg(p), p.position.y + .8, dot(delta, ahead)};
+            offset = dot(delta, cross(ahead, up));
+        }
     }
     if (height != travelTo) lift.liftSpeed = 0;
     lift.lift = height;
@@ -198,5 +309,13 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
     for (int i = 0; i < 4; ++i)
         ground[i] = floorHeight(lift.truck.position.z + yaw.apply(wheelCentre(forklift, i)).z);
     lift.truck = suspend(lift.truck, previousTruck, forklift, payload, gravity, ground, seconds);
+    const Tip previousTip = lift.tip;
+    balance(lift, previousTruck, payload, offset, gravity, seconds);
+    if (lift.tip.grounded && !previousTip.grounded) {
+        double strike = std::abs(previousTip.rate) * (lift.tip.side ? 2.7 : forkReach);
+        for (auto &p : w.pallets)
+            if (p.site == site && p.support == Support::Forks) shock(p, strike);
+    }
+    if (lift.onSide()) lift.truck.speed = lift.truck.torque = lift.liftSpeed = 0;
     return w;
 }

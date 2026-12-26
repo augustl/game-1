@@ -40,11 +40,12 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
     Vec standing = (walking ? s.ground.feet : move.feet) + up * 1.65;
     double heading = truck ? lift.truck.heading : 0;
     Rotation yaw = turn(up * -heading);
-    Rotation vehicle = truck ? yaw * chassis.tilt : Rotation{};
+    auto pose = liftPose(lift);
+    Rotation vehicle = truck ? pose.turn * yaw * chassis.tilt : Rotation{};
     Rotation torso = turn(s.rider.lean);
     Rotation head = turn(s.rider.lean * .24);
     Vec sway = (torso.apply(up) - up) * .58 + (head.apply(up) - up) * .18 - up * s.rider.compression;
-    Vec seat = truck ? lift.truck.position + up * chassis.heave + vehicle.apply({0,2.15,.35}) : pilotEye;
+    Vec seat = truck ? pose.apply(lift.truck.position + up * chassis.heave) + vehicle.apply({0,2.15,.35}) : pilotEye;
     Vec eye = t == 0 ? standing : t == 1 ? seat : climb(standing, seat, t, truck, yaw);
     eye = eye + vehicle.apply(sway) * seated;
     auto angle = [&](double a, double b) { return a + std::remainder(b - a, 360 * rad) * seated; };
@@ -56,6 +57,12 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         gaze = vehicle * head * turn(up * -cab.x) * turn(right * -cab.y) * turn(right * -pitch);
     double zoom = foot.zoom + (cab.zoom - foot.zoom) * seated;
     Rotation body = t == 1 ? vehicle : turn(up * -angle(foot.x, heading));
+    if (truck && t < 1 && lift.tip.angle) {
+        Vec axis = lift.tip.side ? forward * lift.tip.side : right * -1;
+        Rotation tilt = turn(yaw.apply(axis) * (lift.tip.angle * seated));
+        gaze = tilt * gaze;
+        body = tilt * body;
+    }
     PlayerPose p{};
     // The empty chair stays turned towards the left aisle. Only the
     // pilot's body and gaze stop following it as they step away.
@@ -88,7 +95,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         if (truck && move.remaining) {
             // Transfer weight to the outside tread before swinging the
             // other leg across the sill. The step rotates with the truck.
-            Vec step = lift.truck.position + up * chassis.heave +
+            Vec step = pose.apply(lift.truck.position + up * chassis.heave) +
                        vehicle.apply({stepSide * .935, .516, .09}) - eye;
             if (side == stepSide) {
                 double plant = ease(t / .28) * (1 - ease((t - .44) / .32));

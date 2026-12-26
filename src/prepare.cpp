@@ -314,7 +314,7 @@ static double busAmps(const State &s, Gear gear, bool amber, bool red, bool whit
 static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
     const bool bay = driving(s);
     const double distance = bay ? 7.8 : 21.;
-    const Vec pivot = bay ? scene.bay.truck.position + up * 1.45 : s.position;
+    const Vec pivot = bay ? liftPose(scene.bay).apply(scene.bay.truck.position + up * 1.45) : s.position;
     const double azimuth = (bay ? 43 : s.job == Job::Orbit ? 138 : 21.5) * rad + s.orbit.x;
     const double elevation = chaseElevation(bay) + s.orbit.y;
     const Rotation heading = vehicle * turn(up * -azimuth);
@@ -625,8 +625,9 @@ bool freightMonitorVisible(const Scene &s, int width, int height) {
 bool liftMonitorVisible(const Scene &s, int width, int height) {
     if (!s.liftCameras) return false;
     const auto &truck = s.bay.truck;
-    Rotation chassis = turn(up * -truck.heading) * s.chassis.tilt;
-    Vec centre = truck.position + up * s.chassis.heave + chassis.apply(monitorFront);
+    auto pose = liftPose(s.bay);
+    Rotation chassis = pose.turn * turn(up * -truck.heading) * s.chassis.tilt;
+    Vec centre = pose.apply(truck.position + up * s.chassis.heave) + chassis.apply(monitorFront);
     Vec delta = centre - s.berthEye;
     if (dot(delta, chassis.apply(monitorNormal)) > .001) return false;
     Rotation local = s.lookingIntoBay ? s.worldToShip : Rotation{};
@@ -756,14 +757,19 @@ Scene prepare(const State &s, View camera) {
         if (scene.showWarehouse && (scene.warehouseView || scene.lookingIntoBay)) {
             Vec carriage = lift.truck.position + up * lift.lift;
             Rotation yaw = turn(up * -lift.truck.heading);
-            scene.liftCameras = LiftCameras{carriage + yaw.apply({0, 2.85, -1.05}),
-                                           carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
+            auto pose = liftPose(lift);
+            scene.liftCameras = LiftCameras{pose.apply(carriage + yaw.apply({0, 2.85, -1.05})),
+                                           pose.apply(carriage + yaw.apply({-.46, -.04, -forkReach - 1.02}))};
         }
         scene.depot = site;
         scene.district = s.district;
         scene.tram = shuttle(s.district.tramTick);
         scene.bay = lift;
         scene.pallets = s.bay.pallets;
+        if (lift.tip.angle)
+            for (auto &p : scene.pallets)
+                if (p.site == site && p.support == Support::Forks)
+                    p.position = liftPose(lift).apply(p.position);
         scene.counter = s.bay.counters[site];
         scene.socket = s.bay.socket;
         scene.shipFuel = s.fuelKg;

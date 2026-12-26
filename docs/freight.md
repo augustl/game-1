@@ -71,6 +71,15 @@ Try lifting the filters and then the ballast. The heavier load slows the carriag
 
 **Look left of the pump for the red gas rack.** Hit it hard with raised forks, slam it into the end of the hold or land hard with the rack loose. A ruptured disc exposes a red flag. The rack hisses and sprays for five seconds as the gauge falls. The empty rack still weighs 860 kg. Scanning its label always reads the original shipping weight. Check the gauge on the rack for the remaining pressure.
 
+## Forklift stability
+
+**Keep the load low and close to the mast.** The truck can tip even when the forks can lift the pallet. Watch the **TILT** light beside the speedometer. It comes on once the truck leans more than three degrees. Press **V** to see which wheels have lifted.
+
+- **Try a shallow pickup.** Approach the iron ballast at Central. Stop about 30 cm short of a full pickup, with the forks still in the pockets. Hold **E**. The rear wheels lift and steering stops working. The load can catch against the wall or the floor. Hold **Q** to put the load down, drive farther into the pockets and try again.
+- **Try a tight turn.** Carry the pump just above the floor and turn in open space. Try the same turn at full speed with the pump raised all the way. A sustained turn can roll the truck onto its side. A hard impact can also rupture a gas rack.
+
+A fallen truck stays where it lands. Press **F** to climb out once it stops. In the opening bay **R** resets the whole departure, including the freight. The depot has no recovery vehicle yet.
+
 ## Bay 04
 
 **Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. Choose **Dispatch 17** or run `./run --forklift` to start here.
@@ -194,7 +203,7 @@ The MF-10 uses four dual-wheel assemblies. The electric wheel motors taper off a
 
 The forklift uses a four-wheel model with rear steering. The drive and suspension functions also accept a front-steering layout. Each tyre follows its own path. A spring and damper at each wheel model the small amount of give in the solid tyres. The cab pitches as the truck accelerates, brakes or crosses a 4 mm floor joint. Raising the load increases weight transfer during braking and turns.
 
-The current tuning assumes a 3,200 kg truck on a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. The model limits tyre forces using local gravity and assumes continuous ground contact. It does not simulate tipping, wheel lift or a battery charge cycle.
+The current tuning assumes a 3,200 kg truck on a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. Local gravity limits tyre grip. The combined centre of mass, braking and cornering determine whether the truck pivots about its front axle or the outside tyres. The model follows one pivot at a time. The pallet stays on the forks during a rollover. Loose loads and battery charge cycles are future work.
 
 **Later, try a moon buggy between warehouses too far apart to walk and too close for a flight.** Start with front steering, longer suspension travel and a lower grip setting for loose dust. Test the same trip with a load and check the stopping distance before setting a speed limit.
 

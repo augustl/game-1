@@ -69,10 +69,15 @@ static bool canStand(const State &s, Vec p) {
     if (hitsCounter(p, .26)) return false;
     if (std::abs(p.x) > 9.1 || (site!=Central && p.z > 18) || p.z < -19.9) return false;
     Vec truck = turn(up * w.truck.heading).apply(p - w.truck.position);
-    if (std::abs(truck.x) < 1.14 && truck.z > -3.33 && truck.z < 1.65) return false;
+    if (truck.z > -3.33 && truck.z < 1.65) {
+        double reach = (truck.z < -.7 ? w.lift + 2.92 : 2.8) * std::sin(w.tip.angle);
+        if (std::abs(truck.x) < 1.14 || (truck.x * w.tip.side > 0 && truck.x * w.tip.side < 1.14 + reach))
+            return false;
+    }
     for (const auto &load : s.bay.pallets) {
         if (!present(load, site)) continue;
-        Vec box = turn(up * load.angle).apply(p - load.position);
+        Vec centre = load.support == Support::Forks ? liftPose(w).apply(load.position + up * .8) : load.position;
+        Vec box = turn(up * load.angle).apply(p - centre);
         if (std::abs(box.x) < 1.26 && std::abs(box.z) < .98) return false;
     }
     bool stair = std::abs(p.x - stairX) <= .38;

@@ -1721,6 +1721,27 @@ static void freightViews(Display &d) {
     tap(PhoneAction::Toggle);
     s.ground.place = Place::Pilot;
     capture("licence-reader.png");
+
+    s = opening();
+    lift.truck.position = {-2,0,8};
+    s.bay.pallets[3].position = lift.truck.position + forward * 2.42;
+    s.bay.pallets[3].angle = 0;
+    for (int i=0; i<720; ++i) s = update(s, {.rotation = up * -1});
+    if (!lift.tip.grounded) throw std::runtime_error("Expected the iron skid to catch the floor");
+    s.orbit = {-118 * rad, -16 * rad};
+    render(d, prepare(s, View::Chase), {}, "lift-overload.png");
+    capture("lift-nose.png");
+
+    s = opening();
+    lift.truck.position = {-2,0,8};
+    lift.truck.speed = 1.8;
+    lift.lift = 2.25;
+    s.bay.pallets[0] = {lift.truck.position + forward * forkReach + up * (lift.lift-slot), 0, Support::Forks};
+    for (int i=0; i<660; ++i) s = update(s, {.thrustAxes = forward + right});
+    if (!lift.onSide()) throw std::runtime_error("Expected a rollover");
+    s.orbit = {-22 * rad, -4 * rad};
+    render(d, prepare(s, View::Chase), {}, "lift-roll.png");
+    capture("lift-side.png");
 }
 
 // Exercise the same hold, release and drag events as the pilot.

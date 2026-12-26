@@ -27,10 +27,15 @@ bool obscures(Vec eye, Vec end, Vec centre, Vec half, double angle) {
 
 bool clearView(const Warehouse &w, Depot site, Vec eye, Vec end) {
     const auto &truck = w.lifts[site].truck;
-    if (obscures(eye, end, truck.position + up * 1.25, {.88, 1.25, 1.14}, truck.heading)) return false;
-    for (auto &p : w.pallets)
-        if (present(p, site) && obscures(eye, end, p.position + up * .8, {.97, .8, .68}, p.angle))
+    auto pose = liftPose(w.lifts[site]);
+    Vec from = pose.undo(eye), to = pose.undo(end);
+    if (obscures(from, to, truck.position + up * 1.25, {.88, 1.25, 1.14}, truck.heading)) return false;
+    for (const auto &p : w.pallets) {
+        if (!present(p, site)) continue;
+        bool carried = p.support == Support::Forks;
+        if (obscures(carried ? from : eye, carried ? to : end, p.position + up * .8, {.97, .8, .68}, p.angle))
             return false;
+    }
     return true;
 }
 
@@ -129,12 +134,15 @@ void scan(State &s) {
         const auto &load = w.pallets[i];
         if (!present(load, site)) continue;
         if (load.support == Support::Ship && s.ground.shutter.travel < doorTime) continue;
-        const auto local = turn(up * load.angle);
+        auto pose = load.support == Support::Forks ? liftPose(w.lifts[site]) : LiftPose{};
+        auto attitude = pose.turn * turn(up * -load.angle);
+        auto local = Rotation{attitude.w, attitude.v * -1};
+        Vec base = pose.apply(load.position);
         for (double side : {-1., 1.}) {
             Vec centre{0, 1.02, side * .725};
-            if (reads(local.apply(eye - load.position) * side, local.apply(ray) * side,
+            if (reads(local.apply(eye - base) * side, local.apply(ray) * side,
                       centre * side, .34, .235, 3.) &&
-                clearView(w, site, eye, load.position + turn(up * -load.angle).apply(centre))) {
+                clearView(w, site, eye, base + attitude.apply(centre))) {
                 if (load.tag) {
                     p.scanCode = load.tag->code;
                     p.notice = load.tag->description;

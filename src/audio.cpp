@@ -87,7 +87,20 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     }
     for (size_t i=0; i<b.bay.pallets.size(); ++i) {
         const auto &p = b.bay.pallets[i];
-        if (p.leaking && !a.bay.pallets[i].leaking) at(Cue::Rupture,p.position + up*1.57);
+        if (p.leaking && !a.bay.pallets[i].leaking) {
+            auto pose = p.support == Support::Forks ? liftPose(b.bay.lifts[p.site]) : LiftPose{};
+            at(Cue::Rupture,pose.apply(p.position + up*1.57));
+        }
+    }
+    if (inBay(b)) {
+        const Depot site = nearestDepot(b.position);
+        const auto &old = a.bay.lifts[site].tip;
+        const auto &lift = b.bay.lifts[site];
+        if (lift.tip.grounded && !old.grounded && old.rate > .08) {
+            Vec contact = old.side ? Vec{old.side * .85,2.6,0} : Vec{0,lift.lift-.08,-forkReach-1};
+            Vec point = lift.truck.position + turn(up * -lift.truck.heading).apply(contact);
+            at(Cue::Bump, liftPose(lift).apply(point), float(std::min(1., old.rate * 1.5)));
+        }
     }
     if (driving(a) && driving(b)) {
         const Depot site = nearestDepot(b.position);
@@ -213,7 +226,8 @@ static void warehouseLoops(AudioScene &out, const State &s, const Scene &scene, 
         bool crossesDoor = hall == (p.support == Support::Ship);
         float path = crossesDoor ? float(scene.dock.door)*aperture : 1.f;
         float pressure = float(1 - p.lostGasKg/gasKg);
-        source(Sound::Leak,p.position+up*1.57,1.2f*std::sqrt(pressure),.7f+.45f*pressure,12000,path);
+        auto pose = p.support == Support::Forks ? liftPose(s.bay.lifts[p.site]) : LiftPose{};
+        source(Sound::Leak,pose.apply(p.position+up*1.57),1.2f*std::sqrt(pressure),.7f+.45f*pressure,12000,path);
     }
     if (!through) return;
     source(Sound::Fans,{0,6,4},.127f,1,3200,through);
@@ -232,7 +246,7 @@ static void warehouseLoops(AudioScene &out, const State &s, const Scene &scene, 
     source(Sound::Motor,drive,.25f*speed + .29f*torque,.26f+1.38f*speed,v.braking ? 1400 : 4600);
     source(Sound::Tyres,v.position,.23f*speed,.55f+.76f*speed,1100);
     source(Sound::Hoist,v.position-ahead*.53+up*.63,(.42f+.28f*load)*rise,.66f+.46f*rise,4200);
-    source(Sound::Valve,fork-ahead,.34f*fall,.74f+.36f*fall,5800);
+    source(Sound::Valve,liftPose(lift).apply(fork-ahead),.34f*fall,.74f+.36f*fall,5800);
     if (speed && rubbing(s.bay,scene.depot,fork,ahead))
         source(Sound::Scrape,fork,.55f*std::sqrt(speed),.53f+.66f*speed,6200);
 }
