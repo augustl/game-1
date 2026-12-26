@@ -64,7 +64,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 hubs[4];        // local centre and steering angle
     vec4 spins;
     vec4 service,boarding,berthEye,stairPanel,lever;
-    vec4 baySettings; // zoom, forklift brake lights, depot, projection scale
+    vec4 baySettings; // zoom, forklift brake lights, residential demo, projection scale
     vec4 inbound, outbound, shelf, tray; // w holds the three shelf IDs and the tray ID
     vec4 badge, rack, socket; // w is occupancy of both rack slots and the socket
     vec4 carton; // half extents, carried parcel ID

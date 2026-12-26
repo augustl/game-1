@@ -200,7 +200,8 @@ Switch cockpitHit(const Scene &s, double x, double y) {
             Vec p = Vec{x,-y,0} * (-lunchPosition.z / (s.bayFocal*s.zoom)) - lunchPosition;
             if (std::abs(p.x)<.12 && std::abs(p.y)<.065) return Switch::Eat;
         }
-        if (s.depot==Central && eye.z>warehouseEnd) return districtHit(eye,ray);
+        Switch facility = facilityHit(s.district, eye, ray);
+        if (s.district.active || facility != Switch::None) return facility;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
         // Only the exposed side of a shut door has a handle. Match the
         // projecting lever, including its hub, in the local face plane.
@@ -744,21 +745,35 @@ static SpillView prepareSpill(const Coffee &coffee, Rotation chair) {
 }
 
 Scene prepare(const State &s, View camera) {
-    if (s.training.session != Session::Off) {
+    if (s.district.active || s.training.session != Session::Off) {
         Scene view{};
-        view.warehouseView = view.showWarehouse = true;
+        view.warehouseView = true;
+        view.showWarehouse = !s.district.active;
         view.body = moon;
         view.ground = s.ground;
         view.phone = s.phone;
         view.district = s.district;
-        view.school = trainingView(s.training);
-        view.eye = view.berthEye = homeScreen + forward * .5;
-        view.viewForward = forward * -1;
-        view.viewRight = right * -1;
-        view.viewUp = up;
-        view.bayFocal = 700; // 80 cm wide monitor at 50 cm, 1120 design pixels
-        view.zoom = 1;
         view.baySeconds = s.tick * dt;
+        if (s.training.session != Session::Off) {
+            view.school = trainingView(s.training);
+            view.eye = view.berthEye = trainingScreen(s.district) + forward * .5;
+            view.viewForward = forward * -1;
+            view.viewRight = right * -1;
+            view.viewUp = up;
+            view.bayFocal = 700; // 80 cm wide monitor at 50 cm, 1120 design pixels
+            return view;
+        }
+        auto player = playerView(s, {}, {}, {});
+        view.tram = shuttle(s.district.tramTick);
+        int posting = s.district.posting;
+        view.posting = posting ? s.content.offers[posting-1] : s.content.order;
+        view.bayFocal = 360. / .62;
+        view.zoom = player.zoom;
+        view.player = player.pose;
+        view.eye = view.berthEye = player.eye;
+        view.viewRight = player.gaze.apply(right);
+        view.viewUp = player.gaze.apply(up);
+        view.viewForward = player.gaze.apply(forward);
         return view;
     }
     if (s.wash.active) {
@@ -837,8 +852,6 @@ Scene prepare(const State &s, View camera) {
                                            pose.apply(carriage + yaw.apply({-.46, -.04, -forkReach - 1.02}))};
         }
         scene.depot = site;
-        scene.district = s.district;
-        scene.tram = shuttle(s.district.tramTick);
         scene.bay = lift;
         scene.pallets = s.bay.pallets;
         if (lift.tip.angle)
@@ -853,8 +866,6 @@ Scene prepare(const State &s, View camera) {
         scene.dispatchOrder = s.content.order;
         scene.consignments = s.consignments;
         scene.orderClosed = paid(s.phone);
-        int posting = s.district.posting;
-        scene.posting = posting ? s.consignments[posting-1] : s.phone.dispatch;
     };
     if (driving(s)) {
         Scene bay{};

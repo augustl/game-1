@@ -43,13 +43,13 @@ bool blockedByTerminal(const State &s, Vec position) {
     if (s.body == practice) return false;
     const Depot site = nearestDepot(s.position);
     Vec p = terminalPoint(position, site);
-    if (p.z < dockStop - 11 || p.z > terminalEnd(site) + 11 || std::abs(p.x) > 27 || p.y > 15 || p.y < -15) return false;
+    if (p.z < dockStop - 11 || p.z > terminalEnd + 11 || std::abs(p.x) > 27 || p.y > 15 || p.y < -15) return false;
     Rotation frame = terminalFrame(site);
     Vec nose = s.attitude.apply(forward);
     double x = std::abs(dot(nose, frame.apply(right)));
     double z = std::abs(dot(nose, frame.apply(forward)));
     double w = 6.63 * z + 6.1 * x, l = 6.15 * z + 6.63 * x;
-    if (p.z - l > terminalEnd(site) || std::abs(p.x) > 16 + w) return false;
+    if (p.z - l > terminalEnd || std::abs(p.x) > 16 + w) return false;
     if (p.z + l >= depotFace) return true;
     if (std::abs(p.x) > freightPort.width / 2 + w || p.y > eyeHeight + freightPort.height) return false;
     if (s.phase == Phase::Flying) return p.z + l >= dockStop;
@@ -61,13 +61,13 @@ static Vec beside(const Lift &w, double side) {
 }
 
 static bool canStand(const State &s, Vec p) {
+    if (s.district.active) return concourseClear(p, s.district);
     const auto &g = s.ground;
     const Depot site = nearestDepot(s.position);
     const auto &w = s.bay.lifts[site];
     if (g.feet.z < hatch && p.z >= hatch && !atBerth(s)) return false;
-    if (site==Central && p.z>warehouseEnd-walkerRadius) return concourseClear(p,s.district);
     if (hitsCounter(p, .26)) return false;
-    if (std::abs(p.x) > 9.1 || (site!=Central && p.z > 18) || p.z < -19.9) return false;
+    if (std::abs(p.x) > 9.1 || p.z > warehouseEnd - walkerRadius || p.z < -19.9) return false;
     Vec truck = turn(up * w.truck.heading).apply(p - w.truck.position);
     if (truck.z > -3.33 && truck.z < 1.65) {
         double reach = (truck.z < -.7 ? w.lift + 2.92 : 2.8) * std::sin(w.tip.angle);
@@ -139,7 +139,7 @@ void walk(State &s, const Controls &c) {
         if (c.seat)
             changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, -2.34);
     } else {
-        if (c.seat) {
+        if (c.seat && !s.district.active) {
             for (double side : {-1., 1.})
                 if (!s.phone.held && length(g.feet - beside(w, side)) < 1.1) {
                     changeSeat(s, Place::Forklift, {}, 0);

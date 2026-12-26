@@ -26,23 +26,23 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Run `./run-web` to [play in a browser](#browser-demo).** Open <http://127.0.0.1:8742/> for the main menu or <http://127.0.0.1:8742/?start=pad> to fly straight away.
 
-## Life at Central
+## Off Duty demo
 
-**Choose Demo / Test → Off Duty or run `./run --quarters` to start in Flat 3C.** Turn around and click the PC under the window for [Vector School](docs/freight.md#vector-school). Walk up to the door and click **OPEN** on the right. Follow the painted arrows to Bay 04 or board the shuttle on the left.
+**Off Duty is a separate residential prototype.** Choose **Demo / Test → Off Duty** or run `./run --quarters` to start in Flat 3C. There is no route to the warehouses. Jobs and licences stay in the session where you earned them.
 
-**Flat 3C and Bay 04 share a pressurised hall.** From the forklift, press **F** to stand up and look behind the truck for **CENTRAL / HAB 03**. You can go home, stop for lunch and return to the same truck and load. Press **F1** on the concourse for local controls.
+Turn around to use the PC under the window. To explore Hab 03, walk up to the door and click **OPEN** on the right. Follow the painted arrows to Market or board the shuttle on the left. Press **F1** for local controls.
 
 - **Vector School** runs on the desk PC. Try a pallet transfer, reverse a ship into a maintenance bay, hover for ten seconds or dock in orbit. **RETRY** resets just the exercise. Click **EXIT PC** to leave the desk and check **LICENCE** on the phone.
-- **Loop 01** runs between Homes and Freight. Walk through the gates when the light turns green. Clear the doorway so the doors can close. The ride takes eight seconds. You can walk inside the car or check your phone. Lower the phone with **T** to walk out.
+- **Loop 01** runs between Homes and Market. Walk through the gates when the light turns green. Clear the doorway so the doors can close. The ride takes eight seconds. You can walk inside the car or check your phone. Lower the phone with **T** to walk out.
 - **Hot Shift** heats pea soup or bean stew. Click your choice, wait for **TAKE MEAL** and click the tray with a free hand. Click the pack in your hand to eat. At home, click the teal mat under the window to put the pack down or pick it up. The machine holds six meals per session. There is no hunger meter.
 - **Orbital Motors** displays a rotating model. Click **NEXT MODEL** to compare the PV-4 panel van, MF-10 day cab and MF-16 sleeper. The prices are examples. You cannot buy or lease a ship yet.
-- **Load Board** shows the current freight documents for both ends of the route. Click **NEXT LOAD** to compare routes and pay. Take or resume a job in **GIGS** on the [work phone](docs/freight.md#the-work-phone).
+- **Load Board** shows sample waybills. Click **NEXT LOAD** to compare routes and pay.
 
 ## Try the work phone
 
 **Press T and click the HOME key below the screen.** Freight runs open in WMS Mobile. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Press **T** again to lower the phone. Your current app stays open.
 
-**Open LICENCE to check your ratings.** Press **T** to return the phone to the vehicle dock. Dispatch 17 starts with Class C for surface flight and Class F for forklifts. Class C includes Class T for ground handling. After an opening crash you lose C but [keep T and F](docs/freight.md#driver-licence). You can still taxi the ship and drive the forklift.
+**Open LICENCE to check your ratings.** Press **T** to return the phone to the vehicle dock. Dispatch 17 starts with Class C for surface flight and Class F for forklifts. Class C includes Class T for ground handling. After an opening crash you lose C but [keep T and F](docs/freight.md#driver-licence). You can still taxi the ship and drive the forklift. To regain C, use [Vector School](docs/freight.md#vector-school) at the **Operator Training** terminal on the wall behind the forklift.
 
 **Open Store to download [Rush or Axle](docs/freight.md#premium-gig-apps).** Rush takes drivers with one signed delivery. Axle requires three. Book through the app and confirm pickup in WMS for extra pay. Downloads, accounts and receipts last until you reset or leave the session.
 
@@ -76,7 +76,7 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. In flight, drag the small wheel above **WIPE 1X** up or down to move the landing gear. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector ahead of the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
-Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. The ship keeps moving if you stand up during taxi or flight. **T** raises or lowers the phone. Press **F1** for the current controls. **V** switches between the cab and chase views in both vehicles. **Esc** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash before the first successful landing with the pump, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again. Resets discard the current shift and its earnings.
+Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. The ship keeps moving if you stand up during taxi or flight. **T** raises or lowers the phone. Press **F1** for the current controls. **V** switches between the cab and chase views in both vehicles. **Esc** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash before the first successful landing with the pump, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again or restarts Off Duty in the residential demo. Resets discard the current shift and its earnings.
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
@@ -127,7 +127,7 @@ Run `./run --drinks-smoke` to capture [a coffee spill under reverse thrust](docs
 
 Run `./run --cold-smoke` to start from battery power, lift off and move the gear lever both ways. Inspect the panels in `build/cold-*.png`.
 
-Run `./run --central-smoke` to capture the flat, concourse, shuttle, shops and exterior in `build/central-*.png`. Compare the two sides of the Bay 04 doorway in `central-entrance.png` and `central-warehouse.png`.
+Run `./run --central-smoke` to capture the flat, concourse, shuttle, shops and exterior in `build/central-*.png`. Check the end of the concourse in `central-market.png` and the warehouse training terminal in `central-terminal.png` and `central-school.png`.
 
 Run `./run --menu-smoke` to check scenario selection, pause and help. Inspect the title, pause and control reference screens in `build/menu*.png`.
 

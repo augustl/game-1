@@ -45,22 +45,6 @@ void structure(vec3 o,vec3 reciprocal,vec3 centre,vec3 extent,vec3 paint,int mat
         if(abs(p.y-1.5)<.10 || abs(p.y-6.7)<.09) c=yellow;
         c*=.61+.39*smoothstep(0.,.74,min(p.y,12.-p.y));
     }
-    // Hab 03 shares the warehouse shell aft of the cargo racks.
-    if(material==1 && p.z>99.5 && abs(n.y)<.5) {
-        vec2 cell=vec2(u/4.,p.y/3.);
-        vec2 q=fract(cell);
-        c=mix(c,vec3(.19,.32,.45),.44);
-        if(q.x<.06 || q.y<.08) c*=.41;
-        if(q.x>.13 && q.x<.87 && q.y>.32 && q.y<.82) {
-            colour=ink;
-            if(abs(q.x-.5)>.019 && q.y>.35 && q.y<.78 && hash(floor(cell))>.37) {
-                float lamp=hash(floor(cell)+8.);
-                colour=mix(vec3(.63,.81,1.),vec3(1.28,.88,.44),lamp);
-                if(q.y>.56+.26*lamp || fract(q.x*8.)<.08) colour*=.42;
-            }
-            return;
-        }
-    }
     if(material==2) c=shutterPaint(p.xy);
     if(material==3) {
         float x=abs(p.x);
@@ -146,17 +130,6 @@ void freightDepotLocal(vec3 o,vec3 r,inout float distance,inout vec3 c) {
     if(berth) {
         structure(o,v,vec3(0,12.,wall+depth),vec3(16.,.27,depth),steelGrey,0,distance,c);
         structure(o,v,vec3(0,6.,endWall),vec3(16.,6.,.24),shell,1,distance,c);
-        if(endWall>100. && max(o.y,o.y+r.y*distance)>12.) {
-            for(int i=0;i<5;i++) {
-                float panel=105.+12.*i;
-                structure(o,v,vec3(0,12.36,panel),vec3(15.9,.21,.32),shell,0,distance,c);
-                for(int j=-1;j<=1;j+=2) {
-                    structure(o,v,vec3(9.*j,12.7,panel),vec3(3.,.48,4.),steelGrey,0,distance,c);
-                    structure(o,v,vec3(9.*j,13.2,panel),vec3(2.7,.06,3.76),rubber,0,distance,c);
-                    structure(o,v,vec3(14.*j,12.58,panel),vec3(.15,.14,.15),laneBlue,4,distance,c);
-                }
-            }
-        }
         structure(o,v,vec3(0,6.+h*.5,wall+.2),vec3(w,6.-h*.5,.2),shell,1,distance,c);
         structure(o,v,vec3(0,h+2.04,wall-.29),vec3(3.52,1.08,.36),rubber,0,distance,c);
         structure(o,v,vec3(0,h+2.04,wall-.67),vec3(3.31,.91,.03),rubber,5,distance,c);

@@ -3,7 +3,8 @@
 #include <algorithm>
 
 State quarters() {
-    State s = opening();
+    State s{.body = moon};
+    s.district.active = true;
     s.ground.place = Place::Foot;
     s.ground.feet = {-.55, 0, 78.8};
     s.cabLook = {.09, .10};
@@ -22,7 +23,7 @@ Tram shuttle(int tick) {
 bool concourseClear(Vec p, const District &district) {
     constexpr double r = walkerRadius;
     double x = p.x, z = p.z;
-    if (z < warehouseEnd + r) return std::abs(x) < 1.85 - r;
+    if (z < concourseEnd + r) return false;
     if (std::abs(x) > 8 - r || z > 81 - r) return false;
     if (std::abs(z - 73) < .39) return x < 1.1 - r && x > 1.1 + r - 2.2 * district.door / flatTravel;
     if (z > 73) {
@@ -58,8 +59,6 @@ struct Key {
 static constexpr Key keys[] = {{Switch::FlatDoor, {1.54, 1.32, 73.19}, {0, 0, 1}, .29, .15},
                                {Switch::FlatDoor, {1.54, 1.32, 72.81}, forward, .29, .15},
                                {Switch::FlatLight, {1.54, 1.71, 73.19}, {0, 0, 1}, .29, .14},
-                               {Switch::HomePC, homeScreen, forward, .4, .225},
-                               {Switch::HomePC, {-.48,.88,80.45}, up, .30, .10},
                                {Switch::Placemat, {.24, .86, 80.63}, up, .32, .19},
                                {Switch::Soup, {4.72, 1.34, 62.56}, {-1, 0, 0}, .37, .16},
                                {Switch::Stew, {4.72, 1.34, 63.44}, {-1, 0, 0}, .37, .16},
@@ -72,33 +71,52 @@ static bool reachable(Vec eye, const Key &key) {
     return dot(delta, key.normal) > 0 && length(delta) < 2.65;
 }
 
-Switch districtHit(Vec eye, Vec ray) {
-    for (auto &key : keys) {
-        double slope = dot(ray, key.normal);
-        if (slope >= -.001 || !reachable(eye, key)) continue;
-        Vec q = eye - key.centre;
-        Vec p = q - ray * (dot(q, key.normal) / slope);
-        double across = key.normal.x ? p.z : p.x;
-        double vertical = key.normal.y ? p.z : p.y;
-        if (std::abs(vertical) < key.halfHeight && std::abs(across) < key.halfWidth) return key.key;
-    }
+Vec trainingScreen(const District &district) {
+    return district.active ? homeScreen : warehouseScreen;
+}
+
+static constexpr Key keyboard{Switch::TrainingPC, {-.48,.88,80.45}, up, .30, .10};
+
+static Key monitor(const District &district) {
+    return {Switch::TrainingPC, trainingScreen(district), forward, .4, .225};
+}
+
+static bool hit(const Key &key, Vec eye, Vec ray) {
+    double slope = dot(ray, key.normal);
+    if (slope >= -.001 || !reachable(eye, key)) return false;
+    Vec q = eye - key.centre;
+    Vec p = q - ray * (dot(q, key.normal) / slope);
+    double across = key.normal.x ? p.z : p.x;
+    double vertical = key.normal.y ? p.z : p.y;
+    return std::abs(vertical) < key.halfHeight && std::abs(across) < key.halfWidth;
+}
+
+Switch facilityHit(const District &district, Vec eye, Vec ray) {
+    if (hit(monitor(district), eye, ray)) return Switch::TrainingPC;
+    if (!district.active) return Switch::None;
+    if (hit(keyboard, eye, ray)) return Switch::TrainingPC;
+    for (auto &key : keys)
+        if (hit(key, eye, ray)) return key.key;
     return Switch::None;
+}
+
+void useTrainingPC(State &s, const Controls &c) {
+    if (s.ground.place != Place::Foot || s.phone.held || !c.clicks[size_t(Switch::TrainingPC)]) return;
+    Vec eye = s.ground.feet + up * 1.65;
+    if (reachable(eye, monitor(s.district)) || (s.district.active && reachable(eye, keyboard)))
+        s.training.session = Session::Menu;
 }
 
 void runDistrict(State &s, const Controls &c) {
     auto &district = s.district;
     auto &feet = s.ground.feet;
-    bool here = s.ground.place == Place::Foot && feet.z > warehouseEnd && nearestDepot(s.position) == Central;
-    if (s.ground.place == Place::Foot && !s.phone.held && c.clicks[size_t(Switch::Eat)])
+    if (!s.phone.held && c.clicks[size_t(Switch::Eat)])
         district.carried = Lunch::None;
-    if (here && !s.phone.held && c.clicks.any()) {
-        bool freeHand = s.bay.carried < 0 && !s.bay.carriedCell && district.carried == Lunch::None;
+    if (!s.phone.held && c.clicks.any()) {
+        bool freeHand = district.carried == Lunch::None;
         for (auto &key : keys) {
             if (!c.clicks[size_t(key.key)] || !reachable(feet + up * 1.65, key)) continue;
             switch (key.key) {
-            case Switch::HomePC:
-                s.training.session = Session::Menu;
-                break;
             case Switch::FlatDoor:
                 district.open = !district.open;
                 break;
@@ -109,7 +127,7 @@ void runDistrict(State &s, const Controls &c) {
                 district.model = (district.model + 1) % showroom.size();
                 break;
             case Switch::NextPosting:
-                district.posting = (district.posting + 1) % (1 + s.consignments.size());
+                district.posting = (district.posting + 1) % (1 + s.content.offers.size());
                 break;
             case Switch::Soup:
             case Switch::Stew:
@@ -136,7 +154,7 @@ void runDistrict(State &s, const Controls &c) {
         ++district.door;
     else if (!district.open && district.door > 0) {
         --district.door;
-        if (here && std::abs(feet.z - 73) < .39 && !concourseClear(feet, district)) {
+        if (std::abs(feet.z - 73) < .39 && !concourseClear(feet, district)) {
             ++district.door;
             district.open = true;
         }
@@ -146,9 +164,9 @@ void runDistrict(State &s, const Controls &c) {
     int next = (district.tramTick + 1) % (2 * halfTrip);
     auto arrival = shuttle(next);
     // The two sets of doors share a light curtain across the threshold.
-    if (here && feet.x >= -4.48 - walkerRadius && feet.x < -4.2 + walkerRadius && arrival.opening < car.opening)
+    if (feet.x >= -4.48 - walkerRadius && feet.x < -4.2 + walkerRadius && arrival.opening < car.opening)
         return;
     // Transport the floor before measuring the player's own stride.
-    if (here && feet.x < -4.2) feet.z += arrival.z - car.z;
+    if (feet.x < -4.2) feet.z += arrival.z - car.z;
     district.tramTick = next;
 }

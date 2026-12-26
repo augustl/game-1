@@ -2,12 +2,11 @@
 #include "flight.hpp"
 
 constexpr int flatTravel = 120, heatTicks = 240;
-constexpr double warehouseEnd = 21, walkerRadius = .26;
-constexpr double terminalEnd(Depot site) { return padOffset + (site == Central ? 81 : warehouseEnd); }
+constexpr double concourseEnd = 21, walkerRadius = .26;
 constexpr Vec homeScreen{-.48,1.245,80.60};
 constexpr Vec lunchPosition{.34, -.30, -.695};
 
-// Central's public concourse continues the warehouse coordinate system.
+// The local shuttle connects the homes and the market.
 constexpr int halfTrip = 16 * 120;
 struct Tram {
     double z, opening;
@@ -15,7 +14,9 @@ struct Tram {
 };
 Tram shuttle(int tick);
 bool concourseClear(Vec p, const District &district);
-Switch districtHit(Vec eye, Vec ray);
+Vec trainingScreen(const District &district);
+Switch facilityHit(const District &district, Vec eye, Vec ray);
+void useTrainingPC(State &s, const Controls &controls);
 void runDistrict(State &s, const Controls &controls);
 State quarters();
 

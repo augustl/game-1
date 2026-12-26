@@ -24,11 +24,13 @@ Landing on Pad 02 with the pump aboard ends the opening challenge. The order sta
 
 The forklift needs a docked Class F card to drive or move the carriage. Taking the phone out releases motor torque and the lift lever. You can still steer and brake.
 
-**After the opening rescue, check the red REVOKED entry.** You keep T and F. You can still move the ship on its wheels. The overhead panel shows **C REQ** under **THRUST**. To regain Class C, leave the forklift and follow the signs to HAB 03. Open Flat 3C and pass both surface flight exercises on the PC under the window. R resets equipment but keeps your course records and licence. F5 starts a fresh Dispatch 17 with the original ratings.
+**After the opening rescue, check the red REVOKED entry.** You keep T and F. You can still move the ship on its wheels. The overhead panel shows **C REQ** under **THRUST**. To regain Class C, leave the forklift and turn around. Walk to **Operator Training** on the back wall of Bay 04 and pass both surface flight exercises. R resets equipment but keeps your course records and licence. F5 starts a fresh Dispatch 17 with the original ratings.
 
 ## Vector School
 
-**Click the monitor or keyboard in Flat 3C to train.** To start at home, choose **Demo / Test → Off Duty** or run `./run --quarters`. Hold the right mouse button and turn around. Click a module on the green screen. The first control input starts the exercise.
+**Click the training terminal on the wall opposite the loading bridge at either warehouse.** Choose a module on the green screen. The first control input starts the exercise.
+
+The PC under the window in Flat 3C also runs Vector School. [Off Duty](../README.md#off-duty-demo) is a separate demo. Its results stay in that session.
 
 | Class | Exercise | How to pass |
 | --- | --- | --- |
@@ -42,7 +44,7 @@ The forklift needs a docked Class F card to drive or move the carriage. Taking t
 
 The simulator uses the [flight controls](flight.md#controls). Use the wheel or + and - for throttle. Hold Shift for fine adjustments. Left-drag to move the stick. Attitude and momentum persist when you let go.
 
-**RETRY** restarts one exercise. **MODULES** returns to the course list. Click **EXIT PC** to return to the flat. Esc opens the main game's pause menu. The shuttle keeps running while you practise. The simulated vehicles have their own cargo, fuel and crash records.
+**RETRY** restarts one exercise. **MODULES** returns to the course list. Click **EXIT PC** to step away from the monitor. Esc opens the main game's pause menu. The world keeps running while you practise. The simulated vehicles have their own cargo, fuel and crash records.
 
 Pass every module in a class to update **LICENCE** on your phone. Class B requires C and Class A requires B. You can practise a class you already hold. Passing a lower class keeps your higher ratings. An opening rescue clears A, B and C credits. You keep your T and F credits. Results last for the current session.
 

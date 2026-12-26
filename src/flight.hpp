@@ -44,7 +44,7 @@ enum class Switch {
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
-    HomePC, SchoolForks, SchoolTaxi, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
+    TrainingPC, SchoolForks, SchoolTaxi, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
     SchoolRetry, SchoolMenu, SchoolExit, SchoolArm,
     FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat,
     Throttle, Reverse, Fine, Main, Lift, Port, Aft, Down, Starboard, LeftPedal, RightPedal, None
@@ -265,6 +265,7 @@ struct OrbitalDock {
 
 enum class Lunch { None, Soup, Stew };
 struct District {
+    bool active{}; // Off Duty runs in its own residential demo world.
     int tramTick{}, door{}, model{}, posting{};
     bool open{}, light{true};
     Lunch meal{}, carried{}, desk{};

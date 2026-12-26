@@ -61,7 +61,7 @@ void warehouseSamples(Samples &samples) {
         return .12*(sinHz(440,t) + sinHz(480,t));
     });
 
-    // Flat 3C has a cheap 8 kHz speaker. Hold each value for six mixer
+    // The training PC has a cheap 8 kHz speaker. Hold each value for six mixer
     // samples. A square oscillator and two noise bands share the same DAC.
     auto pc = [&](Sound sound, double duration, auto wave) {
         auto &clip = samples[size_t(sound)];

@@ -31,7 +31,7 @@ The [cargo monitors](ship-systems.md#cargo-monitors) and [landing display](fligh
 
 The first MF-10 is a local day cab. Keep the service controls within reach and leave the centreline for standard freight. Try a bunk, compact washroom and galley on a future long-haul variant.
 
-**[Off Duty](../README.md#life-at-central) starts at home in Central.** Walk or ride the shuttle to Bay 04. The concourse has a meal dispenser, a freight board and a ship showroom. Residents walk between the stops. Their routines and the lit windows are scenery for now. Try giving a neighbour a parcel to collect from receiving. A short errand could introduce the freight counter before the player takes a flying job.
+**[Off Duty](../README.md#off-duty-demo) is a separate experiment.** Walk or ride the shuttle from Flat 3C to Market. The concourse has a meal dispenser, a sample freight board and a ship showroom. Residents walk between the stops. The residential district has no entrance in either warehouse.
 
 For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) between warehouses. Keep the first walk short enough to test on foot.
 
@@ -71,7 +71,7 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 ## From company pilot to ship owner
 
-**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** After the opening rescue, the driver keeps Class T, Class F and the original order. The [PC in Flat 3C](freight.md#vector-school) offers the two exercises needed to regain Class C. It also certifies ground handling, forklift, orbital and interplanetary operators. Buying a ship is still planned.
+**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** After the opening rescue, the driver keeps Class T, Class F and the original order. The [warehouse training terminal](freight.md#vector-school) offers the two exercises needed to regain Class C. It also certifies ground handling, forklift, orbital and interplanetary operators. Buying a ship is still planned.
 
 **Idea for maintenance jobs.** A mechanic with Class T could move other people’s ships between inspection, wash and repair bays. Owners could be NPCs or other players in a shared world. The job would require no flight rating.
 

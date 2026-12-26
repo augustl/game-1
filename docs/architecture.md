@@ -14,11 +14,13 @@ Use contiguous arrays for data processed together. Use C++ resource ownership to
 
 ## Run the training PC
 
-**[Vector School](freight.md#vector-school) runs an isolated vehicle simulation inside the current shift.** An exercise owns an immutable snapshot with its own equipment and an inactive PC. [Training](../src/training.cpp) forwards the vehicle controls to the same fixed-step update as the main game. The outer update consumes those inputs at the desk and continues to tick Central. Only the course record and the resulting licence pass back to the operator.
+**[Vector School](freight.md#vector-school) runs an isolated vehicle simulation inside the current session.** An exercise owns an immutable snapshot with its own equipment and an inactive PC. [Training](../src/training.cpp) forwards the vehicle controls to the same fixed-step update as the main game. The outer update consumes those inputs at the terminal and keeps the surrounding world running. Only the course record and the resulting licence pass back to the operator.
 
 `trainingView` prepares the readings, targets and instructions. The [monitor](../src/training_display.cpp) draws a projected mesh on the instrument sheet. It does not run a second warehouse or planet render. The PC speaker uses generated samples at an effective rate of 8 kHz.
 
 ## World and content
+
+**[Off Duty](../README.md#off-duty-demo) has its own world.** Only [`quarters()`](../src/central.cpp) activates the residential district. Its shuttle, shops and residents run separately from the vehicles and cargo at the depots. The demo reads sample waybills from the shift file without assigning a delivery. Both worlds use the same walking controls and training software.
 
 **Give places stable names in the physical world. Use those names to assign work in [the shift file](../data/shift.toml).** Moving a tower changes where the dispatcher appears. Changing the roster leaves the building, instruments and collision checks alone.
 

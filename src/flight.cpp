@@ -405,17 +405,17 @@ State update(State s, Controls c) {
         train(s, c);
         c = {};
     }
-    ventCargo(s);
+    if (!s.district.active) ventCargo(s);
     if ((s.wash.active || (c.serviceBay && canService(s))) && !c.restart) {
         service(s, c);
         return s;
     }
     s.thrustKeys = s.rotationKeys = {};
     const double previousChair = chairAngle(s);
-    actuateCovers(s.maintenance);
+    if (!s.district.active) actuateCovers(s.maintenance);
     ++s.tick;
     if (c.restart) {
-        auto fresh = opening(s.content);
+        auto fresh = s.district.active ? quarters() : opening(s.content);
         fresh.tick = s.tick;
         return fresh;
     }
@@ -464,10 +464,14 @@ State update(State s, Controls c) {
             fresh.training.passed = s.training.passed;
             return fresh;
         }
-        electrical(s, c);
-        groundControls(s, c);
-        handleFreight(s, c);
-        runDistrict(s, c);
+        useTrainingPC(s, c);
+        if (s.district.active) {
+            runDistrict(s, c);
+        } else {
+            electrical(s, c);
+            groundControls(s, c);
+            handleFreight(s, c);
+        }
         Place before = s.ground.place;
         Vec feet = s.ground.feet;
         walk(s, c);
@@ -485,6 +489,7 @@ State update(State s, Controls c) {
             player.step = player.step * .88 + direction * .12;
         }
     }
+    if (s.district.active) return s;
     // An empty seat cannot stop a truck halfway through a fall.
     for (Depot site : {Central, NorthRidge}) {
         const auto &lift = s.bay.lifts[site];

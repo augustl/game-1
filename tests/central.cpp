@@ -27,25 +27,27 @@ static void click(State &s, Switch key, Vec point) {
     s = update(s, c);
 }
 
-static void wing() {
+static void freightFootprint() {
     auto s = dispatch();
     for (auto site : {Central, NorthRidge}) {
         s.attitude = terminalFrame(site);
         auto point = [&](double x, double y, double z) { return s.attitude.apply({x, moon.radius + y, z}); };
         s.position = point(0, 3, 84);
         CHECK(blockedByTerminal(s, s.position));
-        CHECK(blockedByTerminal(s, point(0, 5, 135)) == (site == Central));
+        CHECK(!blockedByTerminal(s, point(0, 5, 135)));
         CHECK(!blockedByTerminal(s, point(0, 24, 135)));
-        CHECK(!blockedByTerminal(s, point(0, 3, terminalEnd(site) + 12)));
+        CHECK(!blockedByTerminal(s, point(0, 3, terminalEnd + 12)));
         for (double x : {-16., 16.})
-            CHECK(groundHeight(point(x, 0, terminalEnd(site)), moon) == 0);
+            CHECK(groundHeight(point(x, 0, terminalEnd), moon) == 0);
     }
 }
 
-static void commute() {
+static void separateWorlds() {
     auto s = quarters();
-    auto before = opening();
-    CHECK(helpPage(prepare(s)).title == "CENTRAL / HAB 03");
+    auto home = prepare(s);
+    CHECK(home.district.active && !home.showWarehouse && !home.liftCameras);
+    CHECK(!s.phone.order && !s.phone.dispatch && !atBerth(s));
+    CHECK(helpPage(home).title == "OFF DUTY / HAB 03");
     CHECK(cockpitHit(prepare(s), 0, 0) == Switch::None);
     run(s, 330, forward);
     CHECK(s.ground.feet.z > 73 && s.ground.feet.z < 73.5);
@@ -61,26 +63,26 @@ static void commute() {
     run(threshold, flatTravel);
     CHECK(threshold.district.open && concourseClear(threshold.ground.feet, threshold.district));
     s.cabLook = {};
-    run(s, 2910, forward);
-    CHECK(s.ground.feet.z > 19 && s.ground.feet.z < 21);
-    CHECK(helpPage(prepare(s)).title == "ON FOOT");
-    run(s, 70, right);
-    run(s, 548, forward);
-    s = update(s, {.seat = true});
-    CHECK(driving(s));
-    run(s, seatTicks);
-    CHECK(s.phone == before.phone && s.bay == before.bay && s.computer == before.computer);
-    s = update(s, {.seat = true});
-    run(s, 380, forward * -1);
-    run(s, 72, right);
-    run(s, 480, forward * -1);
-    CHECK(s.ground.feet.z > 21);
-    CHECK(!s.district.light && s.district.open);
-    auto ridge = receiving();
-    ridge.ground.place = Place::Foot;
-    ridge.ground.feet = {0, 0, 17};
-    run(ridge, 280, forward * -1);
-    CHECK(ridge.ground.feet.z <= 18);
+    run(s, 3100, forward);
+    CHECK(std::abs(s.ground.feet.z - (concourseEnd + walkerRadius)) < .02);
+    s = update(s, {.serviceBay = true, .seat = true});
+    CHECK(s.ground.place == Place::Foot && !s.wash.active);
+    CHECK(update(s, {.reset = true}).district.active);
+    auto fresh = update(s, {.restart = true});
+    CHECK(fresh.district.active && fresh.ground.feet == quarters().ground.feet);
+
+    for (auto bay : {opening(), receiving()}) {
+        bay.ground.place = Place::Foot;
+        bay.ground.feet = {0, 0, 17};
+        run(bay, 300, forward * -1);
+        CHECK(std::abs(bay.ground.feet.z - (warehouseEnd - walkerRadius)) < .02);
+        auto view = prepare(bay);
+        CHECK(view.showWarehouse && !view.district.active && !view.posting && !view.tram.z);
+        CHECK(helpPage(view).title == "ON FOOT");
+        CHECK(!bay.district.tramTick);
+        CHECK(facilityHit(bay.district, homeScreen + forward, forward * -1) == Switch::None);
+        CHECK(facilityHit(home.district, warehouseScreen + forward, forward * -1) == Switch::None);
+    }
 }
 
 static void transit() {
@@ -120,15 +122,14 @@ static void shops() {
         CHECK(prepare(s).district.model == i && s.ship == before.ship);
     }
     s.ground.feet.z = 31;
-    CHECK(prepare(s).posting == s.phone.dispatch);
-    for (auto job : s.consignments) {
+    CHECK(prepare(s).posting == s.content.order);
+    for (auto job : s.content.offers) {
         click(s, Switch::NextPosting, {4.72, 1.12, 31});
         CHECK(prepare(s).posting == job);
     }
     CHECK(s.phone == before.phone && s.computer == before.computer);
-    s.phone.dispatch.reset();
     click(s, Switch::NextPosting, {4.72, 1.12, 31});
-    CHECK(!prepare(s).posting);
+    CHECK(prepare(s).posting == s.content.order);
     s.ground.feet.z = 63;
     click(s, Switch::Soup, {4.72, 1.34, 62.56});
     click(s, Switch::Stew, {4.72, 1.34, 63.44});
@@ -151,8 +152,8 @@ static void shops() {
 }
 
 int main() {
-    wing();
-    commute();
+    freightFootprint();
+    separateWorlds();
     transit();
     shops();
 }

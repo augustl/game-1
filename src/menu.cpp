@@ -43,17 +43,17 @@ HelpPage helpPage(const Scene &s) {
                 {"F6", "BACK TO SHIP"}};
     }
     if (s.school.session != Session::Off)
-        return {"FLAT 3C / TRAINING PC",
+        return {s.district.active ? "FLAT 3C / TRAINING PC" : "WAREHOUSE / TRAINING PC",
                 {"VECTOR SCHOOL", {
                     {"LEFT CLICK", "SELECT MODULE OR KEY"}, {"RETRY", "RESET THIS EXERCISE"},
-                    {"MODULES", "RETURN TO COURSE LIST"}, {"EXIT PC", "BACK TO THE FLAT"},
+                    {"MODULES", "RETURN TO COURSE LIST"}, {"EXIT PC", "LEAVE TERMINAL"},
                     {"PASS", "CREDIT ON YOUR LICENCE"}}},
                 {"SIMULATOR", {
                     {"W A S D", "DRIVE / THRUST"}, {"SPACE", "BRAKE / LIFT"},
                     {"Q / E", "FORKS / YAW"}, {"ARROWS / DRAG", "PITCH AND ROLL"},
                     {"WHEEL + / -", "THROTTLE"}, {"SHIFT", "FINE CONTROL"},
                     {"X", "THRUST REVERSER"}}},
-                {"EXIT PC", "ON SCREEN"}, "A RETRY LEAVES YOUR SHIP AND CARGO WHERE YOU PARKED THEM"};
+                {"EXIT PC", "ON SCREEN"}, "RETRY RESTARTS ONLY THE CURRENT EXERCISE"};
     if (s.phone.held)
         return {"CT-4 / WORK PHONE",
                 {"HANDSET", {
@@ -67,8 +67,8 @@ HelpPage helpPage(const Scene &s) {
                     {"RIGHT DRAG", "AIM CAMERA"}, {"READ CODE", "CARGO OR STAFF ID"},
                     {"PICKUP", "REPORT COLLECTION"}}},
                 {"T", s.ground.place == Place::Foot ? "PUT AWAY" : "DOCK PHONE"}, "DOWNLOADS AND CALLS CONTINUE WHEN YOU SWITCH APPS OR LOWER THE PHONE"};
-    if (s.ground.place == Place::Foot && s.depot==Central && s.ground.feet.z>warehouseEnd)
-        return {"CENTRAL / HAB 03",
+    if (s.district.active)
+        return {"OFF DUTY / HAB 03",
                 {"ON FOOT", {
                     {"W A S D", "WALK"}, {"SHIFT", "WALK SLOWLY"}, {"RIGHT DRAG", "LOOK AROUND"},
                     {"DRAG + WHEEL", "ZOOM"}, {"LEFT CLICK", "USE SWITCH OR TRAY"},
@@ -78,7 +78,7 @@ HelpPage helpPage(const Scene &s) {
                     {"TRAY", "TAKE WHEN HOT"}, {"IN HAND", "CLICK TO EAT"},
                     {"DESK MAT", "SET DOWN OR TAKE"}, {"NEXT MODEL", "BROWSE SHIPS"},
                     {"NEXT LOAD", "BROWSE WAYBILLS"}}},
-                {"T", "PHONE"}, "THE CENTRE PATH AND THE SHUTTLE BOTH LEAD TO BAY 04"};
+                {"T", "PHONE"}, "LOOP 01 RUNS BETWEEN HOMES AND MARKET"};
     if (s.ground.place == Place::Foot)
         return {"ON FOOT",
                 {"MOVEMENT", {

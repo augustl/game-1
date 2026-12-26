@@ -1,4 +1,4 @@
-// Central continues behind the warehouse, in the same metre coordinates.
+// Off Duty has its own enclosed concourse.
 // Test groups first so a view down the street can skip most interiors.
 const vec3 ivory=vec3(.81,.77,.64), oak=vec3(.63,.315,.137), navy=vec3(.035,.105,.172);
 const vec3 coral=vec3(.88,.24,.094), ice=vec3(.09,.48,.74), leaf=vec3(.25,.57,.22);
@@ -338,15 +338,14 @@ void concourse() {
     for(int k=-1;k<=1;k+=2) {
         block(vec3(8.1*k,3.,47),vec3(.1,3.,26),ivory);
         block(vec3(4.55*k,3.,73),vec3(3.45,3.,.132),ivory);
-        block(vec3(4.925*k,3.,21),vec3(3.075,3.,.14),steel);
-        block(vec3(1.9*k,1.61,21),vec3(.103,1.61,.21),gold);
         block(vec3(1.14*k,1.25,73),vec3(.056,1.25,.145),navy);
         block(vec3(2.92*k,5.92,47),vec3(.12,.07,25.8),light);
         block(vec3(6.15*k,5.7,47),vec3(.25,.19,25.88),navy);
         block(vec3(5.6*k,1.21,72.8),vec3(.95,1.21,.08),teal);
         labelAt(vec3(5.6*k,1.68,72.69),vec3(.62,.12,.03),k<0?22:23);
     }
-    block(vec3(0,4.6,21),vec3(1.86,1.4,.14),navy);
+    block(vec3(0,3.,20.86),vec3(8,3.,.14),ivory);
+    block(vec3(0,1.98,21.04),vec3(8,.58,.04),teal);
     block(vec3(0,4.24,73),vec3(1.14,1.76,.132),ivory);
     block(vec3(-2.2*transit.z,1.24,73),vec3(1.1,1.24,.06),teal);
     labelAt(vec3(0,2.71,73.15),vec3(1.09,.156,.034),2);
@@ -357,7 +356,7 @@ void concourse() {
     block(vec3(-2.2*transit.z,1.34,73.077),vec3(.96,1.04,.016),navy);
     block(vec3(-2.2*transit.z,1.34,73.096),vec3(.94,1.02,.011),teal);
     block(vec3(-2.2*transit.z,.172,73.086),vec3(.96,.103,.018),steel);
-    labelAt(vec3(0,3.61,21.17),vec3(1.83,.225,.031),1);
+    labelAt(vec3(0,1.98,21.11),vec3(1.83,.225,.031),1);
     for(int i=0;i<6;i++) {
         float z=25.+8.7*i;
         if(!inRay(vec3(0,4.85,z),vec3(8,1.22,.22))) continue;

@@ -18,8 +18,8 @@ static State desk() {
     auto s = quarters();
     s.cabLook = {180*rad,.2};
     s.phone.licence = {ShipRating::None,false};
-    CHECK(pointerHit(prepare(s),0,0).control == Switch::HomePC);
-    click(s,Switch::HomePC);
+    CHECK(pointerHit(prepare(s),0,0).control == Switch::TrainingPC);
+    click(s,Switch::TrainingPC);
     CHECK(s.training.session == Session::Menu);
     return s;
 }
@@ -48,7 +48,7 @@ static void isolation() {
     CHECK(s.training.session == Session::Off && !s.training.machine);
     CHECK(before.phone == s.phone && before.ground == s.ground && s.bay == before.bay);
     CHECK(s.district.tramTick != before.district.tramTick);
-    click(s,Switch::HomePC);
+    click(s,Switch::TrainingPC);
     CHECK(s.training.passed[size_t(Lesson::Hover)]);
 }
 
@@ -102,17 +102,24 @@ static void groundHandling() {
 }
 
 static void flights() {
-    // Recover from the opening dispatch crash. Take the walk to Flat 3C
-    // as given here. The concourse test covers that route separately.
+    // Recover at the depot terminal without leaving the freight world.
     auto s = dispatch();
     s.phase = Phase::Crashed;
     s.training.passed.set();
     s = update(s,{.reset=true});
     CHECK(s.training.passed.count()==2 && s.phone.licence.ship==ShipRating::T);
     CHECK(liftEnabled(s));
-    s.ground.place = Place::Foot;
-    s.ground.feet = quarters().ground.feet;
-    click(s,Switch::HomePC);
+    s = update(s,{.seat=true});
+    run(s,seatTicks);
+    run(s,535,{forward*-1});
+    run(s,74,{right});
+    s.cabLook = {180*rad,.09};
+    CHECK(pointerHit(prepare(s),0,0).control == Switch::TrainingPC);
+    auto before = s;
+    click(s,Switch::TrainingPC);
+    CHECK(s.training.session == Session::Menu && !s.district.active);
+    CHECK(prepare(s).showWarehouse && prepare(s).berthEye == warehouseScreen + forward*.5);
+    CHECK(length(soundCues(before,s,{}).sources[size_t(Cue::PcKey)] - warehouseScreen) < .3);
     click(s,Switch::SchoolHover);
     run(s,1200,{up});
     click(s,Switch::SchoolMenu);
@@ -128,11 +135,13 @@ static void flights() {
     }
     CHECK(s.training.session==Session::Passed && s.phone.licence.ship==ShipRating::C);
     click(s,Switch::SchoolExit);
+    CHECK(s.ground == before.ground && s.bay == before.bay && !s.district.tramTick);
+    CHECK(s.phone.order == before.phone.order);
     auto ship = s;
     ship.ground.place = Place::Pilot;
     CHECK(dockHasRating(ship,ship.ship.required) && prepare(ship).phoneDocked);
     CHECK(!ship.phone.licence.flightRevoked);
-    click(s,Switch::HomePC);
+    click(s,Switch::TrainingPC);
     click(s,Switch::SchoolDock);
     click(s,Switch::SchoolArm);
     run(s,70,{forward*-1});

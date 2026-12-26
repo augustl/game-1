@@ -43,7 +43,7 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     };
     if (a.training.session != Session::Off || b.training.session != Session::Off) {
         const auto &x = a.training, &y = b.training;
-        auto beep = [&](Cue cue) { at(cue,homeScreen - up*.24); };
+        auto beep = [&](Cue cue) { at(cue,trainingScreen(b.district) - up*.24); };
         if (x.session != y.session) {
             if (y.session == Session::Failed) beep(Cue::PcCrash);
             else if (y.session == Session::Passed) beep(Cue::PcPass);
@@ -317,6 +317,10 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
         if (cab && call && call->ringing() && call->ticks % 180 < 94)
             layer[size_t(Sound::Ringback)] = {s.phone.held ? .32f : .11f, 1, 2600, s.phone.held ? -.15f : .32f};
     };
+    if (s.district.active) {
+        handset();
+        return result;
+    }
     if (warehouse && (!scene.dock.approach.contact || !scene.dock.door)) {
         warehouseLoops(result,s,scene,0);
         handset();

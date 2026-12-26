@@ -20,7 +20,7 @@ inline constexpr Scenario scenarios[] = {
     {"--practice", "FREE FLIGHT", "HOME", [] { return State{}; }},
     {"--wash", "WASH BAY", "SERVICE LOCK", washStart},
     {"--maintenance", "MAINTENANCE", "PAD 01", maintenanceStart},
-    {"--quarters", "OFF DUTY", "CENTRAL / FLAT 3C", quarters},
+    {"--quarters", "OFF DUTY", "HAB 03 / FLAT 3C", quarters},
 };
 // New Game uses the first start. Demo / Test lists the remaining starts in order.
 constexpr int scenarioCount = int(std::size(scenarios));

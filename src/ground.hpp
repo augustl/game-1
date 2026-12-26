@@ -3,6 +3,8 @@
 
 // The gear midpoint is the reference for both rolling and flight.
 constexpr double tailArm = 4.9, berth = hatch - tailArm;
+constexpr double warehouseEnd = 21, terminalEnd = padOffset + warehouseEnd;
+constexpr Vec warehouseScreen{0, 1.52, warehouseEnd - .10};
 constexpr double stairX = -2.15;
 constexpr double dockStop = padOffset + hatch, depotFace = padOffset + bridgeThreshold;
 // A sprung pickup reaches the data rail before the sill hits the buffers.

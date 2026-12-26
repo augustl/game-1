@@ -1517,7 +1517,7 @@ void stationery(Canvas &p, const Scene &s) {
     p.ox = p.oy = 0;
 }
 
-// Bay views can reuse the overhead panel strip for signs in Central.
+// Off Duty uses the overhead panel strip for concourse signs.
 void concourseSigns(Canvas &p, const Scene &s) {
     const Color ink{.024,.059,.084,1},cream{.99,.91,.71,1},blue{.035,.24,.48,1};
     auto sign = [&](int i,std::string_view text,Color bg,Color fg) {
@@ -1528,12 +1528,12 @@ void concourseSigns(Canvas &p, const Scene &s) {
         p.text(160,18-size/2,text,size,fg,.5);
     };
     const auto &d = s.district;
-    sign(0,"CENTRAL    /    HAB 03",blue,paper);
-    sign(1,"FREIGHT    /    BAY 04",amber,ink);
+    sign(0,"HOMES    /    HAB 03",blue,paper);
+    sign(1,"MARKET    /    LOOP 01",amber,ink);
     sign(2,"3C    /    M. VALE",ink,cream);
     sign(3,d.open ? "CLOSE" : "OPEN",ink,mint);
     sign(4,"LIGHT",ink,cream);
-    sign(5,"LOOP 01    /    FREIGHT",blue,paper);
+    sign(5,"LOOP 01    /    MARKET",blue,paper);
     sign(6,"LOOP 01    /    HOMES",blue,paper);
     sign(7,"HOT SHIFT    /    24 H",orange,ink);
     sign(8,"PEA SOUP",ink,cream);
@@ -1546,19 +1546,19 @@ void concourseSigns(Canvas &p, const Scene &s) {
     sign(13,ad.capacity,ink,paper);
     sign(14,ad.price,ink,mint);
     sign(15,"NEXT MODEL",amber,ink);
-    sign(16,"LOAD BOARD  /  CENTRAL",ink,amber);
+    sign(16,"LOAD BOARD  /  SAMPLE",ink,amber);
     const auto &job = s.posting;
     sign(17,job ? job->cargo : "POSTING CLOSED",cream,ink);
     sign(18,job ? std::string(job->origin)+"  TO  "+std::string(job->destination) : "CHECK BACK LATER",cream,ink);
     sign(19,job ? job->waybill+"   /   "+std::to_string(job->credits)+" CR" : "",cream,ink);
-    sign(20,job ? "BOOK ON WMS MOBILE" : "",ink,mint);
+    sign(20,job ? "SAMPLE WAYBILL" : "",ink,mint);
     sign(21,"NEXT LOAD",amber,ink);
     sign(22,"3B    /    K. LEE",ink,cream);
     sign(23,"3D    /    A. IBRAHIM",ink,cream);
-    sign(25,"BAY 04    /    ON FOOT",amber,ink);
+    sign(25,"MARKET    /    ON FOOT",amber,ink);
     sign(26,"HAB 03    /    LOCAL",blue,paper);
-    sign(27,"BAY 04    /    LOCAL",amber,ink);
-    sign(28,d.tramTick<halfTrip ? "NEXT   /   FREIGHT" : "NEXT   /   HOMES",ink,mint);
+    sign(27,"MARKET    /    LOCAL",amber,ink);
+    sign(28,d.tramTick<halfTrip ? "NEXT   /   MARKET" : "NEXT   /   HOMES",ink,mint);
     p.ox = p.oy = 0;
 }
 
@@ -1917,6 +1917,11 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
         school::display(p,s);
         return std::move(p.v);
     }
+    if (s.district.active) {
+        concourseSigns(p,s);
+        if (s.berthEye.z>72) school::display(p,s);
+        return std::move(p.v);
+    }
     if (s.liftCameras) {
         liftCab(p, s);
         if (s.warehouseView && !s.bayWithCockpit) phoneDock(p, s.phone, s.phoneDocked);
@@ -1926,9 +1931,15 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
     if (s.body == moon && (!floorOnly || s.ground.place == Place::Foot)) dockSign(p, s);
     if (s.warehouseView || s.lookingIntoBay) stationery(p, s);
-    if (floorOnly && s.depot==Central) {
-        concourseSigns(p,s);
-        if (s.berthEye.z>72) school::display(p,s);
+    if (floorOnly) {
+        // The idle training terminal uses the unused overhead panel strip.
+        p.box(0,720,480,270,black);
+        p.text(240,767,"VECTOR SCHOOL",31,mint,.5);
+        p.text(240,824,"F   T   C   B   A",19,paper,.5);
+        p.box(94,888,292,54,mint);
+        p.text(240,905,"TOUCH TO START",19,black,.5);
+        p.box(0,996,600,82,amber);
+        p.text(300,1020,"OPERATOR TRAINING",32,black,.5);
     }
     return std::move(p.v);
 }

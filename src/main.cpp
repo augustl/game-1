@@ -1287,7 +1287,7 @@ static void districtViews(Display &d) {
     auto deskView = prepare(s);
     auto delta = homeScreen-deskView.berthEye;
     double k = deskView.bayFocal/dot(delta,deskView.viewForward);
-    press(k*dot(delta,deskView.viewRight),-k*dot(delta,deskView.viewUp),Switch::HomePC);
+    press(k*dot(delta,deskView.viewRight),-k*dot(delta,deskView.viewUp),Switch::TrainingPC);
     render(d,prepare(s),{},"school-menu.png");
     for (int i=0; i<int(courses.size()); ++i) {
         s.phone.licence.ship = ShipRating::A;
@@ -1327,11 +1327,17 @@ static void districtViews(Display &d) {
     shot("sleeper",2.24,48.,90,-.06);
     shot("switches",.88,75.1,10);
     shot("board",1.34,31.,90);
-    shot("warehouse",0,24.,0);
-    shot("entrance",1.97,13.,-166);
+    shot("market",0,25.,0);
     shot("return",.12,68.,180);
     timeView(d,"Central residences",prepare(s));
-    render(d,lunarView(-64,191,46,18,21),{.hideHud=true},"central-wing.png");
+    s = opening();
+    s.ground.place = Place::Foot;
+    shot("warehouse",1.97,13.,-166);
+    shot("terminal",0,19.4,180);
+    press(0,0,Switch::TrainingPC);
+    render(d,prepare(s),{},"central-school.png");
+    press(450,260,Switch::SchoolExit);
+    render(d,lunarView(-49,142,35,13,22),{.hideHud=true},"central-exterior.png");
     render(d,titleView(0),{.screen=Screen::Demos,.selection=backButton-1},"central-menu.png");
 }
 

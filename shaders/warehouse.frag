@@ -66,16 +66,11 @@ layout(set=2,binding=2) uniform sampler2D aisleCam;
 #include "central.glsl"
 
 void room(vec3 d) {
-    if(baySettings.z==0.) {
-        float t=(21.-ro.z)*inv.z;
-        vec2 gate=ro.xy+t*d.xy;
-        bool through=t>=0. && abs(gate.x)<1.85 && gate.y>0. && gate.y<3.2;
-        bool district=ro.z>21.;
-        if(!district && d.z>0.) labelAt(vec3(0,3.61,20.78),vec3(1.83,.225,.04),0);
-        if(district || (through && t<scene.t)) {
-            concourse();
-            if(!district || !through || t>=scene.t) return;
-        }
+    // The training terminal is mounted on the rear wall at both depots.
+    if(d.z>0. && inRay(vec3(0,1.77,20.94),vec3(1.25,.75,.08))) {
+        block(vec3(0,1.52,20.96),vec3(.46,.30,.04),dark);
+        block(vec3(0,1.52,20.91),vec3(.4,.225,.01),navy);
+        block(vec3(0,2.26,20.96),vec3(1.24,.17,.04),gold);
     }
     // Intersect the enclosing walls, roof and floor once.
     vec3 farSide=(sign(d)*vec3(16.,6.,21.)+vec3(0.,6.,0.)-ro)*inv;
@@ -604,7 +599,12 @@ vec3 pool(vec3 delta,vec3 n,vec3 view,vec3 paint,float polish) {
 
 vec3 illuminate(vec3 origin,vec3 d) {
     vec3 p=origin+d*scene.t,n=scene.n,paint=scene.c;
-    if(p.z>21. && baySettings.z==0.) return districtLight(p,n,paint,d);
+    if(n.z<-.99 && abs(p.z-20.90)<.001) {
+        vec2 uv=.5-(p.xy-vec2(0,1.52))/vec2(.8,.45);
+        return printAt(uv,tools.w<0.?vec4(0,0,1120,630):vec4(0,720,480,270));
+    }
+    if(n.z<-.99 && abs(p.z-20.92)<.001 && p.y>2.)
+        return printAt(.5-(p.xy-vec2(0,2.26))/vec2(2.48,.34),vec4(0,996,600,82));
     bool floorHit=p.y<.001;
     bool emissive=max(paint.r,max(paint.g,paint.b))>1.;
     float polish=.35;
@@ -866,6 +866,19 @@ void main() {
     frame(origin,d);
     Panel worker=(scanner || tools.w<0.)?noPanel():playerHit(d);
     scene=Hit(worker.t,worker.paint,worker.normal);
+    if(baySettings.z>.5) {
+        concourse();
+        if(tools.w>=0. && handling.y>.5 && lunch.w>.5 && handling.w<.5) {
+            mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
+            frame(-lunch.xyz,transpose(basis)*d);
+            float last=scene.t;
+            mealTray(vec3(0),lunch.w);
+            if(scene.t<last) scene.n=basis*scene.n;
+        }
+        vec3 lit=districtLight(origin+d*scene.t,scene.n,scene.c,d);
+        color=vec4(lit*(1.-.105*dot(uv,uv)),1.);
+        return;
+    }
     looseItems(origin,d);
     vec3 c;
 #ifdef VIEW_INTERIOR
@@ -900,13 +913,6 @@ void main() {
             color=vec4(panelColor(h),1.);
             return;
         }
-    }
-    if(tools.w>=0. && handling.y>.5 && lunch.w>.5 && handling.w<.5) {
-        mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
-        frame(-lunch.xyz,transpose(basis)*d);
-        float last=scene.t;
-        mealTray(vec3(0),lunch.w);
-        if(scene.t<last) scene.n=basis*scene.n;
     }
     // Carry a parcel at waist height, just inside the operator's field of view.
     if(tools.w>=0. && handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
