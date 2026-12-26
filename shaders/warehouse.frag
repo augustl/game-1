@@ -864,7 +864,7 @@ void main() {
     vec2 centre=.5*vec2(viewX.w,viewY.w);
     bool scanner=all(lessThan(abs(gl_FragCoord.xy-centre),tools.yz));
     frame(origin,d);
-    Panel worker=scanner?noPanel():playerHit(d);
+    Panel worker=(scanner || tools.w<0.)?noPanel():playerHit(d);
     scene=Hit(worker.t,worker.paint,worker.normal);
     looseItems(origin,d);
     vec3 c;
@@ -901,7 +901,7 @@ void main() {
             return;
         }
     }
-    if(handling.y>.5 && lunch.w>.5 && handling.w<.5) {
+    if(tools.w>=0. && handling.y>.5 && lunch.w>.5 && handling.w<.5) {
         mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
         frame(-lunch.xyz,transpose(basis)*d);
         float last=scene.t;
@@ -909,7 +909,7 @@ void main() {
         if(scene.t<last) scene.n=basis*scene.n;
     }
     // Carry a parcel at waist height, just inside the operator's field of view.
-    if(handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
+    if(tools.w>=0. && handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
         mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
         vec3 a=vec3(.305,-.42,-.69);
         if(carton.w>=0.) {

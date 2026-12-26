@@ -1,0 +1,230 @@
+#include "training.hpp"
+#include "station.hpp"
+#include "transfer.hpp"
+#include <algorithm>
+
+bool Training::operator==(const Training &b) const {
+    return session == b.session && lesson == b.lesson && passed == b.passed &&
+           elapsed == b.elapsed && held == b.held && resultTicks == b.resultTicks &&
+           yaw == b.yaw && initialSpeed == b.initialSpeed &&
+           reached == b.reached && result == b.result &&
+           (machine == b.machine || (machine && b.machine && *machine == *b.machine));
+}
+
+static State exercise(Lesson lesson) {
+    if (lesson == Lesson::Forks) return opening();
+    if (lesson == Lesson::Dock) return orbitalStart();
+    if (lesson == Lesson::Burn) {
+        auto s = transferStart();
+        s.throttle = s.actualThrottle = .5;
+        return s;
+    }
+    bool home = lesson == Lesson::Land;
+    auto s = home ? State{} : dispatch();
+    s.attitude = {};
+    if (lesson == Lesson::Turn) {
+        s.throttle = s.actualThrottle = .15;
+    } else {
+        s.phase = Phase::Flying;
+        s.position = s.position + up * (home ? 40 : 10);
+        s.velocity = up * (home ? -5 : 0);
+        s.throttle = s.actualThrottle = s.output.lift =
+            levelLift(s.ship.massKg, s.body.surfaceG, s.ship.type.liftN);
+    }
+    return s;
+}
+
+static void start(Training &t, Lesson lesson) {
+    t = {.session = Session::Ready, .lesson = lesson, .passed = t.passed,
+         .machine = std::make_shared<const State>(exercise(lesson))};
+    if (lesson == Lesson::Burn) t.initialSpeed = length(inertialMotion(*t.machine).velocity);
+}
+
+static void pass(Training &t, Licence &card) {
+    t.session = Session::Passed;
+    t.passed.set(size_t(t.lesson));
+    const auto &course = courses[size_t(t.lesson)];
+    for (size_t i=0; i<courses.size(); ++i)
+        if (courses[i].awards == course.awards && !t.passed[i]) {
+            t.result = "MODULE CLEAR";
+            return;
+        }
+    if (t.lesson == Lesson::Forks) card.forklift = true;
+    else card.flight = std::max(card.flight, course.awards);
+    t.result = t.lesson == Lesson::Forks ? "CLASS F VALID" :
+               course.awards == FlightRating::C ? "CLASS C VALID" :
+               course.awards == FlightRating::B ? "CLASS B VALID" : "CLASS A VALID";
+}
+
+static double distanceFromPad(const State &s) { return std::hypot(s.position.x,s.position.z); }
+static double burn(const Training &t) { return t.initialSpeed - length(inertialMotion(*t.machine).velocity); }
+
+void train(State &s, const Controls &c) {
+    auto &t = s.training;
+    auto hit = [&](Switch key) { return c.clicks[size_t(key)]; };
+    if (hit(Switch::SchoolExit) || hit(Switch::SchoolMenu)) {
+        t = {.session = hit(Switch::SchoolExit) ? Session::Off : Session::Menu, .passed = t.passed};
+        return;
+    }
+    auto &card = s.phone.licence;
+    if (t.session == Session::Menu) {
+        for (int i=0; i<int(courses.size()); ++i)
+            if (hit(Switch(int(Switch::SchoolForks)+i)) && unlocked(Lesson(i),card)) {
+                start(t,Lesson(i));
+                return;
+            }
+        return;
+    }
+    if (!t.machine) return;
+    if (hit(Switch::SchoolRetry)) return start(t,t.lesson);
+    if (t.session != Session::Ready && t.session != Session::Running) {
+        t.resultTicks = std::min(120,t.resultTicks+1);
+        return;
+    }
+
+    // Only driving and flight inputs reach the virtual cab. Never forward
+    // resets, phone controls or the controls on the apartment wall.
+    Controls input{.thrustAxes=c.thrustAxes, .rotation=c.rotation,
+                   .mouseX=c.mouseX, .mouseY=c.mouseY, .wheel=c.wheel,
+                   .fine=c.fine, .center=c.center, .toggleReverser=c.toggleReverser};
+    if (t.lesson == Lesson::Dock && hit(Switch::SchoolArm)) input.clicks.set(size_t(Switch::Dock));
+    if (t.session == Session::Ready && c.thrustAxes == Vec{} && c.rotation == Vec{} &&
+        !c.mouseX && !c.mouseY && !c.wheel && !c.toggleReverser && !input.clicks.any()) return;
+    t.session = Session::Running;
+    ++t.elapsed;
+    Vec nose = t.machine->attitude.apply(forward);
+    t.machine = std::make_shared<const State>(update(*t.machine,input));
+    auto &m = *t.machine;
+    auto fail = [&](std::string_view why) {
+        t.session = Session::Failed;
+        t.result = why;
+    };
+    if (m.phase == Phase::Crashed) return fail("IMPACT");
+    if (m.pilot.unconsciousTicks) return fail("BLACKOUT");
+    if (t.lesson == Lesson::Forks) {
+        const auto &lift = m.bay.lifts[Central];
+        const auto &p = m.bay.pallets[0];
+        if (lift.tip.angle > 8*rad) return fail("TRUCK TIPPED");
+        if (std::abs(lift.truck.position.x)>3 || std::abs(lift.truck.position.z-7)>6)
+            return fail("LEFT THE AISLE");
+        if (p.support == Support::Forks && p.position.y >= .12) t.reached = true;
+        if (t.reached && p.support == Support::Floor && length(p.position-inbound)<.65 &&
+            std::abs(lift.truck.speed)<.05) pass(t,card);
+    } else if (t.lesson == Lesson::Dock) {
+        if (m.collar.mode == Capture::Locked) pass(t,card);
+        else if (length(relativeMotion(m,stationAt(m.tick,1)).point)>48) fail("LOST CONTACT");
+    } else if (t.lesson == Lesson::Burn) {
+        if (m.output.main < -.01) t.reached = true;
+        if (t.reached && std::abs(burn(t)-60) <= 3 && std::abs(m.output.main)<.01) ++t.held;
+        else t.held = 0;
+        if (t.held >= 120) pass(t,card);
+        else if (std::abs(burn(t)) > 200) fail("MISSED WINDOW");
+    } else {
+        const double height = clearance(m.position,m.body);
+        if (height>55 || distanceFromPad(m)>12) return fail("OUT OF RANGE");
+        const bool centred = distanceFromPad(m)<3 && dot(m.attitude.apply(up),up)>.98;
+        if (t.lesson == Lesson::Hover) {
+            if (centred && std::abs(height-10)<1 && length(m.velocity)<.5) ++t.held;
+            else t.held = 0;
+            if (t.held >= 1200) pass(t,card);
+            else if (m.phase == Phase::Parked) fail("TOUCHED DOWN");
+        } else if (t.lesson == Lesson::Turn) {
+            if (!t.reached) {
+                if (centred && std::abs(height-10)<2) {
+                    Vec next = m.attitude.apply(forward);
+                    t.yaw += std::atan2(cross(nose,next).y,nose.x*next.x+nose.z*next.z);
+                } else t.yaw = 0;
+                t.reached = std::abs(t.yaw) >= 360*rad;
+            }
+            if (m.phase == Phase::Parked && t.reached && centred) pass(t,card);
+        } else if (m.phase == Phase::Parked) {
+            if (centred && m.impactSink <= 2) pass(t,card);
+            else fail("HARD LANDING");
+        }
+    }
+}
+
+TrainingView trainingView(const Training &t) {
+    TrainingView v{t.session, t.lesson, t.passed};
+    if (!t.machine) return v;
+    const auto &m = *t.machine;
+    v.time = t.elapsed*dt;
+    v.resultTime = t.resultTicks*dt;
+    v.result = t.result;
+    v.attitude = m.attitude;
+    v.height = clearance(m.position,m.body);
+    v.position = {m.position.x,v.height,m.position.z};
+    // Contact stops the simulated ship. Freeze the final descent reading
+    // so a pilot can compare the landing with the limit before retrying.
+    bool contact = m.impactTick && m.tick == m.impactTick;
+    v.speed = contact ? -m.impactSink : m.velocity.y;
+    v.throttle = m.throttle;
+    v.power = m.output.lift;
+    v.spin = m.rate.y/rad;
+    v.degrees = std::abs(t.yaw)/rad;
+    switch (t.lesson) {
+    case Lesson::Forks: {
+        const auto &l = m.bay.lifts[Central];
+        auto &p = m.bay.pallets[0];
+        v.position = l.truck.position;
+        v.attitude = turn(up * -l.truck.heading);
+        v.pallet = p.position;
+        v.palletYaw = turn(up * -p.angle);
+        v.carried = p.support == Support::Forks;
+        v.height = l.lift;
+        v.speed = l.truck.speed;
+        v.gap = inbound.z - p.position.z;
+        v.progress = t.reached ? .5 + .5 * std::clamp(1-std::abs(v.gap)/4.1,0.,1.) : v.carried ? .33 : 0;
+        v.objective = !v.carried ? (loadStatus(m.bay,Central)==LoadStatus::Aligned ?
+                      "E / LIFT THE CRATE" : "DRIVE INTO THE POCKETS") :
+                      !t.reached ? "RAISE FORKS TO 30 CM" :
+                      std::abs(v.gap)>.64 ? (v.gap>0?"REVERSE TO THE AMBER BAY":"PULL FORWARD TO THE BAY") :
+                      std::abs(p.position.x)>.5 ? "CENTRE ON THE BAY" : "STOP AND LOWER TO FLOOR";
+        v.hint = "W / S DRIVE   A / D STEER   SPACE BRAKE   E / Q RAISE / LOWER";
+        break;
+    }
+    case Lesson::Hover:
+        v.objective = "HOLD 10 M FOR 10 SECONDS";
+        v.hint = "HOLD SPACE AT TRIM   STAY WITHIN 1 M   CLIMB BELOW 0.5 M/S";
+        v.progress = double(t.held)/1200;
+        break;
+    case Lesson::Turn:
+        v.objective = t.reached ? "STOP SPIN AND LAND" : std::abs(v.height-10)<2 ? "TURN 360 DEG AT 8 TO 12 M" :
+                      v.height>10 ? "DESCEND TO 10 M" : "CLIMB TO 10 M";
+        v.hint = t.reached ? "COUNTER WITH Q / E   PULSE SPACE   TOUCH DOWN BELOW 3 M/S" :
+                 v.height < 8 ? "HOLD SPACE TO CLIMB   RELEASE EARLY   PULSE TO LEVEL AT 10 M" :
+                 "SPACE LIFT   TRIM 13%   Q / E YAW AND COUNTER   STAY AT 8 TO 12 M";
+        v.progress = std::min(1.,v.degrees/360);
+        break;
+    case Lesson::Dock: {
+        auto r = relativeMotion(m,stationAt(m.tick,1));
+        v.position = r.point;
+        v.attitude = turn(r.angle);
+        v.gap = -r.point.z-slide;
+        v.speed = contact ? m.impactSink : r.velocity.z;
+        v.armed = m.collar.mode != Capture::Free;
+        v.objective = !v.armed ? "ARM THE CAPTURE COLLAR" : attached(m.collar.mode) ? "CARRIAGE DRAWING IN" : "BACK IN BELOW 0.8 M/S";
+        v.hint = "CLICK ORBIT   TAP S TO CLOSE AT 0.55 M/S   SHIFT + W TO BRAKE";
+        v.progress = std::clamp(1-v.gap/16.,0.,1.);
+        break;
+    }
+    case Lesson::Burn:
+        v.position = {};
+        v.speed = length(inertialMotion(m).velocity);
+        v.gap = burn(t);
+        v.reversing = m.reverser.reverseSelected;
+        v.moving = m.reverser.ticksLeft;
+        v.power = std::abs(m.output.main);
+        v.objective = "SHED 60 M/S THEN COAST";
+        v.hint = "X DEPLOY REVERSE   HOLD W TO BRAKE   RELEASE AT 60 +/- 3 M/S";
+        v.progress = std::clamp(v.gap/60.,0.,1.);
+        break;
+    case Lesson::Land:
+        v.objective = "LAND BELOW 2 M/S";
+        v.hint = "HOLD SPACE   WHEEL ABOVE 80% TO BRAKE   TRIM BACK FOR TOUCHDOWN";
+        v.progress = std::clamp(1-v.height/40.,0.,1.);
+        break;
+    case Lesson::Count: break;
+    }
+    return v;
+}

@@ -14,7 +14,7 @@ Click a starting location or use **Up**, **Down** and **Enter**. Each choice sta
 
 The native game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **Esc** before switching if you want to pause.
 
-**Choose Off Duty or run `./run --quarters` to start in Flat 3C.** Walk up to the door and click **OPEN** on the right. Follow the painted arrows to Bay 04 or board the shuttle on the left. You can also [explore the concourse](#life-at-central) from the warehouse.
+**Choose Off Duty or run `./run --quarters` to start in Flat 3C.** Turn around and click the PC under the window for [Vector School](docs/freight.md#vector-school). You can earn all four licence classes there. Walk up to the door and click **OPEN** on the right. Follow the painted arrows to Bay 04 or board the shuttle on the left. You can also [explore the concourse](#life-at-central) from the warehouse.
 
 **Run `./run --maintenance` to troubleshoot a low oil pressure warning.** Check the two rows above the level lift placard. Press **F6** to start on the lift beside the main drive. Click the striped latch and try **TEST**. Right-drag to look down at the parts rack. The [service guide](docs/freight.md#service-the-main-and-lift-drives) covers the full repair.
 
@@ -32,6 +32,7 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Flat 3C and Bay 04 share a pressurised hall.** From the forklift, press **F** to stand up and look behind the truck for **CENTRAL / HAB 03**. You can go home, stop for lunch and return to the same truck and load. Press **F1** on the concourse for local controls.
 
+- **Vector School** runs on the desk PC. Try a pallet transfer, hover for ten seconds or dock in orbit. **RETRY** resets just the exercise. Click **EXIT PC** to leave the desk and check **LICENCE** on the phone.
 - **Loop 01** runs between Homes and Freight. Walk through the gates when the light turns green. Clear the doorway so the doors can close. The ride takes eight seconds. You can walk inside the car or check your phone. Lower the phone with **T** to walk out.
 - **Hot Shift** heats pea soup or bean stew. Click your choice, wait for **TAKE MEAL** and click the tray with a free hand. Click the pack in your hand to eat. At home, click the teal mat under the window to put the pack down or pick it up. The machine holds six meals per session. There is no hunger meter.
 - **Orbital Motors** displays a rotating model. Click **NEXT MODEL** to compare the PV-4 panel van, MF-10 day cab and MF-16 sleeper. The prices are examples. You cannot buy or lease a ship yet.

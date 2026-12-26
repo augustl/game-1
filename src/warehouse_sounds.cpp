@@ -61,6 +61,42 @@ void warehouseSamples(Samples &samples) {
         return .12*(sinHz(440,t) + sinHz(480,t));
     });
 
+    // Flat 3C has a cheap 8 kHz speaker. Hold each value for six mixer
+    // samples. A square oscillator and two noise bands share the same DAC.
+    auto pc = [&](Sound sound, double duration, auto wave) {
+        auto &clip = samples[size_t(sound)];
+        clip.resize(size_t(duration*sampleRate));
+        double low = 0, fast = 0;
+        float x = 0;
+        for (size_t i=0; i<clip.size(); ++i) {
+            if (i%6==0) {
+                double n = noise();
+                low += .13*(n-low);
+                fast += .63*(n-fast);
+                double t = double(i)/sampleRate;
+                double value = wave(t,low,fast-low);
+                x = float(std::round(127*std::clamp(value,-1.,1.))/127);
+            }
+            clip[i] = {x,x};
+        }
+    };
+    auto pulse = [](double phase) { return phase-std::floor(phase)<.38 ? .23 : -.14; };
+    pc(Sound::PcMotor, 1, [&](double t, double low, double) {
+        return pulse(t*86)*.75 + pulse(t*172)*.34 + .27*low;
+    });
+    pc(Sound::PcKey,.08,[&](double t,double,double) {
+        return pulse(t*(930-3800*t))*std::exp(-36*t);
+    });
+    pc(Sound::PcPass,.42,[&](double t,double,double) {
+        return pulse(t*(340+40*std::floor(t*80)))*std::exp(-5*t);
+    });
+    pc(Sound::PcClank,.26,[&](double t,double,double high) {
+        return high*std::exp(-42*t) + (pulse(t*323)+pulse(t*931))*std::exp(-21*t);
+    });
+    pc(Sound::PcCrash,.92,[&](double t,double low,double high) {
+        return .89*high*std::exp(-11*t)+(1.7*low+pulse(142*t-72*t*t))*std::exp(-4.6*t);
+    });
+
     // A broad initial strike excites several steel resonances. A second,
     // smaller contact is the loose carriage settling back against its guides.
     struct Mode { double hz, amplitude, decay; };

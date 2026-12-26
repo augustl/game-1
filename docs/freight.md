@@ -19,7 +19,26 @@ Flight ratings include the classes below them. Class F is separate. The equipmen
 
 The forklift needs a docked Class F card to drive or move the carriage. Taking the phone out releases motor torque and the lift lever. You can still steer and brake. The ship needs a docked flight licence to taxi or take off. Once airborne, the flight controls stay live until touchdown.
 
-**After the opening rescue, check the red REVOKED entry.** The forklift still accepts Class F. The ship shows **CLASS C REQ** on the engine panel. You can board and use its instruments. R resets equipment but keeps the licence decision. Requalification is future work. F5 starts a fresh Dispatch 17 with both ratings.
+**After the opening rescue, check the red REVOKED entry.** The forklift still accepts Class F. The ship shows **CLASS C REQ** on the engine panel. You can board and use its instruments. To regain Class C, leave the forklift and follow the signs to HAB 03. Open Flat 3C and pass both surface flight exercises on the PC under the window. R resets equipment but keeps your course records and licence. F5 starts a fresh Dispatch 17 with the original ratings.
+
+## Vector School
+
+**Click the monitor or keyboard in Flat 3C to train.** To start at home, choose **Off Duty** or run `./run --quarters`. Hold the right mouse button and turn around. Click a module on the green screen. The first control input starts the exercise.
+
+| Class | Exercise | How to pass |
+| --- | --- | --- |
+| F | Pallet shuttle | Drive into the pockets. Raise the forks to 30 cm with E. Reverse to the amber bay, stop with Space and lower the pallet with Q. |
+| C | Station keeping | Start at 10 m with the lift trimmed. Hold Space. Stay within 1 m of that height and below 0.5 m/s for ten consecutive seconds. |
+| C | Full turn and landing | Lift off with Space. Hold 8 to 12 m while turning a full circle with Q or E. Use the opposite key to stop the spin. Land on the pad below 3 m/s. |
+| B | Orbital capture | Click ORBIT to arm the collar. Tap S to close at about 0.55 m/s. Use Shift and W to slow down. Wait for the clamp to lock. |
+| A | Transfer braking | Press X and wait for the reversers. Hold W to reduce speed by 60 m/s. Release and coast within 3 m/s of the target for one second. |
+| A | Home approach | Start 40 m above the pad, descending at 5 m/s. Hold Space and increase lift above 80% to brake. Reduce lift again and land at 2 m/s or less. |
+
+The simulator uses the [flight controls](flight.md#controls). Use the wheel or + and - for throttle. Hold Shift for fine adjustments. Left-drag to move the stick. Attitude and momentum persist when you let go.
+
+**RETRY** restarts one exercise. **MODULES** returns to the course list. Click **EXIT PC** to return to the flat. Esc opens the main game's pause menu. The shuttle keeps running while you practise. The simulated vehicles have their own cargo, fuel and crash records.
+
+Pass every module in a class to update **LICENCE** on your phone. Class B requires C and Class A requires B. You can practise a class you already hold. Passing a lower class keeps your higher ratings. An opening rescue clears flight ratings and flight course credits. Class F is independent. Results last for the current session.
 
 ## The work phone
 

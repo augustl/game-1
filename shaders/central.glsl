@@ -106,7 +106,24 @@ void apartment() {
         block(vec3(.2+k*.96,.38,80.65),vec3(.04,.38,.31),steel);
         block(vec3(.24,.861,80.63+k*.157),vec3(.32,.002,.009),ivory);
     }
-    block(vec3(-.42,.945,80.58),vec3(.076,.11,.076),coral);
+    // A refurbished office PC, with a keyboard and speakers under the screen.
+    if(inRay(vec3(-.48,1.18,80.59),vec3(.47,.36,.30))) {
+        vec3 shell=vec3(.28,.292,.27);
+        block(vec3(-.48,.866,80.67),vec3(.35,.028,.125),navy);
+        block(vec3(-.48,.98,80.69),vec3(.073,.15,.055),steel);
+        block(vec3(-.48,1.23,80.67),vec3(.43,.273,.058),shell);
+        block(vec3(-.48,1.245,80.609),vec3(.413,.238,.006),navy);
+        block(vec3(-.48,1.245,80.602),vec3(.40,.225,.002),dark);
+        block(vec3(-.84,.983,80.608),vec3(.013,.005,.006),vec3(.3,1.3,.55));
+        for(int i=0;i<12;i++)
+            block(vec3(-.27+.014*i,.984,80.609),vec3(.003,.011,.005),dark);
+        block(vec3(-.48,.856,80.45),vec3(.29,.018,.097),shell);
+        for(int j=0;j<5;j++) {
+            block(vec3(-.48,.88,80.38+.033*j),vec3(j==0?.12:.267,.009,.013),navy);
+        }
+        block(vec3(-.73,.892,80.51),vec3(.021,.009,.014),coral);
+        block(vec3(-.86,.864,80.45),vec3(.044,.026,.072),ivory);
+    }
     planter(vec3(1.,.84,80.66),.56);
     block(vec3(0,1.92,80.96),vec3(2.24,.91,.06),navy);
     block(vec3(0,1.92,80.87),vec3(2.08,.77,.04),vec3(.012,.025,.05));
@@ -387,6 +404,12 @@ void concourse() {
 vec3 districtLight(vec3 p,vec3 n,vec3 c,vec3 d) {
     if(max(c.r,max(c.g,c.b))>1.) return c;
     bool home=p.z>=73.;
+    if(home && abs(p.z-80.60)<.0005 && n.z<-.9 && abs(p.x+.48)<.401 && abs(p.y-1.245)<.226) {
+        vec2 st=.5-vec2((p.x+.48)/.8,(p.y-1.245)/.45);
+        vec3 pixels=printAt(st,vec4(0,0,1120,630));
+        float scan=.955+.045*cos(st.y*630.*3.14159);
+        return pixels*scan*(1.-.14*dot(st-.5,st-.5))+.013;
+    }
     if(home && abs(p.z-80.83)<.003 && abs(n.z)>.9) {
         // The small rear window looks over the next row of blocks.
         vec2 q=d.xy/max(.01,d.z);

@@ -58,6 +58,8 @@ struct Key {
 static constexpr Key keys[] = {{Switch::FlatDoor, {1.54, 1.32, 73.19}, {0, 0, 1}, .29, .15},
                                {Switch::FlatDoor, {1.54, 1.32, 72.81}, forward, .29, .15},
                                {Switch::FlatLight, {1.54, 1.71, 73.19}, {0, 0, 1}, .29, .14},
+                               {Switch::HomePC, homeScreen, forward, .4, .225},
+                               {Switch::HomePC, {-.48,.88,80.45}, up, .30, .10},
                                {Switch::Placemat, {.24, .86, 80.63}, up, .32, .19},
                                {Switch::Soup, {4.72, 1.34, 62.56}, {-1, 0, 0}, .37, .16},
                                {Switch::Stew, {4.72, 1.34, 63.44}, {-1, 0, 0}, .37, .16},
@@ -94,6 +96,9 @@ void runDistrict(State &s, const Controls &c) {
         for (auto &key : keys) {
             if (!c.clicks[size_t(key.key)] || !reachable(feet + up * 1.65, key)) continue;
             switch (key.key) {
+            case Switch::HomePC:
+                s.training.session = Session::Menu;
+                break;
             case Switch::FlatDoor:
                 district.open = !district.open;
                 break;

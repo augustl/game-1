@@ -42,6 +42,18 @@ HelpPage helpPage(const Scene &s) {
                     {"RUNOFF", "CARRIES DIRT DOWN"}}},
                 {"F6", "BACK TO SHIP"}};
     }
+    if (s.school.session != Session::Off)
+        return {"FLAT 3C / TRAINING PC",
+                {"VECTOR SCHOOL", {
+                    {"LEFT CLICK", "SELECT MODULE OR KEY"}, {"RETRY", "RESET THIS EXERCISE"},
+                    {"MODULES", "RETURN TO COURSE LIST"}, {"EXIT PC", "BACK TO THE FLAT"},
+                    {"PASS", "CREDIT ON YOUR LICENCE"}}},
+                {"SIMULATOR", {
+                    {"W A S D", "DRIVE / THRUST"}, {"SPACE", "BRAKE / LIFT"},
+                    {"Q / E", "FORKS / YAW"}, {"ARROWS / DRAG", "PITCH AND ROLL"},
+                    {"WHEEL + / -", "THROTTLE"}, {"SHIFT", "FINE CONTROL"},
+                    {"X", "THRUST REVERSER"}}},
+                {"EXIT PC", "ON SCREEN"}, "A RETRY LEAVES YOUR SHIP AND CARGO WHERE YOU PARKED THEM"};
     if (s.phone.held)
         return {"CT-4 / WORK PHONE",
                 {"HANDSET", {
@@ -62,7 +74,7 @@ HelpPage helpPage(const Scene &s) {
                     {"DRAG + WHEEL", "ZOOM"}, {"LEFT CLICK", "USE SWITCH OR TRAY"},
                     {"GREEN LIGHT", "WALK INTO SHUTTLE"}}},
                 {"CONCOURSE", {
-                    {"3C", "YOUR FLAT"}, {"HOT SHIFT", "SELECT A MEAL"},
+                    {"3C / PC", "LICENCE TRAINING"}, {"HOT SHIFT", "SELECT A MEAL"},
                     {"TRAY", "TAKE WHEN HOT"}, {"IN HAND", "CLICK TO EAT"},
                     {"DESK MAT", "SET DOWN OR TAKE"}, {"NEXT MODEL", "BROWSE SHIPS"},
                     {"NEXT LOAD", "BROWSE WAYBILLS"}}},

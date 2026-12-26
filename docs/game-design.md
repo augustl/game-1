@@ -36,6 +36,10 @@ Use the same help layout for every activity. Select the controls from the curren
 
 The [cargo monitors](ship-systems.md#cargo-monitors) let the driver watch the shutter and the clamp flags move. A generic mission prompt would hide the difference between pressing the switch and getting a connection.
 
+## Keep retries inside the training game
+
+**The training PC can restart an exercise.** Its targets, scores and crash effects belong on its monitor. Keep the operator at the desk and the depot running. Only a passed qualification changes the licence. Retrying an exercise cannot repair the real ship or replace lost freight.
+
 ## Test the detour
 
 For each new job, try the intended trip and a plausible change of mind. Leave the pump behind, return for it, or dock at another depot first. Check what physically moved, what each instrument can measure and what each party knows. If a control behaves differently solely because of the selected scenario, fix that dependency.

@@ -1,4 +1,5 @@
 #include "central.hpp"
+#include "training.hpp"
 #include "flight.hpp"
 #include "freight.hpp"
 #include "ground.hpp"
@@ -399,6 +400,10 @@ static void ventCargo(State &s) {
 }
 
 State update(State s, Controls c) {
+    if (s.training.session != Session::Off) {
+        train(s, c);
+        c = {};
+    }
     ventCargo(s);
     if ((s.wash.active || (c.serviceBay && canService(s))) && !c.restart) {
         service(s, c);
@@ -455,6 +460,7 @@ State update(State s, Controls c) {
             fresh.tick = s.tick;
             fresh.solar = s.solar;
             fresh.phone.licence = s.phone.licence;
+            fresh.training.passed = s.training.passed;
             return fresh;
         }
         electrical(s, c);
@@ -528,6 +534,7 @@ State update(State s, Controls c) {
             retry.phone.licence = s.phone.licence;
             retry.phone.licence.flight = FlightRating::None;
             retry.phone.app = App::Licence;
+            retry.training.passed[size_t(Lesson::Forks)] = s.training.passed[size_t(Lesson::Forks)];
             retry.tick = s.tick;
             retry.solar = s.solar;
             return retry;
@@ -541,6 +548,7 @@ State update(State s, Controls c) {
                         s.job == Job::Practice ? State{.content = s.content} : dispatch(s.content);
         initial.tick = s.tick;
         initial.phone.licence = s.phone.licence;
+        initial.training.passed = s.training.passed;
         initial.mode = s.mode;
         initial.solar = s.solar;
         initial.weather = s.weather;

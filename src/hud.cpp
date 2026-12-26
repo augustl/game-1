@@ -1,3 +1,4 @@
+#include "canvas.hpp"
 #include "hud.hpp"
 #include "menu.hpp"
 #include "freight.hpp"
@@ -9,143 +10,14 @@
 #include <utility>
 
 namespace {
-using Color = SDL_FColor;
+using panel::Color;
 constexpr Color mint{.42, 1, .84, 1}, paper{.91, .98, .99, 1}, amber{1, .67, .28, 1};
 constexpr Color magenta{1, .49, .91, 1};
 constexpr Color alarm{1, .32, .24, 1}, dim{.57, .71, .76, 1}, hair{.46, .69, .72, .55};
 constexpr Color glass{.017, .047, .068, .86}, black{.01, .023, .036, .98};
 
-// Pen strokes on a four by six unit grid. Spaces separate strokes.
-std::string_view glyph(char c) {
-    static constexpr std::string_view letters[] = {"060210304246 0444",
-                                                   "06003041423303 3344453606",
-                                                   "4130100105163645",
-                                                   "06002042442606",
-                                                   "40000646 0333",
-                                                   "060040 0333",
-                                                   "41301001051636454323",
-                                                   "0006 4046 0343",
-                                                   "0040 2026 0646",
-                                                   "4045361605",
-                                                   "0006 400446",
-                                                   "000646",
-                                                   "0600234046",
-                                                   "06004640",
-                                                   "103041453616050110",
-                                                   "06003041423303",
-                                                   "103041453616050110 2446",
-                                                   "06003041423303 2346",
-                                                   "413010010213334445361605",
-                                                   "0040 2026",
-                                                   "000516364540",
-                                                   "0003264340",
-                                                   "0006234640",
-                                                   "0046 4006",
-                                                   "002340 2326",
-                                                   "00400646"};
-    static constexpr std::string_view digits[] = {
-        "103041453616050110 0531", "022026 0646", "0110304142030646",
-        "004023334445361605",      "3036 300344", "400003334445361605",
-        "4030100105163645443303",  "004016",      "103041423313020110 1304051636454433",
-        "05163645411001021343"};
-    if (c >= 'A' && c <= 'Z') return letters[c - 'A'];
-    if (c >= '0' && c <= '9') return digits[c - '0'];
-    switch (c) {
-    case ':':
-        return "2122 2425";
-    case '.':
-        return "2526";
-    case '/':
-        return "0640";
-    case '-':
-        return "0343";
-    case '+':
-        return "0343 2125";
-    case '&':
-        return "46121120303132130405162643";
-    case '%':
-        return "010011120201 0640 3435454434";
-    case '<':
-        return "400346";
-    case '>':
-        return "004306";
-    case '?':
-        return "01103041422324 2526";
-    default:
-        return {};
-    }
-}
-
-struct Canvas {
-    std::vector<SDL_Vertex> v;
-    float scale;
-    double ox{}, oy{};
-    SDL_Vertex point(double x, double y, Color c) const {
-        return {{float((x + ox) * scale), float((y + oy) * scale)}, c, {}};
-    }
-    void quad(SDL_Vertex a, SDL_Vertex b, SDL_Vertex c, SDL_Vertex d) {
-        v.insert(v.end(), {a, b, c, a, c, d});
-    }
-    void box(double x, double y, double w, double h, Color c) {
-        quad(point(x, y, c), point(x + w, y, c), point(x + w, y + h, c), point(x, y + h, c));
-    }
-    void plate(double x, double y, double w, double h, double cut, Color c) {
-        box(x, y + cut, w, h - 2 * cut, c);
-        quad(point(x + cut, y, c), point(x + w - cut, y, c), point(x + w, y + cut, c),
-             point(x, y + cut, c));
-        quad(point(x, y + h - cut, c), point(x + w, y + h - cut, c), point(x + w - cut, y + h, c),
-             point(x + cut, y + h, c));
-    }
-    void line(double x, double y, double u, double z, Color c, double width = 1.4) {
-        double len = std::hypot(u - x, z - y);
-        if (len < .001) return;
-        double dx = (u - x) / len, dy = (z - y) / len, pad = .3 * width;
-        double a = std::max(.04, width * .5 - .45 / scale), b = a + .9 / scale;
-        auto edge = [&](double w, Color tint, bool end) {
-            return point((end ? u + pad * dx : x - pad * dx) - dy * w,
-                         (end ? z + pad * dy : y - pad * dy) + dx * w, tint);
-        };
-        Color fade{c.r, c.g, c.b, 0};
-        quad(edge(a, c, 0), edge(a, c, 1), edge(-a, c, 1), edge(-a, c, 0));
-        for (double k : {-1., 1.})
-            quad(edge(k * a, c, 0), edge(k * a, c, 1), edge(k * b, fade, 1), edge(k * b, fade, 0));
-    }
-    void circle(double x, double y, double r, Color c, double width = 1.3) {
-        int n = std::clamp(int(r * 2), 14, 80);
-        for (int i = 0; i < n; i++) {
-            double t = i * 360 * rad / n, u = (i + 1) * 360 * rad / n;
-            line(x + r * std::cos(t), y + r * std::sin(t), x + r * std::cos(u), y + r * std::sin(u), c,
-                 width);
-        }
-    }
-    void text(double x, double y, std::string_view str, double h, Color c, double anchor = 0) {
-        double advance = h * .98;
-        x -= anchor * (str.size() * advance - h * .31);
-        for (char ch : str) {
-            int a = -1, b = 0;
-            auto path = glyph(ch);
-            for (size_t i = 0; i < path.size();) {
-                if (path[i] == ' ') {
-                    ++i;
-                    a = -1;
-                    continue;
-                }
-                int u = path[i++] - '0', z = path[i++] - '0';
-                double k = h / 6;
-                if (a >= 0)
-                    line(x + a * k, y + b * k, x + u * k, y + z * k, c, std::max(1.25, h * .118));
-                a = u;
-                b = z;
-            }
-            x += advance;
-        }
-    }
-};
-std::string fmt(const char *format, double n) {
-    char buf[48];
-    std::snprintf(buf, sizeof buf, format, n);
-    return buf;
-}
+using panel::Canvas;
+using panel::fmt;
 std::string metres(double n) {
     return n >= 1000 ? fmt("%.2f KM", n / 1000) : fmt("%.1f M", n);
 }
@@ -1280,7 +1152,8 @@ void licence(Canvas &p, Licence card) {
     row(2,"C","SURFACE FLIGHT",card.flight >= FlightRating::C,card.flight == FlightRating::None);
     row(3,"F","FORKLIFT",card.forklift);
     barcode(p,47,527,246,36,"041-803",ink);
-    p.text(170,577,"LUNAR REGISTER / 041-803",10,ink,.5);
+    p.text(170,577,card.flight == FlightRating::None ? "RETEST / VECTOR SCHOOL PC" :
+               "LUNAR REGISTER / 041-803",10,ink,.5);
 }
 
 void dialler(Canvas &p, const Phone &phone) {
@@ -2014,6 +1887,10 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
         cabinetLabels(p,s);
         return std::move(p.v);
     }
+    if (s.school.session != Session::Off) {
+        school::display(p,s);
+        return std::move(p.v);
+    }
     if (s.liftCameras) {
         liftCab(p, s);
         if (s.warehouseView && !s.bayWithCockpit) phoneDock(p, s.phone, s.phoneDocked);
@@ -2023,12 +1900,15 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
     if (s.body == moon && (!floorOnly || s.ground.place == Place::Foot)) dockSign(p, s);
     if (s.warehouseView || s.lookingIntoBay) stationery(p, s);
-    if (floorOnly && s.depot==Central) concourseSigns(p,s);
+    if (floorOnly && s.depot==Central) {
+        concourseSigns(p,s);
+        if (s.berthEye.z>72) school::display(p,s);
+    }
     return std::move(p.v);
 }
 
 std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int height) {
-    if (ui.hideHud) return {};
+    if (ui.hideHud || (s.school.session != Session::Off && ui.screen == Screen::Play)) return {};
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};

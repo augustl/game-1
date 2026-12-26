@@ -41,6 +41,24 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
         cues.sources[size_t(cue)] = source;
         cues.strength[size_t(cue)] = strength;
     };
+    if (a.training.session != Session::Off || b.training.session != Session::Off) {
+        const auto &x = a.training, &y = b.training;
+        auto beep = [&](Cue cue) { at(cue,homeScreen - up*.24); };
+        if (x.session != y.session) {
+            if (y.session == Session::Failed) beep(Cue::PcCrash);
+            else if (y.session == Session::Passed) beep(Cue::PcPass);
+            else beep(Cue::PcKey);
+        } else if (x.machine && y.machine && y.session == Session::Running) {
+            const auto &old = x.machine->bay.lifts[Central], &now = y.machine->bay.lifts[Central];
+            if ((std::abs(old.truck.speed) > .25 && !now.truck.speed) ||
+                (std::abs(old.liftSpeed) > .04 && !now.liftSpeed) ||
+                x.machine->bay.pallets[0].support != y.machine->bay.pallets[0].support ||
+                x.machine->collar.mode != y.machine->collar.mode ||
+                x.machine->reverser.ticksLeft == 1 || x.machine->phase != y.machine->phase)
+                beep(Cue::PcClank);
+        }
+        return cues;
+    }
     if (c.restart || c.reset || (a.phase == Phase::Crashed && b.phase != Phase::Crashed)) {
         events.set(size_t(Cue::Reset));
         return cues;
@@ -276,6 +294,17 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     }
     auto &layer = result.loops;
     if (s.phase == Phase::Crashed) return result;
+    if (scene.school.session != Session::Off) {
+        if (scene.school.session == Session::Running) {
+            const auto &m = *s.training.machine;
+            const auto &l = m.bay.lifts[Central];
+            float load = float(std::min(1., std::abs(l.truck.speed)/2.8 + std::abs(l.liftSpeed) +
+                m.output.lift + std::abs(m.output.main) + .32*length(m.output.jets) +
+                .25*length(m.output.steering)));
+            layer[size_t(Sound::PcMotor)] = {.38f*load,.72f+load*1.8f,3700};
+        }
+        return result;
+    }
 
     // Ringback comes from the handset, even with the ship powered down.
     auto handset = [&] {
@@ -372,6 +401,10 @@ static void trigger(Mixer &m, const Cues &events, bool local) {
             m.effects[m.next++ % m.effects.size()] = {
                 sound, 0, gain * events.strength[size_t(cue)], rate, events.sources[size_t(cue)]};
     };
+    point(Cue::PcKey,Sound::PcKey,.48f,1);
+    point(Cue::PcPass,Sound::PcPass,.50f,1);
+    point(Cue::PcClank,Sound::PcClank,.60f,1);
+    point(Cue::PcCrash,Sound::PcCrash,.82f,1);
     point(Cue::Switch, Sound::Switch, .41f, .87f);
     point(Cue::ButtonDown, Sound::Switch, .55f, .76f);
     point(Cue::ButtonUp, Sound::Switch, .26f, 1.24f);

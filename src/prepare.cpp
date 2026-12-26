@@ -139,6 +139,23 @@ static EnginePanel enginePanel(const State &s) {
 Switch cockpitHit(const Scene &s, double x, double y) {
     if (s.camera == View::Chase || s.phone.held || s.phase == Phase::Crashed)
         return Switch::None;
+    if (s.school.session != Session::Off) {
+        x += 560;
+        y += 315;
+        if (schoolExit.contains(x,y)) return Switch::SchoolExit;
+        if (s.school.session == Session::Menu) {
+            for (int i=0; i<int(Lesson::Count); ++i)
+                if (lessonButton(i).contains(x,y) && unlocked(Lesson(i),s.phone.licence))
+                    return Switch(int(Switch::SchoolForks)+i);
+        } else {
+            if (schoolMenu.contains(x,y)) return Switch::SchoolMenu;
+            if (schoolRetry.contains(x,y)) return Switch::SchoolRetry;
+            if (s.school.lesson == Lesson::Dock && schoolArm.contains(x,y) &&
+                (s.school.session == Session::Ready || s.school.session == Session::Running))
+                return Switch::SchoolArm;
+        }
+        return Switch::None;
+    }
     if (s.warehouseView) {
         if (s.ground.place != Place::Foot) return Switch::None;
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (1. / (s.bayFocal * s.zoom)));
@@ -683,6 +700,23 @@ static SpillView prepareSpill(const Coffee &coffee, Rotation chair) {
 }
 
 Scene prepare(const State &s, View camera) {
+    if (s.training.session != Session::Off) {
+        Scene view{};
+        view.warehouseView = view.showWarehouse = true;
+        view.body = moon;
+        view.ground = s.ground;
+        view.phone = s.phone;
+        view.district = s.district;
+        view.school = trainingView(s.training);
+        view.eye = view.berthEye = homeScreen + forward * .5;
+        view.viewForward = forward * -1;
+        view.viewRight = right * -1;
+        view.viewUp = up;
+        view.bayFocal = 700; // 80 cm wide monitor at 50 cm, 1120 design pixels
+        view.zoom = 1;
+        view.baySeconds = s.tick * dt;
+        return view;
+    }
     if (s.wash.active) {
         Scene view{};
         view.maintenance = s.maintenance;

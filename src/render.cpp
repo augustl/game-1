@@ -314,7 +314,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {lift.mast, double(s.warehouseView && s.ground.place != Place::Foot && s.camera == View::Cab)},
         {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
         {{forkScreen.x, forkScreen.y, forkScreen.w}, forkScreen.h},
-        {{s.bay.liftSpeed, scannerWidth, scannerHeight}, 0},
+        {{s.bay.liftSpeed, scannerWidth, scannerHeight}, s.school.session == Session::Off ? 0. : -1.},
         {s.chassis.tilt.v, s.chassis.tilt.w},
         {{s.chassis.heave, forklift.radius, s.bay.truck.steering}, s.bay.truck.speed},
         {}, {}, {}, {}, {}, // forklift hubs and spin

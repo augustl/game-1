@@ -33,14 +33,14 @@ else()
 endif()
 
 find_package(Threads REQUIRED)
-add_library(flight src/central.cpp src/maintenance.cpp src/wash.cpp src/ground.cpp src/loose.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
+add_library(flight src/training.cpp src/central.cpp src/maintenance.cpp src/wash.cpp src/ground.cpp src/loose.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
                    src/prepare.cpp src/station.cpp src/transfer.cpp src/player.cpp src/simulation.cpp src/audio.cpp src/warehouse_sounds.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC content Threads::Threads)
 
 if(NOT EMSCRIPTEN)
   enable_testing()
-  foreach(test central maintenance wash transfer station content flight dispatch departure receiving audio)
+  foreach(test training central maintenance wash transfer station content flight dispatch departure receiving audio)
     add_executable(${test}_tests tests/${test}.cpp)
     target_link_libraries(${test}_tests PRIVATE flight)
     add_test(NAME ${test} COMMAND ${test}_tests)
@@ -89,7 +89,7 @@ if(BUILD_PLAYGROUND)
       target_compile_definitions(playground PRIVATE ${label}_SHADER="${shader}")
     endif()
   endfunction()
-  add_executable(playground src/main.cpp src/menu.cpp src/cursor.cpp src/render.cpp src/hud.cpp src/playback.cpp)
+  add_executable(playground src/main.cpp src/menu.cpp src/cursor.cpp src/render.cpp src/hud.cpp src/training_display.cpp src/playback.cpp)
   # Decode optional local masters once. SDL loads the resulting PCM without a runtime codec.
   if(NOT EMSCRIPTEN)
     file(GLOB masters CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/audio/*.flac")

@@ -8,6 +8,7 @@
 #include "navigation.hpp"
 #include <bitset>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -43,6 +44,8 @@ enum class Switch {
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
+    HomePC, SchoolForks, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
+    SchoolRetry, SchoolMenu, SchoolExit, SchoolArm,
     FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat,
     Throttle, Reverse, Fine, Main, Lift, Port, Aft, Down, Starboard, LeftPedal, RightPedal, None
 };
@@ -269,6 +272,22 @@ struct District {
     bool operator==(const District &) const = default;
 };
 
+enum class Lesson { Forks, Hover, Turn, Dock, Burn, Land, Count };
+enum class Session { Off, Menu, Ready, Running, Passed, Failed };
+struct State;
+struct Training {
+    Session session{};
+    Lesson lesson{};
+    std::bitset<size_t(Lesson::Count)> passed{};
+    // Only a running exercise owns a second world. Its own PC is always off.
+    std::shared_ptr<const State> machine{};
+    int elapsed{}, held{}, resultTicks{};
+    double yaw{}, initialSpeed{};
+    bool reached{};
+    std::string_view result{};
+    bool operator==(const Training &) const;
+};
+
 struct State {
     uint64_t tick{};
     Job job{Job::Practice};
@@ -289,6 +308,7 @@ struct State {
     unsigned nextWaybill{1};
     Ground ground{};
     District district{};
+    Training training{};
     Player player{};
     OrbitalDock collar{};
     Phone phone{};

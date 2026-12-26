@@ -12,6 +12,12 @@ Start with a full copy of the changing state per tick. Keep fixed data such as b
 
 Use contiguous arrays for data processed together. Use C++ resource ownership to release platform resources automatically. Keep the main loop easy to follow. The first design needs no class hierarchy, global service registry or entity component system.
 
+## Run the training PC
+
+**[Vector School](freight.md#vector-school) runs an isolated vehicle simulation inside the current shift.** An exercise owns an immutable snapshot with its own equipment and an inactive PC. [Training](../src/training.cpp) forwards the vehicle controls to the same fixed-step update as the main game. The outer update consumes those inputs at the desk and continues to tick Central. Only the course record and the resulting licence pass back to the operator.
+
+`trainingView` prepares the readings, targets and instructions. The [monitor](../src/training_display.cpp) draws a projected mesh on the instrument sheet. It does not run a second warehouse or planet render. The PC speaker uses generated samples at an effective rate of 8 kHz.
+
 ## World and content
 
 **Give places stable names in the physical world. Use those names to assign work in [the shift file](../data/shift.toml).** Moving a tower changes where the dispatcher appears. Changing the roster leaves the building, instruments and collision checks alone.
