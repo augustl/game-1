@@ -1,6 +1,6 @@
 # Start the ship from cold and dark
 
-**Choose Cold and Dark or run `./run --cold` to start the MF-10 by hand on Pad 01.** The parking brake is set and the fuel cell is in its socket. Stay in the pilot seat. The work phone runs on its own battery. For a quick flight, choose Lunar Departure or run `./run --pad`.
+**Choose Demo / Test → Cold and Dark or run `./run --cold` to start the MF-10 by hand on Pad 01.** The parking brake is set and the fuel cell is in its socket. Stay in the pilot seat. The work phone runs on its own battery. For a quick flight, choose **Demo / Test → Lunar Departure** or run `./run --pad`.
 
 1. Press **2** to look up. Click **BATT**. Check for **BATT 28V** under the switch.
 2. Switch on **FEED** and **COOL**. Watch the pressure and flow rise. You need at least **3 bar** and **30 L/M**. The numbers turn green when each pump reaches its minimum.

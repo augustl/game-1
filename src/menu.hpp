@@ -11,7 +11,6 @@ struct Scenario {
 };
 inline constexpr Scenario scenarios[] = {
     {"--forklift", "DISPATCH 17", "CENTRAL / BAY 04", [] { return opening(); }},
-    {"--quarters", "OFF DUTY", "CENTRAL / FLAT 3C", quarters},
     {"--pad", "LUNAR DEPARTURE", "PAD 01", [] { return dispatch(); }},
     {"--cold", "COLD AND DARK", "PAD 01", coldStart},
     {"--receiving", "RECEIVING DOCK", "NORTH RIDGE", [] { return receiving(); }},
@@ -21,23 +20,36 @@ inline constexpr Scenario scenarios[] = {
     {"--practice", "FREE FLIGHT", "HOME", [] { return State{}; }},
     {"--wash", "WASH BAY", "SERVICE LOCK", washStart},
     {"--maintenance", "MAINTENANCE", "PAD 01", maintenanceStart},
+    {"--quarters", "OFF DUTY", "CENTRAL / FLAT 3C", quarters},
 };
-constexpr int quitButton = int(std::size(scenarios));
-constexpr int buttonCount(bool title) { return title ? quitButton + 1 : 2; }
-
-// Coordinates in the same scaled viewport used for drawing and picking.
-constexpr TouchArea menuButton(bool title, int i, double width, double height) {
-    double top = height / 2 - 360;
-    if (!title) return {width / 2 - 165, top + 314 + 58 * i, 330, 50};
-    double x = std::max(48., (width - 1480) / 2);
-    if (i == 0) return {x, top + 148, 434, 58};
-    if (i == quitButton) return {x, top + 627, 115, 43};
-    return {x, top + 220 + (i - 1) * 40, 434, 40};
+// New Game uses the first start. Demo / Test lists the remaining starts in order.
+constexpr int scenarioCount = int(std::size(scenarios));
+constexpr int exitGame = scenarioCount;
+enum class Screen { Play, Title, Demos, Pause, Help };
+constexpr bool titleScreen(Screen screen) { return screen == Screen::Title || screen == Screen::Demos; }
+constexpr int exitButton = 1, demoButton = 2, backButton = scenarioCount - 1;
+constexpr int buttonCount(Screen screen) {
+    if (screen == Screen::Title) return 3;
+    if (screen == Screen::Demos) return backButton + 1;
+    return 2;
 }
 
-inline int menuHit(bool title, double width, double height, double x, double y) {
-    for (int i = 0; i < buttonCount(title); ++i)
-        if (menuButton(title, i, width, height).contains(x, y)) return i;
+// Coordinates in the same scaled viewport used for drawing and picking.
+constexpr TouchArea menuButton(Screen screen, int i, double width, double height) {
+    double top = height / 2 - 360;
+    if (screen == Screen::Pause) return {width / 2 - 165, top + 314 + 58 * i, 330, 50};
+    double x = std::max(48., (width - 1480) / 2);
+    if (screen == Screen::Title) {
+        if (i == demoButton) return {x - 10, height - 74, 162, 40};
+        return {x, top + 350 + 66 * i, 374, 56};
+    }
+    if (i == backButton) return {x, top + 618, 150, 44};
+    return {x, top + 178 + i * 42, 434, 42};
+}
+
+inline int menuHit(Screen screen, double width, double height, double x, double y) {
+    for (int i = 0; i < buttonCount(screen); ++i)
+        if (menuButton(screen, i, width, height).contains(x, y)) return i;
     return -1;
 }
 

@@ -27,6 +27,23 @@
   }
   h1 { width: min(85vw, 112vh, 64rem); margin: 0; filter: drop-shadow(0 3px 9px #02091655); }
   h1 img { display: block; width: 100%; }
+  #requirements { display: none; }
+  @media (any-pointer: coarse), (orientation: portrait), (max-height: 500px) {
+    main { padding-bottom: 8svh; gap: clamp(1rem, 4svh, 2.5rem); }
+    #requirements {
+      display: block; box-sizing: border-box; width: min(86vw, 24rem); margin: 0;
+      padding: .85rem 1rem; background: #060f15ee; border-left: 3px solid #ffac45;
+      line-height: 1.45;
+    }
+    #requirements strong {
+      display: block; color: #ffac45; font: bold .85rem monospace;
+      letter-spacing: .08em; text-transform: uppercase; margin-bottom: .35rem;
+    }
+  }
+  @media (max-height: 400px) {
+    main { padding-bottom: 0; }
+    small { display: none; }
+  }
   small {
     position: absolute; bottom: 1.4rem; right: 1.6rem; font: .75rem monospace;
     color: #d3dfe8; text-shadow: 0 1px 4px #020916;
@@ -53,7 +70,11 @@
 <canvas hidden id="canvas" tabindex="0" aria-label="Dock &amp; Stock. Press F1 for controls."></canvas>
 <main>
   <h1><img src="@title@" alt="Dock &amp; Stock"></h1>
-  <button type="button">Play</button>
+  <p id="requirements">
+    <strong>Keyboard and mouse required</strong>
+    Play in landscape mode. Touch controls aren’t supported yet.
+  </p>
+  <button type="button" aria-describedby="requirements">Play</button>
   <div id="download" role="status" hidden>Loading game</div>
   <small>Captured in-engine</small>
 </main>

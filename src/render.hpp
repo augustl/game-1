@@ -1,5 +1,5 @@
 #pragma once
-#include "prepare.hpp"
+#include "menu.hpp"
 #include "graphics.hpp"
 #include <algorithm>
 #include <cstddef>
@@ -38,7 +38,6 @@ struct Display {
     Display(const Display &) = delete;
     Display &operator=(const Display &) = delete;
 };
-enum class Screen { Play, Title, Pause, Help };
 struct Overlay {
     Screen screen{};
     bool dev{}, scrubbing{}, unfocused{}, hideHud{};

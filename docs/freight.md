@@ -28,7 +28,7 @@ The forklift needs a docked Class F card to drive or move the carriage. Taking t
 
 ## Vector School
 
-**Click the monitor or keyboard in Flat 3C to train.** To start at home, choose **Off Duty** or run `./run --quarters`. Hold the right mouse button and turn around. Click a module on the green screen. The first control input starts the exercise.
+**Click the monitor or keyboard in Flat 3C to train.** To start at home, choose **Demo / Test → Off Duty** or run `./run --quarters`. Hold the right mouse button and turn around. Click a module on the green screen. The first control input starts the exercise.
 
 | Class | Exercise | How to pass |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ A fallen truck stays where it lands. Press **F** to climb out once it stops. In 
 
 ## Bay 04
 
-**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. Choose **Dispatch 17** or run `./run --forklift` to start here.
+**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. Choose **New Game** or run `./run --forklift` to start here.
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 

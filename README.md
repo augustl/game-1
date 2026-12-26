@@ -6,15 +6,13 @@
 
 The [Creative Commons license](https://creativecommons.org/licenses/by-nc-nd/4.0/) covers the original code, shaders, game data, artwork and documentation in this repository. Third-party materials keep their own licenses, including the [MIT license for tomlc99](third_party/tomlc99/toml.h).
 
-**Run `./run` and choose Dispatch 17 to take a delivery from Central to North Ridge.** Load the MF-10, fly 2 km across the moon, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
+**Run `./run` and choose New Game to start Dispatch 17 in Bay 04.** Load the MF-10 at Central, fly 2 km across the moon to North Ridge, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
 
-Click a starting location or use **Up**, **Down** and **Enter**. Each choice starts a fresh session. Scenario flags such as `./run --forklift` and `./run --pad` skip the menu.
+Choose **Demo / Test** in the bottom-left corner for experimental starts. Choose **Back** or press **Esc** to return. Click a button or use **Up**, **Down** and **Enter**. Each start creates a fresh session. Scenario flags such as `./run --forklift` and `./run --pad` skip the menu.
 
 **Esc** pauses play. Choose **Resume** or press **Esc** again to continue. **Exit to main menu** discards the session, including your earnings. **F1** pauses play and shows the controls for your current activity. Press **F1** or **Esc** to close help.
 
 The native game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **Esc** before switching if you want to pause.
-
-**Choose Off Duty or run `./run --quarters` to start in Flat 3C.** Turn around and click the PC under the window for [Vector School](docs/freight.md#vector-school). You can earn all five licence classes there. Walk up to the door and click **OPEN** on the right. Follow the painted arrows to Bay 04 or board the shuttle on the left. You can also [explore the concourse](#life-at-central) from the warehouse.
 
 **Run `./run --maintenance` to troubleshoot a low oil pressure warning.** Check the two rows above the level lift placard. Press **F6** to start on the lift beside the main drive. Click the striped latch and try **TEST**. Right-drag to look down at the parts rack. The [service guide](docs/freight.md#service-the-main-and-lift-drives) covers the full repair.
 
@@ -26,9 +24,11 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Press **2** and click **ORBIT**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **ORBIT** again in the cab to release.
 
-**Run `./run-web` to [play in a browser](#browser-demo).** Open <http://127.0.0.1:8742/> for the scenario menu or <http://127.0.0.1:8742/?start=pad> to fly straight away.
+**Run `./run-web` to [play in a browser](#browser-demo).** Open <http://127.0.0.1:8742/> for the main menu or <http://127.0.0.1:8742/?start=pad> to fly straight away.
 
 ## Life at Central
+
+**Choose Demo / Test → Off Duty or run `./run --quarters` to start in Flat 3C.** Turn around and click the PC under the window for [Vector School](docs/freight.md#vector-school). Walk up to the door and click **OPEN** on the right. Follow the painted arrows to Bay 04 or board the shuttle on the left.
 
 **Flat 3C and Bay 04 share a pressurised hall.** From the forklift, press **F** to stand up and look behind the truck for **CENTRAL / HAB 03**. You can go home, stop for lunch and return to the same truck and load. Press **F1** on the concourse for local controls.
 
@@ -58,7 +58,7 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument switches to [landing guidance](docs/flight.md#landing-display) on final approach. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
-**Choose Cold and Dark or run `./run --cold` to [start the ship yourself](docs/ship-systems.md).** Press **2**. Switch on **BATT**, **FEED** and **COOL**. Once both pump readings turn green, hold **START** until **RUN**. Switch on **AVION** and arm **THRUST**. Press **1** to look forward.
+**Choose Demo / Test → Cold and Dark or run `./run --cold` to [start the ship yourself](docs/ship-systems.md).** Press **2**. Switch on **BATT**, **FEED** and **COOL**. Once both pump readings turn green, hold **START** until **RUN**. Switch on **AVION** and arm **THRUST**. Press **1** to look forward.
 
 **To see [lunar dust](docs/flight.md#lunar-dust), press V and drag the mouse up with the right button held to lower the camera.** Hold Space at 20% throttle for a few seconds. Look toward the low sun through the plume. For a night flight, press **2**, turn on **HEAD** and **FLOOD** and select Night with F3.
 
@@ -147,7 +147,7 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 ### Browser demo
 
-**Run [`./run-web`](run-web), open <http://127.0.0.1:8742/> and select Play to download the game.** Use a desktop browser with WebGL 2, floating-point colour buffers, a mouse and a keyboard. Choose a scenario and press **F1** for controls. **Esc** pauses the game. Reloading returns to the title page and discards the current shift.
+**Run [`./run-web`](run-web), open <http://127.0.0.1:8742/> and select Play to download the game.** Use a desktop browser with WebGL 2, floating-point colour buffers, a mouse, a keyboard and a landscape display. Choose **New Game** and press **F1** for controls. **Esc** pauses the game. Reloading returns to the title page and discards the current shift.
 
 Install CMake, glslang and SPIRV-Cross on the build machine. Activate the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) in your shell. We tested SDK 7.0.5. The first build downloads SDL 3. The script also recognises an SDK installed and activated in `build-web/emsdk`.
 

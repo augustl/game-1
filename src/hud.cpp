@@ -1815,21 +1815,22 @@ void help(Canvas &p, const HelpPage &page) {
 
 void menus(Canvas &p, const Overlay &ui, double w, double h) {
     p.ox = p.oy = 0;
-    const bool title = ui.screen == Screen::Title;
-    const auto first = menuButton(title, 0, w, h);
+    const bool demos = ui.screen == Screen::Demos;
+    const auto first = menuButton(ui.screen, 0, w, h);
     const double left = first.x;
-    if (title) {
+    if (titleScreen(ui.screen)) {
         Color shade{.012, .028, .046, .96}, clear{.012, .028, .046, 0};
         double x = left + first.w - 45;
         p.box(0, 0, x, h, shade);
         p.quad(p.point(x, 0, shade), p.point(x+260, 0, clear),
                p.point(x+260, h, clear), p.point(x, h, shade));
-        const double top = first.y - 92;
-        p.text(left, top, "DOCK & STOCK", 36, paper);
+        const double top = first.y - (demos ? 128 : 112);
+        p.text(left, top, "DOCK & STOCK", demos ? 36 : 32, paper);
         for (int i = 0; i < 3; ++i)
             p.line(left+3+9*i, top+64, left+8+9*i, top+54, amber, 4);
         p.text(left+40, top+54, "PRE-PRE-PRE-ALPHA", 10, amber);
         p.line(left+224, top+59, left+first.w, top+59, hair, 1);
+        if (demos) p.text(left, top+93, "DEMO / TEST", 16, paper);
     } else {
         p.box(0, 0, w, h, {0, .012, .024, .62});
         p.box(left-36, first.y-88, first.w+72, 264, black);
@@ -1838,31 +1839,40 @@ void menus(Canvas &p, const Overlay &ui, double w, double h) {
         p.text(left+first.w, first.y-49, "ESC / RESUME", 10, dim, 1);
         p.text(w/2, first.y+135, "EXITING DISCARDS THIS SESSION", 10, amber, .5);
     }
-    for (int i = 0; i < buttonCount(title); ++i) {
-        auto [x,y,bw,bh] = menuButton(title, i, w, h);
+    for (int i = 0; i < buttonCount(ui.screen); ++i) {
+        auto [x,y,bw,bh] = menuButton(ui.screen, i, w, h);
         const bool selected = ui.selection == i;
-        const bool primary = i == 0;
+        const bool primary = !demos && i == 0;
+        const bool scenario = demos && i < backButton;
+        const bool shortcut = ui.screen == Screen::Title && i == demoButton;
         const double cy = y + bh/2;
-        Color ink = selected ? black : primary ? amber : paper;
+        Color ink = selected ? black : shortcut ? dim : primary ? amber : paper;
         if (selected)
             p.box(x, y, bw, bh, ui.pressed == i ? orange : amber);
-        else if (primary || !title || i == quitButton) {
+        else if (scenario)
+            p.line(x, y+bh, x+bw, y+bh, {.37, .48, .53, .45}, 1);
+        else if (!shortcut) {
             p.box(x, y, bw, bh, rubber);
             p.box(x, y, 3, bh, primary ? amber : edge);
-        } else
-            p.line(x, y+bh, x+bw, y+bh, {.37, .48, .53, .45}, 1);
-        if (title && i < quitButton) {
-            const auto &item = scenarios[i];
-            const double size = primary ? 17 : 12.5;
-            p.text(x+15, cy-size/2, item.name, size, ink);
+        }
+        if (shortcut) {
+            for (int j = 0; j < 4; ++j)
+                p.box(x+10+8*(j%2), cy-7+8*(j/2), 6, 6, ink);
+            p.text(x+34, cy-5, "DEMO / TEST", 10, ink);
+        } else if (scenario) {
+            const auto &item = scenarios[i+1];
+            p.text(x+15, cy-6, item.name, 12.5, ink);
             p.text(x+bw-38, cy-5, item.location, 10, selected ? black : dim, 1);
+        } else if (ui.screen == Screen::Title) {
+            p.text(x+18, cy-8, primary ? "NEW GAME" : "EXIT", 16, ink);
         } else {
-            const char *label = title ? "QUIT" : primary ? "RESUME" : "EXIT TO MAIN MENU";
+            const char *label = demos ? "BACK" : primary ? "RESUME" : "EXIT TO MAIN MENU";
             p.text(x+15, cy-6.5, label, 13, ink);
         }
         if (selected || primary) {
-            p.line(x+bw-21, cy-5, x+bw-16, cy, ink, 2);
-            p.line(x+bw-16, cy, x+bw-21, cy+5, ink, 2);
+            double dx = demos && i == backButton ? -5 : 5;
+            p.line(x+bw-19, cy-5, x+bw-19+dx, cy, ink, 2);
+            p.line(x+bw-19+dx, cy, x+bw-19, cy+5, ink, 2);
         }
     }
 }
@@ -1919,7 +1929,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
-    if (ui.screen == Screen::Title) {
+    if (titleScreen(ui.screen)) {
         menus(p, ui, w, h);
         return std::move(p.v);
     }

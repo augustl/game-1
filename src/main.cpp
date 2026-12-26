@@ -25,10 +25,10 @@ static PointerHit windowHit(const Scene &scene, int w, int h, double x, double y
     return pointerHit(scene,(x - w*.5)/k,(y - h*.5)/k);
 }
 
-static int windowMenuHit(bool title, int w, int h, double x, double y) {
+static int windowMenuHit(Screen screen, int w, int h, double x, double y) {
     if (!w || !h) return -1;
     double scale = panelScale(w, h);
-    return menuHit(title, w / scale, h / scale, x / scale, y / scale);
+    return menuHit(screen, w / scale, h / scale, x / scale, y / scale);
 }
 
 static void fullscreen(Display &d) {
@@ -39,7 +39,7 @@ static void fullscreen(Display &d) {
 // Return a choice only on Enter or on a click released over its original button.
 static int menuInput(Display &d, Overlay &ui, const SDL_Event &event) {
     if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-        int count = buttonCount(ui.screen == Screen::Title);
+        int count = buttonCount(ui.screen);
         switch (event.key.scancode) {
         case SDL_SCANCODE_UP: ui.selection = (ui.selection + count - 1) % count; break;
         case SDL_SCANCODE_DOWN: ui.selection = (ui.selection + 1) % count; break;
@@ -53,7 +53,7 @@ static int menuInput(Display &d, Overlay &ui, const SDL_Event &event) {
                    && event.button.button == SDL_BUTTON_LEFT)) {
         int w, h;
         check(SDL_GetWindowSize(d.window, &w, &h));
-        int hit = windowMenuHit(ui.screen == Screen::Title, w, h, motion ? event.motion.x : event.button.x,
+        int hit = windowMenuHit(ui.screen, w, h, motion ? event.motion.x : event.button.x,
                                 motion ? event.motion.y : event.button.y);
         if (hit >= 0) ui.selection = hit;
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) ui.pressed = hit;
@@ -68,7 +68,7 @@ static int menuInput(Display &d, Overlay &ui, const SDL_Event &event) {
 
 static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
                      int w, int h, double x, double y) {
-    if (ui.screen == Screen::Pause) return windowMenuHit(false, w, h, x, y) >= 0;
+    if (ui.screen == Screen::Pause) return windowMenuHit(ui.screen, w, h, x, y) >= 0;
     if (ui.screen == Screen::Help || ui.drag || ui.scrubbing || !w || !h) return false;
     if (s.wash.active)
         return s.wash.hands && ui.camera == View::Cab && serviceHit(s,(2*x-w)/h,(h-2*y)/h).tool != Tool::None;
@@ -422,7 +422,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
 }
 
 static int scenarioIndex(std::string_view option) {
-    for (int i = 0; i < quitButton; ++i)
+    for (int i = 0; i < scenarioCount; ++i)
         if (scenarios[i].flag == option) return i;
     return -1;
 }
@@ -431,12 +431,20 @@ static int pollTitle(Display &d, Overlay &ui) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
-            return quitButton;
+            return exitGame;
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) ui.pressed = -1;
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F11)
             fullscreen(d);
-        int choice = menuInput(d, ui, event);
-        if (choice >= 0) return choice;
+        bool demos = ui.screen == Screen::Demos;
+        bool back = demos && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+                    event.key.scancode == SDL_SCANCODE_ESCAPE;
+        int choice = back ? backButton : menuInput(d, ui, event);
+        if (choice < 0) continue;
+        if (demos && choice < backButton) return choice + 1;
+        if (!demos && choice != demoButton) return choice == exitButton ? exitGame : 0;
+        ui.screen = demos ? Screen::Title : Screen::Demos;
+        ui.selection = demos ? demoButton : 0;
+        ui.pressed = -1;
     }
     return -1;
 }
@@ -522,9 +530,9 @@ static void frame(void *data) {
     try {
         if (game.stage) return loadFrame(game);
         auto &ui = game.ui;
-        if (ui.screen == Screen::Title) {
+        if (titleScreen(ui.screen)) {
             int choice = pollTitle(game.display, ui);
-            if (choice == quitButton) {
+            if (choice == exitGame) {
                 emscripten_cancel_main_loop();
                 EM_ASM({ location.reload(); });
                 return;
@@ -1319,7 +1327,7 @@ static void districtViews(Display &d) {
     shot("return",.12,68.,180);
     timeView(d,"Central residences",prepare(s));
     render(d,lunarView(-64,191,46,18,21),{.hideHud=true},"central-wing.png");
-    render(d,titleView(0),{.screen=Screen::Title,.selection=1},"central-menu.png");
+    render(d,titleView(0),{.screen=Screen::Demos,.selection=backButton-1},"central-menu.png");
 }
 
 static void drinkViews(Display &d) {
@@ -2314,13 +2322,14 @@ static bool playScenario(Display &d, Playback &audio, State start, bool startup)
 
 static void menuSmoke(Display &d) {
     render(d, titleView(0), {.screen = Screen::Title}, "menu.png");
-    render(d, titleView(24), {.screen = Screen::Title, .selection=4}, "menu-pan.png");
-    render(d, titleView(72), {.screen = Screen::Title, .selection=quitButton}, "menu-quit.png");
+    render(d, titleView(24), {.screen = Screen::Title, .selection=demoButton}, "menu-pan.png");
+    render(d, titleView(72), {.screen = Screen::Title, .selection=exitButton}, "menu-quit.png");
+    render(d, titleView(24), {.screen = Screen::Demos}, "menu-demos.png");
     int w, h;
     check(SDL_GetWindowSize(d.window, &w, &h));
-    auto click = [&](bool title, int i) {
+    auto click = [&](Screen screen, int i) {
         double k = panelScale(w,h);
-        auto area = menuButton(title, i, w/k, h/k);
+        auto area = menuButton(screen, i, w/k, h/k);
         for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
             SDL_Event event{};
             event.type = type;
@@ -2336,14 +2345,31 @@ static void menuSmoke(Display &d) {
         event.key.scancode = code;
         check(SDL_PushEvent(&event));
     };
-    for (int i = 0; i <= quitButton; ++i) {
-        click(true, i);
-        if (mainMenu(d, false) != i) throw std::runtime_error("Wrong title button");
-        if (i < quitButton) render(d, prepare(scenarios[i].start()), {});
+    for (int i = 0; i < scenarioCount; ++i) {
+        if (i == 0) click(Screen::Title, 0);
+        else {
+            click(Screen::Title, demoButton);
+            click(Screen::Demos, i - 1);
+        }
+        if (mainMenu(d, false) != i || scenarioIndex(scenarios[i].flag) != i)
+            throw std::runtime_error("Wrong scenario");
+        render(d, prepare(scenarios[i].start()), {});
     }
+    click(Screen::Title, demoButton);
+    click(Screen::Demos, backButton);
+    click(Screen::Title, exitButton);
+    if (mainMenu(d, false) != exitGame) throw std::runtime_error("Back or exit failed");
+    key(SDL_SCANCODE_UP);
+    key(SDL_SCANCODE_RETURN);
+    key(SDL_SCANCODE_ESCAPE);
     key(SDL_SCANCODE_DOWN);
     key(SDL_SCANCODE_RETURN);
-    if (mainMenu(d, false) != 1) throw std::runtime_error("Keyboard selection failed");
+    if (mainMenu(d, false) != scenarioIndex("--forklift")) throw std::runtime_error("New game failed");
+    key(SDL_SCANCODE_DOWN);
+    key(SDL_SCANCODE_DOWN);
+    key(SDL_SCANCODE_RETURN);
+    key(SDL_SCANCODE_RETURN);
+    if (mainMenu(d, false) != scenarioIndex("--pad")) throw std::runtime_error("Demo selection failed");
 
     State s = opening();
     Exchange e;
@@ -2386,7 +2412,7 @@ static void menuSmoke(Display &d) {
     capturePointer(d, ui);
     if (SDL_GetWindowRelativeMouseMode(d.window)) throw std::runtime_error("Pause kept the pointer");
     render(d, prepare(s), ui, "menu-pause.png");
-    click(false, 0);
+    click(Screen::Pause, 0);
     pump();
     if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("Resume failed");
     key(SDL_SCANCODE_ESCAPE);
@@ -2395,7 +2421,7 @@ static void menuSmoke(Display &d) {
     pump();
     if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("Escape failed to resume");
     key(SDL_SCANCODE_ESCAPE);
-    click(false, 1);
+    click(Screen::Pause, 1);
     pump();
     if (ui.screen != Screen::Title) throw std::runtime_error("Exit to menu failed");
 }
@@ -2451,7 +2477,7 @@ static void run(std::string_view option) {
     for (;;) {
         if (choice < 0) {
             choice = mainMenu(d, startup);
-            if (choice == quitButton) return;
+            if (choice == exitGame) return;
             startup = false;
         }
         if (!playScenario(d, audio, scenarios[choice].start(), startup)) return;
