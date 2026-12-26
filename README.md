@@ -105,6 +105,8 @@ Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out o
 
 In T3 Code, import **Copy local assets** from [t3.json](t3.json) once per project. Before the agent starts in a new worktree, the script uses `rsync` to copy untracked files under `assets/` from the project root, including ignored files. Run it again in an existing worktree to fill in missing files. It leaves existing files alone.
 
+Run `./run --player-smoke` to check the driver in both seats and on foot. Compare the view through the windscreen in `build/pilot-glass.png` with the forklift views in `build/driver-*.png`.
+
 Run `./run --drinks-smoke` to capture [a coffee spill under reverse thrust](docs/flight.md#loose-drinks). Compare the waterline, flying lid and stains from the seat and aisle in `build/drinks-*.png`.
 
 Run `./run --cold-smoke` to start from battery power, lift off and move the gear lever both ways. Inspect the panels in `build/cold-*.png`.

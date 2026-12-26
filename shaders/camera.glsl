@@ -36,7 +36,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 collarTarget; // gap, lateral offset and yaw at the DOCK request
     vec4 overhead, tyres, axleSpin;
-    vec4 hips, chest, helmet, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
+    vec4 hips, chest, operatorHead, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
     vec4 drinks[4]; // pairs of centre and orientation in ship axes from the resting eye
     vec4 waterPlane; // bottle-local normal and ripple strength

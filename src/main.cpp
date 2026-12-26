@@ -1240,8 +1240,12 @@ static void playerViews(Display &d) {
     auto lift = opening();
     lift.cabLook.y = .88;
     render(d,prepare(lift),{},"driver.png");
+    lift.cabLook = {};
     lift.orbit = {-135*rad,-29*rad,2.8};
     render(d,prepare(lift, View::Chase),{},"driver-side.png");
+    lift.orbit = {-165*rad,-24*rad,4.25};
+    render(d,prepare(lift,View::Chase),{},"driver-front.png");
+    lift.cabLook.y = .88;
     auto step = update(lift,{.seat=true});
     render(d,prepare(settle(step,seatTicks/2)),{},"step-down.png");
     auto foot = settle(step,seatTicks);
@@ -1250,6 +1254,8 @@ static void playerViews(Display &d) {
     foot.cabLook = {0,1.43};
     render(d,prepare(foot),{},"boots.png");
     auto pilot = receiving();
+    pilot.orbit = {151*rad,-13*rad,4.5};
+    render(d,prepare(pilot,View::Chase),{},"pilot-glass.png");
     pilot.cabLook = {.26,.93};
     render(d,prepare(pilot),{},"pilot.png");
     auto steering = settle(update(pilot,{.mouseY=-150}),18);
@@ -2214,7 +2220,7 @@ static void menuSmoke(Display &d) {
 static void run(std::string_view option) {
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    const bool capture = option == "--drinks-smoke" || option == "--cold-smoke" ||
+    const bool capture = option == "--player-smoke" || option == "--drinks-smoke" || option == "--cold-smoke" ||
                          option == "--menu-smoke" || option == "--freight-smoke" ||
                          option == "--departure-smoke" || option == "--weather-smoke" ||
                          option == "--maintenance-smoke" || option == "--wash-smoke" ||
@@ -2224,6 +2230,7 @@ static void run(std::string_view option) {
     auto mode = option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play;
     if (!open(d, mode)) return;
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--player-smoke") return playerViews(d);
     if (option == "--drinks-smoke") return drinkViews(d);
     if (option == "--menu-smoke") return menuSmoke(d);
     if (option == "--cold-smoke") { coldViews(d); return checkSwitches(d,dispatch()); }
