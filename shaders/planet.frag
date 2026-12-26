@@ -182,6 +182,7 @@ vec3 flightView(vec3 offset,out vec3 d,out float t) {
 }
 
 #ifdef VIEW_PLANET
+#include "drinks.glsl"
 #include "cockpit.glsl"
 #endif
 

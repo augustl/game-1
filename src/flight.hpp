@@ -265,6 +265,8 @@ struct State {
     Pilot pilot{};
     SeatedBody rider{};
     std::array<Drink, 2> drinks{}; // Water bottle, takeaway coffee
+    Water water{};
+    Coffee coffee{};
     uint64_t impactTick{};
     Warehouse bay{};
     Offers consignments{content.offers}; // Documents on the two exchange cases.

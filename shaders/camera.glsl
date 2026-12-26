@@ -39,6 +39,11 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 hips, chest, helmet, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
     vec4 drinks[4]; // pairs of centre and orientation in ship axes from the resting eye
+    vec4 waterPlane; // bottle-local normal and ripple strength
+    vec4 cupLid, lidRotation; // w of centre is one when detached
+    vec4 spillLow, spillHigh; // stain bounds, flying and total spot counts
+    vec4 coffee[12]; // centre and stretch of flying drops, then stain centres
+    vec4 coffeeAxis[12]; // travel direction or contact normal
     vec4 paving; // apron radius, taxi half-width, local detail weight
     vec4 homeSphere, lunarSphere; // camera-relative centres and radii, metres
     vec4 freightScreen; // left monitor centre and selected lens

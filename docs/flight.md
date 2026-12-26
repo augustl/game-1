@@ -163,9 +163,11 @@ The five-point harness engages as you settle into the seat. A negative load take
 
 ## Loose drinks
 
-**The left armrest has two open cup holders.** In free fall the bottle and coffee cup stay where you left them until something moves the ship relative to them. Try `./run --transfer`. Look down to the left, hold **Left Ctrl** for about a second and release it. The ship moves down around the drinks. Tap **D** to move sideways and watch them tumble after they hit the ceiling.
+**Hard braking can throw coffee across the instruments even if the cup stays in its holder.** Try `./run --transfer`. Press **X** to deploy the reversers and scroll to 100% throttle. Wait for **REV DEPLOYED** and the actual throttle to catch up. Look down to the left, release the right mouse button and hold **W** for two seconds. Watch the water tip towards the nose and the lid spin off the cup.
 
-The holder guides each drink until its base clears the rim. After that it can bounce off the seat, hit the other drink or roll down an aisle after landing. Both containers stay sealed. You cannot pick them up yet.
+A sharp impact or sustained load towards the lip can break the seal. The cup empties in one splash. Coffee sticks where it lands, including on the inside of the windscreen. The instruments keep working. You cannot wipe the stains away or pick up the drinks yet. Press **R** to repeat the transfer with a fresh cup.
+
+**To shake the drinks loose**, start the transfer again and hold **Left Ctrl** for about a second. The rubber fingers hold through gentle manoeuvres, but the downward jet can pull the ship out from under both drinks. Tap **D** and watch them tumble after they hit the ceiling. Free fall alone leaves them in place.
 
 ## Pilot blackout
 

@@ -641,6 +641,7 @@ vec3 illuminate(vec3 origin,vec3 d) {
     if(emissive) c=paint;
     if(abs(p.y-equipment.y)<.02 && n.y>.95)
         c*=drinkShadow(p-vec3(0,equipment.y+1.49,equipment.z-9.));
+    c=coffeeMarks(c,p-vec3(0,equipment.y+1.49,equipment.z-9.));
     // Integrate thin suspended dust only as far as the first surface.
     // The air drifts in bay coordinates, independent of the driver's gaze.
     // Short paths through the cab need fewer samples of the drifting haze.

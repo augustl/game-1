@@ -92,94 +92,102 @@ void contact(LooseBody &body, double inertia, Vec arm, Vec normal, double depth,
     body.spin = body.spin * std::max(0., 1 - .42 * impulse);
 }
 
+// Drops stick at the first contact. Solid objects bounce at the same surfaces.
+void contacts(Vec p, double r, Rotation chair, bool seated, auto touch) {
+    Rotation local{chair.w,chair.v * -1};
+    auto plane = [&](Vec n, double gap, bool moving = false) {
+        if (gap < r) touch(n,r-gap,moving);
+    };
+    auto box = [&](Vec centre, Vec half, bool moving = false) {
+        Vec q = moving ? seatPivot + local.apply(p-seatPivot) : p;
+        Vec d = q - centre;
+        Vec nearest{std::clamp(d.x,-half.x,half.x),std::clamp(d.y,-half.y,half.y),
+                    std::clamp(d.z,-half.z,half.z)};
+        Vec delta = d-nearest;
+        if (dot(delta,delta) >= r*r) return;
+        double distance = length(delta);
+        if (distance < 1e-9) {
+            // A moving armrest can sweep across a small item in one step.
+            Vec gap{half.x-std::abs(d.x),half.y-std::abs(d.y),half.z-std::abs(d.z)};
+            distance = -std::min({gap.x,gap.y,gap.z});
+            delta = gap.x == -distance ? right*std::copysign(1.,d.x) :
+                    gap.y == -distance ? up*std::copysign(1.,d.y) : forward*std::copysign(1.,-d.z);
+        } else delta = delta * (1 / distance);
+        Vec n = moving ? chair.apply(delta) : delta;
+        touch(n,r-distance,moving);
+    };
+    plane(up,p.y+1.49);
+    constexpr double door = doorwayZ - pilotEye.z;
+    if (p.z < door) {
+        plane(up * -1,.61-p.y);
+        auto skin = [&](Vec outward, double bound) {
+            double scale = 1 / length(outward);
+            plane(outward * -scale,(bound-dot(outward,p))*scale);
+        };
+        skin({0,.46,-1},1.60);
+        skin({0,-1.75,-1},2.82);
+        double side = std::copysign(1.,p.x);
+        skin({side,.22,0},1.46);
+        skin({side,.55,-.76},2.24);
+        skin({side,.9,0},1.61);
+        if (seated) {
+            box({0,-.37,.14},{.20,.30,.13},true);
+            box({0,-.63,-.15},{.23,.08,.24},true);
+        }
+        box({0,-.56,-1.01},{1.01,.30,.24}); // instruments
+        box({0,-1.36,-.42},{.40,.14,.57}); // pedal platform
+        box({0,-1.12,.02},{.17,.37,.185});
+        box({0,-.79,.05},{.31,.08,.22},true);
+        box({0,-.48,.30},{.31,.33,.09},true);
+        box({.35,-.66,-.15},{.11,.11,.35},true);
+        box({-.35,-.66,.01},{.08,.11,.20},true);
+        box({.382,-.48,-.24},{.05,.11,.05},true);
+        box({0,.49,-.35},{.55,.13,.23});
+        // The two wells stay open. A drink falling straight back down
+        // can land inside one without attaching itself to the chair.
+        Vec tray = seatPivot + local.apply(p-seatPivot) - cupTray;
+        const Shape &well = shapes[tray.z < 0 ? 0 : 1];
+        Vec radial{tray.x,0,tray.z-well.slotZ};
+        double distance = length(radial);
+        if (distance < .058 && tray.y > -well.depth) {
+            plane(up,tray.y+well.depth,true);
+            if (distance > 1e-8) {
+                Vec edge = up*std::max(0.,tray.y) - radial*((.058-distance)/distance);
+                Vec n = chair.apply(unit(edge));
+                if (length(edge)<r) touch(n,r-length(edge),true);
+            }
+        } else {
+            box(cupTray-up*.0525,{.0965,.0525,.1965},true);
+        }
+        box({-.82,-.29,-.21},{.10,.15,.20});
+        box({-.92,-.90,-.24},{.03,.55,.035});
+    } else {
+        plane(up * -1,3.75-pilotEye.y-p.y);
+        plane(right * -std::copysign(1.,p.x),2.70-std::abs(p.x));
+        plane(forward,hatch-pilotEye.z-p.z);
+        // A full-width cross aisle leads to the two inspection aisles.
+        double front = bulkheadZ - pilotEye.z - .06;
+        double rear = hatch - pilotEye.z;
+        box({0,0,(front+rear)*.5},{bulkheadHalfWidth,1.55,(rear-front)*.5});
+    }
+    double side = std::copysign(1.,p.x);
+    box({side*(doorwayHalfWidth+1),0,door},{1,1.55,.07});
+    box({0,.92,door},{doorwayHalfWidth,.31,.07});
+}
+
+void collidePoint(LooseBody &body, Vec offset, double r, double inertia,
+                  Rotation chair, double swivel, bool seated) {
+    Vec p = body.pose.centre + offset;
+    contacts(p,r,chair,seated,[&](Vec n, double depth, bool moving) {
+        Vec wall = moving ? cross(up * swivel,p - n*r - seatPivot) : Vec{};
+        contact(body,inertia,offset-n*r,n,depth,wall);
+    });
+}
+
 void collide(LooseBody &body, const Shape &shape, Rotation chair, double swivel, bool seated) {
     Vec axis = body.pose.attitude.apply(up);
-    Rotation local{chair.w,chair.v * -1};
-    for (auto point : shape.points) {
-        Vec offset = axis * point.height;
-        Vec p = body.pose.centre + offset;
-        double r = point.radius;
-        auto plane = [&](Vec n, double gap) {
-            contact(body,shape.inertia,offset - n*r,n,r-gap);
-        };
-        auto box = [&](Vec centre, Vec half, bool moving = false) {
-            Vec q = moving ? seatPivot + local.apply(p-seatPivot) : p;
-            Vec d = q - centre;
-            Vec nearest{std::clamp(d.x,-half.x,half.x),std::clamp(d.y,-half.y,half.y),
-                        std::clamp(d.z,-half.z,half.z)};
-            Vec delta = d-nearest;
-            if (dot(delta,delta) >= r*r) return;
-            double distance = length(delta);
-            if (distance < 1e-9) {
-                // A moving armrest can sweep across a small item in one step.
-                Vec gap{half.x-std::abs(d.x),half.y-std::abs(d.y),half.z-std::abs(d.z)};
-                distance = -std::min({gap.x,gap.y,gap.z});
-                delta = gap.x == -distance ? right*std::copysign(1.,d.x) :
-                        gap.y == -distance ? up*std::copysign(1.,d.y) : forward*std::copysign(-1.,d.z);
-            } else delta = delta * (1 / distance);
-            Vec n = moving ? chair.apply(delta) : delta;
-            Vec wall = moving ? cross(up * swivel,p - n*r - seatPivot) : Vec{};
-            contact(body,shape.inertia,offset-n*r,n,r-distance,wall);
-        };
-        plane(up,p.y+1.49);
-        constexpr double door = doorwayZ - pilotEye.z;
-        if (p.z < door) {
-            plane(up * -1,.61-p.y);
-            auto skin = [&](Vec outward, double bound) {
-                double scale = 1 / length(outward);
-                plane(outward * -scale,(bound-dot(outward,p))*scale);
-            };
-            skin({0,.46,-1},1.60);
-            skin({0,-1.75,-1},2.82);
-            double side = std::copysign(1.,p.x);
-            skin({side,.22,0},1.46);
-            skin({side,.55,-.76},2.24);
-            skin({side,.9,0},1.61);
-            if (seated) {
-                box({0,-.37,.14},{.20,.30,.13},true);
-                box({0,-.63,-.15},{.23,.08,.24},true);
-            }
-            box({0,-.56,-1.01},{1.01,.30,.24}); // instruments
-            box({0,-1.36,-.42},{.40,.14,.57}); // pedal platform
-            box({0,-1.12,.02},{.17,.37,.185});
-            box({0,-.79,.05},{.31,.08,.22},true);
-            box({0,-.48,.30},{.31,.33,.09},true);
-            box({.35,-.66,-.15},{.11,.11,.35},true);
-            box({-.35,-.66,.01},{.08,.11,.20},true);
-            box({.382,-.48,-.24},{.05,.11,.05},true);
-            box({0,.49,-.35},{.55,.13,.23});
-            // The two wells stay open. A drink falling straight back down
-            // can land inside one without attaching itself to the chair.
-            Vec tray = seatPivot + local.apply(p-seatPivot) - cupTray;
-            const Shape &well = shapes[tray.z < 0 ? 0 : 1];
-            Vec radial{tray.x,0,tray.z-well.slotZ};
-            double distance = length(radial);
-            if (distance < .058 && tray.y > -well.depth) {
-                plane(up,tray.y+well.depth);
-                if (distance > 1e-8) {
-                    Vec edge = up*std::max(0.,tray.y) - radial*((.058-distance)/distance);
-                    Vec n = chair.apply(unit(edge));
-                    contact(body,shape.inertia,offset-n*r,n,r-length(edge),
-                            cross(up*swivel,p-n*r-seatPivot));
-                }
-            } else {
-                box(cupTray-up*.0525,{.0965,.0525,.1965},true);
-            }
-            box({-.82,-.29,-.21},{.10,.15,.20});
-            box({-.92,-.90,-.24},{.03,.55,.035});
-        } else {
-            plane(up * -1,3.75-pilotEye.y-p.y);
-            plane(right * -std::copysign(1.,p.x),2.70-std::abs(p.x));
-            plane(forward,hatch-pilotEye.z-p.z);
-            // A full-width cross aisle leads to the two inspection aisles.
-            double front = bulkheadZ - pilotEye.z - .06;
-            double rear = hatch - pilotEye.z;
-            box({0,0,(front+rear)*.5},{bulkheadHalfWidth,1.55,(rear-front)*.5});
-        }
-        double side = std::copysign(1.,p.x);
-        box({side*(doorwayHalfWidth+1),0,door},{1,1.55,.07});
-        box({0,.92,door},{doorwayHalfWidth,.31,.07});
-    }
+    for (auto point : shape.points)
+        collidePoint(body,axis*point.height,point.radius,shape.inertia,chair,swivel,seated);
 }
 
 // Resolve the deepest overlapping pair once. A drink still supported by
@@ -220,6 +228,80 @@ void bump(LooseBody &a, const Shape &sa, LooseBody &b, const Shape &sb, bool hel
     a.spin = a.spin + ta * (impulse/(sa.kg*sa.inertia));
     b.spin = b.spin - tb * (impulse/(sb.kg*sb.inertia));
 }
+
+// A damped wave tilts the water surface towards the load carried by
+// the bottle. In free fall the surface keeps its direction in space.
+void slosh(Water &water, Vec support, Vec rate) {
+    Rotation drift = turn(rate * -dt);
+    Vec n = drift.apply(water.normal);
+    Vec torque = cross(n,support);
+    // An exactly inverted surface needs a small disturbance to tip over.
+    if (dot(n,support)<0 && length(torque)<1e-6)
+        torque = cross(n,Vec{.03,.02,.01});
+    water.spin = drift.apply(water.spin)*.963 + torque*(dt*16);
+    double speed = length(water.spin);
+    if (speed>14) water.spin = water.spin*(14/speed);
+    if (speed<.0001 && length(torque)<.0001) water.spin = {};
+    water.normal = turn(water.spin*dt).apply(n);
+}
+
+void spill(Coffee &coffee, const LooseBody &cup, Vec load) {
+    auto pose = cup.pose;
+    Vec axis = pose.attitude.apply(up);
+    Vec rim = axis*.074;
+    Vec velocity = cup.velocity + cross(cup.spin,rim);
+    Vec sideways = load - axis*dot(load,axis);
+    Vec kick = sideways * (.85/std::max(length(sideways),1.));
+    pose.centre = pose.centre + rim;
+    coffee.lid = LooseBody{pose,velocity+axis*1.84+kick,cup.spin+pose.attitude.apply({9,3,-6})};
+    // One finite splash. Spread the jets around the rim at different speeds.
+    int i = 0;
+    for (auto &drop : coffee.drops) {
+        double angle = i*2.4;
+        Vec out = pose.attitude.apply({std::cos(angle),0,std::sin(angle)});
+        drop.centre = pose.centre + out*.032-axis*.006;
+        drop.velocity = velocity + kick + out*(.33+.048*(i%5)) + axis*(.26+.095*((i*7)%12));
+        ++i;
+    }
+}
+
+void moveSpill(Coffee &coffee, const FrameMotion &frame, Rotation chair, double swivel, bool seated) {
+    auto &lid = *coffee.lid;
+    // Four contacts on the thin rim let the lid come to rest flat.
+    int steps = std::clamp(int(std::ceil(length(lid.velocity)*dt/.009)),1,32);
+    if (frame.acceleration.y>0 && frame.acceleration.x==0 && frame.acceleration.z==0 &&
+        frame.rate==Vec{} && frame.angularAcceleration==Vec{} &&
+        std::abs(lid.pose.centre.y+1.481)<.0006 && length(lid.velocity)<.01 && length(lid.spin)<.25) {
+        lid.velocity = lid.spin = {};
+        steps = 0;
+    }
+    for (int j=0; j<steps; ++j) {
+        advance(lid,frame,dt/steps);
+        for (Vec arm : {right, forward, right*-1, forward*-1})
+            collidePoint(lid,lid.pose.attitude.apply(arm*.044),.009,.0007,chair,swivel,seated);
+    }
+    for (auto &drop : coffee.drops) {
+        if (drop.surface!=Vec{}) continue;
+        drop.velocity = drop.velocity + frame.relativeAcceleration(drop.centre,drop.velocity)*dt;
+        int count = std::clamp(int(std::ceil(length(drop.velocity)*dt/.02)),1,32);
+        for (int j=0; j<count; ++j) {
+            drop.centre = drop.centre + drop.velocity*(dt/count);
+            contacts(drop.centre,.009,chair,seated,[&](Vec n, double depth, bool moving) {
+                if (drop.surface!=Vec{}) return;
+                drop.centre = drop.centre + n*(depth-.009);
+                drop.surface = n;
+                drop.velocity = {};
+                if (moving) {
+                    Rotation local{chair.w,chair.v*-1};
+                    drop.onChair = true;
+                    drop.centre = seatPivot + local.apply(drop.centre-seatPivot);
+                    drop.surface = local.apply(n);
+                }
+            });
+            if (drop.surface!=Vec{}) break;
+        }
+    }
+}
 } // namespace
 
 std::array<ItemPose,2> drinkPoses(const State &s) {
@@ -237,6 +319,8 @@ void moveDrinks(State &s, Vec properAcceleration, Vec previousRate, double previ
     Rotation chair = turn(up * yaw);
     double swivel = (yaw-previousChair)/dt;
     FrameMotion frame{properAcceleration,(previousRate+s.rate)*.5,(s.rate-previousRate)*(1/dt)};
+    auto velocity = [](const Drink &d) { return d.loose ? d.loose->velocity : up*d.speed; };
+    Vec before[] = {velocity(s.drinks[0]),velocity(s.drinks[1])};
     int steps = 0;
     for (auto &drink : s.drinks) {
         if (!drink.loose) continue;
@@ -269,11 +353,39 @@ void moveDrinks(State &s, Vec properAcceleration, Vec previousRate, double previ
         ItemPose pose = inTray(shape,drink.rise,chair);
         Vec carry = cross(up * swivel,pose.centre-seatPivot);
         double a = frame.relativeAcceleration(pose.centre,carry).y;
-        drink.speed += a * dt;
+        // The rubber fingers grip hardest until the drink starts to slip.
+        // Limit friction to the available speed so it cannot reverse travel.
+        double grip = (i==0 ? .38 : .21) * (drink.speed==0 ? 1. : .55);
+        double drag = grip * (1-drink.rise/shape.depth) / shape.kg;
+        double speed = drink.speed + a*dt;
+        drink.speed = std::copysign(std::max(0.,std::abs(speed)-drag*dt),speed);
         drink.rise += drink.speed * dt;
         if (drink.rise <= 0) drink.rise = drink.speed = 0;
         if (drink.rise < shape.depth) continue;
         pose.centre.y = cupTray.y + shape.centreHeight + drink.rise;
         drink.loose = LooseBody{pose,carry + up * drink.speed,up * swivel};
+    }
+
+    // Subtract free motion. A loose drink feels a collision, but no
+    // engine load while the ship accelerates around it.
+    auto poses = drinkPoses(s);
+    auto support = [&](int i) {
+        return (velocity(s.drinks[i])-before[i])*(1/dt)
+             - frame.relativeAcceleration(poses[i].centre,before[i]);
+    };
+    slosh(s.water,support(0),frame.rate);
+    auto &coffee = s.coffee;
+    if (coffee.lid) {
+        moveSpill(coffee,frame,chair,swivel,s.ground.place==Place::Pilot);
+        return;
+    }
+    Vec load = support(1)*-1;
+    Vec axis = poses[1].attitude.apply(up);
+    // Only load towards the rim or across it can pry the lid off.
+    Vec surge = load - axis*std::min(0.,dot(load,axis));
+    coffee.surge = std::max(0.,coffee.surge + (length(surge)-9.5)*dt);
+    if (coffee.surge>.33) {
+        LooseBody cup{poses[1],up*s.drinks[1].speed+cross(up*swivel,poses[1].centre-seatPivot),up*swivel};
+        spill(coffee,s.drinks[1].loose.value_or(cup),surge);
     }
 }

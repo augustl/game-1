@@ -618,6 +618,33 @@ static bool flightDeckVisible(Vec eye, Vec gaze) {
     return edge >= bulkheadHalfWidth - .005;
 }
 
+static SpillView prepareSpill(const Coffee &coffee, Rotation chair) {
+    SpillView view;
+    view.lid = coffee.lid->pose;
+    for (int i=0; i<int(coffee.drops.size()); ++i) {
+        const auto &drop = coffee.drops[i];
+        if (drop.surface!=Vec{}) continue;
+        double speed = length(drop.velocity);
+        Vec along = speed>.001 ? drop.velocity*(1/speed) : up;
+        view.spots[view.flying++] = {drop.centre,along,std::min(2.8,1.+speed*.75),i};
+    }
+    view.count = view.flying;
+    for (int i=0; i<int(coffee.drops.size()); ++i) {
+        const auto &drop = coffee.drops[i];
+        if (drop.surface==Vec{}) continue;
+        Vec n = drop.surface, p = drop.centre;
+        if (drop.onChair) {
+            p = seatPivot + chair.apply(p-seatPivot);
+            n = chair.apply(n);
+        }
+        if (view.count==view.flying) view.low = view.high = p;
+        view.low = {std::min(view.low.x,p.x),std::min(view.low.y,p.y),std::min(view.low.z,p.z)};
+        view.high = {std::max(view.high.x,p.x),std::max(view.high.y,p.y),std::max(view.high.z,p.z)};
+        view.spots[view.count++] = {p,n,0,i};
+    }
+    return view;
+}
+
 Scene prepare(const State &s, View camera) {
     if (s.wash.active) {
         Scene view{};
@@ -679,6 +706,11 @@ Scene prepare(const State &s, View camera) {
         }
         scene.player = player.pose;
         scene.drinks = drinkPoses(s);
+        auto q = scene.drinks[0].attitude;
+        scene.waterNormal = Rotation{q.w,q.v*-1}.apply(s.water.normal);
+        scene.ripple = std::min(1.,length(s.water.spin)/9.);
+        scene.openCup = s.coffee.lid.has_value();
+        if (scene.openCup) scene.spill = prepareSpill(s.coffee,turn(up*player.pose.seatYaw));
         scene.chassis = chassis;
         scene.bayFocal = std::lerp(360. / .62, focalLength * cockpitScale, player.pilotWeight);
         scene.showWarehouse = scene.atDock || driving(s) ||

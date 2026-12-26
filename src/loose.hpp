@@ -21,6 +21,23 @@ struct Drink {
     std::optional<LooseBody> loose;
     bool operator==(const Drink &) const = default;
 };
+struct Water {
+    Vec normal{up}, spin{};
+    bool operator==(const Water &) const = default;
+};
+struct Drop {
+    Vec centre, velocity;
+    Vec surface{}; // Inward normal after the first contact
+    bool onChair{}; // Store chair contacts in the swivelling frame
+    bool operator==(const Drop &) const = default;
+};
+struct Coffee {
+    double surge{};
+    std::optional<LooseBody> lid;
+    std::array<Drop,12> drops{};
+    bool operator==(const Coffee &) const = default;
+};
+
 constexpr Vec seatPivot{0, 0, .07}, cupTray{-.555,-.62,-.065};
 constexpr double emptySeatYaw = 58 * rad;
 struct State;

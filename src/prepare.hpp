@@ -213,6 +213,21 @@ struct SystemView {
     bool operator==(const SystemView &) const = default;
 };
 
+struct SpillView {
+    struct Spot {
+        Vec centre;
+        Vec direction; // Flight direction or surface normal
+        double stretch{};
+        int index{}; // Stable size and pattern as other drops land
+        bool operator==(const Spot &) const = default;
+    };
+    ItemPose lid{};
+    std::array<Spot,std::tuple_size_v<decltype(Coffee::drops)>> spots{};
+    int flying{}, count{};
+    Vec low{}, high{};
+    bool operator==(const SpillView &) const = default;
+};
+
 struct Scene {
     Maintenance maintenance{};
     std::array<OilReading,2> oil{};
@@ -293,6 +308,10 @@ struct Scene {
     std::optional<LiftCameras> liftCameras{};
     PlayerPose player{};
     std::array<ItemPose, 2> drinks{};
+    Vec waterNormal{up};
+    double ripple{};
+    bool openCup{};
+    SpillView spill{};
     Ride chassis{};
     LoadStatus loadStatus{};
     bool operator==(const Scene &) const = default;

@@ -1208,10 +1208,11 @@ void looseDrinks() {
     CHECK(ceiling.drinks[0].loose->velocity.y<0 && length(ceiling.drinks[0].loose->spin)>.5);
     CHECK(prepare(ceiling).drinks == prepare(ceiling,View::Chase).drinks);
     CHECK(prepare(update(ceiling,{.reset=true})).drinks == resting);
-    // A pitch change also accelerates the cockpit about the gear midpoint.
+    // The fingers resist the weaker pull from pitching the ship.
     auto pitch = s;
     for (int i=0; i<95; ++i) pitch = update(pitch,{.rotation=right*-1});
-    CHECK(pitch.drinks[0].loose);
+    CHECK(!pitch.drinks[0].loose && pitch.drinks[0].rise==0);
+    CHECK(!pitch.drinks[1].loose && pitch.drinks[1].rise==0);
 
     // A released bottle keeps moving past the empty chair and through
     // the doorway even when the player gets up.
@@ -1245,7 +1246,66 @@ void looseDrinks() {
     CHECK(hit.drinks[0].loose->velocity.z<.9);
 }
 
+void liquids() {
+    auto s = transferStart();
+    auto held = drinkPoses(s);
+    for (int i=0; i<240; ++i) moveDrinks(s,up*-.4,{},{});
+    CHECK(drinkPoses(s)==held && !s.coffee.lid);
+
+    // Side load tilts water before the lid seal gives way. A short
+    // jolt dies away. Vertical lift presses the coffee into the cup.
+    s = transferStart();
+    for (int i=0; i<12; ++i) moveDrinks(s,right*11,{},{});
+    CHECK(s.water.normal.x>.3 && s.coffee.surge>0 && !s.coffee.lid);
+    for (int i=0; i<600; ++i) moveDrinks(s,up*12,{},{});
+    CHECK(length(s.water.normal-up)<.001 && length(s.water.spin)<.001);
+    CHECK(!s.coffee.lid && s.coffee.surge==0);
+
+    // The loose bottle spins around its contents during a burn. The
+    // loose cup feels no load until it strikes the instrument panel.
+    s = transferStart();
+    s.drinks[0].loose = LooseBody{{{.6,0,0},turn(right*1.2)}};
+    s.drinks[1].loose = LooseBody{{{-.5,-.52,-.4},{}}};
+    for (int i=0; i<10; ++i) moveDrinks(s,forward*-20,{},{});
+    CHECK(!s.coffee.lid && length(s.water.normal-up)<1e-6);
+    CHECK(length(prepare(s).waterNormal-turn(right*-1.2).apply(up))<1e-6);
+    for (int i=0; i<18; ++i) moveDrinks(s,forward*-20,{},{});
+    CHECK(s.coffee.lid && length(s.coffee.lid->spin)>0);
+
+    // Follow the transfer controls. Let the throttle and reversers settle.
+    s = burn(update(transferStart(),{.wheel=20,.toggleReverser=true}),{},240);
+    auto closed = prepare(s);
+    CHECK(!closed.openCup && closed.spill.flying==0);
+    auto first = burn(s,forward,85);
+    auto spray = prepare(first);
+    CHECK(spray.openCup && spray.spill.flying==12);
+    CHECK(!first.drinks[1].loose && spray.drinks==held);
+    CHECK(length(spray.spill.lid.centre-held[1].centre)>.15);
+    auto braking = burn(first,forward,80);
+    auto view = prepare(braking);
+    CHECK(view.spill.flying==0 && view.spill.count==12);
+    bool panel = false, glass = false;
+    for (auto &spot : view.spill.spots) {
+        panel |= near(spot.centre.z,-.77) && spot.direction.z>.99;
+        glass |= near(dot(spot.centre,{0,.46,-1}),1.60);
+    }
+    CHECK(panel && glass);
+    auto walking = burn(update(braking,{.seat=true}),{},seatTicks);
+    CHECK(walking.ground.place==Place::Foot);
+    CHECK(prepare(walking).spill.spots==view.spill.spots);
+    CHECK(walking.coffee.drops==braking.coffee.drops);
+    CHECK(!prepare(update(walking,{.reset=true})).openCup);
+
+    // A mark on the armrest travels with the chair.
+    auto &spot = braking.coffee.drops[0];
+    spot = {.centre=cupTray,.surface=up,.onChair=true};
+    walking = burn(update(braking,{.seat=true}),{},seatTicks);
+    Vec moved = seatPivot + turn(up*emptySeatYaw).apply(cupTray-seatPivot);
+    CHECK(length(prepare(walking).spill.spots[0].centre-moved)<1e-8);
+}
+
 int main() {
+    liquids();
     looseDrinks();
     navigation();
     tabletInput();

@@ -375,7 +375,7 @@ vec3 canopy(vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
 #ifndef VIEW_WAREHOUSE
     if(alongLeg.w>0. || legUp.w>.5) c=guidance(c,d,t);
 #endif
-    return c;
+    return coffeeMarks(c,p);
 #endif
 }
 
@@ -409,6 +409,9 @@ void cupTray(inout Panel hit,vec3 o,vec3 r) {
         if(d<.073) c=gasket;
         if(d<.065) c=alloy*.79;
         if(d<.058) c=gasket*.45;
+        vec2 grip=abs(vec2(q.x,abs(q.y)-.092));
+        if(min(grip.x,grip.y)<.013 && d>.037 && d<.064)
+            c=gasket*(1.5+.52*step(.5,fract(d*260.)));
         hit=Panel(t,vec2(-1),c,vec3(0,1,0));
     }
 }
@@ -609,7 +612,7 @@ vec3 shadeCabin(Panel hit,vec3 ray) {
 #if defined(VIEW_WAREHOUSE) || defined(VIEW_CABIN)
     if(p.y< -1.47 && n.y>.95) lit*=drinkShadow(p);
 #endif
-    return lit;
+    return coffeeMarks(lit,p);
 }
 
 // Solid keel between the two lower panes. Heel plates run forward from

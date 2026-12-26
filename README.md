@@ -105,6 +105,8 @@ Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out o
 
 In T3 Code, import **Copy local assets** from [t3.json](t3.json) once per project. Before the agent starts in a new worktree, the script uses `rsync` to copy untracked files under `assets/` from the project root, including ignored files. Run it again in an existing worktree to fill in missing files. It leaves existing files alone.
 
+Run `./run --drinks-smoke` to capture [a coffee spill under reverse thrust](docs/flight.md#loose-drinks). Compare the waterline, flying lid and stains from the seat and aisle in `build/drinks-*.png`.
+
 Run `./run --cold-smoke` to start from battery power, lift off and move the gear lever both ways. Inspect the panels in `build/cold-*.png`.
 
 Run `./run --menu-smoke` to check scenario selection, pause and help. Inspect the title, pause and control reference screens in `build/menu*.png`.
@@ -117,7 +119,7 @@ Run `./run --freight-smoke` to capture the work phone, receiving desk and side l
 
 Run `./run --dust-smoke` to compare liftoff on the apron and on loose soil. Check the headlight beams, then compare touchdown and settling at North Ridge. The script writes `build/dust-*.png` and measures chase view frame time.
 
-Run `./run --lunar-bench` to measure rendering time in the forklift, cargo aisle, cockpit and lunar chase views. It uses a hidden window at the same size and pixel density as `./run`, with vertical sync off. Compare runs at the same output size with other GPU workloads idle. Each result averages 30 frames after warmup. The parked cockpit views can reuse the cabin image. The two pans change the camera every frame to measure a full redraw. It excludes simulation, scene preparation and first-use shader compilation.
+Run `./run --lunar-bench` to measure rendering time in the forklift, cargo aisle, cockpit and lunar chase views. It uses a hidden window at the same size and pixel density as `./run`, with vertical sync off. Compare runs at the same output size with other GPU workloads idle. Each result averages 30 frames after warmup. The parked cockpit views can reuse the cabin image. The pans change the camera every frame to measure a full redraw. The last two views cover the flying coffee and the stained cockpit. It excludes simulation, scene preparation and first-use shader compilation.
 
 Run `./run --weather-smoke` to capture practice weather from the pad to orbit under `build/`. It also checks the sharpness and movement of a snowy ridge during a slow camera pan. Use `./test -V` to see the content, flight replay, display stall, freight and audio test results. The replays expect the shipped Dispatch 17 settings. Headless tests need C99 and C++20 compilers, threads and CMake 3.21 or later. The repository includes the [TOML reader](third_party/tomlc99/toml.c).
 

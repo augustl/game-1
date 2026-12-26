@@ -1135,6 +1135,17 @@ static void lunarBenchmark(Display &d) {
     };
     pan("Pad 01 pan", dispatch());
     pan("North Ridge pan", receiving());
+    auto braking = transferStart();
+    braking.throttle = braking.actualThrottle = 1;
+    braking.reverser.reverseSelected = true;
+    braking.cabLook = {-1.07,.35,1.65};
+    std::vector<Scene> spray;
+    for (int i=0; i<150; ++i) {
+        braking = update(braking,{.thrustAxes=forward});
+        if (i>=77 && i<107) spray.push_back(prepare(braking));
+    }
+    timeFrames(d,"Coffee in flight",spray);
+    pan("Cockpit after spill",braking);
 }
 
 static void dustViews(Display &d) {
@@ -1198,6 +1209,31 @@ static void dustViews(Display &d) {
 static State settle(State s, int ticks) {
     for (int i=0; i<ticks; ++i) s = update(s, {});
     return s;
+}
+
+static void drinkViews(Display &d) {
+    auto s = transferStart();
+    s.cabLook = {-1.39,.56,2.45};
+    s.reverser.reverseSelected = true;
+    s.throttle = s.actualThrottle = 1;
+    render(d,prepare(s),{},"drinks-rest.png");
+    for (int i=0; i<165; ++i) {
+        s = update(s,{.thrustAxes=forward});
+        if (i==19) render(d,prepare(s),{},"drinks-slosh.png");
+        if (i==84) render(d,prepare(s),{},"drinks-spill.png");
+        if (i==95) {
+            s.cabLook = {-1.07,.35,1.65};
+            render(d,prepare(s),{},"drinks-spray.png");
+        }
+    }
+    s.cabLook = {-.61,.23,1.8};
+    render(d,prepare(s),{},"drinks-panel.png");
+    s.cabLook = {-.32,-.19,2};
+    render(d,prepare(s),{},"drinks-glass.png");
+    s = settle(update(s,{.seat=true}),seatTicks);
+    s.ground.feet = {-1.,deck,pilotSeat.z+.38};
+    s.cabLook = {.43,.42,1.5};
+    render(d,prepare(s),{},"drinks-standing.png");
 }
 
 static void playerViews(Display &d) {
@@ -2178,7 +2214,9 @@ static void menuSmoke(Display &d) {
 static void run(std::string_view option) {
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    const bool capture = option == "--cold-smoke" || option == "--menu-smoke" || option == "--freight-smoke" || option == "--departure-smoke" || option == "--weather-smoke" ||
+    const bool capture = option == "--drinks-smoke" || option == "--cold-smoke" ||
+                         option == "--menu-smoke" || option == "--freight-smoke" ||
+                         option == "--departure-smoke" || option == "--weather-smoke" ||
                          option == "--maintenance-smoke" || option == "--wash-smoke" ||
                          option == "--transfer-smoke" || option == "--orbit-smoke" ||
                          option == "--render-smoke" || option == "--dust-smoke" ||
@@ -2186,6 +2224,7 @@ static void run(std::string_view option) {
     auto mode = option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play;
     if (!open(d, mode)) return;
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--drinks-smoke") return drinkViews(d);
     if (option == "--menu-smoke") return menuSmoke(d);
     if (option == "--cold-smoke") { coldViews(d); return checkSwitches(d,dispatch()); }
     if (option == "--freight-smoke") return freightViews(d);
