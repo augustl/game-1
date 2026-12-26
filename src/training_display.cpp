@@ -92,6 +92,38 @@ struct Plot {
     }
 };
 
+static void taxiRoute(Plot &plot,const TrainingView &v) {
+    auto route=[&](double f) {
+        double bend=f*f*(3-2*f);
+        return Vec{v.reached?taxiBay.x:taxiStart.x+(taxiGate.x-taxiStart.x)*bend,0,
+                   taxiStart.z+(taxiGate.z-taxiStart.z)*f};
+    };
+    for (int i=0;i<20;i+=2) plot.line(route(i*.05),route((i+1)*.05),gold,2);
+}
+
+// The cab scope shows the same metre grid as the yard and the debrief.
+void yard(Canvas &p,const TrainingView &v) {
+    Plot plot{p,{},3.5,640,594,true};
+    for (int i=-20;i<=20;i+=5) {
+        plot.line({-23,0,double(i)},{23,0,double(i)},grid,1);
+        plot.line({double(i),0,-20},{double(i),0,20},grid,1);
+    }
+    plot.line(taxiGate-right*taxiGateHalfWidth,taxiGate+right*taxiGateHalfWidth,v.reached?faint:gold,4);
+    p.text(640,554,v.reached?"CLEAR":"GATE",11,v.reached?faint:gold,1);
+    for (auto centre : {taxiStart,taxiBay}) {
+        auto c=centre==taxiStart?faint:v.reached?gold:green;
+        for (double side : {-7.,7.})
+            plot.line(centre+Vec{side,0,-7},centre+Vec{side,0,7},c,2);
+        plot.line(centre+Vec{-7,0,7},centre+Vec{7,0,7},c,2);
+        plot.ring(centre,1,c);
+    }
+    taxiRoute(plot,v);
+    Vec nose=v.attitude.apply(forward), wing=v.attitude.apply(right);
+    plot.line(v.position-nose*3,v.position+nose*3,white,3);
+    for (double side : {-1.,1.})
+        plot.line(v.position+wing*(side*2),v.position+nose*3,acid,3);
+}
+
 static void field(Canvas &p,const TrainingView &v) {
     bool truck=v.lesson==Lesson::Forks, port=v.lesson==Lesson::Dock, burn=v.lesson==Lesson::Burn;
     Plot plot{p,{},18};
@@ -142,12 +174,7 @@ static void field(Canvas &p,const TrainingView &v) {
         }
         auto gate=plot.project(taxiGate);
         p.text(gate.x,gate.y-36,v.reached?"CLEAR":"GATE",14,gateColor,.5);
-        auto route=[&](double f) {
-            double bend=f*f*(3-2*f);
-            return Vec{v.reached?taxiBay.x:taxiStart.x+(taxiGate.x-taxiStart.x)*bend,0,
-                       taxiStart.z+(taxiGate.z-taxiStart.z)*f};
-        };
-        for (int i=0;i<20;i+=2) plot.line(route(i*.05),route((i+1)*.05),gold,2);
+        taxiRoute(plot,v);
         plot.ship(v.position+up*2.65,v.attitude,0);
         plot.line(v.position,v.position+v.attitude.apply(forward)*9,acid,3);
     } else if (truck) {
@@ -238,6 +265,43 @@ static void key(Canvas &p,TouchArea b,std::string_view name, Color c) {
     p.text(b.x+b.w/2,b.y+b.h/2-8,name,16,ink,.5);
 }
 
+// The exercise fills the PC display. Keep the centre clear for the cab controls.
+void instruments(Canvas &p, const Scene &s, double w, double h) {
+    const auto &v = s.school;
+    const auto &course = courses[size_t(v.lesson)];
+    const Color glass{.008,.035,.047,.93};
+    p.box(0,0,w,41,glass);
+    p.box(0,41,w,2,grid);
+    p.box(0,41,w*v.progress,2,acid);
+    for (int i=0; i<3; ++i) p.line(19+10*i,28,26+10*i,12,i==2?white:acid,4);
+    p.text(58,14,"VECTOR SCHOOL",13,green);
+    p.text(249,13,course.code,15,acid);
+    p.text(291,14,course.title,13,white);
+    p.text(w-270,14,v.session==Session::Ready?"READY":fmt("%05.1f S",v.time),13,acid,1);
+    p.text(w-18,14,"F1 HELP   ESC MENU",12,white,1);
+
+    std::string status;
+    switch (v.lesson) {
+    case Lesson::Forks:
+        status=fmt("%.0f CM",v.height*100)+fmt("   BAY %+.2f M",v.gap);
+        break;
+    case Lesson::Taxi:
+        status=fmt("X %+.1f",v.position.x-taxiBay.x)+fmt("   Z %+.1f",v.gap)+fmt("   HDG %+.0f",v.degrees);
+        break;
+    case Lesson::Hover: status=fmt("HOLD %04.1f / 10 S",10*v.progress); break;
+    case Lesson::Turn: status=fmt("TURN %03.0f DEG",v.degrees)+fmt("   %+.1f DEG/S",v.spin); break;
+    case Lesson::Dock: status=fmt("GAP %.2f M",v.gap)+fmt("   %+.2f M/S",v.speed); break;
+    case Lesson::Burn: status=fmt("SPEED LOST %+.1f M/S",v.gap); break;
+    case Lesson::Land: status=fmt("ALT %.1f M",v.height)+fmt("   %+.2f M/S",v.speed); break;
+    case Lesson::Count: break;
+    }
+    p.box(0,h-63,w,63,glass);
+    p.box(0,h-63,5,63,acid);
+    p.text(19,h-51,v.objective,15,acid);
+    p.text(19,h-23,v.hint,12,white);
+    p.text(w-18,h-51,status,14,gold,1);
+}
+
 void display(Canvas &p, const Scene &s) {
     const auto &v=s.school;
     p.box(0,0,1120,630,ink);
@@ -252,6 +316,19 @@ void display(Canvas &p, const Scene &s) {
         return;
     }
     bool menu=v.session==Session::Menu;
+    if (v.paused) {
+        p.text(560,85,"VECTOR SCHOOL",32,acid,.5);
+        p.text(560,156,menu?"COURSE SELECT":courses[size_t(v.lesson)].title,19,white,.5);
+        key(p,schoolResume,inExercise(v.session)?"RESUME":"BACK",green);
+        if (!menu) {
+            p.text(560,379,v.objective,18,white,.5);
+            p.text(560,422,v.hint,12,green,.5);
+            key(p,schoolRetry,"RETRY",gold);
+            key(p,schoolMenu,"MODULES",faint);
+        }
+        key(p,schoolExit,"EXIT PC",white);
+        return;
+    }
     if (!menu) field(p,v);
     for(int i=0;i<3;i++) {
         int x=32+i*18;
@@ -302,14 +379,10 @@ void display(Canvas &p, const Scene &s) {
             row(1,"SIDE OFFSET",fmt("%+.1f M",v.position.x-taxiBay.x),gold);
             row(2,v.reached?"BAY DEPTH":"TO GATE",fmt("%+.1f M",v.reached?v.gap:-v.gap),gold);
             row(3,"HEADING",fmt("%+.1f DEG",v.degrees));
-            if (v.session==Session::Ready || v.session==Session::Running)
-                key(p,schoolArm,v.parking?"PARK / RELEASE":"PARK / SET",v.parking?gold:acid);
         } else if (v.lesson==Lesson::Dock) {
             row(0,"GAP",fmt("%.2f M",v.gap));
             row(1,"CLOSING",fmt("%+.2f M/S",v.speed),gold);
             row(2,"OFFSET",fmt("%.2f M",std::hypot(v.position.x,v.position.y)));
-            if (v.session==Session::Ready || v.session==Session::Running)
-                key(p,schoolArm,v.armed?"ORBIT / ARMED":"ORBIT / ARM",v.armed?acid:gold);
         } else if (v.lesson==Lesson::Burn) {
             row(0,"INERTIAL",fmt("%.0f M/S",v.speed));
             row(1,"SPEED LOST",fmt("%+.1f M/S",v.gap),gold);
@@ -329,18 +402,8 @@ void display(Canvas &p, const Scene &s) {
         p.text(732,130,fmt("%.1f S",v.time),15,green,1);
         p.box(30,516,717,7,grid);
         p.box(30,516,v.session==Session::Passed?717:717*v.progress,7,v.session==Session::Failed?red:acid);
-        if(v.session!=Session::Running) {
-            bool ready=v.session==Session::Ready;
-            if (v.lesson==Lesson::Taxi) {
-                if (!ready) {
-                    p.plate(795,451,279,54,6,v.session==Session::Passed?acid:red);
-                    p.text(935,469,v.result,17,ink,.5);
-                }
-            } else {
-                p.plate(113,454,551,47,8,ready?white:v.session==Session::Passed?acid:red);
-                p.text(388,469,ready?"READY / USE CONTROLS TO BEGIN":v.result,18,ink,.5);
-            }
-        }
+        p.plate(113,454,551,47,8,v.session==Session::Passed?acid:red);
+        p.text(388,469,v.result,18,ink,.5);
         key(p,schoolRetry,"RETRY",gold);
         key(p,schoolMenu,"MODULES",faint);
         p.text(425,573,v.lesson==Lesson::Forks ? "KEEP THE LOAD LOW" :

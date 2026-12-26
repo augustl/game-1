@@ -45,7 +45,7 @@ enum class Switch {
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
     TrainingPC, SchoolForks, SchoolTaxi, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
-    SchoolRetry, SchoolMenu, SchoolExit, SchoolArm,
+    SchoolRetry, SchoolMenu, SchoolExit, SchoolPause,
     FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat,
     Throttle, Reverse, Fine, Main, Lift, Port, Aft, Down, Starboard, LeftPedal, RightPedal, None
 };
@@ -278,6 +278,7 @@ enum class Session { Off, Menu, Ready, Running, Passed, Failed };
 struct State;
 struct Training {
     Session session{};
+    bool paused{};
     Lesson lesson{};
     std::bitset<size_t(Lesson::Count)> passed{};
     // Only a running exercise owns a second world. Its own PC is always off.
@@ -375,4 +376,5 @@ double bladeTravel(int ticks);
 double nextThrottle(double position, double setting);
 double nextLift(double output, double throttle, bool firing);
 void scatterDust(State &s);
+void updateLook(State &s, const Controls &c);
 State update(State s, Controls c);

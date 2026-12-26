@@ -118,18 +118,18 @@ if(BUILD_PLAYGROUND)
   fragment_shader(dust dust shaders/random.glsl shaders/camera.glsl shaders/cabin-light.glsl shaders/dust.glsl)
   set(flight_shaders shaders/flight.glsl shaders/camera.glsl shaders/cabin-light.glsl shaders/random.glsl)
   set(exterior_shaders shaders/moon.glsl shaders/globes.glsl shaders/exterior.glsl shaders/depot.glsl shaders/terminal.glsl)
-  set(planet_shaders ${flight_shaders} ${surface_shaders} ${exterior_shaders} shaders/dust.glsl shaders/station.glsl)
-  fragment_shader(cabin cabin shaders/drinks.glsl ${flight_shaders} shaders/terminal.glsl shaders/player.glsl shaders/station.glsl shaders/cockpit.glsl)
+  set(planet_shaders shaders/school.glsl ${flight_shaders} ${surface_shaders} ${exterior_shaders} shaders/dust.glsl shaders/station.glsl)
+  fragment_shader(cabin cabin shaders/school.glsl shaders/drinks.glsl ${flight_shaders} shaders/terminal.glsl shaders/player.glsl shaders/station.glsl shaders/cockpit.glsl)
   fragment_shader(terrain planet ${planet_shaders})
   fragment_shader(planet planet ${planet_shaders} shaders/drinks.glsl shaders/cockpit.glsl)
   fragment_shader(wash wash shaders/service.glsl shaders/freighter.glsl shaders/grime.glsl shaders/airstair.glsl shaders/random.glsl)
   fragment_shader(chase chase ${flight_shaders} shaders/service.glsl shaders/grime.glsl shaders/player.glsl
                   shaders/dust.glsl shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl)
-  set(bay_shaders shaders/central.glsl shaders/drinks.glsl shaders/service.glsl shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
+  set(bay_shaders shaders/school.glsl shaders/central.glsl shaders/drinks.glsl shaders/service.glsl shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
                   shaders/camera.glsl shaders/random.glsl shaders/cabin-light.glsl shaders/terminal.glsl shaders/depot.glsl)
   fragment_shader(feeds warehouse ${bay_shaders})
   fragment_shader(warehouse warehouse ${bay_shaders} shaders/player.glsl)
-  fragment_shader(deck warehouse shaders/drinks.glsl ${surface_shaders} ${exterior_shaders} shaders/random.glsl
+  fragment_shader(deck warehouse shaders/school.glsl shaders/drinks.glsl ${surface_shaders} ${exterior_shaders} shaders/random.glsl
                   shaders/cabin-light.glsl shaders/cockpit.glsl)
   fragment_shader(interior warehouse ${bay_shaders} shaders/player.glsl shaders/cockpit.glsl)
   target_link_libraries(playground PRIVATE flight)

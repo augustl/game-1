@@ -7,6 +7,7 @@ layout(location=0) out vec4 color;
 #include "instruments.glsl"
 #include "player.glsl"
 #include "terminal.glsl"
+#include "school.glsl"
 #include "station.glsl"
 #include "drinks.glsl"
 #include "cockpit.glsl"

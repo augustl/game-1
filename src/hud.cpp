@@ -100,6 +100,11 @@ void navUnit(Canvas &p, const Scene &s) {
         p.text(966, 334, fmt("%.1f", 3.6 * std::abs(s.ground.gear.speed)), 21, mint);
         p.text(1066, 341, "KM/H", 12, dim);
         p.text(1173, 339, s.ground.gear.speed < 0 ? "REV" : s.ground.gear.speed > 0 ? "FWD" : "---", 12, paper, 1);
+        if (s.school.live() && s.school.lesson==Lesson::Taxi) {
+            p.text(966,370,s.school.reached ? "BAY 2" : "GATE",12,dim);
+            p.text(1173,369,fmt("%+.1f M",s.school.gap),13,paper,1);
+            return;
+        }
         p.text(966,370,depots[s.depot].padLabel,12,dim);
         p.text(1173,369,fmt("%+.1f M",a.gearPoint.z),13,paper,1);
     } else {
@@ -249,6 +254,7 @@ void attitude(Canvas &p, const Scene &s) {
                13, speed > captureSpeed ? alarm : mint, .5);
         return;
     }
+    if (s.school.live() && s.school.lesson==Lesson::Taxi) return school::yard(p,s.school);
     if (a.surface != SurfacePage::Navigation) return surfaceScope(p,s);
     p.text(635, 515, fmt("HDG %03.0f", std::fmod(std::round(a.heading) + 360, 360)), 10, paper, .5);
     const Director *fd = !a.taxiDisplay && a.director ? &*a.director : nullptr;
@@ -1913,7 +1919,7 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
         cabinetLabels(p,s);
         return std::move(p.v);
     }
-    if (s.school.session != Session::Off) {
+    if (s.school.desktop()) {
         school::display(p,s);
         return std::move(p.v);
     }
@@ -1945,12 +1951,17 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
 }
 
 std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int height) {
-    if (ui.hideHud || (s.school.session != Session::Off && ui.screen == Screen::Play)) return {};
+    if (ui.hideHud || (s.school.desktop() && ui.screen == Screen::Play)) return {};
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
     if (titleScreen(ui.screen)) {
         menus(p, ui, w, h);
+        return std::move(p.v);
+    }
+    if (s.school.live() && ui.screen == Screen::Play) {
+        p.ox = p.oy = 0;
+        school::instruments(p, s, w, h);
         return std::move(p.v);
     }
     if (s.player.phoneRaise > 0) {

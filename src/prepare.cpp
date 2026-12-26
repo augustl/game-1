@@ -175,20 +175,18 @@ GripFaces gripFaces(const State &s, Stick stick) {
 Switch cockpitHit(const Scene &s, double x, double y) {
     if (s.camera == View::Chase || s.phone.held || s.phase == Phase::Crashed)
         return Switch::None;
-    if (s.school.session != Session::Off) {
+    if (s.school.desktop()) {
         x += 560;
         y += 315;
         if (schoolExit.contains(x,y)) return Switch::SchoolExit;
-        if (s.school.session == Session::Menu) {
+        if (s.school.paused && schoolResume.contains(x,y)) return Switch::SchoolPause;
+        if (s.school.session == Session::Menu && !s.school.paused) {
             for (int i=0; i<int(Lesson::Count); ++i)
                 if (lessonButton(i).contains(x,y) && unlocked(Lesson(i),s.phone.licence))
                     return Switch(int(Switch::SchoolForks)+i);
-        } else {
+        } else if (s.school.session != Session::Menu) {
             if (schoolMenu.contains(x,y)) return Switch::SchoolMenu;
             if (schoolRetry.contains(x,y)) return Switch::SchoolRetry;
-            if ((s.school.lesson == Lesson::Dock || s.school.lesson == Lesson::Taxi) && schoolArm.contains(x,y) &&
-                (s.school.session == Session::Ready || s.school.session == Session::Running))
-                return Switch::SchoolArm;
         }
         return Switch::None;
     }
@@ -744,7 +742,7 @@ static SpillView prepareSpill(const Coffee &coffee, Rotation chair) {
     return view;
 }
 
-Scene prepare(const State &s, View camera) {
+static Scene prepareVehicle(const State &s, View camera) {
     if (s.district.active || s.training.session != Session::Off) {
         Scene view{};
         view.warehouseView = true;
@@ -1135,6 +1133,17 @@ Scene prepare(const State &s, View camera) {
         scene.berthEye = pilotEye + offset;
         scene.bayWithCockpit = flightDeckVisible(scene.berthEye, gaze.apply(forward));
         scene.baySeconds = s.tick * dt;
+    }
+    return scene;
+}
+
+Scene prepare(const State &s, View camera) {
+    const auto &vehicle = controlledVehicle(s);
+    auto scene = prepareVehicle(vehicle, camera);
+    if (&vehicle != &s) {
+        scene.school = trainingView(s.training);
+        scene.dust = {};
+        scene.rain = 0;
     }
     return scene;
 }

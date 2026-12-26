@@ -44,11 +44,12 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     if (a.training.session != Session::Off || b.training.session != Session::Off) {
         const auto &x = a.training, &y = b.training;
         auto beep = [&](Cue cue) { at(cue,trainingScreen(b.district) - up*.24); };
-        if (x.session != y.session) {
+        if (x.paused != y.paused) beep(Cue::PcKey);
+        else if (x.session != y.session) {
             if (y.session == Session::Failed) beep(Cue::PcCrash);
             else if (y.session == Session::Passed) beep(Cue::PcPass);
             else beep(Cue::PcKey);
-        } else if (x.machine && y.machine && y.session == Session::Running) {
+        } else if (!y.paused && x.machine && y.machine && y.session == Session::Running) {
             const auto &old = x.machine->bay.lifts[Central], &now = y.machine->bay.lifts[Central];
             if ((std::abs(old.truck.speed) > .25 && !now.truck.speed) ||
                 (std::abs(old.liftSpeed) > .04 && !now.liftSpeed) ||
@@ -57,6 +58,7 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
                 x.machine->collar.mode != y.machine->collar.mode ||
                 x.machine->reverser.ticksLeft == 1 || x.machine->phase != y.machine->phase)
                 beep(Cue::PcClank);
+            else if (c.clicks.any() || !c.taps.empty()) beep(Cue::PcKey);
         }
         return cues;
     }
@@ -299,14 +301,19 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     auto &layer = result.loops;
     if (s.phase == Phase::Crashed) return result;
     if (scene.school.session != Session::Off) {
-        if (scene.school.session == Session::Running) {
+        // The virtual camera can be kilometres away. Sound stays at the PC.
+        result.ear = trainingScreen(s.district) + forward * .5;
+        result.earRight = right * -1;
+        result.gaze = forward * -1;
+        if (!scene.school.paused && scene.school.session == Session::Running) {
             const auto &m = *s.training.machine;
             const auto &l = m.bay.lifts[Central];
-            float load = float(std::min(1., std::abs(l.truck.speed)/2.8 + std::abs(l.liftSpeed) +
-                std::abs(m.ground.gear.speed)/5.6 +
-                m.output.lift + std::abs(m.output.main) + .32*length(m.output.jets) +
-                .25*length(m.output.steering)));
-            layer[size_t(Sound::PcMotor)] = {.38f*load,.72f+load*1.8f,3700};
+            float motor = float(std::min(1., std::abs(l.truck.speed)/2.8 + std::abs(l.liftSpeed) +
+                                         std::abs(m.ground.gear.speed)/5.6));
+            float jet = float(std::min(1., m.output.lift + std::abs(m.output.main) +
+                                       .32*length(m.output.jets) + .25*length(m.output.steering)));
+            layer[size_t(Sound::PcMotor)] = {.38f*motor,.72f+motor*1.8f,3700};
+            layer[size_t(Sound::PcJet)] = {.45f*std::sqrt(jet),.75f+jet,1700+2000*jet};
         }
         return result;
     }

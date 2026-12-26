@@ -42,7 +42,22 @@ HelpPage helpPage(const Scene &s) {
                     {"RUNOFF", "CARRIES DIRT DOWN"}}},
                 {"F6", "BACK TO SHIP"}};
     }
-    if (s.school.session != Session::Off)
+    if (s.school.live())
+        return {"VECTOR SCHOOL / SIMULATOR",
+                {"EXERCISE", {
+                    {"ESC", "SCHOOL MENU / RESUME"}, {"RETRY", "RESET EXERCISE"},
+                    {"MODULES", "CHOOSE EXERCISE"}, {"EXIT PC", "LEAVE TERMINAL"},
+                    {"RIGHT DRAG", "LOOK OR ORBIT"}, {"DRAG + WHEEL", "ZOOM"},
+                    {"V", "CAB / OUTSIDE"}}},
+                {"VEHICLE", {
+                    {"W A S D", "DRIVE / THRUST"}, {"SPACE", "BRAKE / LIFT"},
+                    {"Q / E", "FORKS / YAW"}, {"ARROWS / DRAG", "PITCH AND ROLL"},
+                    {"WHEEL + / -", "THROTTLE"}, {"SHIFT", "FINE CONTROL"},
+                    {"X", "THRUST REVERSER"}}},
+                {"ESC", "MENU"}, s.school.hint,
+                s.school.lesson == Lesson::Forks ? "THE TRAINING PHONE IS DOCKED" :
+                "1 FORWARD   2 OVERHEAD   3 COMPUTER   4 THROTTLE   RIGHT TAP FORWARD"};
+    if (s.school.desktop())
         return {s.district.active ? "FLAT 3C / TRAINING PC" : "WAREHOUSE / TRAINING PC",
                 {"VECTOR SCHOOL", {
                     {"LEFT CLICK", "SELECT MODULE OR KEY"}, {"RETRY", "RESET THIS EXERCISE"},
@@ -53,7 +68,7 @@ HelpPage helpPage(const Scene &s) {
                     {"Q / E", "FORKS / YAW"}, {"ARROWS / DRAG", "PITCH AND ROLL"},
                     {"WHEEL + / -", "THROTTLE"}, {"SHIFT", "FINE CONTROL"},
                     {"X", "THRUST REVERSER"}}},
-                {"EXIT PC", "ON SCREEN"}, "RETRY RESTARTS ONLY THE CURRENT EXERCISE"};
+                {"ESC", "SCHOOL MENU"}, "RETRY RESTARTS ONLY THE CURRENT EXERCISE"};
     if (s.phone.held)
         return {"CT-4 / WORK PHONE",
                 {"HANDSET", {

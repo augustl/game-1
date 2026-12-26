@@ -22,6 +22,15 @@ inline bool unlocked(Lesson lesson, Licence licence) {
 constexpr Vec taxiStart{-8,0,12}, taxiGate{8,0,-10}, taxiBay{8,0,12};
 constexpr double taxiGateHalfWidth = 4;
 
+inline bool inExercise(Session session) {
+    return session == Session::Ready || session == Session::Running;
+}
+
+inline const State &controlledVehicle(const State &s) {
+    const auto &t = s.training;
+    return inExercise(t.session) && !t.paused ? *t.machine : s;
+}
+
 struct TrainingView {
     Session session{};
     Lesson lesson{};
@@ -30,7 +39,9 @@ struct TrainingView {
     double time{}, resultTime{}, progress{}, speed{}, height{}, throttle{}, power{}, spin{}, degrees{}, gap{};
     Vec position{}, pallet{};
     Rotation attitude{}, palletYaw{};
-    bool parking{}, reached{}, carried{}, armed{}, reversing{}, moving{};
+    bool paused{}, parking{}, reached{}, carried{}, armed{}, reversing{}, moving{};
+    bool live() const { return inExercise(session) && !paused; }
+    bool desktop() const { return session != Session::Off && !live(); }
     bool operator==(const TrainingView &) const = default;
 };
 void train(State &s, const Controls &c);

@@ -11,6 +11,7 @@
 #include "drinks.glsl"
 #include "instruments.glsl"
 #include "cabin-light.glsl"
+#include "school.glsl"
 layout(location=0) out vec4 color;
 
 vec2 bayPlane() {
@@ -597,8 +598,17 @@ vec3 pool(vec3 delta,vec3 n,vec3 view,vec3 paint,float polish) {
     return paint*diffuse+(.09+.42*rim)*spec*(.6+polish);
 }
 
+float vehicleDepth;
 vec3 illuminate(vec3 origin,vec3 d) {
     vec3 p=origin+d*scene.t,n=scene.n,paint=scene.c;
+    if(schoolWorld>0. && scene.t!=vehicleDepth) {
+        vec3 c=meshSurface(p,n,paint,scene.t);
+        if(n.y>.99 && p.y<.03) {
+            vec2 q=abs(p.xz-inbound.xz)-vec2(1.3,1.16);
+            c+=targetInk*traceLine(max(q.x,q.y),.072,scene.t*.0018);
+        }
+        return c;
+    }
     if(n.z<-.99 && abs(p.z-20.90)<.001) {
         vec2 uv=.5-(p.xy-vec2(0,1.52))/vec2(.8,.45);
         return printAt(uv,tools.w<0.?vec4(0,0,1120,630):vec4(0,720,480,270));
@@ -720,7 +730,10 @@ void loadingFloor(vec3 origin,vec3 d,bool cab,bool outside) {
     float previous=scene.t;
     // Omit the hidden undercarriage only once the eye is inside the guard.
     if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab && abs(offset.x)<.5);
-    if(scene.t<previous) scene.n=tip(local(scene.n,-truck.w),1.);
+    if(scene.t<previous) {
+        scene.n=tip(local(scene.n,-truck.w),1.);
+        vehicleDepth=scene.t;
+    }
     frame(origin,d);
     for(int i=0;i<int(cargoCount.x);++i) {
         vec4 pose=skids[2*i],info=skids[2*i+1];
@@ -866,6 +879,7 @@ void main() {
     frame(origin,d);
     Panel worker=(scanner || tools.w<0.)?noPanel():playerHit(d);
     scene=Hit(worker.t,worker.paint,worker.normal);
+    vehicleDepth=worker.t;
     if(baySettings.z>.5) {
         concourse();
         if(tools.w>=0. && handling.y>.5 && lunch.w>.5 && handling.w<.5) {

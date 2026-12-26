@@ -228,6 +228,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     static_assert(spots == 12); // camera.glsl
     static_assert(std::tuple_size_v<Pallets> == 10); // camera.glsl
     const auto &lights = s.lightSwitches;
+    const bool exercise = s.school.live();
+    const double course = !exercise ? 0 : s.school.lesson == Lesson::Taxi ? 2 :
+                          s.school.lesson == Lesson::Dock || s.school.lesson == Lesson::Burn ? 3 : 1;
     const Float4 prefix[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
@@ -268,14 +271,15 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.chaseOffset, double(s.cabinLight)},
         {{s.hud.engines.output.main, s.hud.engines.output.lift, deck}, double(s.towerFlash)},
         {s.vents[0], s.reverserExtension}, {s.vents[1], s.exhaustSeconds},
-        {s.vents[2], 0}, {s.vents[3], 0},
+        {s.vents[2], course}, {s.vents[3], double(s.school.reached)},
         {{s.weatherSeconds, double(s.weather), s.rain}, s.glass.wet},
         {tabletCentre, tabletScale},
         {{tablet.x, tablet.y, tablet.w}, tablet.h},
         {s.corridor.along, double(s.corridor.count)},
         {s.corridor.vertical, double(s.corridor.ring)},
         {s.corridor.pad, 0},
-        {s.corridor.gates[0], 0}, {s.corridor.gates[1], 0},
+        {exercise ? taxiGate : s.corridor.gates[0], taxiGateHalfWidth},
+        {exercise ? taxiBay : s.corridor.gates[1], 0},
         {s.corridor.gates[2], 0}, {s.corridor.gates[3], 0},
         {{cloudBase, cloudTop, skyWidth}, skyHeight},
         {{double(lights[0]),double(lights[1]),double(lights[2])},s.ground.stairDragMetres},
@@ -317,7 +321,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {lift.mast, double(s.warehouseView && s.ground.place != Place::Foot && s.camera == View::Cab)},
         {lift.leftTip, double(s.loadStatus == LoadStatus::Secured)},
         {{forkScreen.x, forkScreen.y, forkScreen.w}, forkScreen.h},
-        {{s.bay.liftSpeed, scannerWidth, scannerHeight}, s.school.session == Session::Off ? 0. : -1.},
+        {{s.bay.liftSpeed, scannerWidth, scannerHeight}, s.school.desktop() ? -1. : 0.},
         {s.chassis.tilt.v, s.chassis.tilt.w},
         {{s.chassis.heave, forklift.radius, s.bay.truck.steering}, s.bay.truck.speed},
         {}, {}, {}, {}, {}, // forklift hubs and spin
@@ -433,7 +437,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         }
     }
     // Only the flight deck has windows onto the landscape.
-    if ((!bay || s.bayWithCockpit) && s.system.detail > 0) {
+    if (!exercise && (!bay || s.bayWithCockpit) && s.system.detail > 0) {
         const bool lunar = s.body == moon;
         const double altitude = length(s.eye) - s.body.radius;
         // Widen the lunar maps above the local hills to cover the visible hemisphere.
@@ -471,7 +475,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         detailMap = {{centre(x), centre(y), detailWidth}, double(d.detail->w)};
         if (refreshDetail) bake(d.detail);
     }
-    if (s.body == practice && s.system.detail > 0) {
+    if (!exercise && s.body == practice && s.system.detail > 0) {
         drawPass(d, d.weather, d.noise, d.atmosphere, camera, flightSlots * sizeof(Float4));
     } else if (s.body == moon) {
         // The same two tower crews are visible from the aisle and the pilot seat.

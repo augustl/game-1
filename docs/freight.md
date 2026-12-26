@@ -28,7 +28,7 @@ The forklift needs a docked Class F card to drive or move the carriage. Taking t
 
 ## Vector School
 
-**Click the training terminal on the wall opposite the loading bridge at either warehouse.** Choose a module on the green screen. The first control input starts the exercise.
+**Click the training terminal on the wall opposite the loading bridge at either warehouse.** Choose a module on the green screen. The exercise fills the screen with the forklift cab or the MF-10 cockpit. You can look around before the clock starts. The first vehicle input starts the exercise.
 
 The PC under the window in Flat 3C also runs Vector School. [Off Duty](../README.md#off-duty-demo) is a separate demo. Its results stay in that session.
 
@@ -42,9 +42,15 @@ The PC under the window in Flat 3C also runs Vector School. [Off Duty](../README
 | A | Transfer braking | Press X and wait for the reversers. Hold W to reduce speed by 60 m/s. Release and coast within 3 m/s of the target for one second. |
 | A | Home approach | Start 40 m above the pad, descending at 5 m/s. Hold Space and increase lift above 80% to brake. Reduce lift again and land at 2 m/s or less. |
 
-The simulator uses the [flight controls](flight.md#controls). Use the wheel or + and - for throttle. Hold Shift for fine adjustments. Left-drag to move the stick. Attitude and momentum persist when you let go.
+The simulator uses the normal [flight controls](flight.md#controls). Press **2** to look up at the overhead panel for **PARK** or **ORBIT**. Press **1** to face forward. Right-drag to look around or press **V** to see the vehicle from outside. The virtual operator stays seated with a training phone in the dock.
 
-**RETRY** restarts one exercise. **MODULES** returns to the course list. Click **EXIT PC** to step away from the monitor. Esc opens the main game's pause menu. The world keeps running while you practise. The simulated vehicles have their own cargo, fuel and crash records.
+The taxi display plots the gate and both parking bays. The amber route changes when you cross the gate. In flight, the rings on the grid mark the centre of the pad and the outer limit of the exercise.
+
+Use the wheel or + and - for throttle. Hold Shift for fine adjustments. Left-drag to move the stick. Attitude and momentum persist when you let go.
+
+**Esc opens the Vector School menu.** Choose **RESUME** or press **Esc** again to continue. **RETRY** restarts one exercise. **MODULES** returns to the course list. Choose **EXIT PC** to step away from the monitor. You can then press **Esc** to pause Dock & Stock.
+
+The world outside the PC keeps running even while the exercise is paused. The simulated vehicles have their own cargo, fuel and crash records.
 
 Pass every module in a class to update **LICENCE** on your phone. Class B requires C and Class A requires B. You can practise a class you already hold. Passing a lower class keeps your higher ratings. An opening rescue clears A, B and C credits. You keep your T and F credits. Results last for the current session.
 

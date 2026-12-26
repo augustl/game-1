@@ -170,6 +170,7 @@ void station(vec3 o,vec3 d,inout float distance,inout vec3 colour) {
     if(at.z<5. && abs(at.x)<8.5) fill+=vec3(.42,.48,.54)*max(.48,-n.z);
     float glint=pow(max(0.,dot(reflect(d,n),light)),48.)*localUp.w;
     colour=c*(fill+key*vec3(.85,.74,.59))+lit+.23*glint;
+    if(schoolWorld>0.) colour=meshSurface(at,n,c,h.t)+lit;
 }
 
 #ifdef VIEW_CABIN

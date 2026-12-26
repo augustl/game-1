@@ -9,6 +9,7 @@
 layout(location=0) out vec4 color;
 #include "instruments.glsl"
 #include "surface.glsl"
+#include "school.glsl"
 
 // The climate axis puts the practice pad in the temperate belt. The
 // height field supplies both ocean coasts and enclosed lake shores.
@@ -150,6 +151,11 @@ vec3 flightView(vec3 offset,out vec3 d,out float t) {
     vec2 uv=viewPlane();
     vec3 direction=flightDirection(uv);
     d=normalize(direction);
+    if(schoolWorld>0.) {
+        vec3 ink=testRange(d,t);
+        if(portEye.w>0.) station(portEye.xyz,portRotate(portFrame,d),t,ink);
+        return ink;
+    }
     t=surfaceDistance(d);
     vec3 c=vec3(0);
     float landLight=t<1.e15?1.:0.,skyLight=1.-landLight;

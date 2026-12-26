@@ -84,6 +84,9 @@ void warehouseSamples(Samples &samples) {
     pc(Sound::PcMotor, 1, [&](double t, double low, double) {
         return pulse(t*86)*.75 + pulse(t*172)*.34 + .27*low;
     });
+    pc(Sound::PcJet,1,[&](double t,double low,double high) {
+        return .62*low + .28*high + pulse(t*54)*.44;
+    });
     pc(Sound::PcKey,.08,[&](double t,double,double) {
         return pulse(t*(930-3800*t))*std::exp(-36*t);
     });

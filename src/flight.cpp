@@ -391,6 +391,20 @@ static Cockpit operate(const State &s, const Controls &input) {
     return cab;
 }
 
+void updateLook(State &s, const Controls &c) {
+    // Presets move the same head as free look. The next drag starts here.
+    if (c.pilotView && s.ground.place == Place::Pilot && !s.phone.held) {
+        switch (*c.pilotView) {
+        case PilotView::Forward: s.cabLook = {}; break;
+        case PilotView::Overhead: s.cabLook = {0, -1.23}; break;
+        case PilotView::Throttle: s.cabLook = {-1.01, .586, 2.4}; break;
+        case PilotView::Computer: s.cabLook = {1.375, .202, 3}; break;
+        }
+    }
+    lookAround(s.cabLook, c, false, driving(s), s.phase, s.ground.place == Place::Foot);
+    lookAround(s.orbit, c, true, driving(s), s.phase);
+}
+
 static void ventCargo(State &s) {
     for (auto &p : s.bay.pallets) {
         if (!p.leaking || p.lostGasKg >= gasKg) continue;
@@ -445,17 +459,7 @@ State update(State s, Controls c) {
         }
     }
     if (s.phase != Phase::Crashed) {
-        // Presets move the same head as free look. The next drag starts here.
-        if (c.pilotView && s.ground.place == Place::Pilot && !s.phone.held) {
-            switch (*c.pilotView) {
-            case PilotView::Forward: s.cabLook = {}; break;
-            case PilotView::Overhead: s.cabLook = {0, -1.23}; break;
-            case PilotView::Throttle: s.cabLook = {-1.01, .586, 2.4}; break;
-            case PilotView::Computer: s.cabLook = {1.375, .202, 3}; break;
-            }
-        }
-        lookAround(s.cabLook, c, false, driving(s), s.phase, s.ground.place == Place::Foot);
-        lookAround(s.orbit, c, true, driving(s), s.phase);
+        updateLook(s, c);
         if (c.reset && s.ground.startedAtBerth && s.job == Job::Dispatch && !s.ground.engines) {
             State fresh = opening(s.content);
             fresh.tick = s.tick;

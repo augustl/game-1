@@ -10,7 +10,7 @@ The [Creative Commons license](https://creativecommons.org/licenses/by-nc-nd/4.0
 
 Choose **Demo / Test** in the bottom-left corner for experimental starts. Choose **Back** or press **Esc** to return. Click a button or use **Up**, **Down** and **Enter**. Each start creates a fresh session. Scenario flags such as `./run --forklift` and `./run --pad` skip the menu.
 
-**Esc** pauses play. Choose **Resume** or press **Esc** again to continue. **Exit to main menu** discards the session, including your earnings. **F1** pauses play and shows the controls for your current activity. Press **F1** or **Esc** to close help.
+**Esc** pauses play. While using a training PC, **Esc** opens the school menu. Choose **EXIT PC** first to return to Dock & Stock. Choose **Resume** or press **Esc** again to continue. **Exit to main menu** discards the session, including your earnings. **F1** pauses play and shows the controls for your current activity. Press **F1** or **Esc** to close help.
 
 The native game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **Esc** before switching if you want to pause.
 
@@ -32,7 +32,7 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 Turn around to use the PC under the window. To explore Hab 03, walk up to the door and click **OPEN** on the right. Follow the painted arrows to Market or board the shuttle on the left. Press **F1** for local controls.
 
-- **Vector School** runs on the desk PC. Try a pallet transfer, reverse a ship into a maintenance bay, hover for ten seconds or dock in orbit. **RETRY** resets just the exercise. Click **EXIT PC** to leave the desk and check **LICENCE** on the phone.
+- [**Vector School**](docs/freight.md#vector-school) runs on the desk PC. Practise with the forklift or ship controls in a glowing grid world. Press **2** for the overhead switches and **1** to face forward. **Esc** opens the school menu. **RETRY** resets just the exercise. Click **EXIT PC** to leave the desk and check **LICENCE** on the phone.
 - **Loop 01** runs between Homes and Market. Walk through the gates when the light turns green. Clear the doorway so the doors can close. The ride takes eight seconds. You can walk inside the car or check your phone. Lower the phone with **T** to walk out.
 - **Hot Shift** heats pea soup or bean stew. Click your choice, wait for **TAKE MEAL** and click the tray with a free hand. Click the pack in your hand to eat. At home, click the teal mat under the window to put the pack down or pick it up. The machine holds six meals per session. There is no hunger meter.
 - **Orbital Motors** displays a rotating model. Click **NEXT MODEL** to compare the PV-4 panel van, MF-10 day cab and MF-16 sleeper. The prices are examples. You cannot buy or lease a ship yet.
@@ -127,7 +127,7 @@ Run `./run --drinks-smoke` to capture [a coffee spill under reverse thrust](docs
 
 Run `./run --cold-smoke` to start from battery power, lift off and move the gear lever both ways. Inspect the panels in `build/cold-*.png`.
 
-Run `./run --central-smoke` to capture the flat, concourse, shuttle, shops and exterior in `build/central-*.png`. Check the end of the concourse in `central-market.png` and the warehouse training terminal in `central-terminal.png` and `central-school.png`.
+Run `./run --central-smoke` to capture the flat, concourse, shuttle, shops and exterior in `build/central-*.png`. Check the end of the concourse in `central-market.png` and the warehouse training terminal in `central-terminal.png` and `central-school.png`. The same run checks the overhead switches and nested pause menus and captures all seven exercises in `build/school-*.png`.
 
 Run `./run --menu-smoke` to check scenario selection, pause and help. Inspect the title, pause and control reference screens in `build/menu*.png`.
 

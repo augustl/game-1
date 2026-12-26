@@ -83,7 +83,10 @@ static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
     return windowHit(scene,w,h,x,y).interactive();
 }
 
-static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
+static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
+    const State &shown = controlledVehicle(outer);
+    const bool school = outer.training.session != Session::Off;
+    const bool desktop = school && &shown == &outer;
     Controls c;
     c.orbit = ui.camera == View::Chase;
     bool changed = false;
@@ -123,7 +126,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             release();
         }
         if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) ui.unfocused = false;
-        if (ui.unfocused) continue;
+        if (ui.unfocused || c.clicks[size_t(Switch::SchoolPause)]) continue;
         const auto key = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
                              ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
         if (key == SDL_SCANCODE_F11) {
@@ -146,15 +149,30 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
             }
             continue;
         }
-        if (shown.training.session != Session::Off) {
-            // The desktop owns pointer and game keys until EXIT. Keep the
-            // outer pause and help screens available, including in a drill.
-            if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button != SDL_BUTTON_LEFT)
-                continue;
-            if (event.type == SDL_EVENT_KEY_DOWN && key != SDL_SCANCODE_ESCAPE && key != SDL_SCANCODE_F1 &&
-                key != SDL_SCANCODE_X && key != SDL_SCANCODE_EQUALS && key != SDL_SCANCODE_MINUS &&
-                key != SDL_SCANCODE_KP_PLUS && key != SDL_SCANCODE_KP_MINUS) continue;
+        if (school && key == SDL_SCANCODE_ESCAPE) {
+            release();
+            c = {.center = true};
+            c.clicks.set(size_t(Switch::SchoolPause));
+            changed = true;
+            continue;
         }
+        if (desktop && key != SDL_SCANCODE_F1) {
+            release();
+            if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+                int w,h;
+                check(SDL_GetWindowSize(d.window,&w,&h));
+                auto hit = windowHit(prepare(outer),w,h,event.button.x,event.button.y).control;
+                if (hit != Switch::None) {
+                    if (hit != Switch::SchoolPause) ui.camera = View::Cab;
+                    c.clicks.set(size_t(hit));
+                    changed = true;
+                }
+            }
+            continue;
+        }
+        if (school && (key == SDL_SCANCODE_T || key == SDL_SCANCODE_F || key == SDL_SCANCODE_F3 ||
+                       key == SDL_SCANCODE_GRAVE || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F5 ||
+                       key == SDL_SCANCODE_R)) continue;
         switch (event.type) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
             if (shown.wash.active) {
@@ -211,9 +229,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         break;
                     }
                     auto hit = target.control;
-                    bool stick = shown.training.lesson != Lesson::Forks &&
-                        (shown.training.session == Session::Ready || shown.training.session == Session::Running);
-                    if (hit == Switch::None && inBay(shown) && !stick) break;
+                    if (hit == Switch::None && inBay(shown)) break;
                     if (hit == Switch::None || hit == Switch::Throttle || hit == Switch::Tint ||
                         hit == Switch::WipeMode || hit == Switch::Gear || hit == Switch::Reverse) {
                         ui.drag = SDL_BUTTON_LEFT;
@@ -393,6 +409,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
         send(e, {.center = true}, changed, true);
         return true;
     }
+    if (desktop || c.clicks[size_t(Switch::SchoolPause)]) {
+        release();
+        send(e, c, changed, false);
+        return true;
+    }
     if (ui.unfocused) {
         // Keep single presses from before the switch, but release held axes and the wash lance.
         send(e, c, changed, false);
@@ -457,7 +478,7 @@ static void displayFrame(Display &d, const Overlay &ui, Playback &audio, const S
         float x, y;
         check(SDL_GetWindowSize(d.window,&w,&h));
         SDL_GetMouseState(&x,&y);
-        bool hover = SDL_GetMouseFocus() == d.window && pointing(ui, state, scene, w,h,x,y);
+        bool hover = SDL_GetMouseFocus() == d.window && pointing(ui, controlledVehicle(state), scene, w,h,x,y);
         auto cursor = hover ? d.glove : d.arrow;
         if (SDL_GetCursor() != cursor) check(SDL_SetCursor(cursor));
     }
@@ -1281,7 +1302,16 @@ static void districtViews(Display &d) {
         check(SDL_PushEvent(&e));
         Exchange input;
         if (!poll(d,input,desktop,s) || !input.pending.clicks[size_t(key)])
-            throw std::runtime_error("Missed PC control");
+            throw std::runtime_error("Missed PC control " + std::to_string(int(key)) + " in " + std::to_string(int(s.training.session)));
+        s = update(s,input.pending);
+    };
+    auto key = [&](SDL_Scancode code) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.scancode = code;
+        check(SDL_PushEvent(&e));
+        Exchange input;
+        if (!poll(d,input,desktop,s)) throw std::runtime_error("PC key ended session");
         s = update(s,input.pending);
     };
     auto deskView = prepare(s);
@@ -1296,14 +1326,38 @@ static void districtViews(Display &d) {
         if (s.training.session!=Session::Ready) throw std::runtime_error("Missed lesson");
         auto file = std::string("school-")+courses[i].code+".png";
         render(d,prepare(s),{},file.c_str());
+        if (i==int(Lesson::Taxi) || i==int(Lesson::Dock)) {
+            key(SDL_SCANCODE_2);
+            auto scene = prepare(s);
+            if (s.training.elapsed) throw std::runtime_error("Looking around started exercise");
+            auto sw = i==int(Lesson::Taxi) ? Switch::Parking : Switch::Dock;
+            Vec local = overheadCentre + right*((overheadX(sw==Switch::Parking?1:2)-480)*overheadScale)
+                       + unit({0,-1,1})*.030;
+            Vec point = s.training.machine->attitude.apply(local);
+            double k = focalLength*cockpitScale*scene.zoom/dot(point,scene.viewForward);
+            render(d,scene,{},"school-overhead.png");
+            press(k*dot(point,scene.viewRight),-k*dot(point,scene.viewUp),sw);
+            key(SDL_SCANCODE_1);
+        }
         if (i==int(Lesson::Taxi)) {
-            press(375,165,Switch::SchoolArm);
             if (s.training.machine->ground.parking) throw std::runtime_error("Taxi brake stayed set");
             for(int j=0; j<390; ++j) s=update(s,{forward});
             render(d,prepare(s),{},"school-taxi.png");
         }
         if (i==int(Lesson::Hover)) {
-            for(int j=0; j<1200; ++j) s=update(s,{up});
+            key(SDL_SCANCODE_V);
+            render(d,prepare(s,desktop.camera),{},"school-chase.png");
+            key(SDL_SCANCODE_V);
+            s = update(s,{.panX=1047});
+            render(d,prepare(s),{},"school-aft.png");
+            key(SDL_SCANCODE_1);
+            for(int j=0; j<600; ++j) s=update(s,{up});
+            key(SDL_SCANCODE_ESCAPE);
+            if (!s.training.paused || desktop.screen!=Screen::Play) throw std::runtime_error("Outer pause in school");
+            render(d,prepare(s),{},"school-pause.png");
+            press(0,-32,Switch::SchoolPause);
+            for(int j=0; j<600; ++j) s=update(s,{up});
+            if (s.training.session!=Session::Passed) throw std::runtime_error("Lost hover on resume");
             render(d,prepare(s),{},"school-pass.png");
         }
         if (i==int(Lesson::Land)) {
@@ -1312,11 +1366,15 @@ static void districtViews(Display &d) {
             render(d,prepare(s),{},"school-impact.png");
             press(-450,260,Switch::SchoolRetry);
         }
+        if (inExercise(s.training.session)) key(SDL_SCANCODE_ESCAPE);
         press(-252,260,Switch::SchoolMenu);
     }
     press(450,260,Switch::SchoolExit);
     if (s.training.session!=Session::Off || s.ground.feet!=flat.ground.feet)
         throw std::runtime_error("PC failed to release the desk");
+    key(SDL_SCANCODE_ESCAPE);
+    if (desktop.screen!=Screen::Pause) throw std::runtime_error("No outer pause after leaving school");
+    key(SDL_SCANCODE_ESCAPE);
     s = flat;
     s.district.meal = Lunch::Stew;
     shot("cafe",1.2,63.,90);

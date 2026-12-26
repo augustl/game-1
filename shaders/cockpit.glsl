@@ -365,7 +365,7 @@ vec3 canopy(vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
     vec3 d=ray+2.*cross(q,cross(q,ray)+worldToShip.w*ray);
     float t=surfaceDistance(d);
     float land=t<1.e15?1.:0.;
-    vec3 world=exterior(d,toShip(cabinEye.xyz),t,vec3(0),land,1.-land);
+    vec3 world=schoolWorld>0.?testRange(d,t):exterior(d,toShip(cabinEye.xyz),t,vec3(0),land,1.-land);
 #else
     vec3 d;
     float t;

@@ -24,7 +24,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 taxiLamp; // middle fixture in terminal metres, longitudinal pitch
     vec4 chase; // camera offset in ship space
     vec4 drive; // delivered main and lift thrust, deck height, tower flash
-    vec4 vents[4]; // x lateral, y vertical, z axial. First two w values are travel and time.
+    vec4 vents[4]; // xyz thrust. w holds reverser travel, time, school environment and gate status.
     vec4 weather; // seconds, preset, local rainfall, glass film
     vec4 tabletCentre, tabletArt;
     vec4 alongLeg, legUp, padRing, gates[4]; // Eye-relative AR, count and ring flag in w.
@@ -106,6 +106,7 @@ struct Panel {
 Panel noPanel() { return Panel(1.e6,vec2(-1.),vec3(0),vec3(0)); }
 
 #define chairYaw chest.w
+#define schoolWorld vents[2].w
 #define localDetail paving.z
 #define mapNormal terrainMap[0].xyz
 #define mapWidth terrainMap[0].w

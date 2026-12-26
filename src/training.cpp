@@ -4,7 +4,7 @@
 #include <algorithm>
 
 bool Training::operator==(const Training &b) const {
-    return session == b.session && lesson == b.lesson && passed == b.passed &&
+    return session == b.session && paused == b.paused && lesson == b.lesson && passed == b.passed &&
            elapsed == b.elapsed && held == b.held && resultTicks == b.resultTicks &&
            yaw == b.yaw && initialSpeed == b.initialSpeed &&
            reached == b.reached && backedIn == b.backedIn && result == b.result &&
@@ -21,6 +21,7 @@ static State exercise(Lesson lesson) {
     }
     bool home = lesson == Lesson::Land;
     auto s = home ? State{} : dispatch();
+    s.computer = {};
     s.attitude = {};
     if (lesson == Lesson::Taxi) {
         s.position = unit(s.position + taxiStart) * (moon.radius + eyeHeight);
@@ -84,6 +85,19 @@ void train(State &s, const Controls &c) {
         t = {.session = hit(Switch::SchoolExit) ? Session::Off : Session::Menu, .passed = t.passed};
         return;
     }
+    if (hit(Switch::SchoolPause)) {
+        // Escape releases the mouse. Return the spring-loaded stick without
+        // advancing the vehicle or cancelling its angular velocity.
+        if (!t.paused && inExercise(t.session) && (t.machine->stickX || t.machine->stickY)) {
+            auto m = std::make_shared<State>(*t.machine);
+            m->stickX = m->stickY = 0;
+            t.machine = m;
+        }
+        t.paused = !t.paused;
+        return;
+    }
+    if (hit(Switch::SchoolRetry) && t.machine) return start(t,t.lesson);
+    if (t.paused) return;
     auto &card = s.phone.licence;
     if (t.session == Session::Menu) {
         for (int i=0; i<int(courses.size()); ++i)
@@ -94,23 +108,28 @@ void train(State &s, const Controls &c) {
         return;
     }
     if (!t.machine) return;
-    if (hit(Switch::SchoolRetry)) return start(t,t.lesson);
-    if (t.session != Session::Ready && t.session != Session::Running) {
+    if (!inExercise(t.session)) {
         t.resultTicks = std::min(120,t.resultTicks+1);
         return;
     }
 
-    // Only driving and flight inputs reach the virtual cab. Never forward
-    // resets, phone controls or the controls on the apartment wall.
-    Controls input{.thrustAxes=c.thrustAxes, .rotation=c.rotation,
-                   .mouseX=c.mouseX, .mouseY=c.mouseY, .wheel=c.wheel,
-                   .fine=c.fine, .center=c.center, .toggleReverser=c.toggleReverser};
-    if (hit(Switch::SchoolArm)) {
-        if (t.lesson == Lesson::Dock) input.clicks.set(size_t(Switch::Dock));
-        if (t.lesson == Lesson::Taxi) input.clicks.set(size_t(Switch::Parking));
-    }
+    // The virtual operator stays seated with a training licence in the dock.
+    // The desktop owns restarts. All vehicle controls use the normal update.
+    Controls input = c;
+    input.seat = input.reset = input.restart = input.serviceBay = false;
+    input.phone = PhoneAction::None;
     if (t.session == Session::Ready && c.thrustAxes == Vec{} && c.rotation == Vec{} &&
-        !c.mouseX && !c.mouseY && !c.wheel && !c.toggleReverser && !input.clicks.any()) return;
+        !c.mouseX && !c.mouseY && !c.wheel && !c.toggleReverser && !c.clicks.any() &&
+        c.heldButton == Switch::None && !c.tintDelta && !c.wiperSteps && c.taps.empty() && !c.swapMode) {
+        // Let the student find the overhead panel before starting the clock.
+        if (c.pilotView || c.panX || c.panY || c.zoomWheel || c.recenterView ||
+            t.machine->cabLook.returning.ticks || t.machine->orbit.returning.ticks) {
+            auto m = std::make_shared<State>(*t.machine);
+            updateLook(*m, input);
+            t.machine = m;
+        }
+        return;
+    }
     t.session = Session::Running;
     ++t.elapsed;
     double previousZ = t.machine->position.z;
@@ -178,6 +197,7 @@ void train(State &s, const Controls &c) {
 
 TrainingView trainingView(const Training &t) {
     TrainingView v{t.session, t.lesson, t.passed};
+    v.paused = t.paused;
     if (!t.machine) return v;
     const auto &m = *t.machine;
     v.time = t.elapsed*dt;
@@ -228,7 +248,7 @@ TrainingView trainingView(const Training &t) {
                       v.parking ? "CLICK PARK TO RELEASE" :
                       !t.reached ? "CROSS THE AMBER LINE FORWARD" :
                       !t.backedIn ? "REVERSE INTO BAY 2" : "CENTRE IN BAY 2 AND STRAIGHTEN";
-        v.hint = "W / S DRIVE   A / D STEER   SPACE BRAKE   PARK WITHIN 1 M AND 6 DEG";
+        v.hint = "2 OVERHEAD / PARK   1 FORWARD   WASD DRIVE   SPACE BRAKE   PARK WITHIN 1 M AND 6 DEG";
         break;
     case Lesson::Hover:
         v.objective = "HOLD 10 M FOR 10 SECONDS";
@@ -251,7 +271,7 @@ TrainingView trainingView(const Training &t) {
         v.speed = contact ? m.impactSink : r.velocity.z;
         v.armed = m.collar.mode != Capture::Free;
         v.objective = !v.armed ? "ARM THE CAPTURE COLLAR" : attached(m.collar.mode) ? "CARRIAGE DRAWING IN" : "BACK IN BELOW 0.8 M/S";
-        v.hint = "CLICK ORBIT   TAP S TO CLOSE AT 0.55 M/S   SHIFT + W TO BRAKE";
+        v.hint = "2 OVERHEAD / ORBIT   1 FORWARD   TAP S FOR 0.55 M/S   SHIFT + W TO BRAKE";
         v.progress = std::clamp(1-v.gap/16.,0.,1.);
         break;
     }

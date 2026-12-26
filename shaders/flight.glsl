@@ -11,7 +11,7 @@ vec3 flightDirection(vec2 uv) {
 }
 
 void flightLight() {
-    shipLight=practiceWorld && localDetail>0.?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
+    shipLight=schoolWorld==0. && practiceWorld && localDetail>0.?texelFetch(atmosphere,ivec2(0,int(layer.w)),0).rg:vec2(1);
 }
 
 // Project thin streaks along local gravity, with a small crosswind.

@@ -16,7 +16,9 @@ Use contiguous arrays for data processed together. Use C++ resource ownership to
 
 **[Vector School](freight.md#vector-school) runs an isolated vehicle simulation inside the current session.** An exercise owns an immutable snapshot with its own equipment and an inactive PC. [Training](../src/training.cpp) forwards the vehicle controls to the same fixed-step update as the main game. The outer update consumes those inputs at the terminal and keeps the surrounding world running. Only the course record and the resulting licence pass back to the operator.
 
-`trainingView` prepares the readings, targets and instructions. The [monitor](../src/training_display.cpp) draws a projected mesh on the instrument sheet. It does not run a second warehouse or planet render. The PC speaker uses generated samples at an effective rate of 8 kHz.
+`controlledVehicle` selects the snapshot for input, picking and presentation. During an exercise, `prepare` builds only the virtual vehicle view. The cab uses its normal instruments and cameras. The [training shader](../shaders/school.glsl) draws the flight range and gives the warehouse, station and cargo hold a grid finish. The flight range skips terrain and weather generation.
+
+`trainingView` supplies the [course displays](../src/training_display.cpp) with readings and targets. Escape freezes the exercise and returns the view to the physical monitor for the school menu. The monitor also shows course selection and results. The listener stays at the PC for the generated 8-bit effects at 8 kHz.
 
 ## World and content
 

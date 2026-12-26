@@ -17,7 +17,7 @@ Cues soundCues(const State &before, const State &after, const Controls &input);
 void collect(Cues &pending, Cues incoming);
 
 enum class Sound { Cabin, Pump, Drive, Lift, Turbine, Exhaust, Wind, Rain, Servo, Compressor,
-                   Fans, Motor, Tyres, Hoist, Valve, Scrape, Leak, Ringback, PcMotor,
+                   Fans, Motor, Tyres, Hoist, Valve, Scrape, Leak, Ringback, PcMotor, PcJet,
                    Ignition, Switch, Vent, Lock, Clank, Thump, Rattle, PcKey, PcPass, PcClank, PcCrash, Count };
 // Each door has its own playhead on the servo recording.
 constexpr size_t hatchLoop = size_t(Sound::Ignition), stairLoop = hatchLoop+1, loopCount = stairLoop+1;
