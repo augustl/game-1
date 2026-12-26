@@ -1,6 +1,6 @@
 # Playable milestones
 
-**Next, save and resume the lunar shift.** The [opening shift](../README.md#from-bay-04-to-pad-01) now leads to repeat deliveries between Central and North Ridge. Keep the phone, warehouse markings and instruments as the player’s sources of information. The [orbital docking trial](flight.md#orbital-docking) starts beside a station in the same system.
+**Try [the commute to Central](opening.md) as a new opening for Dispatch 17.** Start by testing whether a new driver can walk into the warehouse, find a free forklift and load the right ship using the work order. Then build the trip from home. Keep [save and resume](#3-complete-a-lunar-freight-job) as the next freight milestone.
 
 ## Opening shift
 
@@ -32,6 +32,8 @@ The [cargo monitors](ship-systems.md#cargo-monitors) and [landing display](fligh
 The first MF-10 is a local day cab. Keep the service controls within reach and leave the centreline for standard freight. Try a bunk, compact washroom and galley on a future long-haul variant.
 
 **[Off Duty](../README.md#off-duty-demo) is a separate experiment.** Walk or ride the shuttle from Flat 3C to Market. The concourse has a meal dispenser, a sample freight board and a ship showroom. Residents walk between the stops. The residential district has no entrance in either warehouse.
+
+The [proposed opening](opening.md) reuses the flat and shuttle in a different layout. A commuter line would connect the residential station to a staff entrance at Central Freight.
 
 For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) between warehouses. Keep the first walk short enough to test on foot.
 
