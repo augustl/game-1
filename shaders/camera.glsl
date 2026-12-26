@@ -34,7 +34,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 accessState, terminal, terminalX, terminalZ;
     vec4 bridge; // clamp stroke, seal gap pressure fraction, collar shutter, electrical contact
     vec4 portSize; // clear half width, height, bridge length and sill offset
-    vec4 collarTarget; // gap, lateral offset and yaw at the DOCK request
+    vec4 collarTarget; // gap, lateral offset and yaw at DOCK, then terminal rear wall
     vec4 overhead, tyres, axleSpin;
     vec4 hips, chest, operatorHead, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
@@ -73,6 +73,8 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 outsideButtons, insideButtons; // hatch and stair push depths, OPEN then SHUT
     vec4 hatchLock,stairLock; // closed spindle position and lever angle
     vec4 gripSize,doorLamps; // depths and length, lock and fault pairs
+    vec4 transit, shops; // car position, gates, apartment door and lights, then shop settings
+    vec4 lunch; // centre relative to the walking eye, meal in hand
     vec4 skids[20]; // centre and cos yaw, then sin yaw, document, kind and remaining gas (-1 intact)
 #elif defined(VIEW_PLANET) || defined(VIEW_TERRAIN) || defined(VIEW_CABIN) || defined(VIEW_CHASE) || defined(VIEW_DUST)
     vec4 dustLow, dustHigh; // camera-relative bounds, count in dustLow.w

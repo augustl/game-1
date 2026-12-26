@@ -59,7 +59,10 @@ float gradeDistance(vec3 p, vec3 ridgeUp, float wallZ, float wallHalfWidth) {
     float z = p.z * ridgeUp.y - p.y * ridgeUp.z;
     float pad = sqrt(p.x*p.x + min(float(p.z*p.z), z*z)) - 110.;
     float wall = max(abs(float(p.x)) - wallHalfWidth - 6.f, abs(z - wallZ) - 10.f);
-    return min(pad, wall);
+    // Central's residential wing runs behind Bay 04. Leave a graded
+    // shoulder on both sides of the 7.2 degree loading lane.
+    float homes = max(abs(float(p.x)-16.f)-28.f, abs(float(p.z)-129.f)-38.f);
+    return min(homes, min(pad, wall));
 }
 
 float lunarHeight(vec3 p, vec3 ridgeUp, float wallZ, float wallHalfWidth, int detail) {

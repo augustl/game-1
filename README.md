@@ -14,6 +14,8 @@ Click a starting location or use **Up**, **Down** and **Enter**. Each choice sta
 
 The native game starts in borderless fullscreen. Press **F11** to switch to a resizable window and back. **Switching apps releases the controls and leaves the simulation running.** Press **Esc** before switching if you want to pause.
 
+**Choose Off Duty or run `./run --quarters` to start in Flat 3C.** Walk up to the door and click **OPEN** on the right. Follow the painted arrows to Bay 04 or board the shuttle on the left. You can also [explore the concourse](#life-at-central) from the warehouse.
+
 **Run `./run --maintenance` to troubleshoot a low oil pressure warning.** Check the two rows above the level lift placard. Press **F6** to start on the lift beside the main drive. Click the striped latch and try **TEST**. Right-drag to look down at the parts rack. The [service guide](docs/freight.md#service-the-main-and-lift-drives) covers the full repair.
 
 **Run `./run --wash` to clean a dusty MF-10 in the [service lock](docs/freight.md#wash-the-mf-10).** Aim with the mouse. Hold the right button to foam the cargo door. Let it soak for two seconds, then hold the left button to rinse. Drive the lift with **WASD** and raise or lower it with **E/Q**. Press **V** to see the lift from outside.
@@ -25,6 +27,15 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 **Run `./run --orbit` to try [docking in lunar orbit](docs/flight.md#orbital-docking).** Press **2** and click **ORBIT**. Tap the right mouse button to look forward. Hold **S** until **CLOSE** reads about **+0.55 m/s**, then coast. Press **V** to watch the carriage catch the ship and pull it in. Click **ORBIT** again in the cab to release.
 
 **Run `./run-web` to [play in a browser](#browser-demo).** Open <http://127.0.0.1:8742/> for the scenario menu or <http://127.0.0.1:8742/?start=pad> to fly straight away.
+
+## Life at Central
+
+**Flat 3C and Bay 04 share a pressurised hall.** From the forklift, press **F** to stand up and look behind the truck for **CENTRAL / HAB 03**. You can go home, stop for lunch and return to the same truck and load. Press **F1** on the concourse for local controls.
+
+- **Loop 01** runs between Homes and Freight. Walk through the gates when the light turns green. Clear the doorway so the doors can close. The ride takes eight seconds. You can walk inside the car or check your phone. Lower the phone with **T** to walk out.
+- **Hot Shift** heats pea soup or bean stew. Click your choice, wait for **TAKE MEAL** and click the tray with a free hand. Click the pack in your hand to eat. At home, click the teal mat under the window to put the pack down or pick it up. The machine holds six meals per session. There is no hunger meter.
+- **Orbital Motors** displays a rotating model. Click **NEXT MODEL** to compare the PV-4 panel van, MF-10 day cab and MF-16 sleeper. The prices are examples. You cannot buy or lease a ship yet.
+- **Load Board** shows the current freight documents for both ends of the route. Click **NEXT LOAD** to compare routes and pay. Take or resume a job in **GIGS** on the [work phone](docs/freight.md#the-work-phone).
 
 ## Try the work phone
 
@@ -110,6 +121,8 @@ Run `./run --player-smoke` to check the driver in both seats and on foot. Compar
 Run `./run --drinks-smoke` to capture [a coffee spill under reverse thrust](docs/flight.md#loose-drinks). Compare the waterline, flying lid and stains from the seat and aisle in `build/drinks-*.png`.
 
 Run `./run --cold-smoke` to start from battery power, lift off and move the gear lever both ways. Inspect the panels in `build/cold-*.png`.
+
+Run `./run --central-smoke` to capture the flat, concourse, shuttle, shops and exterior in `build/central-*.png`. Compare the two sides of the Bay 04 doorway in `central-entrance.png` and `central-warehouse.png`.
 
 Run `./run --menu-smoke` to check scenario selection, pause and help. Inspect the title, pause and control reference screens in `build/menu*.png`.
 

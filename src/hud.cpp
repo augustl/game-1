@@ -1587,6 +1587,51 @@ void stationery(Canvas &p, const Scene &s) {
     p.ox = p.oy = 0;
 }
 
+// Bay views can reuse the overhead panel strip for signs in Central.
+void concourseSigns(Canvas &p, const Scene &s) {
+    const Color ink{.024,.059,.084,1},cream{.99,.91,.71,1},blue{.035,.24,.48,1};
+    auto sign = [&](int i,std::string_view text,Color bg,Color fg) {
+        p.ox = 320*(i%3);
+        p.oy = 720+36*(i/3);
+        p.box(0,0,320,36,bg);
+        double size = std::min(23.,294./std::max(1.,double(text.size())));
+        p.text(160,18-size/2,text,size,fg,.5);
+    };
+    const auto &d = s.district;
+    sign(0,"CENTRAL    /    HAB 03",blue,paper);
+    sign(1,"FREIGHT    /    BAY 04",amber,ink);
+    sign(2,"3C    /    M. VALE",ink,cream);
+    sign(3,d.open ? "CLOSE" : "OPEN",ink,mint);
+    sign(4,"LIGHT",ink,cream);
+    sign(5,"LOOP 01    /    FREIGHT",blue,paper);
+    sign(6,"LOOP 01    /    HOMES",blue,paper);
+    sign(7,"HOT SHIFT    /    24 H",orange,ink);
+    sign(8,"PEA SOUP",ink,cream);
+    sign(9,"BEAN STEW",ink,cream);
+    sign(10,d.heating ? "HEATING ..." : d.meal!=Lunch::None ? "TAKE MEAL" :
+         d.mealsLeft ? "CREW MEALS   /   "+std::to_string(d.mealsLeft)+" LEFT" : "EMPTY",ink,mint);
+    sign(11,"ORBITAL MOTORS",blue,paper);
+    const auto &ad = showroom[d.model];
+    sign(12,std::string(ad.model)+"   /   "+ad.role,ink,cream);
+    sign(13,ad.capacity,ink,paper);
+    sign(14,ad.price,ink,mint);
+    sign(15,"NEXT MODEL",amber,ink);
+    sign(16,"LOAD BOARD  /  CENTRAL",ink,amber);
+    const auto &job = s.posting;
+    sign(17,job ? job->cargo : "POSTING CLOSED",cream,ink);
+    sign(18,job ? std::string(job->origin)+"  TO  "+std::string(job->destination) : "CHECK BACK LATER",cream,ink);
+    sign(19,job ? job->waybill+"   /   "+std::to_string(job->credits)+" CR" : "",cream,ink);
+    sign(20,job ? "BOOK ON WMS MOBILE" : "",ink,mint);
+    sign(21,"NEXT LOAD",amber,ink);
+    sign(22,"3B    /    K. LEE",ink,cream);
+    sign(23,"3D    /    A. IBRAHIM",ink,cream);
+    sign(25,"BAY 04    /    ON FOOT",amber,ink);
+    sign(26,"HAB 03    /    LOCAL",blue,paper);
+    sign(27,"BAY 04    /    LOCAL",amber,ink);
+    sign(28,d.tramTick<halfTrip ? "NEXT   /   FREIGHT" : "NEXT   /   HOMES",ink,mint);
+    p.ox = p.oy = 0;
+}
+
 void tunnelVision(Canvas &p, double w, double h, double loss) {
     // Draw over the whole view, including the instrument panel and phone.
     p.ox = p.oy = 0;
@@ -1921,6 +1966,7 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);
     if (s.body == moon && (!floorOnly || s.ground.place == Place::Foot)) dockSign(p, s);
     if (s.warehouseView || s.lookingIntoBay) stationery(p, s);
+    if (floorOnly && s.depot==Central) concourseSigns(p,s);
     return std::move(p.v);
 }
 

@@ -137,6 +137,11 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         if (s.ground.place != Place::Foot) return Switch::None;
         Vec ray = unit(s.viewForward + (s.viewRight * x - s.viewUp * y) * (1. / (s.bayFocal * s.zoom)));
         Vec eye = s.berthEye;
+        if (s.district.carried!=Lunch::None) {
+            Vec p = Vec{x,-y,0} * (-lunchPosition.z / (s.bayFocal*s.zoom)) - lunchPosition;
+            if (std::abs(p.x)<.12 && std::abs(p.y)<.065) return Switch::Eat;
+        }
+        if (s.depot==Central && eye.z>warehouseEnd) return districtHit(eye,ray);
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
         // Only the exposed side of a shut door has a handle. Match the
         // projecting lever, including its hub, in the local face plane.
@@ -722,6 +727,8 @@ Scene prepare(const State &s, View camera) {
                                            carriage + yaw.apply({-.46, -.04, -forkReach - 1.02})};
         }
         scene.depot = site;
+        scene.district = s.district;
+        scene.tram = shuttle(s.district.tramTick);
         scene.bay = lift;
         scene.pallets = s.bay.pallets;
         scene.counter = s.bay.counters[site];
@@ -732,6 +739,8 @@ Scene prepare(const State &s, View camera) {
         scene.dispatchOrder = s.content.order;
         scene.consignments = s.consignments;
         scene.orderClosed = paid(s.phone);
+        int posting = s.district.posting;
+        scene.posting = posting ? s.consignments[posting-1] : s.phone.dispatch;
     };
     if (driving(s)) {
         Scene bay{};

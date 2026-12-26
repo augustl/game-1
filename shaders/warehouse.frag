@@ -63,8 +63,20 @@ layout(set=2,binding=2) uniform sampler2D aisleCam;
 #include "freighter.glsl"
 #include "crew.glsl"
 #include "receiving.glsl"
+#include "central.glsl"
 
 void room(vec3 d) {
+    if(baySettings.z==0.) {
+        float t=(21.-ro.z)*inv.z;
+        vec2 gate=ro.xy+t*d.xy;
+        bool through=t>=0. && abs(gate.x)<1.85 && gate.y>0. && gate.y<3.2;
+        bool district=ro.z>21.;
+        if(!district && d.z>0.) labelAt(vec3(0,3.61,20.78),vec3(1.83,.225,.04),0);
+        if(district || (through && t<scene.t)) {
+            concourse();
+            if(!district || !through || t>=scene.t) return;
+        }
+    }
     // Intersect the enclosing walls, roof and floor once.
     vec3 farSide=(sign(d)*vec3(16.,6.,21.)+vec3(0.,6.,0.)-ro)*inv;
     float t=min(farSide.x,min(farSide.y,farSide.z));
@@ -566,6 +578,7 @@ vec3 pool(vec3 delta,vec3 n,vec3 view,vec3 paint,float polish) {
 
 vec3 illuminate(vec3 origin,vec3 d) {
     vec3 p=origin+d*scene.t,n=scene.n,paint=scene.c;
+    if(p.z>21. && baySettings.z==0.) return districtLight(p,n,paint,d);
     bool floorHit=p.y<.001;
     bool emissive=max(paint.r,max(paint.g,paint.b))>1.;
     float polish=.35;
@@ -855,6 +868,13 @@ void main() {
             color=vec4(panelColor(h),1.);
             return;
         }
+    }
+    if(handling.y>.5 && lunch.w>.5 && handling.w<.5) {
+        mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
+        frame(-lunch.xyz,transpose(basis)*d);
+        float last=scene.t;
+        mealTray(vec3(0),lunch.w);
+        if(scene.t<last) scene.n=basis*scene.n;
     }
     // Carry a parcel at waist height, just inside the operator's field of view.
     if(handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {

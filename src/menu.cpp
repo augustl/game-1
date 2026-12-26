@@ -55,6 +55,18 @@ HelpPage helpPage(const Scene &s) {
                     {"RIGHT DRAG", "AIM CAMERA"}, {"READ CODE", "CARGO OR STAFF ID"},
                     {"PICKUP", "REPORT COLLECTION"}}},
                 {"T", "PUT AWAY"}, "DOWNLOADS AND CALLS CONTINUE WHEN YOU SWITCH APPS OR LOWER THE PHONE"};
+    if (s.ground.place == Place::Foot && s.depot==Central && s.ground.feet.z>warehouseEnd)
+        return {"CENTRAL / HAB 03",
+                {"ON FOOT", {
+                    {"W A S D", "WALK"}, {"SHIFT", "WALK SLOWLY"}, {"RIGHT DRAG", "LOOK AROUND"},
+                    {"DRAG + WHEEL", "ZOOM"}, {"LEFT CLICK", "USE SWITCH OR TRAY"},
+                    {"GREEN LIGHT", "WALK INTO SHUTTLE"}}},
+                {"CONCOURSE", {
+                    {"3C", "YOUR FLAT"}, {"HOT SHIFT", "SELECT A MEAL"},
+                    {"TRAY", "TAKE WHEN HOT"}, {"IN HAND", "CLICK TO EAT"},
+                    {"DESK MAT", "SET DOWN OR TAKE"}, {"NEXT MODEL", "BROWSE SHIPS"},
+                    {"NEXT LOAD", "BROWSE WAYBILLS"}}},
+                {"T", "PHONE"}, "THE CENTRE PATH AND THE SHUTTLE BOTH LEAD TO BAY 04"};
     if (s.ground.place == Place::Foot)
         return {"ON FOOT",
                 {"MOVEMENT", {

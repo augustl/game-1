@@ -221,7 +221,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const auto &person = s.player;
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[s.depot];
-    constexpr int flightSlots = 140, baySlots = 39;
+    constexpr int flightSlots = 140, baySlots = 42;
     const auto &spill = s.spill;
     constexpr int spots = std::tuple_size_v<decltype(spill.spots)>;
     static_assert(spots == 12); // camera.glsl
@@ -287,7 +287,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {s.terminalX, dockStop}, {s.terminalZ, depotFace},
         {{s.dock.clamps, s.dock.gapKPa / DockView::bridgeKPa, s.dock.door}, double(s.dock.approach.contact)},
         {{freightPort.width / 2, freightPort.height, bridgeLength}, tailArm},
-        {{bridge.gap, bridge.offset, bridge.yaw}, 0},
+        {{bridge.gap, bridge.offset, bridge.yaw}, terminalEnd(s.depot)},
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,0},double(s.ground.serviceBrake)},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
@@ -336,7 +336,10 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {stairSpindle,lockAngle(s.ground.airstair)},
         {{handleDepth(s.ground.shutter),handleDepth(s.ground.airstair),handleLength},0},
         {{double(s.ground.shutter.locked()),double(s.ground.airstair.locked()),
-          double(s.ground.shutter.sealFault)},double(s.ground.airstair.sealFault)}};
+          double(s.ground.shutter.sealFault)},double(s.ground.airstair.sealFault)},
+        {{s.tram.z,s.tram.opening,double(s.district.door)/flatTravel},double(s.district.light)},
+        {{double(s.district.model),double(s.district.meal),double(s.district.heating)/heatTicks},double(s.district.desk)},
+        {lunchPosition,double(s.district.carried)}};
     static_assert(std::size(prefix) == flightSlots + baySlots);
     Float4 base[std::size(prefix) + 2 * std::tuple_size_v<Pallets>]{};
     std::copy_n(prefix, std::size(prefix), base);

@@ -1,5 +1,6 @@
 #pragma once
 #include "station.hpp"
+#include "central.hpp"
 #include <optional>
 
 enum class Warning { None, TooLow, NoBraking };
@@ -229,6 +230,8 @@ struct SpillView {
 };
 
 struct Scene {
+    District district{};
+    Tram tram{};
     Maintenance maintenance{};
     std::array<OilReading,2> oil{};
     Wash wash{};
@@ -304,6 +307,7 @@ struct Scene {
     std::optional<double> carriedCell{};
     std::shared_ptr<const WorkOrder> dispatchOrder{};
     Offers consignments{};
+    std::shared_ptr<const WorkOrder> posting{};
     double baySeconds{}, bayFocal{360. / .62};
     std::optional<LiftCameras> liftCameras{};
     PlayerPose player{};

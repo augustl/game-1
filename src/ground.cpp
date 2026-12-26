@@ -1,3 +1,4 @@
+#include "central.hpp"
 #include "ground.hpp"
 #include "freight.hpp"
 #include <algorithm>
@@ -42,13 +43,13 @@ bool blockedByTerminal(const State &s, Vec position) {
     if (s.body == practice) return false;
     const Depot site = nearestDepot(s.position);
     Vec p = terminalPoint(position, site);
-    if (p.z < dockStop - 11 || p.z > 110 || std::abs(p.x) > 27 || p.y > 15 || p.y < -15) return false;
+    if (p.z < dockStop - 11 || p.z > terminalEnd(site) + 11 || std::abs(p.x) > 27 || p.y > 15 || p.y < -15) return false;
     Rotation frame = terminalFrame(site);
     Vec nose = s.attitude.apply(forward);
     double x = std::abs(dot(nose, frame.apply(right)));
     double z = std::abs(dot(nose, frame.apply(forward)));
     double w = 6.63 * z + 6.1 * x, l = 6.15 * z + 6.63 * x;
-    if (p.z - l > 99 || std::abs(p.x) > 16 + w) return false;
+    if (p.z - l > terminalEnd(site) || std::abs(p.x) > 16 + w) return false;
     if (p.z + l >= depotFace) return true;
     if (std::abs(p.x) > freightPort.width / 2 + w || p.y > eyeHeight + freightPort.height) return false;
     if (s.phase == Phase::Flying) return p.z + l >= dockStop;
@@ -64,8 +65,9 @@ static bool canStand(const State &s, Vec p) {
     const Depot site = nearestDepot(s.position);
     const auto &w = s.bay.lifts[site];
     if (g.feet.z < hatch && p.z >= hatch && !atBerth(s)) return false;
+    if (site==Central && p.z>warehouseEnd-walkerRadius) return concourseClear(p,s.district);
     if (hitsCounter(p, .26)) return false;
-    if (std::abs(p.x) > 9.1 || p.z > 18 || p.z < -19.9) return false;
+    if (std::abs(p.x) > 9.1 || (site!=Central && p.z > 18) || p.z < -19.9) return false;
     Vec truck = turn(up * w.truck.heading).apply(p - w.truck.position);
     if (std::abs(truck.x) < 1.14 && truck.z > -3.33 && truck.z < 1.65) return false;
     for (const auto &load : s.bay.pallets) {

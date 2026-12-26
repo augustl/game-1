@@ -173,7 +173,8 @@ Switch freightHit(Vec eye, Vec ray) {
 }
 
 void handleFreight(State &s, const Controls &c) {
-    if (s.ground.place != Place::Foot || s.phone.held || !c.clicks.any()) return;
+    if (s.ground.place != Place::Foot || s.phone.held || !c.clicks.any() ||
+        s.district.carried != Lunch::None) return;
     auto &w = s.bay;
     Depot site = nearestDepot(s.position);
     auto &counter = w.counters[site];

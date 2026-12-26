@@ -41,7 +41,8 @@ enum class Switch {
     Battery, Feed, Coolant, Start, Stop, Avionics,
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
-    HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight, None
+    HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
+    FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat, None
 };
 using Clicks = std::bitset<size_t(Switch::None)>;
 
@@ -253,6 +254,15 @@ struct OrbitalDock {
     bool operator==(const OrbitalDock &) const = default;
 };
 
+enum class Lunch { None, Soup, Stew };
+struct District {
+    int tramTick{}, door{}, model{}, posting{};
+    bool open{}, light{true};
+    Lunch meal{}, carried{}, desk{};
+    int heating{}, mealsLeft{6};
+    bool operator==(const District &) const = default;
+};
+
 struct State {
     uint64_t tick{};
     Job job{Job::Practice};
@@ -272,6 +282,7 @@ struct State {
     Offers consignments{content.offers}; // Documents on the two exchange cases.
     unsigned nextWaybill{1};
     Ground ground{};
+    District district{};
     Player player{};
     OrbitalDock collar{};
     Phone phone{};

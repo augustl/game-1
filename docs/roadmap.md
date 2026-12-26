@@ -31,6 +31,8 @@ The [cargo monitors](ship-systems.md#cargo-monitors) and [landing display](fligh
 
 The first MF-10 is a local day cab. Keep the service controls within reach and leave the centreline for standard freight. Try a bunk, compact washroom and galley on a future long-haul variant.
 
+**[Off Duty](../README.md#life-at-central) starts at home in Central.** Walk or ride the shuttle to Bay 04. The concourse has a meal dispenser, a freight board and a ship showroom. Residents walk between the stops. Their routines and the lit windows are scenery for now. Try giving a neighbour a parcel to collect from receiving. A short errand could introduce the freight counter before the player takes a flying job.
+
 For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) between warehouses. Keep the first walk short enough to test on foot.
 
 ## 3. Complete a lunar freight job

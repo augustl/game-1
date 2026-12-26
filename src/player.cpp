@@ -121,6 +121,8 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         a.hand = blend(hand,body.apply(grip) - lean,ease((t - .24) / .76));
         if (side > 0 && walking && (s.bay.carried >= 0 || s.bay.carriedCell))
             a.hand = gaze.apply({.442,-.343,-.542});
+        if (side > 0 && walking && s.district.carried!=Lunch::None)
+            a.hand = gaze.apply(lunchPosition + Vec{.076,-.049,.076});
         if (side < 0 && p.phoneRaise > 0) {
             double f = std::lerp(360. / .62, focalLength * cockpitScale, truck ? 0. : seated) * zoom;
             Vec centre = handsetOffset(p.phoneRaise);

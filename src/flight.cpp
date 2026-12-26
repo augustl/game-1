@@ -1,3 +1,4 @@
+#include "central.hpp"
 #include "flight.hpp"
 #include "freight.hpp"
 #include "ground.hpp"
@@ -456,6 +457,7 @@ State update(State s, Controls c) {
         electrical(s, c);
         groundControls(s, c);
         handleFreight(s, c);
+        runDistrict(s, c);
         Place before = s.ground.place;
         Vec feet = s.ground.feet;
         walk(s, c);

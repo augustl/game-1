@@ -1211,6 +1211,44 @@ static State settle(State s, int ticks) {
     return s;
 }
 
+static void districtViews(Display &d) {
+    auto s = quarters();
+    auto shot = [&](const char *name, double x, double z, double angle, double tilt=.10) {
+        s.ground.feet = {x,0,z};
+        s.cabLook = {angle*rad,tilt};
+        auto file = std::string("central-")+name+".png";
+        render(d,prepare(s),{.hideHud=true},file.c_str());
+    };
+    shot("home",-.55,78.8,5);
+    shot("bunk",1.6,74.5,-142);
+    s.district.open = true;
+    s.district.door = flatTravel;
+    s.district.tramTick = 300;
+    s.tick = 300;
+    shot("hall",.04,72.,0);
+    timeView(d,"Central concourse",prepare(s));
+    s.district.carried = Lunch::Soup;
+    shot("lunch",.15,79.25,180,.46);
+    s.district.carried = Lunch::None;
+    s.district.desk = Lunch::Soup;
+    shot("desk",.15,79.25,180,.46);
+    s.district.meal = Lunch::Stew;
+    shot("cafe",1.2,63.,90);
+    shot("stop",.1,66.,-90);
+    shot("rail",-5.45,67.2,32);
+    shot("shop",1.12,48.,90);
+    s.district.model = 2;
+    shot("sleeper",2.24,48.,90,-.06);
+    shot("switches",.88,75.1,10);
+    shot("board",1.34,31.,90);
+    shot("warehouse",0,24.,0);
+    shot("entrance",1.97,13.,-166);
+    shot("return",.12,68.,180);
+    timeView(d,"Central residences",prepare(s));
+    render(d,lunarView(-64,191,46,18,21),{.hideHud=true},"central-wing.png");
+    render(d,titleView(0),{.screen=Screen::Title,.selection=1},"central-menu.png");
+}
+
 static void drinkViews(Display &d) {
     auto s = transferStart();
     s.cabLook = {-1.39,.56,2.45};
@@ -2220,7 +2258,7 @@ static void menuSmoke(Display &d) {
 static void run(std::string_view option) {
     Display d;
     // Keep keyboard and mouse input from other apps out of scripted checks.
-    const bool capture = option == "--player-smoke" || option == "--drinks-smoke" || option == "--cold-smoke" ||
+    const bool capture = option == "--central-smoke" || option == "--player-smoke" || option == "--drinks-smoke" || option == "--cold-smoke" ||
                          option == "--menu-smoke" || option == "--freight-smoke" ||
                          option == "--departure-smoke" || option == "--weather-smoke" ||
                          option == "--maintenance-smoke" || option == "--wash-smoke" ||
@@ -2230,6 +2268,7 @@ static void run(std::string_view option) {
     auto mode = option == "--lunar-bench" ? WindowMode::Benchmark : capture ? WindowMode::Capture : WindowMode::Play;
     if (!open(d, mode)) return;
     std::printf("GPU: %s\n", SDL_GetGPUDeviceDriver(d.gpu));
+    if (option == "--central-smoke") return districtViews(d);
     if (option == "--player-smoke") return playerViews(d);
     if (option == "--drinks-smoke") return drinkViews(d);
     if (option == "--menu-smoke") return menuSmoke(d);

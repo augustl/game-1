@@ -33,18 +33,19 @@ else()
 endif()
 
 find_package(Threads REQUIRED)
-add_library(flight src/maintenance.cpp src/wash.cpp src/ground.cpp src/loose.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
+add_library(flight src/central.cpp src/maintenance.cpp src/wash.cpp src/ground.cpp src/loose.cpp src/flight.cpp src/dust.cpp src/weather.cpp src/dispatch.cpp src/freight.cpp src/navigation.cpp src/warehouse.cpp
                    src/prepare.cpp src/station.cpp src/transfer.cpp src/player.cpp src/simulation.cpp src/audio.cpp src/warehouse_sounds.cpp)
 target_include_directories(flight PUBLIC src)
 target_link_libraries(flight PUBLIC content Threads::Threads)
 
 if(NOT EMSCRIPTEN)
   enable_testing()
-  foreach(test maintenance wash transfer station content flight dispatch departure receiving audio)
+  foreach(test central maintenance wash transfer station content flight dispatch departure receiving audio)
     add_executable(${test}_tests tests/${test}.cpp)
     target_link_libraries(${test}_tests PRIVATE flight)
     add_test(NAME ${test} COMMAND ${test}_tests)
   endforeach()
+  target_sources(central_tests PRIVATE src/menu.cpp)
   target_sources(departure_tests PRIVATE src/menu.cpp)
 endif()
 
@@ -124,7 +125,7 @@ if(BUILD_PLAYGROUND)
   fragment_shader(wash wash shaders/service.glsl shaders/freighter.glsl shaders/grime.glsl shaders/airstair.glsl shaders/random.glsl)
   fragment_shader(chase chase ${flight_shaders} shaders/service.glsl shaders/grime.glsl shaders/player.glsl
                   shaders/dust.glsl shaders/airstair.glsl shaders/freighter.glsl shaders/exhaust.glsl)
-  set(bay_shaders shaders/drinks.glsl shaders/service.glsl shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
+  set(bay_shaders shaders/central.glsl shaders/drinks.glsl shaders/service.glsl shaders/freighter.glsl shaders/crew.glsl shaders/receiving.glsl shaders/airstair.glsl
                   shaders/camera.glsl shaders/random.glsl shaders/cabin-light.glsl shaders/terminal.glsl shaders/depot.glsl)
   fragment_shader(feeds warehouse ${bay_shaders})
   fragment_shader(warehouse warehouse ${bay_shaders} shaders/player.glsl)
