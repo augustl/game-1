@@ -222,7 +222,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[s.depot];
     const auto pose = liftPose(s.bay);
-    constexpr int flightSlots = 142, baySlots = 44;
+    constexpr int flightSlots = 165, baySlots = 44;
     const auto &spill = s.spill;
     constexpr int spots = std::tuple_size_v<decltype(spill.spots)>;
     static_assert(spots == 12); // camera.glsl
@@ -292,7 +292,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {overheadCentre, overheadScale},
         {{s.ground.gear.wheels[0].angle,s.ground.gear.wheels[1].angle,s.rightPedal},s.leftPedal},
         {{s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,s.ground.gear.wheels[2].spin},s.ground.gear.wheels[3].spin},
-        {throttleGrip(s.throttle),throttleGrip(.5).z}, {thrustBank,double(s.pressedKeys.to_ulong())},
+        {throttleGrip(s.throttle),throttleGrip(.5).z},
         {person.hips,person.phoneRaise}, {person.chest,person.seatYaw}, {person.head,person.harness}, {person.facing,seatPivot.z},
         {l.shoulder,0}, {l.elbow,0}, {l.hand,0}, {l.knee,0}, {l.ankle,0}, {l.toe,0},
         {rHand.shoulder,0}, {rHand.elbow,0}, {rHand.hand,0}, {rHand.knee,0}, {rHand.ankle,0}, {rHand.toe,0},
@@ -303,6 +303,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {spill.low,double(spill.flying)}, {spill.high,double(spill.count)},
         {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, // coffee centres
         {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, // directions
+        {}, {}, {}, {}, {}, {}, {}, {}, // grip faces
+        {}, {}, {}, {}, {}, {}, {}, {}, // horizontal axes
+        {}, {}, {}, {}, {}, {}, {}, {}, // vertical axes
         {{apronRadius, taxiHalfWidth, s.system.detail}, double(s.maintenance.loops[1].cover)/coverTicks},
         {s.system.home, practice.radius}, {s.system.satellite, moon.radius},
         {freightScreen, double(s.freightCamera)},
@@ -346,7 +349,16 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     static_assert(std::size(prefix) == flightSlots + baySlots);
     Float4 base[std::size(prefix) + 2 * std::tuple_size_v<Pallets>]{};
     std::copy_n(prefix, std::size(prefix), base);
-    auto *drops = base + flightSlots - 16 - 2*spots; // before paving
+    constexpr int controls = std::tuple_size_v<GripFaces>;
+    static_assert(controls == 8);
+    auto *faces = base + flightSlots - 16 - 3*controls; // before paving
+    for (int i=0; i<controls; ++i) {
+        const auto &face = s.grips[i];
+        faces[i] = {face.centre,face.depth};
+        faces[controls+i] = {face.across,face.width};
+        faces[2*controls+i] = {face.top,face.height};
+    }
+    auto *drops = faces - 2*spots;
     for (int i=0; i<spill.count; ++i) {
         drops[i] = {spill.spots[i].centre,spill.spots[i].stretch};
         drops[spots+i] = {spill.spots[i].direction,double(spill.spots[i].index)};

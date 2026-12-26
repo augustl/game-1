@@ -162,7 +162,8 @@ static double follow(double value, double target, double seconds) {
 }
 
 double nextThrottle(double position, double setting) {
-    return follow(position, setting, setting > position ? .32 : .18);
+    // The power control takes seconds to catch up, even with both triggers released.
+    return follow(position, setting, setting > position ? 1.10 : .90);
 }
 
 double nextLift(double output, double throttle, bool firing) {
@@ -449,7 +450,7 @@ State update(State s, Controls c) {
             switch (*c.pilotView) {
             case PilotView::Forward: s.cabLook = {}; break;
             case PilotView::Overhead: s.cabLook = {0, -1.23}; break;
-            case PilotView::Throttle: s.cabLook = {-.80, .567, 1.74}; break;
+            case PilotView::Throttle: s.cabLook = {-1.01, .586, 2.4}; break;
             case PilotView::Computer: s.cabLook = {1.375, .202, 3}; break;
             }
         }
@@ -568,7 +569,7 @@ State update(State s, Controls c) {
     const Steering steering = s.cockpit.steering;
     const bool taxiMode = steering == Steering::Taxi && s.phase == Phase::Parked;
     // Physical keys share the same inputs as the keyboard. Apply the
-    // thrust bank after the taxi mapping so LIFT never operates a brake.
+    // grip controls after the taxi mapping so LIFT never operates a brake.
     auto clicked = [&](Switch key) { return !s.phone.held && c.clicks[size_t(key)]; };
     auto pressed = [&](Switch key) { return clicked(key) || (!s.phone.held && c.heldButton == key); };
     if (clicked(Switch::Fine)) s.cockpit.fineLatched = !s.cockpit.fineLatched;

@@ -34,7 +34,7 @@ constexpr double safeSink = 3, safeDrift = 2, safeTilt = 12 * rad;
 
 enum class Phase { Parked, Flying, Crashed };
 enum class Mouse { Stick, Impulse };
-// Keep each group in panel order. The thrust bank uses the layout in prepare.hpp.
+// Keep each group in panel order. The grip controls use the layout in prepare.hpp.
 enum class Switch {
     Head, Flood, Wipe, WipeMode, Tint, Gear, Glovebox,
     Cabin, Hazards, Nav, Beacon, Strobe, Cooler, Warmer,

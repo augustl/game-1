@@ -100,7 +100,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
     auto pilotView = [&](PilotView view) {
         if (shown.ground.place != Place::Pilot || shown.wash.active || shown.phone.held ||
             shown.pilot.unconsciousTicks || shown.phase == Phase::Crashed) return;
-        if (momentaryFlightKey(ui.heldButton) || ui.knob == Switch::Throttle) release();
+        if (momentaryFlightKey(ui.heldButton) || ui.knob == Switch::Throttle || ui.knob == Switch::Reverse) release();
         ui.camera = View::Cab;
         c.pilotView = view;
         c.orbit = c.recenterView = false;
@@ -215,7 +215,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                         (shown.training.session == Session::Ready || shown.training.session == Session::Running);
                     if (hit == Switch::None && inBay(shown) && !stick) break;
                     if (hit == Switch::None || hit == Switch::Throttle || hit == Switch::Tint ||
-                        hit == Switch::WipeMode || hit == Switch::Gear) {
+                        hit == Switch::WipeMode || hit == Switch::Gear || hit == Switch::Reverse) {
                         ui.drag = SDL_BUTTON_LEFT;
                         ui.knob = hit;
                     } else {
@@ -270,10 +270,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &shown) {
                 ui.stepped |= steps != 0;
                 c.wiperSteps += steps;
                 changed = true;
-            } else if (ui.knob == Switch::Gear) {
+            } else if (ui.knob == Switch::Gear || ui.knob == Switch::Reverse) {
                 ui.detentMotion -= event.motion.yrel;
-                if (!ui.stepped && (shown.cockpit.gearUp ? ui.detentMotion < -18 : ui.detentMotion > 18)) {
-                    c.clicks.set(size_t(Switch::Gear));
+                bool raised = ui.knob == Switch::Gear ? shown.cockpit.gearUp : shown.reverser.reverseSelected;
+                if (!ui.stepped && (raised ? ui.detentMotion < -18 : ui.detentMotion > 18)) {
+                    c.clicks.set(size_t(ui.knob));
                     ui.stepped = changed = true;
                 }
             } else if (ui.knob == Switch::Throttle) {
@@ -1840,6 +1841,8 @@ static void coldViews(Display &d) {
         for (int i=1; i<hold; ++i) {
             s = update(s,{.heldButton=input.pending.heldButton});
             if (i==90) frame(expected==Switch::Start ? "cold-cranking.png" : "cold-lifting.png");
+            if (i==60 && expected==Switch::Lift)
+                render(d, prepare(update(s, {.pilotView=PilotView::Forward})), ui, "cold-hover.png");
         }
         e.type = SDL_EVENT_MOUSE_BUTTON_UP;
         check(SDL_PushEvent(&e));
@@ -1849,6 +1852,7 @@ static void coldViews(Display &d) {
         s = update(s,release.pending);
     };
     frame("cold-cabin.png");
+    render(d, prepare(update(s,{.pilotView=PilotView::Throttle})),ui,"cold-rail.png");
     s = update(s,{.pilotView=PilotView::Overhead});
     frame("cold-roof.png");
     render(d, prepare(s), {.screen = Screen::Help}, "cold-help.png");
@@ -1865,20 +1869,32 @@ static void coldViews(Display &d) {
     frame("cold-panel.png");
     s = update(s,{.pilotView=PilotView::Throttle});
     frame("cold-throttle.png");
-    mouse(throttleGrip(0) + right*.061,Switch::Throttle,0,-50);
+    auto cap = [&](int i) { return prepare(s).grips[i].centre; };
+    mouse(throttleGrip(0) + throttleDrag,Switch::Throttle,0,-50);
     if (s.throttle!=.25 || s.stickX || s.stickY) throw std::runtime_error("Throttle drag missed");
     frame("cold-quarter.png");
-    mouse(thrustKey(0),Switch::Reverse);
-    mouse(thrustKey(3),Switch::Fine);
+    mouse(cap(0),Switch::Reverse);
+    if (s.reverser.reverseSelected) throw std::runtime_error("Reverse latch moved without a pull");
+    mouse(cap(0),Switch::Reverse,0,-32);
+    mouse(cap(3),Switch::Fine);
     if (!s.fine || !s.reverser.reverseSelected) throw std::runtime_error("Missed thrust switches");
     frame("cold-fine.png");
-    mouse(thrustKey(3),Switch::Fine);
-    mouse(thrustKey(2),Switch::Lift,370);
+    mouse(cap(3),Switch::Fine);
+    mouse(cap(2),Switch::Lift,370);
     if (s.primaryThrustRequested || s.fine) throw std::runtime_error("Thrust key failed to release");
-    mouse(thrustKey(0),Switch::Reverse);
-    mouse(throttleGrip(.25),Switch::Throttle,0,-150);
+    mouse(cap(0),Switch::Reverse,0,32);
+    if (s.reverser.reverseSelected) throw std::runtime_error("Reverse latch failed to stow");
+    mouse(throttleGrip(.25)+throttleDrag,Switch::Throttle,0,-150);
     if (s.throttle != 1 || s.stickX || s.stickY) throw std::runtime_error("Full travel missed");
     frame("cold-full.png");
+    auto strafe = update(s,{.thrustAxes=right-up});
+    render(d,prepare(strafe),ui,"cold-rocker.png");
+    s.cabLook = {.86,.58,2.4};
+    frame("cold-trigger.png");
+    mouse(cap(1),Switch::Main,2);
+    if (s.primaryThrustRequested) throw std::runtime_error("Trigger failed to release");
+    auto pulled = update(s,{forward});
+    render(d,prepare(pulled),ui,"cold-pulled.png");
     s.cabLook = {0,.84,1.4};
     frame("cold-pedals.png");
     mouse(pedalFace(-1,0),Switch::LeftPedal,2);
@@ -2056,7 +2072,7 @@ static void smoke(Display &d) {
     for (int i = 0; i < 400; i++) {
         s = update(s, {.thrustAxes = up});
         if (i == 14) {
-            auto glance = update(s, {.thrustAxes = up, .panX = -480, .panY = 310, .zoomWheel = 7});
+            auto glance = update(s, {.thrustAxes = up, .pilotView = PilotView::Throttle});
             render(d, prepare(glance), {}, "spool.png");
         }
     }
@@ -2167,7 +2183,7 @@ static void smoke(Display &d) {
     s.attitude = turn(right * (-20 * rad));
     render(d, prepare(s), {}, "orbit.png");
     // Allow for the throttle and main engine to spool up before the 16 s at full load.
-    for (int i = 0; i < 18 * 120 && !s.pilot.unconsciousTicks; ++i) {
+    for (int i = 0; i < 20 * 120 && !s.pilot.unconsciousTicks; ++i) {
         s = update(s, {.thrustAxes = forward});
         if (i == 13 * 120 - 1) render(d, prepare(s), {}, "tunnel.png");
     }
@@ -2193,7 +2209,8 @@ static void smoke(Display &d) {
     auto observed = Clock::time_point{};
     auto change = begin + std::chrono::milliseconds(50);
     int count = 0;
-    while (Clock::now() - begin < std::chrono::seconds(1)) {
+    // From idle, full lift takes about two seconds to overcome Earth gravity.
+    while (Clock::now() - begin < std::chrono::seconds(3)) {
         SDL_PumpEvents();
         if (Clock::now() >= change) {
             // Alternate left and right thrust at 20 Hz while continuing to lift.
@@ -2216,7 +2233,7 @@ static void smoke(Display &d) {
         }
     }
     auto latest = readSnapshot(e);
-    std::printf("One second: %d frames, %llu ticks, %llu late ticks\n", count,
+    std::printf("Three seconds: %d frames, %llu ticks, %llu late ticks\n", count,
                 (unsigned long long)latest->state.tick, (unsigned long long)latest->lateTicks);
     if (samples > 0)
         std::printf("Mean input to present: %.1f ms over %d changes\n", totalMs / samples, samples);

@@ -48,7 +48,7 @@ L01 and L02 orbit 12 km above the lunar reference sphere, half an orbit apart. O
 
 Central Freight assigns the pilot the same 10 tonne multi-planet freighter for Dispatch 17 on the moon and the practice flight at Earth gravity. The work order on the phone identifies the model and owner.
 
-The pilot sets thrust manually. The engines deliver the same force on both worlds. A placard above the throttle gives the approximate lift settings for a level ship at its reference mass. The **HOVER** reading and white mark use the current mass and local gravity. Divide weight by maximum lift force to get the required fraction of full lift.
+The pilot sets thrust manually. The engines deliver the same force on both worlds. A placard above the engine monitor gives the approximate lift settings for a level ship at its reference mass. The **HOVER** reading and the white marks on the **SET** and **ACT** bars use the current mass and local gravity. The marks disappear if the ship needs more than full lift. Divide weight by maximum lift force to get the required fraction of full lift.
 
 | World | Surface gravity | Printed setting at 10 tonnes | Level lift near the pad |
 | --- | ---: | ---: | ---: |
@@ -71,29 +71,34 @@ For example, a ship with a gross mass of 11 tonnes would need 88% lift at 1g. Th
 
 ### Left armrest
 
-**Press 4 and drag the orange grip up to increase throttle or down to reduce it.** The lever sets power for both main and lift engines. The wheel and minus / plus keys move the same lever. The index on the rail shows the setting even with the power off.
+**Press 4 and drag the orange grip up to increase throttle or down to reduce it.** The lever sets power for both main and lift engines. The wheel and minus / plus keys move the same lever. The orange pointer travels past five marks from idle to full power in 25% steps. The longer mark is halfway. With the power off, you can still read the pointer.
 
-**Hold a thrust button to fire the engine.** Release it to stop the command. The buttons move when you use the keyboard too. Use the keys to combine inputs, for example to keep lifting while you drag the lever.
+**Hold the trigger on the right stick to fire the main engine.** The other thrust controls travel with the left grip. The pilot’s fingers follow the controls when you use the keyboard. You can combine inputs, for example to keep lifting while you drag the throttle.
 
-| Button | Keyboard | Action |
+| Control | Keyboard | Action |
 | --- | --- | --- |
-| MAIN | W | Fire the main engine in the selected direction |
-| REV | X | Select forward or reverse at idle. Wait for the [reversers](#braking-with-the-reversers) to finish moving |
-| LIFT | Space | Fire the lift engines |
-| LEFT / RIGHT | A / D | Strafe |
-| AFT / DOWN | S / Left Ctrl | Fire the aft or downward manoeuvring jet |
-| FINE | Hold Shift | Pulse the horizontal jets, reduce steering input and slow the lever |
+| Right index trigger, MAIN | W | Fire the main engine in the selected direction |
+| Thumb rocker, UP / DN | Space / Left Ctrl | Fire the lift engines or the downward jet |
+| Index paddle, R | D | Strafe right |
+| Middle paddle, L | A | Strafe left |
+| Ring paddle, AFT | S | Fire the small aft jet |
+| Pinky switch, FINE | Hold Shift | Pulse the horizontal jets, reduce steering input and slow the lever |
+| Guarded red lever, REV | X | Drag up to deploy the [reversers](#braking-with-the-reversers) or down to stow them |
 
-Click **FINE** once to keep fine control on. Click again to release it. Holding Shift also enables fine control for as long as you hold the key. While either is active, **MAIN** reads **JET** and fires the small forward jet.
+Release a trigger, paddle or rocker to stop the command. Click **FINE** once to keep fine control on. Click again to release it. Holding Shift also enables fine control for as long as you hold the key. While either is active, the trigger fires the small forward jet.
 
-**Watch ACT catch up to SET.** The amber **SET** row follows the lever immediately. The green **ACT** row shows the throttle mechanism catching up. In the cab, the compressor whirr rises with **ACT** even before you fire an engine. Listen for a second rise in pitch as thrust builds. Moving the throttle alone uses no fuel.
+**Press 1 to look forward and watch ACT catch up to SET.** On the left dashboard display, amber **SET** follows the lever immediately. Green **ACT** shows the throttle mechanism’s position. The white line across each bar marks the power needed to hover with the ship level. The mechanism needs a running cell to advance.
+
+**Set power early.** From idle at 10 tonnes, move the lever to 15% and hold lift on the moon. Expect liftoff after about 2.2 seconds. On Earth at 85%, allow about 3.2 seconds. To cut thrust quickly, release the trigger or rocker. Pulling the lever back while you hold either control leaves the engine pushing for several seconds.
+
+In the cab, the compressor whirr rises with **ACT** even before you fire an engine. Listen for a second rise in pitch as thrust builds. Moving the throttle alone uses no fuel.
 
 **Allow time for thrust to build and fade.** With the throttle settled, hold W or Space and watch **MAIN**, **REV** or **LIFT**. The engine keeps pushing briefly after release. Scrolling down with the key held takes longer because the throttle also has to move.
 
 | Action | Time to complete 90% of the change |
 | --- | ---: |
-| Turn the throttle up | 0.74 s |
-| Turn the throttle down | 0.42 s |
+| Turn the throttle up | 2.53 s |
+| Turn the throttle down | 2.08 s |
 | Press W in forward or reverse | 0.56 s |
 | Press Space | 0.23 s |
 | Release W | 0.12 s |
@@ -151,7 +156,7 @@ Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you 
 
 Set the throttle above the white hover mark and hold Space to lift off. Once clear of the pad, move the stick sideways to turn the nose. The two lift nozzles tilt in opposite directions. As you add forward thrust with W, the main nozzles turn together. Start with small inputs. The main engines can turn the ship much faster at high throttle. Deflecting a nozzle can also change your flight path.
 
-**Look down and hold the left or right pedal to yaw in RCS or roll in GIMBAL.** Q and E press the same pedals. With THRUST isolated, hold the left pedal or Space to brake. The LIFT button stays connected to the lift engines.
+**Look down and hold the left or right pedal to yaw in RCS or roll in GIMBAL.** Q and E press the same pedals. With THRUST isolated, hold the left pedal or Space to brake. The thumb rocker only commands thrust.
 
 **Switch back to RCS to steer during a coast.** As the engines spool down, the gimbals lose authority. The jets never take over automatically. Centring the stick lets the nozzles return to neutral. Use opposite input to stop a turn. With THRUST isolated, WASD moves the stick in TAXI and Space applies the service brake. With THRUST armed, WASD and Space command thrust. The mouse and arrows still follow the selector.
 
@@ -159,10 +164,10 @@ Set the throttle above the white hover mark and hold Space to lift off. Once cle
 
 **Keep the nose pointed along your flight path to brake in reverse.** With the nozzles centred, reverse thrust acts along the ship’s axis. It cannot cancel sideways drift, and it will accelerate you backwards if you keep burning after you stop.
 
-1. Release W. Press X once. If thrust is still fading, **SPOOL DOWN** shows until the main engine stops. The reversers ignore X during a commanded burn or a change of direction.
+1. Release W. Drag the red **REV** lever up or press X once. If thrust is still fading, **SPOOL DOWN** shows until the main engine stops. The reversers ignore X during a commanded burn or a change of direction.
 2. Wait one second for **DEPLOYING** to change to **REV DEPLOYED**. In chase view, the striped edges of the two hinged buckets meet behind each nozzle. The lift engines and manoeuvring jets remain available. If you hold W during the change, the main engine fires as soon as the mechanism locks.
 3. Hold W and watch the forward speed fall. The buckets direct exhaust forward above and below each engine. Release W before you overshoot. Use the small jets for final adjustments.
-4. Release W and press X again. Once the engine stops, **RETRACTING** changes to **MAIN FWD** after one second.
+4. Release W and drag **REV** down or press X again. Once the engine stops, **RETRACTING** changes to **MAIN FWD** after one second.
 
 At high speeds you can also turn the ship around and use full forward thrust to brake.
 
@@ -204,7 +209,7 @@ Hold Shift and scroll to set 13% for a slight upward acceleration with Space hel
 
 **Pad 02 starts 7.2 degrees to the right of the nose.** In RCS, use E to start turning right and Q to stop the turn. A 120 m blast wall stands 90 m beyond the pad centre. Its painted 02 marks the approach. The wall spans 600 m, so flying straight ahead can still put you into it.
 
-Set 100% at launch, hold Space immediately for 1.2 seconds and then hold W for five seconds. The ship reaches about 925 km/h and uses about half the starting fuel. If you coast, you hit the wall about 12 seconds after the lift command.
+Set 100% at launch, hold Space immediately for two seconds and then hold W for five seconds. The ship reaches about 893 km/h and uses about half the starting fuel. If you coast, you hit the wall about 13 seconds after the lift command.
 
 **Balancing gravity will not stop a descent.** If you are falling at 10 m/s, you will keep falling at about 10 m/s. Apply more thrust to slow down. Reduce it again as you reach the pad.
 
@@ -342,7 +347,7 @@ The top row shows the reference, heading and active waypoint. White numbers show
 
 **Green arrows show motion. Amber marks on the ship show which engines are firing.** During reverse braking the arrow can still point forward. The top view shows the direction of travel over the surface relative to the nose. **GND** gives total ground speed. The figures beside the ship give forward or aft speed and left or right drift. The side view shows climb or descent and gear clearance. Speeds are in m/s.
 
-The left panel shows the throttle setting and the direction selected for the main engine. Each bar below the selector shows output as a percentage of that engine’s rated force. With several manoeuvring jets firing, **JETS** shows the highest output. The bottom row shows felt g and stick deflection.
+The left panel shows [requested and actual throttle](#left-armrest), the hover setting and the selected thrust direction. The lower bars show the force each engine delivers as a percentage of its rating. With several manoeuvring jets firing, **JETS** shows the highest output. The bottom row shows felt g and stick deflection.
 
 The central instrument shows heading, pitch, tilt and the local horizon. The instrument to its right shows angular rates. Hold the right mouse button and look around to see how the instruments sit in the cockpit.
 

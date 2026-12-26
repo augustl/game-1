@@ -128,8 +128,8 @@ HelpPage helpPage(const Scene &s) {
     const bool gimbal = s.steering == Steering::Gimbal, taxi = s.steering == Steering::Taxi;
     return {taxi ? "MF-10 / TAXI" : gimbal ? "MF-10 / GIMBAL" : "MF-10 / RCS",
             {"THRUST", {
-                {"W / S", "MAIN 5.5G / JET 0.1G"}, {"A / D", "STRAFE LEFT / RIGHT"},
-                {"SPACE / CTRL", "LIFT 1.25G / DOWN"}, {"X", "SET REVERSE AT IDLE"},
+                {"W / S", "MAIN TRIGGER / AFT JET"}, {"A / D", "STRAFE LEFT / RIGHT"},
+                {"SPACE / CTRL", "THUMB ROCKER UP / DN"}, {"X", "REV AT IDLE / DRAG UP"},
                 {"WHEEL / - +", "THROTTLE OR DRAG LEVER"}, {"SHIFT", "FINE JETS AND TURNS"},
                 {"C", "RCS / GIMBAL ON BURN"}}},
             {"STICK AND VIEW", {

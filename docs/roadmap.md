@@ -77,6 +77,8 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 The [service lock](freight.md#service-the-main-and-lift-drives) has a lift, a wash lance and replaceable drive parts. Keep the service record and the spare parts with the ship and depot when saving a shift. Next, let the pilot drive into the service lock, close the pressure doors and bring the bay up to pressure before getting out. Try [inspection jobs](freight.md#cleaning-and-inspection-ideas) later.
 
+When we model the drives in more detail, add engine readings that help the pilot diagnose a loss of thrust. Keep [SET and ACT](flight.md#left-armrest) together on the forward panel so the pilot can compare them with the hover mark during landing.
+
 **Keep exterior repairs in the pressurized service lock for now.** The driver wears ordinary work clothes. Later, consider whether a long-haul ship should carry a suit and airlock for emergency repairs in space. A small freighter like the MF-10 might have to call for a tow. This remains an open design question.
 
 Try company shifts with assigned routes, a fuel allowance and a rack of empty cells to return. Give the pilot a chance to buy a modest used ship, even one with less capacity than the company vehicle.

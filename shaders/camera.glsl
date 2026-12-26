@@ -36,7 +36,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 portSize; // clear half width, height, bridge length and sill offset
     vec4 collarTarget; // gap, lateral offset and yaw at DOCK, then terminal rear wall
     vec4 overhead, tyres, axleSpin;
-    vec4 powerGrip, thrustBank; // lever and slot midpoint, bank centre and pressed key mask
+    vec4 powerGrip; // lever and slot midpoint
     vec4 hips, chest, operatorHead, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
     vec4 drinks[4]; // pairs of centre and orientation in ship axes from the resting eye
@@ -45,6 +45,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 spillLow, spillHigh; // stain bounds, flying and total spot counts
     vec4 coffee[12]; // centre and stretch of flying drops, then stain centres
     vec4 coffeeAxis[12]; // travel direction or contact normal
+    vec4 gripFace[8], gripRight[8], gripTop[8]; // seat axes, w holds depth, width and height
     vec4 paving; // apron radius, taxi half-width, local detail weight
     vec4 homeSphere, lunarSphere; // camera-relative centres and radii, metres
     vec4 freightScreen; // left monitor centre and selected lens
@@ -87,6 +88,14 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 sections[14]; // pairs of centre with material, then half extents
 #endif
 };
+
+// The hand and trigger use the same moving frame as the stick shaft.
+mat3 stickFrame() {
+    float fore=selector.w==0. ? stick.y : -stick.y;
+    vec3 y=normalize(vec3(.31*stick.x,1.,.27*fore));
+    vec3 x=normalize(cross(y,vec3(-.56,0,.83)));
+    return mat3(x,y,cross(x,y));
+}
 
 // Common surface hit for controls, the cab and the player.
 struct Panel {

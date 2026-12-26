@@ -117,15 +117,17 @@ void seatedPilot() {
 }
 
 void engineResponse() {
-    auto s = airborne(500);
+    auto s = airborne(2500);
     s.throttle = s.actualThrottle = 0;
     auto set = update(s, {.wheel = 20});
     auto panel = prepare(set);
     CHECK(panel.throttle == 1 && panel.actualThrottle > 0 && panel.actualThrottle < .05);
     CHECK(set.output == EngineOutput{} && set.load == 0);
-    CHECK(burn(set, {}, 87).actualThrottle < .9);
-    CHECK(burn(set, {}, 88).actualThrottle >= .9);
-    auto ready = burn(set, {}, 270);
+    // Count the command tick. The actuator crosses 90% after 2.53 s up or 2.07 s down.
+    CHECK(near(burn(set, {}, 119).actualThrottle, .5971, .001));
+    CHECK(burn(set, {}, 302).actualThrottle < .9);
+    CHECK(burn(set, {}, 303).actualThrottle >= .9);
+    auto ready = burn(set, {}, 960);
     CHECK(ready.actualThrottle == 1 && ready.output == EngineOutput{});
 
     auto start = update(ready, {forward + up + right});
@@ -140,14 +142,16 @@ void engineResponse() {
     auto reduced = update(full, {.thrustAxes = forward + up, .wheel = -16});
     CHECK(near(reduced.throttle, .2) && reduced.actualThrottle > .9 && reduced.actualThrottle < 1);
     CHECK(reduced.output.main < 1 && reduced.output.main > reduced.actualThrottle);
-    CHECK(burn(reduced, {}, 48).actualThrottle > .28);
-    CHECK(burn(reduced, {}, 49).actualThrottle <= .28);
-    auto steady = burn(reduced, forward + up, 240);
+    auto cut = update(reduced, {});
+    CHECK(cut.actualThrottle > .9 && cut.output.lift < .8);
+    CHECK(burn(reduced, {}, 247).actualThrottle > .28);
+    CHECK(burn(reduced, {}, 248).actualThrottle <= .28);
+    auto steady = burn(reduced, forward + up, 840);
     CHECK(near(steady.output.main, .2) && near(steady.output.lift, .2));
     auto closing = update(steady, {.thrustAxes = forward + up, .wheel = -20});
     CHECK(closing.throttle == 0 && closing.actualThrottle > 0);
     CHECK(closing.output.main > 0 && closing.output.lift > 0);
-    auto closed = burn(closing, forward + up, 240);
+    auto closed = burn(closing, forward + up, 720);
     CHECK(closed.actualThrottle == 0 && closed.output == EngineOutput{});
     auto released = update(steady, {});
     CHECK(released.output.main < .2 && released.output.main > released.output.lift);
@@ -194,12 +198,12 @@ void thrusters() {
     auto fineLift = update(s, {.thrustAxes = up, .fine = true});
     CHECK(near(fineLift.load, 1.25) && prepare(fineLift).fine);
     s.output = {};
-    s.throttle = .8;
+    s.throttle = s.actualThrottle = .8;
     CHECK(near(burn(s, up, 240).load, 1));
     CHECK(near(burn(s, forward, 240).load, 4.4));
     s.throttle = .75;
     CHECK(!prepare(s).hud.canLift);
-    s.throttle = 1;
+    s.throttle = s.actualThrottle = 1;
     s.output.main = 1;
     s.attitude = turn(up * (90 * rad));
     CHECK(near(update(s, {forward}).velocity.x, -5.5 * g * dt));
@@ -316,7 +320,7 @@ void lunarDust() {
 }
 
 void reversers() {
-    auto s = airborne(500);
+    auto s = airborne(1500);
     s.velocity = forward * 42;
     auto firing = update(s, {.thrustAxes = forward, .toggleReverser = true});
     CHECK(firing.reverser == Reverser{} && firing.load > 0);
@@ -346,7 +350,7 @@ void reversers() {
     CHECK(near(braking.load, 1.25));
     auto h = prepare(braking).hud;
     CHECK(h.engines.output.main == -1 && h.motion.z < 0 && h.motion.y < 0);
-    auto idle = update(burn(update(s, {.wheel = -20}), {}, 180), {forward});
+    auto idle = update(burn(update(s, {.wheel = -20}), {}, 780), {forward});
     CHECK(prepare(idle).hud.engines.zeroThrottle && idle.load == 0);
     auto trim = update(idle, {.thrustAxes = forward, .fine = true});
     CHECK(!prepare(trim).hud.engines.zeroThrottle && near(trim.output.jets.z, -.2));
@@ -361,7 +365,7 @@ void reversers() {
         CHECK(fine.output.main == 0);
     }
     auto partial = update(s, {.thrustAxes = forward, .wheel = -10});
-    partial = burn(partial, forward, 240);
+    partial = burn(partial, forward, 720);
     CHECK(near(partial.load, .625) && near(partial.output.main, -.5));
     CHECK(update(partial, {}).output.main < 0);
     s = update(burn(partial, {}, 48), {.toggleReverser = true});
@@ -430,8 +434,9 @@ void approaches() {
     CHECK(update(mast, {}).phase == Phase::Flying);
 
     // Climb, hold 80% lift and use the main engine for both acceleration and braking.
-    s = burn({.throttle = 1, .actualThrottle = 1}, up, 480);
-    s = burn(update(s, {.wheel = -4}), {}, 105);
+    s = burn({.throttle = 1, .actualThrottle = 1}, up, 240);
+    s = burn(update(s, {.thrustAxes = up, .wheel = -4}), up, 239);
+    s = burn(s, {}, 72);
     for (int leg = 0; leg < 2; ++leg) {
         s = burn(s, up + forward, 440);
         s = turnAround(s);
@@ -465,7 +470,7 @@ void instruments() {
     CHECK(stoppingDistance(10, 2) == 25);
     CHECK(!stoppingDistance(10, 0));
     // Compare the cold lift prediction with the height lost in a real burn.
-    auto falling = airborne(100);
+    auto falling = airborne(300);
     falling.actualThrottle = 0;
     falling.velocity = up * -10;
     const double predicted = prepare(falling).hud.stop.value();
@@ -548,7 +553,7 @@ void electricalPower() {
     press(Switch::Battery);
     CHECK(cellOnline(s) && prepare(s).bus && !prepare(s).onBattery);
     press(Switch::Engines);
-    s = burn(s, up, 370);
+    s = burn(s, up, 520);
     CHECK(s.phase == Phase::Flying && !prepare(s).displays);
     press(Switch::Avionics);
     CHECK(prepare(s).displays);
@@ -652,9 +657,9 @@ void gimbals() {
     auto pad = update(dispatch(), selectGimbal);
     pad = update(pad, {.mouseX = -150, .wheel = 3});
     CHECK(pad.phase == Phase::Parked && pad.rate == Vec{} && pad.fuelKg == openingShift().fuelKg);
-    auto climb = burn(pad, up, 180);
+    auto climb = burn(pad, up, 320);
     CHECK(climb.phase == Phase::Flying && climb.rate.y > 0);
-    auto straight = burn(update(pad, {.thrustAxes = up, .center = true}), up, 179);
+    auto straight = burn(update(pad, {.thrustAxes = up, .center = true}), up, 319);
     CHECK(climb.fuelKg == straight.fuelKg && climb.output.steering == Vec{});
     auto full = update(climb, {up});
     climb.fuelKg = climb.output.lift * freighter.liftN * dt / exhaustSpeed * .5;
@@ -681,8 +686,31 @@ void powerControls() {
         CHECK(view.throttle == setting && (setting == 0 || view.actualThrottle < setting));
         CHECK(moved.output == EngineOutput{} && moved.fuelKg == s.fuelKg);
         CHECK(near(length(view.player.left.hand - hand), setting * throttleTravel));
-        CHECK(hit(view, throttleGrip(setting) + right * .061) == Switch::Throttle);
-        for (int i = 0; i < 8; ++i) CHECK(hit(view, thrustKey(i)) == thrustKeys[i]);
+        CHECK(hit(view, throttleGrip(setting) + throttleDrag) == Switch::Throttle);
+        for (size_t i=0; i<thrustKeys.size(); ++i) {
+            if (thrustKeys[i] == Switch::Main) continue;
+            CHECK(hit(view,view.grips[i].centre) == thrustKeys[i]);
+            auto pushed = prepare(update(moved,click(thrustKeys[i])));
+            CHECK(pushed.grips[i].centre != view.grips[i].centre);
+            CHECK(hit(pushed,pushed.grips[i].centre) == thrustKeys[i]);
+        }
+        CHECK(hit(view,{-.297,-.543,-.454}) == Switch::None); // Former panel.
+        auto lifting = prepare(update(moved,{up}));
+        auto dropping = prepare(update(moved,{up*-1}));
+        auto hinge = [](const Scene &v) { return (v.grips[2].centre+v.grips[6].centre)*.5; };
+        CHECK(length(hinge(lifting)-hinge(dropping))<1e-8);
+        CHECK(lifting.grips[2].centre.y < dropping.grips[2].centre.y);
+        CHECK(lifting.grips[6].centre.y > dropping.grips[6].centre.y);
+    }
+    for (auto mode : {Steering::Taxi, Steering::Rcs, Steering::Gimbal}) {
+        auto ship = s;
+        ship.cockpit.steering = mode;
+        ship.cabLook = {.86,.58,2.4};
+        for(double x : {-1.,0.,1.}) for(double y : {-1.,0.,1.}) {
+            auto view = prepare(update(ship,{.mouseX=150*x,.mouseY=150*y}));
+            CHECK(hit(view,view.grips[1].centre) == Switch::Main);
+            CHECK(view.grips[2].centre == prepare(ship).grips[2].centre);
+        }
     }
     s = airborne(500);
     s.cabLook = {0,.84,1.4};
@@ -1071,9 +1099,9 @@ void replay() {
     for (int hz : {30, 60, 144}) {
         State s{.throttle = 1};
         int display = 0;
-        for (int i = 0; i < 720; ++i) {
+        for (int i = 0; i < 930; ++i) {
             Controls c;
-            if (i < 285 || (i >= 365 && i < 545)) c.thrustAxes = up;
+            if (i < 495 || (i >= 575 && i < 755)) c.thrustAxes = up;
             s = update(s, c);
             display += hz;
             while (display >= 120) {
@@ -1333,7 +1361,7 @@ void liquids() {
     CHECK(s.coffee.lid && length(s.coffee.lid->spin)>0);
 
     // Follow the transfer controls. Let the throttle and reversers settle.
-    s = burn(update(transferStart(),{.wheel=20,.toggleReverser=true}),{},240);
+    s = burn(update(transferStart(),{.wheel=20,.toggleReverser=true}),{},960);
     auto closed = prepare(s);
     CHECK(!closed.openCup && closed.spill.flying==0);
     auto first = burn(s,forward,85);

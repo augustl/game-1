@@ -119,12 +119,8 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
                                   -.55 - .105 * std::sin(wheel)}
                             : Vec{.343, -.53, -.41 - .09 * lift.liftSpeed};
         } else {
-            double fore = s.cockpit.steering == Steering::Taxi ? stick.y : -stick.y;
-            // Match the gimbal and handle in sideStick, even with the controls centred.
-            Vec axis = unit({.31 * stick.x,1,.27 * fore});
-            Vec across = unit(cross(axis,{-.56,0,.83}));
             grip = side < 0 ? throttleGrip(s.throttle) + Vec{-.027,.019,.023}
-                            : stickPivot + axis * .098 + cross(across,axis) * .025;
+                            : stickFrame(stick,s.cockpit.steering).point({0,.098,.025});
         }
         a.hand = blend(hand,body.apply(grip) - lean,ease((t - .24) / .76));
         if (side > 0 && walking && (s.bay.carried >= 0 || s.bay.carriedCell))

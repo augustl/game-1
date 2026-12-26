@@ -113,13 +113,21 @@ constexpr double armPadTop = -.552;
 constexpr Vec selectorCentre{.32, -.54, -.476};
 constexpr Vec selectorNormal{0, .8, .6}, selectorUp{0, .6, -.8};
 constexpr double selectorPitch = .04, selectorWidth = .15;
-// The left quadrant slides forward from idle. The raised switch bank
-// faces the pilot across the end of the slot. Coordinates rotate with the chair.
+// Both grips and their controls use seat coordinates, in metres.
 constexpr Vec idleGrip{-.397, -.475, -.157};
 constexpr double throttleTravel = .15;
 inline Vec throttleGrip(double setting) { return idleGrip + forward * (throttleTravel * setting); }
-constexpr Vec thrustBank{-.297, -.543, -.454};
-constexpr Vec bankRight{1, 0, 0}, bankUp{0, .6, -.8}, bankNormal{0, .8, .6};
+constexpr Vec throttleDrag{.055,.030,-.035};
+struct StickFrame {
+    Vec x,y,z;
+    Vec point(Vec p) const { return stickPivot + x*p.x + y*p.y + z*p.z; }
+};
+inline StickFrame stickFrame(Stick stick, Steering mode) {
+    double fore = mode == Steering::Taxi ? stick.y : -stick.y;
+    Vec y = unit({.31*stick.x,1,.27*fore});
+    Vec x = unit(cross(y,{-.56,0,.83}));
+    return {x,y,cross(x,y)};
+}
 constexpr std::array thrustKeys{Switch::Reverse, Switch::Main, Switch::Lift, Switch::Fine,
                                 Switch::Port, Switch::Aft, Switch::Down, Switch::Starboard};
 using KeyPositions = std::bitset<thrustKeys.size()>;
@@ -136,9 +144,15 @@ inline KeyPositions thrustKeyPositions(const State &s) {
     keys[7] = v.x > 0;
     return keys;
 }
-inline Vec thrustKey(int i) {
-    return thrustBank + bankRight * ((i%4-1.5)*.054) + bankUp * (i<4 ? .031 : -.031);
-}
+// The shader, pointer and sound source share the same moving face.
+struct GripFace {
+    Vec centre, across, top;
+    double width, height, depth;
+    bool operator==(const GripFace &) const = default;
+};
+using GripFaces = std::array<GripFace,thrustKeys.size()>;
+Stick displayedStick(const State &s);
+GripFaces gripFaces(const State &s, Stick stick);
 inline double pedalTravel(const State &s, int side) {
     if (!s.ground.engines) return side < 0 && s.ground.serviceBrake;
     return std::max(0., -side * s.rotationKeys.y);
@@ -285,6 +299,7 @@ struct Scene {
     Mouse mode;
     double throttle, actualThrottle, load, stickX, stickY;
     KeyPositions pressedKeys{};
+    GripFaces grips{};
     double leftPedal{}, rightPedal{};
     double sink, drift, tiltAtImpact;
     bool fine;

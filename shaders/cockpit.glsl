@@ -85,6 +85,19 @@ bool crosses(vec3 o,vec3 r,vec3 centre,vec3 extent) {
     return max(0.,max(near.x,max(near.y,near.z)))<=min(far.x,min(far.y,far.z));
 }
 
+// Cap faces come from prepare, including displacement and lever travel.
+void gripCap(inout Panel h,vec3 o,vec3 r,int i) {
+    vec4 x=gripRight[i],y=gripTop[i],c=gripFace[i];
+    mat3 basis=mat3(x.xyz,y.xyz,cross(x.xyz,y.xyz));
+    float before=h.t;
+    housing(h,(o-c.xyz)*basis,r*basis,vec3(0),vec3(x.w,y.w,c.w),vec2(0),
+            vec4(1866+56*(i%2),860+31*(i/2),54,30),i==0?vec3(.59,.09,.03):i==1?safety:alloy);
+    if(h.t<before) {
+        h.normal=basis*h.normal;
+        h.paint=panelColor(h);
+    }
+}
+
 // Side stick on the right armrest. Rotate the ray into the grip's frame
 // around the gimbal so the shaft, thumb rest and hat move together.
 void sideStick(inout Panel grip,vec3 o,vec3 r) {
@@ -107,11 +120,8 @@ void sideStick(inout Panel grip,vec3 o,vec3 r) {
         grip.normal=face*grip.normal;
         grip.paint=panelColor(grip);
     }
-    // Forward mouse travel pushes the taxi grip toward the windscreen.
-    float fore=selector.w==0. ? stick.y : -stick.y;
-    vec3 y=normalize(vec3(.31*stick.x,1.,.27*fore));
-    vec3 x=normalize(cross(y,vec3(-.56,0,.83)));
-    mat3 basis=mat3(x,y,cross(x,y));
+    gripCap(grip,o,r,1);
+    mat3 basis=stickFrame();
     float support=grip.t;
     o=(o-pivot)*basis;
     r=r*basis;
@@ -123,6 +133,10 @@ void sideStick(inout Panel grip,vec3 o,vec3 r) {
         mounted(grip,upright,o,r,vec3(0,0,.009+.011*float(i)),vec3(size,size,.01),
                 vec2(0),plastic);
     }
+    // The trigger hooks around the front and projects to the pilot's left.
+    vec3 trigger=(gripFace[1].xyz-pivot)*basis;
+    housing(grip,o,r,vec3(-.038,.103,trigger.z-.010),vec3(.070,.020,.036),vec2(0),vec4(0),safety);
+    housing(grip,o,r,vec3(-.022,.133,-.021),vec3(.060,.022,.037),vec2(0),vec4(0),plastic);
     // Bevelled switch head, amber collar and a guarded red pushbutton.
     housing(grip,o,r,vec3(-.009,.166,.032),vec3(.103,.079,.073),vec2(0,.37),vec4(0),plastic);
     housing(grip,o,r,vec3(-.009,.167,.035),vec3(.094,.071,.009),vec2(0,.37),vec4(0),gasket);
@@ -412,31 +426,28 @@ void quadrant(inout Panel h,vec3 o,vec3 r) {
         h.normal=top*h.normal;
         h.paint=panelColor(h);
     }
-    mounted(h,upright,o,r,vec3(x+.029,z,-.531),vec3(.114,.024,.016),vec2(0),gasket);
-    mounted(h,upright,o,r,vec3(x+.055,z,-.529),vec3(.113,.006,.004),vec2(0),safety);
+    // Drop the tip close to the scale to limit parallax from the pilot's seat.
+    mounted(h,upright,o,r,vec3(x+.008,z,-.531),vec3(.072,.024,.016),vec2(0),gasket);
+    mounted(h,upright,o,r,vec3(x+.042,z,-.535),vec3(.088,.006,.003),vec2(.22,0),safety);
     mounted(h,upright,o,r,vec3(x,z,-.478),vec3(.031,.04,.073),vec2(0),alloy);
-    mounted(h,upright,o,r,powerGrip.xzy,vec3(.153,.068,.047),vec2(0),gasket*1.53);
-    mounted(h,upright,o,r,vec3(x+.061,z,-.469),vec3(.028,.063,.056),vec2(0),safety);
-    for(int i=0;i<4;i++)
-        mounted(h,upright,o,r,vec3(x+.035-.016*i,z,-.472),vec3(.005,.063,.009),vec2(0),alloy);
-
-    mounted(h,upright,o,r,track+vec3(0,-.182,-.071),vec3(.16,.192,.077),vec2(0),alloy*.76);
-    // Two latching keys flank six independent spring-return pushbuttons.
-    mat3 bank=mat3(1,0,0, 0,.6,-.8, 0,.8,.6);
-    vec3 a=(o-thrustBank.xyz)*bank,b=r*bank;
-    before=h.t;
-    housing(h,a,b,vec3(0,0,-.018),vec3(.236,.15,.094),vec2(0),vec4(0),alloy*.7);
-    housing(h,a,b,vec3(0,0,-.014),vec3(.222,.135,.012),vec2(0),vec4(0),gasket);
-    for(int i=0;i<8;i++) {
-        bool down=(int(thrustBank.w)&(1<<i))!=0;
-        vec3 cap=vec3((float(i%4)-1.5)*.054,i<4?.031:-.031,down?-.009:0.);
-        housing(h,a,b,cap,vec3(.049,.051,.021),vec2(0),
-                vec4(1866+56*(i%2),860+31*(i/2),54,30),i==0?safety:alloy);
-    }
-    if(h.t<before) {
-        h.normal=bank*h.normal;
-        h.paint=panelColor(h);
-    }
+    if(!crosses(o,r,powerGrip.xyz,vec3(.124,.092,.105))) return;
+    // Palm saddle with a ribbed orange grip, four spring keys over the front
+    // edge and a two-way rocker on the inboard cheek.
+    vec3 a=o-powerGrip.xyz;
+    mounted(h,upright,a,r,vec3(-.009,0,.013),vec3(.161,.089,.048),vec2(0),gasket*2.);
+    mounted(h,upright,a,r,vec3(-.024,-.052,.025),vec3(.135,.059,.051),vec2(0),alloy*.52);
+    mounted(h,upright,a,r,vec3(.055,-.020,.030),vec3(.038,.078,.027),vec2(0),safety);
+    for(int i=-2;i<=2;i++)
+        mounted(h,upright,a,r,vec3(.055,-.028+.011*i,.032),vec3(.027,.003,.004),vec2(0),alloy*.46);
+    mounted(h,upright,a,r,vec3(.082,0,.009),vec3(.063,.095,.047),vec2(.75,0),gasket*2.);
+    // A pull-up reverse latch travels between the guard cheeks.
+    for(int side=-1; side<=1; side+=2)
+        mounted(h,upright,a,r,vec3(.060+.029*side,.058,.033),vec3(.007,.041,.057),vec2(0),alloy);
+    vec3 latch=gripFace[0].xyz-powerGrip.xyz;
+    mounted(h,upright,a,r,vec3(.060,latch.z-.004,latch.y-.006),vec3(.031,.018,latch.y+.008),
+            vec2(0),alloy*1.45);
+    mounted(h,upright,a,r,vec3(.060,.049,-.007),vec3(.066,.053,.024),vec2(0),gasket);
+    for(int i=0;i<8;i++) if(i!=1) gripCap(h,o,r,i);
 }
 
 void cupTray(inout Panel hit,vec3 o,vec3 r) {

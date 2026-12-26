@@ -662,22 +662,24 @@ void cabinFittings(Canvas &p, const Scene &s) {
         p.text(64, y - 9, stickModes[i], 17, paper);
     }
 
-    // Legends occupy the narrow strip beside the hatch lock artwork.
-    const char *keys[] = {"REV", s.fine ? "JET" : "MAIN", "LIFT", "FINE", "LEFT", "AFT", "DOWN", "RIGHT"};
+    // Short stencils on the throttle paddles, thumb rocker and trigger.
+    const char *keys[] = {"REV", "MAIN", "UP", "FINE", "L", "AFT", "DN", "R"};
     for (int i=0; i<8; ++i) {
         p.ox = 1866 + 56*(i%2);
         p.oy = 860 + 31*(i/2);
-        p.box(0,0,54,30,s.pressedKeys[i] ? amber : i==0 ? Color{.55,.13,.05,1} : metal);
-        p.text(27,10,keys[i],i==7 ? 9 : 10,s.pressedKeys[i] ? black : paper,.5);
-        p.box(10,24,34,2,s.pressedKeys[i] ? black : edge);
+        Color cap = i==0 ? Color{.67,.10,.035,1} : i==1 ? amber : i==3 ? Color{.08,.28,.34,1} : metal;
+        Color label = s.pressedKeys[i] || i==1 ? black : paper;
+        p.box(0,0,54,30,s.pressedKeys[i] ? amber : cap);
+        p.text(27,4,keys[i],i==1 || i==3 ? 11 : 14,label,.5);
+        for (int y : {22,26}) p.box(7,y,40,2,label);
     }
     p.ox = 1866;
     p.oy = 984;
     p.box(0,0,46,94,rubber);
-    for (int i=0; i<=20; ++i) {
-        double y = 47 + (10-i)*3.39;
-        p.box(2,y-.5,i%5 ? 6 : 13,1,paper);
-        if (i%5==0) p.text(43,y-4,fmt("%.0f",i*5),8,paper,1);
+    // Five engraved marks span the 150 mm stroke on the 208 mm rail.
+    for (int i = -2; i <= 2; ++i) {
+        double y = 47 + i * (94 * throttleTravel / .208) / 4;
+        p.box(12, y - .8, i == 0 ? 30 : 21, 1.6, paper);
     }
 
     // Cabin light switch, access indicators and single-zone thermostat.

@@ -98,10 +98,13 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     }
     if (a.ground.place==Place::Pilot && b.ground.place==Place::Pilot) {
         auto was = thrustKeyPositions(a), is = thrustKeyPositions(b);
-        for (int i=0; i<8; ++i) {
-            if (was[i]==is[i]) continue;
-            Vec key = pilotEye + seatPivot + turn(up*chairAngle(b)).apply(thrustKey(i)-seatPivot);
-            at(is[i] ? Cue::ButtonDown : Cue::ButtonUp, key, .32f);
+        if (was != is) {
+            auto faces = gripFaces(b,displayedStick(b));
+            for (size_t i=0; i<faces.size(); ++i) {
+                if (was[i]==is[i]) continue;
+                Vec key = pilotEye + seatPivot + turn(up*chairAngle(b)).apply(faces[i].centre-seatPivot);
+                at(is[i] ? Cue::ButtonDown : Cue::ButtonUp, key, .32f);
+            }
         }
     }
     for (size_t i=0; i<b.bay.pallets.size(); ++i) {

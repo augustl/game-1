@@ -459,8 +459,15 @@ static void thrustButtons() {
     auto held = update(idle, lift);
     auto press = soundCues(idle, held, lift);
     CHECK(press.flags[size_t(Cue::ButtonDown)]);
-    CHECK(length(press.sources[size_t(Cue::ButtonDown)] - pilotEye - thrustKey(2)) < 1e-8);
+    CHECK(length(press.sources[size_t(Cue::ButtonDown)] - pilotEye - prepare(held).grips[2].centre) < 1e-8);
     CHECK(!soundCues(held, update(held, lift), lift).flags[size_t(Cue::ButtonDown)]);
+    auto full = update(idle,{.wheel=20});
+    auto raised = soundCues(full,update(full,lift),lift);
+    auto travel = raised.sources[size_t(Cue::ButtonDown)] - press.sources[size_t(Cue::ButtonDown)];
+    CHECK(length(travel-forward*throttleTravel)<1e-8);
+    auto firing = update(idle,{.thrustAxes=forward,.mouseX=130});
+    auto trigger = soundCues(idle,firing,{forward});
+    CHECK(length(trigger.sources[size_t(Cue::ButtonDown)]-pilotEye-prepare(firing).grips[1].centre)<1e-8);
     CHECK(soundCues(held, update(held, {}), {}).flags[size_t(Cue::ButtonUp)]);
 }
 

@@ -418,11 +418,12 @@ static void flyLeg(State &s, bool loaded) {
     s.position = padNormal(site) * (moon.radius + eyeHeight);
     s.attitude = padFrame(site) * turn(up * ((site == Central ? 7.2 : 187.2) * rad));
     s = update(s, {.wheel = 20});
-    run(s, loaded ? 168 : 157, up);
-    run(s, 120, {}, -1);
-    run(s, 120, {}, 1);
+    // A return leg can start with the throttle already at full travel.
+    for (int i = 0; i < 300 && prepare(s).hud.climb < 10.5; ++i) run(s, 1, up);
     s = update(s, {.wheel = -17});
     s = update(s, {.wheel = loaded ? -2. : -3., .fine = true});
+    run(s, 120, {}, -1);
+    run(s, 120, {}, 1);
     run(s, 580);
     CHECK(s.phase == Phase::Flying && std::abs(prepare(s).hud.padRight) < .01);
     run(s, 1229, up + forward);
