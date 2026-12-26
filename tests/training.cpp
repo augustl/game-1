@@ -17,7 +17,7 @@ static void run(State &s, int ticks, Controls c = {}) {
 static State desk() {
     auto s = quarters();
     s.cabLook = {180*rad,.2};
-    s.phone.licence = {FlightRating::None,false};
+    s.phone.licence = {ShipRating::None,false};
     CHECK(pointerHit(prepare(s),0,0).control == Switch::HomePC);
     click(s,Switch::HomePC);
     CHECK(s.training.session == Session::Menu);
@@ -28,8 +28,9 @@ static void isolation() {
     auto s = desk();
     auto before = s;
     CHECK(pointerHit(prepare(s),460,260).control == Switch::SchoolExit);
-    CHECK(pointerHit(prepare(s),-340,-100).control == Switch::SchoolHover);
-    CHECK(pointerHit(prepare(s),-340,62).control == Switch::None);
+    CHECK(pointerHit(prepare(s),-340,-100).control == Switch::SchoolTaxi);
+    CHECK(pointerHit(prepare(s),-340,-32).control == Switch::SchoolHover);
+    CHECK(pointerHit(prepare(s),-340,95).control == Switch::None); // B1 needs C
     click(s,Switch::SchoolDock);
     CHECK(!s.training.machine);
     click(s,Switch::SchoolHover);
@@ -40,15 +41,15 @@ static void isolation() {
     click(s,Switch::SchoolRetry);
     CHECK(s.training.elapsed == 0 && s.training.session == Session::Ready);
     run(s,1199,{up});
-    CHECK(!s.training.passed[1]);
+    CHECK(!s.training.passed[size_t(Lesson::Hover)]);
     run(s,1,{up});
-    CHECK(s.training.passed[1] && s.phone.licence.flight == FlightRating::None);
+    CHECK(s.training.passed[size_t(Lesson::Hover)] && s.phone.licence.ship == ShipRating::None);
     click(s,Switch::SchoolExit);
     CHECK(s.training.session == Session::Off && !s.training.machine);
     CHECK(before.phone == s.phone && before.ground == s.ground && s.bay == before.bay);
     CHECK(s.district.tramTick != before.district.tramTick);
     click(s,Switch::HomePC);
-    CHECK(s.training.passed[1]);
+    CHECK(s.training.passed[size_t(Lesson::Hover)]);
 }
 
 static void truck() {
@@ -61,7 +62,43 @@ static void truck() {
     run(s,200,{up});
     run(s,120,{.rotation=up});
     CHECK(s.training.session == Session::Passed && s.phone.licence.forklift);
-    CHECK(s.phone.licence.flight == FlightRating::None);
+    CHECK(s.phone.licence.ship == ShipRating::None);
+}
+
+static void groundHandling() {
+    auto s = desk();
+    click(s,Switch::SchoolTaxi);
+    CHECK(pointerHit(prepare(s),375,165).control == Switch::SchoolArm);
+    CHECK(s.training.machine->ground.parking);
+    run(s,120,{forward});
+    CHECK(!s.training.machine->ground.gear.speed);
+    click(s,Switch::SchoolArm);
+    run(s,1600,{forward}); // Straight ahead misses the gate.
+    CHECK(s.training.session==Session::Failed && !s.training.reached);
+    CHECK(s.phone.licence.ship==ShipRating::None);
+    click(s,Switch::SchoolRetry);
+    click(s,Switch::SchoolArm);
+
+    // Steer towards the gate, then reverse down the centre of the bay.
+    // Drive the virtual stick and brakes through the same inputs as a player.
+    for (int i=0; i<4500; ++i) {
+        auto v = trainingView(s.training);
+        if (v.reached && v.gap<.5) break;
+        double heading = v.reached ? std::clamp((v.position.x-taxiBay.x)*7.,-24.,24.) :
+            std::atan2(taxiGate.x-v.position.x,std::max(4.,v.position.z-taxiGate.z))/rad;
+        double steer = std::clamp((heading-v.degrees)*.05,-1.,1.)*(v.reached?-1:1);
+        double speed = v.reached ? -std::clamp(v.gap*.65,0.,2.4) : 2.4;
+        run(s,1,{forward*std::clamp((speed-v.speed)*2.,-1.,1.) + right*steer});
+    }
+    run(s,180,{up});
+    CHECK(s.training.backedIn && !s.training.machine->ground.gear.speed);
+    CHECK(s.training.session==Session::Running && s.phone.licence.ship==ShipRating::None);
+    click(s,Switch::SchoolArm);
+    CHECK(s.training.session==Session::Passed && s.phone.licence.ship==ShipRating::T);
+    CHECK(!s.phone.licence.forklift && !s.phone.licence.flightRevoked);
+    CHECK(!unlocked(Lesson::Dock,s.phone.licence));
+    click(s,Switch::SchoolExit);
+    CHECK(s.phone.licence.ship==ShipRating::T && s.training.passed[size_t(Lesson::Taxi)]);
 }
 
 static void flights() {
@@ -71,7 +108,7 @@ static void flights() {
     s.phase = Phase::Crashed;
     s.training.passed.set();
     s = update(s,{.reset=true});
-    CHECK(s.training.passed.count()==1 && s.phone.licence.flight==FlightRating::None);
+    CHECK(s.training.passed.count()==2 && s.phone.licence.ship==ShipRating::T);
     CHECK(liftEnabled(s));
     s.ground.place = Place::Foot;
     s.ground.feet = quarters().ground.feet;
@@ -89,24 +126,25 @@ static void flights() {
         if (s.training.reached && v.spin>.05) c.rotation=up*-1;
         run(s,1,c);
     }
-    CHECK(s.training.session==Session::Passed && s.phone.licence.flight==FlightRating::C);
+    CHECK(s.training.session==Session::Passed && s.phone.licence.ship==ShipRating::C);
     click(s,Switch::SchoolExit);
     auto ship = s;
     ship.ground.place = Place::Pilot;
-    CHECK(shipEnabled(ship) && prepare(ship).phoneDocked);
+    CHECK(dockHasRating(ship,ship.ship.required) && prepare(ship).phoneDocked);
+    CHECK(!ship.phone.licence.flightRevoked);
     click(s,Switch::HomePC);
     click(s,Switch::SchoolDock);
     click(s,Switch::SchoolArm);
     run(s,70,{forward*-1});
     run(s,4800);
-    CHECK(s.training.session==Session::Passed && s.phone.licence.flight==FlightRating::B);
+    CHECK(s.training.session==Session::Passed && s.phone.licence.ship==ShipRating::B);
     click(s,Switch::SchoolMenu);
     click(s,Switch::SchoolBurn);
     run(s,1,{.toggleReverser=true});
     run(s,130);
     while (trainingView(s.training).gap < 60 && s.training.elapsed < 2000) run(s,1,{forward});
     run(s,240);
-    CHECK(s.training.session==Session::Passed && s.phone.licence.flight==FlightRating::B);
+    CHECK(s.training.session==Session::Passed && s.phone.licence.ship==ShipRating::B);
     click(s,Switch::SchoolMenu);
     click(s,Switch::SchoolLand);
     for (int i=0; i<4800 && s.training.session!=Session::Passed; ++i) {
@@ -114,10 +152,10 @@ static void flights() {
         double setting = v.speed < -1.6 ? .9 : v.speed > -.8 ? .7 : .8;
         run(s,1,{.thrustAxes=up,.wheel=std::round((setting-v.throttle)*20)});
     }
-    CHECK(s.training.session==Session::Passed && s.phone.licence.flight==FlightRating::A);
+    CHECK(s.training.session==Session::Passed && s.phone.licence.ship==ShipRating::A);
     click(s,Switch::SchoolExit);
     s = update(s,{.reset=true});
-    CHECK(s.phone.licence.flight==FlightRating::A && s.training.passed.all());
+    CHECK(s.phone.licence.ship==ShipRating::A && s.training.passed.all());
 }
 
 static void speaker() {
@@ -153,5 +191,6 @@ int main() {
     speaker();
     isolation();
     truck();
+    groundHandling();
     flights();
 }

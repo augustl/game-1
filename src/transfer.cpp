@@ -74,7 +74,7 @@ void updateOrigin(State &s) {
 State transferStart(const Shift &content, bool approach) {
     State s{.job = Job::Transfer, .body = moon, .content = content};
     s.phone.assignment = Assignment::Transfer;
-    s.ship.required = s.phone.licence.flight = FlightRating::A;
+    s.ship.required = s.phone.licence.ship = ShipRating::A;
     s.cockpit.gearUp = true;
     s.cockpit.retractionTicks = gearTravel;
     s.phase = Phase::Flying;

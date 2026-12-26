@@ -123,7 +123,7 @@ HelpPage helpPage(const Scene &s) {
                 {"LEFT MONITOR / OVERHEAD", {
                     {"HOLD REAR BAY", "CAMERAS"}, {"HATCH", "BESIDE AIRSTAIR"},
                     {"LIGHTS", "OVERHEAD TOGGLES"}, {"ORBIT", "STATION LATCH"},
-                    {"PARK", "PARKING BRAKE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "ARM / ISOLATE ENGINES"}}},
+                    {"PARK", "CLASS T TO RELEASE"}, {"DOCK", "BESIDE AIRSTAIR"}, {"THRUST", "FLIGHT LICENCE TO ARM"}}},
                 {"T", "PHONE"}, views};
     const bool gimbal = s.steering == Steering::Gimbal, taxi = s.steering == Steering::Taxi;
     return {taxi ? "MF-10 / TAXI" : gimbal ? "MF-10 / GIMBAL" : "MF-10 / RCS",

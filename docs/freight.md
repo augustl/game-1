@@ -13,13 +13,18 @@ Landing on Pad 02 with the pump aboard ends the opening challenge. The order sta
 | A | Interplanetary ships, including the transfer test |
 | B | Orbital ships, including the docking test |
 | C | Surface flight, including the company MF-10 at Central |
+| T | Ground handling on any ship, including orbital and interplanetary ships |
 | F | Forklifts at either depot |
 
-Flight ratings include the classes below them. Class F is separate. The equipment sets the minimum class. The route and the work order have no effect on it.
+**Class T lets a mechanic taxi a ship without a flight licence.** A includes B, B includes C and C includes T. You can earn T and F separately. The route and work order have no effect on the rating a ship needs.
 
-The forklift needs a docked Class F card to drive or move the carriage. Taking the phone out releases motor torque and the lift lever. You can still steer and brake. The ship needs a docked flight licence to taxi or take off. Once airborne, the flight controls stay live until touchdown.
+- **Release PARK** with a docked Class T or higher. You can always set the brake on the ground.
+- **Arm THRUST** with the ship’s flight rating or higher in the dock. You can always isolate thrust. The existing fuel cell and pad interlocks still apply when arming.
+- **Take the phone out** and both switches stay where you left them. The next release or arming command checks the dock again. Power, doors, instruments and service controls need no licence.
 
-**After the opening rescue, check the red REVOKED entry.** The forklift still accepts Class F. The ship shows **CLASS C REQ** on the engine panel. You can board and use its instruments. To regain Class C, leave the forklift and follow the signs to HAB 03. Open Flat 3C and pass both surface flight exercises on the PC under the window. R resets equipment but keeps your course records and licence. F5 starts a fresh Dispatch 17 with the original ratings.
+The forklift needs a docked Class F card to drive or move the carriage. Taking the phone out releases motor torque and the lift lever. You can still steer and brake.
+
+**After the opening rescue, check the red REVOKED entry.** You keep T and F. You can still move the ship on its wheels. The overhead panel shows **C REQ** under **THRUST**. To regain Class C, leave the forklift and follow the signs to HAB 03. Open Flat 3C and pass both surface flight exercises on the PC under the window. R resets equipment but keeps your course records and licence. F5 starts a fresh Dispatch 17 with the original ratings.
 
 ## Vector School
 
@@ -28,6 +33,7 @@ The forklift needs a docked Class F card to drive or move the carriage. Taking t
 | Class | Exercise | How to pass |
 | --- | --- | --- |
 | F | Pallet shuttle | Drive into the pockets. Raise the forks to 30 cm with E. Reverse to the amber bay, stop with Space and lower the pallet with Q. |
+| T | Maintenance bays | Click PARK to release. Drive forward across the amber gate, then reverse into Bay 2. Stop within 1 m of centre on both axes and within 6° of straight. Click PARK to set the brake. |
 | C | Station keeping | Start at 10 m with the lift trimmed. Hold Space. Stay within 1 m of that height and below 0.5 m/s for ten consecutive seconds. |
 | C | Full turn and landing | Lift off with Space. Hold 8 to 12 m while turning a full circle with Q or E. Use the opposite key to stop the spin. Land on the pad below 3 m/s. |
 | B | Orbital capture | Click ORBIT to arm the collar. Tap S to close at about 0.55 m/s. Use Shift and W to slow down. Wait for the clamp to lock. |
@@ -38,7 +44,7 @@ The simulator uses the [flight controls](flight.md#controls). Use the wheel or +
 
 **RETRY** restarts one exercise. **MODULES** returns to the course list. Click **EXIT PC** to return to the flat. Esc opens the main game's pause menu. The shuttle keeps running while you practise. The simulated vehicles have their own cargo, fuel and crash records.
 
-Pass every module in a class to update **LICENCE** on your phone. Class B requires C and Class A requires B. You can practise a class you already hold. Passing a lower class keeps your higher ratings. An opening rescue clears flight ratings and flight course credits. Class F is independent. Results last for the current session.
+Pass every module in a class to update **LICENCE** on your phone. Class B requires C and Class A requires B. You can practise a class you already hold. Passing a lower class keeps your higher ratings. An opening rescue clears A, B and C credits. You keep your T and F credits. Results last for the current session.
 
 ## The work phone
 

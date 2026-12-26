@@ -118,11 +118,13 @@ static EnginePanel enginePanel(const State &s) {
     else
         panel.mode = r.reverseSelected ? "REV DEPLOYED" : "MAIN FWD";
     if (!s.ground.engines) panel.mode = s.cockpit.steering == Steering::Taxi ? "TAXI" : "ISOLATED";
-    if (!shipEnabled(s) && s.ground.place == Place::Pilot && s.phase == Phase::Parked) {
-        panel.caution = true;
-        panel.mode = !phoneDocked(s) ? "DOCK PHONE" :
-                     s.ship.required == FlightRating::A ? "CLASS A REQ" :
-                     s.ship.required == FlightRating::B ? "CLASS B REQ" : "CLASS C REQ";
+    if (s.ground.place == Place::Pilot) {
+        if (s.ground.parking && s.phase == Phase::Parked && !dockHasRating(s, ShipRating::T))
+            panel.parkLock = phoneDocked(s) ? "T REQ" : "DOCK PHONE";
+        if (!s.ground.engines && !dockHasRating(s, s.ship.required))
+            panel.thrustLock = !phoneDocked(s) ? "DOCK PHONE" :
+                               s.ship.required == ShipRating::A ? "A REQ" :
+                               s.ship.required == ShipRating::B ? "B REQ" : "C REQ";
     }
     panel.output = s.output;
     const Vec jet = s.output.jets;
@@ -150,7 +152,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         } else {
             if (schoolMenu.contains(x,y)) return Switch::SchoolMenu;
             if (schoolRetry.contains(x,y)) return Switch::SchoolRetry;
-            if (s.school.lesson == Lesson::Dock && schoolArm.contains(x,y) &&
+            if ((s.school.lesson == Lesson::Dock || s.school.lesson == Lesson::Taxi) && schoolArm.contains(x,y) &&
                 (s.school.session == Session::Ready || s.school.session == Session::Running))
                 return Switch::SchoolArm;
         }
@@ -899,7 +901,7 @@ Scene prepare(const State &s, View camera) {
     if (!unlimited(s.job)) h.fuelFraction = s.fuelKg / cellCapacityKg;
     const Vec liftAxis = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
     const double verticalAccel = type.liftN * dot(s.attitude.apply(liftAxis), vertical) / s.ship.massKg;
-    h.canLift = shipEnabled(s) && s.ground.engines && h.fuelFraction != 0 && verticalAccel * std::min(s.throttle, powerLimit(s.maintenance.loops[1])) > localGravity;
+    h.canLift = s.ground.engines && h.fuelFraction != 0 && verticalAccel * std::min(s.throttle, powerLimit(s.maintenance.loops[1])) > localGravity;
     h.stop = liftStop(s, -h.climb, verticalAccel, localGravity);
     if (!h.stop)
         h.warning = Warning::NoBraking;

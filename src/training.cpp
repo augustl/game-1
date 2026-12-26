@@ -7,7 +7,7 @@ bool Training::operator==(const Training &b) const {
     return session == b.session && lesson == b.lesson && passed == b.passed &&
            elapsed == b.elapsed && held == b.held && resultTicks == b.resultTicks &&
            yaw == b.yaw && initialSpeed == b.initialSpeed &&
-           reached == b.reached && result == b.result &&
+           reached == b.reached && backedIn == b.backedIn && result == b.result &&
            (machine == b.machine || (machine && b.machine && *machine == *b.machine));
 }
 
@@ -22,7 +22,13 @@ static State exercise(Lesson lesson) {
     bool home = lesson == Lesson::Land;
     auto s = home ? State{} : dispatch();
     s.attitude = {};
-    if (lesson == Lesson::Turn) {
+    if (lesson == Lesson::Taxi) {
+        s.position = unit(s.position + taxiStart) * (moon.radius + eyeHeight);
+        s.cockpit.steering = Steering::Taxi;
+        s.ground.parking = true;
+        s.ground.engines = false;
+        s.phone.licence.ship = ShipRating::T;
+    } else if (lesson == Lesson::Turn) {
         s.throttle = s.actualThrottle = .15;
     } else {
         s.phase = Phase::Flying;
@@ -50,14 +56,26 @@ static void pass(Training &t, Licence &card) {
             return;
         }
     if (t.lesson == Lesson::Forks) card.forklift = true;
-    else card.flight = std::max(card.flight, course.awards);
+    else card.ship = std::max(card.ship, course.awards);
+    if (course.awards >= ShipRating::C) card.flightRevoked = false;
     t.result = t.lesson == Lesson::Forks ? "CLASS F VALID" :
-               course.awards == FlightRating::C ? "CLASS C VALID" :
-               course.awards == FlightRating::B ? "CLASS B VALID" : "CLASS A VALID";
+               course.awards == ShipRating::T ? "CLASS T VALID" :
+               course.awards == ShipRating::C ? "CLASS C VALID" :
+               course.awards == ShipRating::B ? "CLASS B VALID" : "CLASS A VALID";
 }
 
 static double distanceFromPad(const State &s) { return std::hypot(s.position.x,s.position.z); }
 static double burn(const Training &t) { return t.initialSpeed - length(inertialMotion(*t.machine).velocity); }
+
+static double taxiHeading(const State &m) {
+    auto nose = m.attitude.apply(forward);
+    return std::atan2(nose.x,-nose.z)/rad;
+}
+
+static bool inBayBox(const State &m) {
+    return std::abs(m.position.x-taxiBay.x) <= 1 && std::abs(m.position.z-taxiBay.z) <= 1 &&
+           std::abs(taxiHeading(m)) <= 6;
+}
 
 void train(State &s, const Controls &c) {
     auto &t = s.training;
@@ -87,11 +105,15 @@ void train(State &s, const Controls &c) {
     Controls input{.thrustAxes=c.thrustAxes, .rotation=c.rotation,
                    .mouseX=c.mouseX, .mouseY=c.mouseY, .wheel=c.wheel,
                    .fine=c.fine, .center=c.center, .toggleReverser=c.toggleReverser};
-    if (t.lesson == Lesson::Dock && hit(Switch::SchoolArm)) input.clicks.set(size_t(Switch::Dock));
+    if (hit(Switch::SchoolArm)) {
+        if (t.lesson == Lesson::Dock) input.clicks.set(size_t(Switch::Dock));
+        if (t.lesson == Lesson::Taxi) input.clicks.set(size_t(Switch::Parking));
+    }
     if (t.session == Session::Ready && c.thrustAxes == Vec{} && c.rotation == Vec{} &&
         !c.mouseX && !c.mouseY && !c.wheel && !c.toggleReverser && !input.clicks.any()) return;
     t.session = Session::Running;
     ++t.elapsed;
+    double previousZ = t.machine->position.z;
     Vec nose = t.machine->attitude.apply(forward);
     t.machine = std::make_shared<const State>(update(*t.machine,input));
     auto &m = *t.machine;
@@ -110,6 +132,16 @@ void train(State &s, const Controls &c) {
         if (p.support == Support::Forks && p.position.y >= .12) t.reached = true;
         if (t.reached && p.support == Support::Floor && length(p.position-inbound)<.65 &&
             std::abs(lift.truck.speed)<.05) pass(t,card);
+    } else if (t.lesson == Lesson::Taxi) {
+        const auto p = m.position;
+        const double speed = m.ground.gear.speed;
+        if (std::abs(p.x)>23 || std::abs(p.z)>20) return fail("LEFT THE YARD");
+        if (previousZ > taxiGate.z && p.z <= taxiGate.z && speed > 0 &&
+            std::abs(p.x-taxiGate.x) <= taxiGateHalfWidth) t.reached = true;
+        // The vehicle centre must cross the open end of the second bay in reverse.
+        if (p.z < taxiBay.z-7 || std::abs(p.x-taxiBay.x)>7) t.backedIn = false;
+        else if (t.reached && previousZ < taxiBay.z-7 && speed < 0) t.backedIn = true;
+        if (t.backedIn && inBayBox(m) && !speed && m.ground.parking) pass(t,card);
     } else if (t.lesson == Lesson::Dock) {
         if (m.collar.mode == Capture::Locked) pass(t,card);
         else if (length(relativeMotion(m,stationAt(m.tick,1)).point)>48) fail("LOST CONTACT");
@@ -183,6 +215,21 @@ TrainingView trainingView(const Training &t) {
         v.hint = "W / S DRIVE   A / D STEER   SPACE BRAKE   E / Q RAISE / LOWER";
         break;
     }
+    case Lesson::Taxi:
+        v.parking = m.ground.parking;
+        v.reached = t.reached;
+        v.speed = m.ground.gear.speed;
+        v.degrees = taxiHeading(m);
+        v.gap = (t.reached ? taxiBay.z : taxiGate.z) - m.position.z;
+        v.progress = t.backedIn ? .8 : t.reached ? .5 : 0;
+        v.objective = t.session == Session::Passed ? "BAY 2 / PARK SET" :
+                      t.session == Session::Failed ? "SELECT RETRY" :
+                      t.backedIn && inBayBox(m) ? (v.speed ? "STOP WITH SPACE" : "SET PARK") :
+                      v.parking ? "CLICK PARK TO RELEASE" :
+                      !t.reached ? "CROSS THE AMBER LINE FORWARD" :
+                      !t.backedIn ? "REVERSE INTO BAY 2" : "CENTRE IN BAY 2 AND STRAIGHTEN";
+        v.hint = "W / S DRIVE   A / D STEER   SPACE BRAKE   PARK WITHIN 1 M AND 6 DEG";
+        break;
     case Lesson::Hover:
         v.objective = "HOLD 10 M FOR 10 SECONDS";
         v.hint = "HOLD SPACE AT TRIM   STAY WITHIN 1 M   CLIMB BELOW 0.5 M/S";

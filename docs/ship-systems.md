@@ -6,7 +6,7 @@
 2. Switch on **FEED** and **COOL**. Watch the pressure and flow rise. You need at least **3 bar** and **30 L/M**. The numbers turn green when each pump reaches its minimum.
 3. Hold the green **START** button with the left mouse button until the display reads **RUN**. This takes about 1.5 seconds once both pumps are ready. Check for **CELL 28V**.
 4. Switch on **AVION** for the flight displays and computer. Set the work lights and signals for departure.
-5. With the ship stopped on the pad, arm **THRUST**. Press **1** to look forward. Check the oil pressure for both engines. Set 15% throttle and hold **Space** for a [lunar takeoff](flight.md#controls).
+5. With the ship stopped on the pad, dock a phone with the [required flight rating](freight.md#driver-licence) and arm **THRUST**. Press **1** to look forward. Check the oil pressure for both engines. Set 15% throttle and hold **Space** for a [lunar takeoff](flight.md#controls).
 
 Press **F1** for the electrical reference while the ship is on battery power or the displays are dark. **R** resets to the powered flight shortcut. To repeat the cold start, shut down or choose Cold and Dark again.
 

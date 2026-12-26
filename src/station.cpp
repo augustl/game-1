@@ -49,7 +49,7 @@ State orbitalStart(uint64_t tick, const Shift &content) {
     s.tick = tick;
     s.computer = {};
     s.phone = {.assignment = Assignment::DockTrial};
-    s.ship.required = s.phone.licence.flight = FlightRating::B;
+    s.ship.required = s.phone.licence.ship = ShipRating::B;
     s.fuelKg = cellCapacityKg;
     s.ship.massKg = s.ship.type.loadedWithoutFuelKg + s.fuelKg;
     s.load = 0;

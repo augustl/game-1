@@ -6,7 +6,7 @@
 
 enum class Warning { None, TooLow, NoBraking };
 struct EnginePanel {
-    std::string_view mode, jetLabel;
+    std::string_view mode, jetLabel, parkLock{}, thrustLock{};
     bool caution{}, zeroThrottle{};
     EngineOutput output{};
     double jetLevel{};
@@ -261,7 +261,7 @@ struct SpillView {
     bool operator==(const SpillView &) const = default;
 };
 
-constexpr TouchArea lessonButton(int i) { return {30., 124. + i*75, 665., 65.}; }
+constexpr TouchArea lessonButton(int i) { return {30., 124. + i*65, 665., 57.}; }
 constexpr TouchArea schoolExit{936, 553, 154, 51}, schoolRetry{30,553,165,51},
                     schoolMenu{211,553,182,51}, schoolArm{795,451,279,54};
 

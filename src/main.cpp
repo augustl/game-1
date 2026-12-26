@@ -1276,12 +1276,18 @@ static void districtViews(Display &d) {
     press(k*dot(delta,deskView.viewRight),-k*dot(delta,deskView.viewUp),Switch::HomePC);
     render(d,prepare(s),{},"school-menu.png");
     for (int i=0; i<int(courses.size()); ++i) {
-        s.phone.licence.flight = FlightRating::A;
+        s.phone.licence.ship = ShipRating::A;
         auto b = lessonButton(i);
         press(b.x+10-560,b.y+20-315,Switch(int(Switch::SchoolForks)+i));
         if (s.training.session!=Session::Ready) throw std::runtime_error("Missed lesson");
         auto file = std::string("school-")+courses[i].code+".png";
         render(d,prepare(s),{},file.c_str());
+        if (i==int(Lesson::Taxi)) {
+            press(375,165,Switch::SchoolArm);
+            if (s.training.machine->ground.parking) throw std::runtime_error("Taxi brake stayed set");
+            for(int j=0; j<390; ++j) s=update(s,{forward});
+            render(d,prepare(s),{},"school-taxi.png");
+        }
         if (i==int(Lesson::Hover)) {
             for(int j=0; j<1200; ++j) s=update(s,{up});
             render(d,prepare(s),{},"school-pass.png");
@@ -1778,6 +1784,8 @@ static void freightViews(Display &d) {
     tap(PhoneAction::Toggle);
     s.ground.place = Place::Pilot;
     capture("licence-reader.png");
+    s = update(s,{.pilotView=PilotView::Overhead});
+    capture("licence-overhead.png");
 
     s = opening();
     lift.truck.position = {-2,0,8};

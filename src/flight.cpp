@@ -532,9 +532,13 @@ State update(State s, Controls c) {
         if (c.reset || s.tick - s.impactTick >= 360) {
             auto retry = opening(s.content);
             retry.phone.licence = s.phone.licence;
-            retry.phone.licence.flight = FlightRating::None;
+            if (retry.phone.licence.ship >= ShipRating::C) {
+                retry.phone.licence.ship = ShipRating::T;
+                retry.phone.licence.flightRevoked = true;
+            }
             retry.phone.app = App::Licence;
-            retry.training.passed[size_t(Lesson::Forks)] = s.training.passed[size_t(Lesson::Forks)];
+            for (Lesson lesson : {Lesson::Forks, Lesson::Taxi})
+                retry.training.passed[size_t(lesson)] = s.training.passed[size_t(lesson)];
             retry.tick = s.tick;
             retry.solar = s.solar;
             return retry;
@@ -600,9 +604,8 @@ State update(State s, Controls c) {
     const Vec startRate = s.rate;
     const Vec startVelocity = s.velocity;
     const Vec command = aim(s, c);
-    s.ground.taxiStick = taxiMode && busLive(s) && shipEnabled(s) ? Stick{std::clamp(-command.z, -1., 1.),
+    s.ground.taxiStick = taxiMode && busLive(s) ? Stick{std::clamp(-command.z, -1., 1.),
                                          std::clamp(-command.x, -1., 1.)} : Stick{};
-    if (!shipEnabled(s)) c.thrustAxes = {};
     const auto &type = s.ship.type;
     if (s.body == moon && s.phase == Phase::Flying &&
         followCollar(s, busLive(s) && !s.phone.held && c.clicks[size_t(Switch::Dock)])) {

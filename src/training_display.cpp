@@ -13,11 +13,13 @@ struct Plot {
     Canvas &p;
     Vec centre;
     double scale, x=389, y=320;
+    bool overhead{};
     struct Face { Vec a,b,c,d; Color edge; double depth; };
     std::vector<Face> faces{};
 
     Vec project(Vec point) const {
         Vec v = point-centre;
+        if (overhead) return {x+scale*v.x,y+scale*(.94*v.z-.34*v.y),.34*v.z+.94*v.y};
         double depth = .83*v.x+.558*v.z;
         return {x+scale*(.558*v.x-.83*v.z),y+scale*(.34*depth-.94*v.y),depth+.36*v.y};
     }
@@ -93,7 +95,11 @@ struct Plot {
 static void field(Canvas &p,const TrainingView &v) {
     bool truck=v.lesson==Lesson::Forks, port=v.lesson==Lesson::Dock, burn=v.lesson==Lesson::Burn;
     Plot plot{p,{},18};
-    if (truck) {
+    if (v.lesson==Lesson::Taxi) {
+        plot.overhead=true;
+        plot.y=331;
+        plot.scale=9;
+    } else if (truck) {
         plot.centre={0,1,7};
         plot.scale=48;
     } else if (port) {
@@ -115,7 +121,36 @@ static void field(Canvas &p,const TrainingView &v) {
             plot.line(floor+a*(i*cell)-b*(10*cell),floor+a*(i*cell)+b*(10*cell),color,1);
         }
     }
-    if (truck) {
+    if (v.lesson==Lesson::Taxi) {
+        // Look down the lane. The screen and the exam use the same bay centres and gate.
+        for (auto centre : {taxiStart,taxiBay}) {
+            auto color=centre.x<0 ? faint : v.reached ? gold : green;
+            for (double side : {-7.,7.}) {
+                Vec edge=centre+right*side;
+                plot.line(edge+forward*7,edge-forward*7,color,3);
+            }
+            plot.line(centre+Vec{-7,0,7},centre+Vec{7,0,7},color,3);
+            auto label=plot.project(centre+right*(centre.x<0?-12:12));
+            p.text(label.x,label.y-8,centre.x<0?"BAY 1":"BAY 2",16,color,.5);
+        }
+        auto gateColor=v.reached ? faint : gold;
+        plot.line(taxiGate-right*taxiGateHalfWidth,taxiGate+right*taxiGateHalfWidth,gateColor,4);
+        for (double side : {-1.,1.}) {
+            auto end=taxiGate+right*(side*taxiGateHalfWidth);
+            for (double dz : {-1.,1.})
+                plot.line(end,end+Vec{side*2,0,dz},gateColor,3);
+        }
+        auto gate=plot.project(taxiGate);
+        p.text(gate.x,gate.y-36,v.reached?"CLEAR":"GATE",14,gateColor,.5);
+        auto route=[&](double f) {
+            double bend=f*f*(3-2*f);
+            return Vec{v.reached?taxiBay.x:taxiStart.x+(taxiGate.x-taxiStart.x)*bend,0,
+                       taxiStart.z+(taxiGate.z-taxiStart.z)*f};
+        };
+        for (int i=0;i<20;i+=2) plot.line(route(i*.05),route((i+1)*.05),gold,2);
+        plot.ship(v.position+up*2.65,v.attitude,0);
+        plot.line(v.position,v.position+v.attitude.apply(forward)*9,acid,3);
+    } else if (truck) {
         plot.box(inbound,{}, {1.3,.015,1.16},gold);
         auto pallet = [&](Vec offset, Vec half, Color c) {
             plot.box(v.pallet+v.palletYaw.apply(offset),v.palletYaw,half,c);
@@ -233,19 +268,19 @@ void display(Canvas &p, const Scene &s) {
             bool live=unlocked(Lesson(i),s.phone.licence);
             p.plate(b.x,b.y,b.w,b.h,6,live?tile:Color{.03,.08,.09,1});
             p.box(b.x,b.y+4,6,b.h-8,live?acid:grid);
-            p.text(55,b.y+21,course.code,22,live?acid:faint);
-            p.text(127,b.y+23,course.title,19,live?white:faint);
-            p.text(672,b.y+25,v.passed[i]?"PASS":live?"PLAY >":course.needs==FlightRating::C?"NEEDS C":"NEEDS B",
+            p.text(55,b.y+17,course.code,22,live?acid:faint);
+            p.text(127,b.y+19,course.title,19,live?white:faint);
+            p.text(672,b.y+21,v.passed[i]?"PASS":live?"PLAY >":course.needs==ShipRating::C?"NEEDS C":"NEEDS B",
                    15,v.passed[i]?acid:live?green:gold,1);
         }
         p.plate(725,124,365,392,8,tile);
         p.text(750,151,"M. VALE / 041-803",17,white);
         p.text(750,198,"LICENCE REGISTER",14,faint);
         auto card=s.phone.licence;
-        for (int i=0;i<4;i++) {
-            bool valid=i==0?card.forklift:int(card.flight)>=i;
-            p.text(750,236+40*i,std::array{"F  LIFT","C  SURFACE","B  ORBIT","A  TRANSFER"}[i],16,white);
-            p.text(1065,236+40*i,valid?"VALID":"---",16,valid?acid:faint,1);
+        for (int i=0;i<5;i++) {
+            bool valid=i==0?card.forklift:int(card.ship)>=i;
+            p.text(750,230+35*i,std::array{"F  LIFT","T  TAXI","C  SURFACE","B  ORBIT","A  TRANSFER"}[i],16,white);
+            p.text(1065,230+35*i,valid?"VALID":"---",16,valid?acid:faint,1);
         }
         p.text(750,414,"PASS ALL MODULES IN A",14,green);
         p.text(750,440,"CLASS TO CERTIFY.",14,green);
@@ -262,6 +297,13 @@ void display(Canvas &p, const Scene &s) {
             row(1,"SPEED",fmt("%+.1f M/S",v.speed));
             row(2,"BAY OFFSET",fmt("%+.2f M",v.gap),gold);
             row(3,"PALLET",v.carried?"ON FORKS":"ON FLOOR");
+        } else if (v.lesson==Lesson::Taxi) {
+            row(0,"SPEED",fmt("%+.1f KM/H",3.6*v.speed));
+            row(1,"SIDE OFFSET",fmt("%+.1f M",v.position.x-taxiBay.x),gold);
+            row(2,v.reached?"BAY DEPTH":"TO GATE",fmt("%+.1f M",v.reached?v.gap:-v.gap),gold);
+            row(3,"HEADING",fmt("%+.1f DEG",v.degrees));
+            if (v.session==Session::Ready || v.session==Session::Running)
+                key(p,schoolArm,v.parking?"PARK / RELEASE":"PARK / SET",v.parking?gold:acid);
         } else if (v.lesson==Lesson::Dock) {
             row(0,"GAP",fmt("%.2f M",v.gap));
             row(1,"CLOSING",fmt("%+.2f M/S",v.speed),gold);
@@ -289,12 +331,20 @@ void display(Canvas &p, const Scene &s) {
         p.box(30,516,v.session==Session::Passed?717:717*v.progress,7,v.session==Session::Failed?red:acid);
         if(v.session!=Session::Running) {
             bool ready=v.session==Session::Ready;
-            p.plate(113,454,551,47,8,ready?white:v.session==Session::Passed?acid:red);
-            p.text(388,469,ready?"READY / USE CONTROLS TO BEGIN":v.result,18,ink,.5);
+            if (v.lesson==Lesson::Taxi) {
+                if (!ready) {
+                    p.plate(795,451,279,54,6,v.session==Session::Passed?acid:red);
+                    p.text(935,469,v.result,17,ink,.5);
+                }
+            } else {
+                p.plate(113,454,551,47,8,ready?white:v.session==Session::Passed?acid:red);
+                p.text(388,469,ready?"READY / USE CONTROLS TO BEGIN":v.result,18,ink,.5);
+            }
         }
         key(p,schoolRetry,"RETRY",gold);
         key(p,schoolMenu,"MODULES",faint);
-        p.text(425,573,v.lesson==Lesson::Forks ? "KEEP THE LOAD LOW" : "WHEEL OR +/-   SHIFT FINE",14,faint);
+        p.text(425,573,v.lesson==Lesson::Forks ? "KEEP THE LOAD LOW" :
+               v.lesson==Lesson::Taxi ? "AMBER LINE / FOLLOW ROUTE" : "WHEEL OR +/-   SHIFT FINE",14,faint);
     }
     key(p,schoolExit,"EXIT PC",white);
 }

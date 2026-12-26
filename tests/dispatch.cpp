@@ -67,7 +67,7 @@ static void vehicleAccess() {
     REQUIRE(liftEnabled(s) && prepare(s).phoneDocked);
     Controls combined{.thrustAxes = forward, .rotation = up * -1};
     auto locked = s;
-    locked.phone.licence = {FlightRating::A, false};
+    locked.phone.licence = {ShipRating::A, false};
     locked = fly(locked, 120, combined);
     REQUIRE(!liftEnabled(locked) && locked.bay.lifts[Central].truck.speed == 0);
     REQUIRE(locked.bay.lifts[Central].lift == .09);
@@ -86,30 +86,66 @@ static void vehicleAccess() {
     crash.phase = Phase::Crashed;
     auto rescue = update(crash, {.reset = true});
     REQUIRE(liftEnabled(rescue) && rescue.phone.app == App::Licence);
-    REQUIRE(rescue.phone.licence.flight == FlightRating::None);
+    REQUIRE(rescue.phone.licence.ship == ShipRating::T);
     REQUIRE(update(rescue, {.reset = true}).phone.licence == rescue.phone.licence);
-    REQUIRE(update(rescue, {.restart = true}).phone.licence.flight == FlightRating::C);
+    REQUIRE(update(rescue, {.restart = true}).phone.licence.ship == ShipRating::C);
+    REQUIRE(rescue.phone.licence.flightRevoked);
+
     auto pilot = dispatch();
-    pilot.phone.licence = rescue.phone.licence;
-    REQUIRE(!shipEnabled(pilot) && prepare(pilot).hud.engines.mode == "CLASS C REQ");
-    pilot.throttle = pilot.actualThrottle = 1;
-    REQUIRE(fly(pilot, 180, {up}).output == EngineOutput{});
     pilot.ground.engines = false;
+    pilot.ground.parking = true;
     pilot.cockpit.steering = Steering::Taxi;
-    REQUIRE(!fly(pilot, 120, {forward}).ground.gear.speed);
-    Controls arm;
+    Controls park, arm;
+    park.clicks.set(size_t(Switch::Parking));
     arm.clicks.set(size_t(Switch::Engines));
+    pilot.phone.licence = {ShipRating::None,true};
+    REQUIRE(prepare(pilot).hud.engines.parkLock == "T REQ");
+    REQUIRE(update(pilot,park).ground.parking && !update(pilot,arm).ground.engines);
+    pilot.phone.licence = rescue.phone.licence;
+    REQUIRE(prepare(pilot).hud.engines.parkLock.empty());
+    REQUIRE(prepare(pilot).hud.engines.thrustLock == "C REQ");
     REQUIRE(!update(pilot,arm).ground.engines);
-    pilot.phone.licence = {FlightRating::B, false};
-    REQUIRE(shipEnabled(pilot) && update(pilot,arm).ground.engines);
-    pilot.ship.required = FlightRating::A;
-    REQUIRE(!shipEnabled(pilot));
-    pilot.phone.licence.flight = FlightRating::A;
-    REQUIRE(shipEnabled(pilot));
-    pilot.phone.held = true;
-    REQUIRE(!shipEnabled(pilot));
-    pilot.phase = Phase::Flying;
-    REQUIRE(shipEnabled(pilot));
+    pilot.throttle = pilot.actualThrottle = 1;
+    REQUIRE(fly(pilot,180,{up}).output == EngineOutput{});
+
+    // A mechanic can move even an interplanetary ship. The dock reads the
+    // licence on release, including the interval while the handset is lowering.
+    pilot.ship.required = ShipRating::A;
+    pilot.phone.licence.forklift = false;
+    auto loweringPhone = pilot;
+    loweringPhone.player.phoneLift = 3;
+    REQUIRE(update(loweringPhone,park).ground.parking);
+    REQUIRE(prepare(loweringPhone).hud.engines.parkLock == "DOCK PHONE");
+    auto released = update(pilot,park);
+    REQUIRE(!released.ground.parking && !update(released,arm).ground.engines);
+    auto moving = fly(update(released,{.phone=PhoneAction::Toggle}),120,{forward});
+    REQUIRE(!phoneDocked(moving) && moving.ground.gear.speed>0 && !moving.ground.parking);
+    REQUIRE(prepare(moving).hud.engines.parkLock.empty());
+    moving = update(moving,{.phone=PhoneAction::Toggle});
+    REQUIRE(!phoneDocked(moving) && update(moving,park).ground.parking);
+
+    for (auto rating : {ShipRating::C,ShipRating::B,ShipRating::A}) {
+        pilot.phone.licence = {rating,false};
+        REQUIRE(!update(pilot,park).ground.parking);
+        for (auto required : {ShipRating::C,ShipRating::B,ShipRating::A}) {
+            pilot.ship.required = required;
+            REQUIRE(update(pilot,arm).ground.engines == (rating >= required));
+        }
+    }
+    pilot.cockpit.steering = Steering::Rcs;
+    pilot.player.phoneLift = 5;
+    REQUIRE(!update(pilot,arm).ground.engines);
+    pilot = update(fly(pilot,phoneTicks),arm);
+    REQUIRE(pilot.ground.engines);
+    pilot = update(pilot,{.phone=PhoneAction::Toggle});
+    REQUIRE(!phoneDocked(pilot) && prepare(pilot).hud.engines.thrustLock.empty());
+    REQUIRE(prepare(pilot).hud.canLift);
+    pilot = fly(pilot,180,{up});
+    REQUIRE(pilot.phase == Phase::Flying && pilot.output.lift>0);
+    pilot = update(pilot,{.phone=PhoneAction::Toggle});
+    pilot = update(pilot,arm);
+    REQUIRE(!pilot.ground.engines && !update(pilot,arm).ground.engines);
+    REQUIRE(update(fly(pilot,phoneTicks),arm).ground.engines);
 }
 
 static void verticalLift() {
@@ -306,7 +342,7 @@ static void blackout() {
     auto rescue = fly(impact, 360);
     REQUIRE(driving(rescue) && rescue.pilot == Pilot{});
     REQUIRE(prepare(rescue).visionLoss == 0 && rescue.job == Job::Dispatch);
-    REQUIRE(rescue.phone.licence.flight == FlightRating::None && rescue.phone.licence.forklift);
+    REQUIRE(rescue.phone.licence.ship == ShipRating::T && rescue.phone.licence.forklift);
     REQUIRE(rescue.phone.app == App::Licence && rescue.phone.order == opening().phone.order);
     out.job = Job::Arrived;
     auto later = fly(out, 361);

@@ -23,7 +23,7 @@ struct Ship {
     ShipClass type{freighter};
     std::string owner;
     double massKg{type.referenceKg};
-    FlightRating required{FlightRating::C}; // Equipment rating, independent of the flight plan.
+    ShipRating required{ShipRating::C}; // Equipment rating, independent of the flight plan.
     bool operator==(const Ship &) const = default;
 };
 
@@ -44,7 +44,7 @@ enum class Switch {
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
-    HomePC, SchoolForks, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
+    HomePC, SchoolForks, SchoolTaxi, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
     SchoolRetry, SchoolMenu, SchoolExit, SchoolArm,
     FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat,
     Throttle, Reverse, Fine, Main, Lift, Port, Aft, Down, Starboard, LeftPedal, RightPedal, None
@@ -272,7 +272,7 @@ struct District {
     bool operator==(const District &) const = default;
 };
 
-enum class Lesson { Forks, Hover, Turn, Dock, Burn, Land, Count };
+enum class Lesson { Forks, Taxi, Hover, Turn, Dock, Burn, Land, Count };
 enum class Session { Off, Menu, Ready, Running, Passed, Failed };
 struct State;
 struct Training {
@@ -283,7 +283,7 @@ struct Training {
     std::shared_ptr<const State> machine{};
     int elapsed{}, held{}, resultTicks{};
     double yaw{}, initialSpeed{};
-    bool reached{};
+    bool reached{}, backedIn{};
     std::string_view result{};
     bool operator==(const Training &) const;
 };
@@ -348,10 +348,8 @@ inline bool phoneDocked(const State &s) {
 inline bool liftEnabled(const State &s) {
     return driving(s) && phoneDocked(s) && s.phone.licence.forklift;
 }
-inline bool shipEnabled(const State &s) {
-    // The flight contactor holds until touchdown, even if the pilot takes the phone.
-    return s.phase == Phase::Flying || (s.ground.place == Place::Pilot && phoneDocked(s) &&
-                                       s.phone.licence.flight >= s.ship.required);
+inline bool dockHasRating(const State &s, ShipRating required) {
+    return s.ground.place == Place::Pilot && phoneDocked(s) && s.phone.licence.ship >= required;
 }
 inline bool hasFuel(const State &s) { return s.bay.socket && (unlimited(s.job) || s.fuelKg > 0); }
 inline bool cellOnline(const State &s) { return s.power.starter == startTicks && hasFuel(s); }

@@ -1139,20 +1139,21 @@ void licence(Canvas &p, Licence card) {
     p.text(40,282,"CLASS",10,ink);
     p.text(298,282,"ENDORSEMENTS",10,ink,1);
     auto row = [&](int i, const char *code, const char *vehicle, bool valid, bool revoked = false) {
-        int y = 304 + i*51;
-        p.box(34,y,272,46,white);
-        p.box(39,y+5,36,36,valid ? aqua : blue);
+        int y = 300 + i*44;
+        p.box(34,y,272,41,white);
+        p.box(39,y+3,36,35,valid ? aqua : blue);
         p.text(57,y+14,code,17,white,.5);
         p.text(83,y+18,vehicle,10,ink);
         p.text(298,y+18,valid ? "VALID" : revoked ? "REVOKED" : "---",10,
                valid ? green : revoked ? Color{.7,.15,.04,1} : ink,1);
     };
-    row(0,"A","INTERPLANETARY",card.flight >= FlightRating::A);
-    row(1,"B","ORBITAL",card.flight >= FlightRating::B);
-    row(2,"C","SURFACE FLIGHT",card.flight >= FlightRating::C,card.flight == FlightRating::None);
-    row(3,"F","FORKLIFT",card.forklift);
+    row(0,"A","INTERPLANETARY",card.ship >= ShipRating::A);
+    row(1,"B","ORBITAL",card.ship >= ShipRating::B);
+    row(2,"C","SURFACE FLIGHT",card.ship >= ShipRating::C,card.flightRevoked);
+    row(3,"T","GROUND HANDLING",card.ship >= ShipRating::T);
+    row(4,"F","FORKLIFT",card.forklift);
     barcode(p,47,527,246,36,"041-803",ink);
-    p.text(170,577,card.flight == FlightRating::None ? "RETEST / VECTOR SCHOOL PC" :
+    p.text(170,577,card.flightRevoked ? "RETEST / VECTOR SCHOOL PC" :
                "LUNAR REGISTER / 041-803",10,ink,.5);
 }
 
@@ -1736,7 +1737,11 @@ static void departurePanels(Canvas &p, const Scene &s) {
         p.text(x,46,names[i+2],14,paper,.5);
         p.plate(x-36,66,72,66,5,black);
         p.box(x-45,140,90,25,black);
-        if (s.bus) p.text(x,146,states[i],12,mint,.5);
+        if (s.bus) {
+            auto lock = i==0 ? s.hud.engines.parkLock : i==2 ? s.hud.engines.thrustLock : std::string_view{};
+            if (lock.empty()) p.text(x,146,states[i],12,mint,.5);
+            else p.text(x,147,lock,10,amber,.5);
+        }
     }
     if (s.bus) {
         p.text(660,179,stickModes[int(s.steering)],12,mint,.5);

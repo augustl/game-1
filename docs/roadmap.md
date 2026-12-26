@@ -71,7 +71,9 @@ The prototype has no save files yet. R and F5 are playtest controls. The test pl
 
 ## From company pilot to ship owner
 
-**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** After the opening rescue, the driver keeps Class F and the original order. The [PC in Flat 3C](freight.md#vector-school) offers the two exercises needed to regain Class C. It also certifies forklift, orbital and interplanetary operators. Buying a ship is still planned.
+**Central Freight supplies the [MF-10](flight.md#the-company-freighter) for the first job.** After the opening rescue, the driver keeps Class T, Class F and the original order. The [PC in Flat 3C](freight.md#vector-school) offers the two exercises needed to regain Class C. It also certifies ground handling, forklift, orbital and interplanetary operators. Buying a ship is still planned.
+
+**Idea for maintenance jobs.** A mechanic with Class T could move other people’s ships between inspection, wash and repair bays. Owners could be NPCs or other players in a shared world. The job would require no flight rating.
 
 The [service lock](freight.md#service-the-main-and-lift-drives) has a lift, a wash lance and replaceable drive parts. Keep the service record and the spare parts with the ship and depot when saving a shift. Next, let the pilot drive into the service lock, close the pressure doors and bring the bay up to pressure before getting out. Try [inspection jobs](freight.md#cleaning-and-inspection-ideas) later.
 

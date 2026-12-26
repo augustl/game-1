@@ -63,11 +63,12 @@ struct JobProgress {
     int bonus{};
     bool operator==(const JobProgress &) const = default;
 };
-// Higher flight ratings include the lower ones. Industrial equipment is separate.
-enum class FlightRating { None, C, B, A };
+// Every flight rating includes ground handling. Forklifts are independent.
+enum class ShipRating { None, T, C, B, A };
 struct Licence {
-    FlightRating flight{FlightRating::C};
+    ShipRating ship{ShipRating::C};
     bool forklift{true};
+    bool flightRevoked{};
     bool operator==(const Licence &) const = default;
 };
 

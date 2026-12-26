@@ -53,6 +53,7 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             if ((std::abs(old.truck.speed) > .25 && !now.truck.speed) ||
                 (std::abs(old.liftSpeed) > .04 && !now.liftSpeed) ||
                 x.machine->bay.pallets[0].support != y.machine->bay.pallets[0].support ||
+                x.machine->ground.parking != y.machine->ground.parking ||
                 x.machine->collar.mode != y.machine->collar.mode ||
                 x.machine->reverser.ticksLeft == 1 || x.machine->phase != y.machine->phase)
                 beep(Cue::PcClank);
@@ -299,6 +300,7 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
             const auto &m = *s.training.machine;
             const auto &l = m.bay.lifts[Central];
             float load = float(std::min(1., std::abs(l.truck.speed)/2.8 + std::abs(l.liftSpeed) +
+                std::abs(m.ground.gear.speed)/5.6 +
                 m.output.lift + std::abs(m.output.main) + .32*length(m.output.jets) +
                 .25*length(m.output.steering)));
             layer[size_t(Sound::PcMotor)] = {.38f*load,.72f+load*1.8f,3700};

@@ -239,10 +239,15 @@ void groundControls(State &s, const Controls &c) {
     for (auto a : {&g.shutter, &g.airstair})
         a->travel = std::clamp(a->travel + (a->open ? 1 : -1), 0, doorTime);
     if (!inBay(s)) {
-        if (s.phase == Phase::Parked && hit(Switch::Parking)) g.parking = !g.parking;
-        if (hit(Switch::Engines) && (g.engines || shipEnabled(s)) && cellOnline(s) &&
-            (s.phase == Phase::Flying || (stopped && (g.engines || onFlightPad(s)))))
-            g.engines = !g.engines;
+        // The dock authorises a switch operation. Removing the phone leaves both switches alone.
+        if (s.phase == Phase::Parked && hit(Switch::Parking) && (!g.parking || dockHasRating(s, ShipRating::T)))
+            g.parking = !g.parking;
+        if (hit(Switch::Engines)) {
+            if (g.engines) g.engines = false;
+            else if (dockHasRating(s, s.ship.required) && cellOnline(s) &&
+                     (s.phase == Phase::Flying || (stopped && onFlightPad(s))))
+                g.engines = true;
+        }
     }
     // Before a clamp has taken hold the truck can leave the contact shoes.
     if (bridge.connecting && bridge.stroke <= extended && (!g.parking || !approach(s).contact))
