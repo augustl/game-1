@@ -235,7 +235,7 @@ void groundControls(State &s, const Controls &c) {
         a->travel = std::clamp(a->travel + (a->open ? 1 : -1), 0, doorTime);
     if (!inBay(s)) {
         if (s.phase == Phase::Parked && hit(Switch::Parking)) g.parking = !g.parking;
-        if (hit(Switch::Engines) && cellOnline(s) &&
+        if (hit(Switch::Engines) && (g.engines || shipEnabled(s)) && cellOnline(s) &&
             (s.phase == Phase::Flying || (stopped && (g.engines || onFlightPad(s)))))
             g.engines = !g.engines;
     }

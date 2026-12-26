@@ -482,6 +482,19 @@ Panel liftCab(vec3 origin,vec3 ray) {
             monitorNormal.xy,vec4(1645,10,330,386),steel);
     housing(hit,origin,ray,vec3(.515,1.642,-.337),vec3(.316,.247,.113),
             vec2(-.36,.34),vec4(1645,400,284,208),gold);
+    // Clamp the same handset above the truck instruments. The contacts
+    // stay on the bracket when the operator takes the phone away.
+    vec3 mount=vec3(.551,1.961,-.424);
+    vec2 face=vec2(-.55,.22);
+    housing(hit,origin,ray,vec3(.58,1.806,-.49),vec3(.054,.41,.06),vec2(0),vec4(0),steel);
+    housing(hit,origin,ray,mount,vec3(.168,.254,.055),face,
+            cargoCount.w>.5?vec4(0):vec4(950,474,164,246),dark);
+    if(cargoCount.w>.5)
+        housing(hit,origin,ray,mount+vec3(-.022,.009,.04),vec3(.158,.298,.04),face,
+                vec4(955,417,154,291),dark);
+    for(int i=-1;i<=1;i+=2)
+        housing(hit,origin,ray,mount+float(i)*vec3(.079,0,.043)+vec3(-.022,0,.049),
+                vec3(.022,.065,.074),face,vec4(0),steel);
     return hit;
 }
 

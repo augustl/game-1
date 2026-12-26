@@ -41,6 +41,8 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 
 **Press T and click the HOME key below the screen.** Freight runs open in WMS Mobile. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Press **T** again to lower the phone. Your current app stays open.
 
+**Open LICENCE to check your ratings.** Press **T** to return the phone to the vehicle dock. Dispatch 17 starts with Class C for surface flight and Class F for forklifts. An opening crash costs you C. You can [still drive the forklift](docs/freight.md#driver-licence) after the rescue.
+
 **Open Store to download [Rush or Axle](docs/freight.md#premium-gig-apps).** Rush takes drivers with one signed delivery. Axle requires three. Book through the app and confirm pickup in WMS for extra pay. Downloads, accounts and receipts last until you reset or leave the session.
 
 ## From Bay 04 to Pad 01
@@ -95,7 +97,7 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
 3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
 4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take a valve block, a carton of core samples or both to Central.
-5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. If you changed the cell, return to the pilot seat and hold **START** overhead until **RUN**. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The phone has no link to the ship.
+5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. If you changed the cell, return to the pilot seat and hold **START** overhead until **RUN**. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The dock reads your licence only.
 6. At Central, deliver the freight and scan **S. Ito’s staff ID** once per order. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.
 
 ## Edit the opening shift

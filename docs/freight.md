@@ -2,13 +2,30 @@
 
 **Dispatch 17 pays for a pump at North Ridge. You choose what goes aboard.** In Central’s Bay 04, you can load the pump, take [other stock](#side-lane-stock) or leave empty. Three pallets stay aboard the MF-10. The forklift can reach the fourth position.
 
-Landing on Pad 02 with the pump aboard ends the opening challenge. The order stays open until the receiver signs. If you crash before that landing, a crew rescues you. You restart in Bay 04 with the original order and can fly again immediately. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening flight.
+Landing on Pad 02 with the pump aboard ends the opening challenge. The order stays open until the receiver signs. If you crash before that landing, a crew rescues you. You return to Bay 04 with the original order and lose your Class C rating. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening flight.
+
+## Driver licence
+
+**Press T, tap HOME and open LICENCE.** The dock reads the card regardless of which app is open. Sitting down puts a stowed phone in the dock. Press T to take it out or return it. The phone goes with you when you leave.
+
+| Class | Equipment |
+| --- | --- |
+| A | Interplanetary ships, including the transfer test |
+| B | Orbital ships, including the docking test |
+| C | Surface flight, including the company MF-10 at Central |
+| F | Forklifts at either depot |
+
+Flight ratings include the classes below them. Class F is separate. The equipment sets the minimum class. The route and the work order have no effect on it.
+
+The forklift needs a docked Class F card to drive or move the carriage. Taking the phone out releases motor torque and the lift lever. You can still steer and brake. The ship needs a docked flight licence to taxi or take off. Once airborne, the flight controls stay live until touchdown.
+
+**After the opening rescue, check the red REVOKED entry.** The forklift still accepts Class F. The ship shows **CLASS C REQ** on the engine panel. You can board and use its instruments. R resets equipment but keeps the licence decision. Requalification is future work. F5 starts a fresh Dispatch 17 with both ratings.
 
 ## The work phone
 
-**Read the job and scan its paperwork on the phone. Check equipment at the machine.** The phone has no connection to the ship or bridge. It cannot tell whether you loaded a pallet, locked it down or changed the route.
+**Read the job and scan its paperwork on the phone. Check equipment at the machine.** The vehicle dock reads only your licence. It cannot tell whether you loaded a pallet, locked it down or changed the route.
 
-Press **T** to raise or lower the phone with your left hand. In the pilot seat, lowering it returns it to the dash. The phone goes with you when you stand up. Click the **HOME** key on the bottom bezel for all installed apps. Press **F1** with the phone raised for the handset controls.
+Press **T** to raise or lower the phone with your left hand. In either seat, lowering it returns it to the dash. The phone goes with you when you stand up. Click the **HOME** key on the bottom bezel for all installed apps. Press **F1** with the phone raised for the handset controls.
 
 - **Phone** has speed dial for Central, North Ridge and Home Freight. The two lunar desks list their receiving bins. The interplanetary call takes longer to connect. These are simulated automated calls with a ringing tone and text replies. You can switch apps during a call. Return to Phone to end it or wait for the line to disconnect after 30 seconds.
 - **Wallet** shows total credits, the number of signed deliveries and the four latest payments. It includes the waybill, the signer and any bonus.
@@ -78,7 +95,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | Hold right mouse button and scroll | Zoom in or out |
 | Tap right mouse button | Reset the viewing angle and zoom |
 | V | Switch between the cab and chase views |
-| T | Check the work order and waybill |
+| T | Take the phone out or dock it above the speedometer |
 | F1 / Esc | Show controls / pause menu |
 | R / F5 | Reset the bay / restart the lunar flight |
 

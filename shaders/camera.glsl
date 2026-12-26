@@ -52,7 +52,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 detailMap; // centre and width in kilometres, texture size
     vec4 wetArc[8];
 #ifdef VIEW_WAREHOUSE
-    vec4 truck,cargoCount; // skid count, then two one-based venting skid indices
+    vec4 truck,cargoCount; // skid count, two venting skid indices, forklift phone in dock
     vec4 equipment;      // fork height, deck height, hatch z, reach
     vec4 mastEye;        // high lens position, cab view enabled
     vec4 forkEye;        // low lens position, ship restraints engaged

@@ -1641,6 +1641,9 @@ static void freightViews(Display &d) {
     capture("signed.png");
     tap(PhoneAction::Home);
     capture("phone-home.png");
+    tap(PhoneAction::Licence);
+    capture("phone-licence.png");
+    tap(PhoneAction::Home);
     render(d, prepare(s), {.screen=Screen::Help}, "phone-help.png");
     tap(PhoneAction::Wallet);
     capture("phone-wallet.png");
@@ -1707,6 +1710,17 @@ static void freightViews(Display &d) {
     capture("stock-vent.png");
     s = settle(s, 610);
     capture("stock-empty.png");
+    s = opening();
+    capture("licence-dock.png");
+    s = dispatch();
+    s.phase = Phase::Crashed;
+    s = update(s, {.reset = true});
+    capture("licence-rescue.png");
+    tap(PhoneAction::Toggle);
+    capture("licence-revoked.png");
+    tap(PhoneAction::Toggle);
+    s.ground.place = Place::Pilot;
+    capture("licence-reader.png");
 }
 
 // Exercise the same hold, release and drag events as the pilot.

@@ -454,6 +454,7 @@ State update(State s, Controls c) {
             State fresh = opening(s.content);
             fresh.tick = s.tick;
             fresh.solar = s.solar;
+            fresh.phone.licence = s.phone.licence;
             return fresh;
         }
         electrical(s, c);
@@ -490,8 +491,10 @@ State update(State s, Controls c) {
             double speed = lift.truck.speed, heading = lift.truck.heading;
             const double liftSpeed = lift.liftSpeed;
             const double movingMass = carrying(s.bay, site) ? .25 : .08;
-            auto moved = drive(s.bay, site, s.ground.secured, -c.thrustAxes.z, c.thrustAxes.x,
-                               -c.rotation.y, c.thrustAxes.y > 0, moon.surfaceG, dt);
+            const bool enabled = liftEnabled(s);
+            auto moved = drive(s.bay, site, s.ground.secured, enabled ? -c.thrustAxes.z : 0,
+                               c.thrustAxes.x, enabled ? -c.rotation.y : 0,
+                               c.thrustAxes.y > 0, moon.surfaceG, dt);
             auto &truck = moved.lifts[site].truck;
             bool blockedHatch = s.ground.shutter.travel < doorTime && !hatchClear(moved, site);
             if (blockedHatch || (s.ground.airstair.travel && truck.position.z < hatch + swingReach + 3.2 &&
@@ -516,6 +519,9 @@ State update(State s, Controls c) {
     if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
         if (c.reset || s.tick - s.impactTick >= 360) {
             auto retry = opening(s.content);
+            retry.phone.licence = s.phone.licence;
+            retry.phone.licence.flight = FlightRating::None;
+            retry.phone.app = App::Licence;
             retry.tick = s.tick;
             retry.solar = s.solar;
             return retry;
@@ -528,6 +534,7 @@ State update(State s, Controls c) {
         State initial = s.job == Job::Orbit ? orbitalStart(s.tick, s.content) :
                         s.job == Job::Practice ? State{.content = s.content} : dispatch(s.content);
         initial.tick = s.tick;
+        initial.phone.licence = s.phone.licence;
         initial.mode = s.mode;
         initial.solar = s.solar;
         initial.weather = s.weather;
@@ -579,8 +586,9 @@ State update(State s, Controls c) {
     const Vec startRate = s.rate;
     const Vec startVelocity = s.velocity;
     const Vec command = aim(s, c);
-    s.ground.taxiStick = taxiMode && busLive(s) ? Stick{std::clamp(-command.z, -1., 1.),
+    s.ground.taxiStick = taxiMode && busLive(s) && shipEnabled(s) ? Stick{std::clamp(-command.z, -1., 1.),
                                          std::clamp(-command.x, -1., 1.)} : Stick{};
+    if (!shipEnabled(s)) c.thrustAxes = {};
     const auto &type = s.ship.type;
     if (s.body == moon && s.phase == Phase::Flying &&
         followCollar(s, busLive(s) && !s.phone.held && c.clicks[size_t(Switch::Dock)])) {

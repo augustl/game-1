@@ -48,13 +48,13 @@ HelpPage helpPage(const Scene &s) {
                     {"LEFT CLICK", "TAP SCREEN OR KEY"}, {"HOME", "SHOW ALL APPS"},
                     {"PHONE", "CALL A DESK"}, {"WALLET", "VIEW PAYMENTS"},
                     {"STORE", "INSTALL GIG APPS"}, {"START / STOP", "TIME A RUN"},
-                    {"RESET", "CLEAR STOPWATCH"}}},
+                    {"LICENCE", "CHECK RATINGS"}}},
                 {"WMS MOBILE", {
                     {"WORK ORDER", "BINS AND RECIPIENT"}, {"WAYBILL", "SHIPPING DOCUMENT"},
                     {"GIGS", "TAKE OR RESUME JOB"}, {"SCAN", "CAMERA ON FOOT"},
                     {"RIGHT DRAG", "AIM CAMERA"}, {"READ CODE", "CARGO OR STAFF ID"},
                     {"PICKUP", "REPORT COLLECTION"}}},
-                {"T", "PUT AWAY"}, "DOWNLOADS AND CALLS CONTINUE WHEN YOU SWITCH APPS OR LOWER THE PHONE"};
+                {"T", s.ground.place == Place::Foot ? "PUT AWAY" : "DOCK PHONE"}, "DOWNLOADS AND CALLS CONTINUE WHEN YOU SWITCH APPS OR LOWER THE PHONE"};
     if (s.ground.place == Place::Foot && s.depot==Central && s.ground.feet.z>warehouseEnd)
         return {"CENTRAL / HAB 03",
                 {"ON FOOT", {
@@ -86,7 +86,8 @@ HelpPage helpPage(const Scene &s) {
                 {"VIEW", {
                     {"RIGHT DRAG", "LOOK OR ORBIT"}, {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"},
                     {"MAST", "UPPER CAMERA"}, {"L TIP", "LEFT FORK CAMERA"},
-                    {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}}}};
+                    {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}}},
+                {"T", "PHONE"}, "CLASS F   DOCK PHONE TO DRIVE OR LIFT    KEEP LOADS LOW IN TURNS"};
     constexpr auto views = "1 FORWARD   2 OVERHEAD   3 COMPUTER   4 THROTTLE   RIGHT TAP FORWARD";
     if (!s.displays || s.onBattery || (s.phase == Phase::Flying && !s.ground.engines))
         return {"MF-10 / ELECTRICAL POWER",

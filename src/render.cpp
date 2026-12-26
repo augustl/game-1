@@ -246,7 +246,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {buildings[2].halfSize, 0},
         {ridgeWall.centre, 0},
         {ridgeWall.halfSize, 0},
-        {{scale * cockpitScale * s.zoom, double(s.camera == View::Chase), double(s.phase == Phase::Crashed)}, double(s.phoneDocked)},
+        {{scale * cockpitScale * s.zoom, double(s.camera == View::Chase), double(s.phase == Phase::Crashed)}, double(s.phoneDocked && s.ground.place == Place::Pilot)},
         {s.cabinToView.v, s.cabinToView.w},
         {s.cabinEye, double(s.hud.fuelFraction.has_value())},
         {cockpitRest.apply(up), buttonStep},
@@ -367,6 +367,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         if (p.leaking && p.lostGasKg < gasKg) (cargo.y ? cargo.z : cargo.y) = float(count);
     }
     cargo.x = float(count);
+    cargo.w = s.phoneDocked && s.ground.place == Place::Forklift;
     constexpr int dustSlots = 4 + 2 * dustSources * dustIntervals;
     static_assert(dustSlots == 132); // camera.glsl
     constexpr int stationSlots = 5 + 2 * std::size(yard);

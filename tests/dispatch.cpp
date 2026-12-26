@@ -62,6 +62,56 @@ static void phone() {
     REQUIRE(start == dispatch());
 }
 
+static void vehicleAccess() {
+    auto s = opening();
+    REQUIRE(liftEnabled(s) && prepare(s).phoneDocked);
+    Controls combined{.thrustAxes = forward, .rotation = up * -1};
+    auto locked = s;
+    locked.phone.licence = {FlightRating::A, false};
+    locked = fly(locked, 120, combined);
+    REQUIRE(!liftEnabled(locked) && locked.bay.lifts[Central].truck.speed == 0);
+    REQUIRE(locked.bay.lifts[Central].lift == .09);
+    auto raised = fly(update(s, {.phone = PhoneAction::Toggle}), phoneTicks, combined);
+    REQUIRE(!prepare(raised).phoneDocked && !raised.bay.lifts[Central].truck.speed);
+    raised = update(raised, {.phone = PhoneAction::Home});
+    auto tile = appTile(int(App::Licence));
+    raised = update(raised, {.phone = phoneHit(tile.x+44, tile.y+30, raised.phone)});
+    REQUIRE(raised.phone.app == App::Licence && raised.phone.order == s.phone.order);
+    auto lowering = update(raised, {.phone = PhoneAction::Toggle});
+    REQUIRE(!liftEnabled(lowering));
+    auto docked = fly(lowering, phoneTicks);
+    REQUIRE(liftEnabled(docked) && fly(docked, 60, combined).bay.lifts[Central].truck.speed > 0);
+
+    auto crash = dispatch();
+    crash.phase = Phase::Crashed;
+    auto rescue = update(crash, {.reset = true});
+    REQUIRE(liftEnabled(rescue) && rescue.phone.app == App::Licence);
+    REQUIRE(rescue.phone.licence.flight == FlightRating::None);
+    REQUIRE(update(rescue, {.reset = true}).phone.licence == rescue.phone.licence);
+    REQUIRE(update(rescue, {.restart = true}).phone.licence.flight == FlightRating::C);
+    auto pilot = dispatch();
+    pilot.phone.licence = rescue.phone.licence;
+    REQUIRE(!shipEnabled(pilot) && prepare(pilot).hud.engines.mode == "CLASS C REQ");
+    pilot.throttle = pilot.actualThrottle = 1;
+    REQUIRE(fly(pilot, 180, {up}).output == EngineOutput{});
+    pilot.ground.engines = false;
+    pilot.cockpit.steering = Steering::Taxi;
+    REQUIRE(!fly(pilot, 120, {forward}).ground.gear.speed);
+    Controls arm;
+    arm.clicks.set(size_t(Switch::Engines));
+    REQUIRE(!update(pilot,arm).ground.engines);
+    pilot.phone.licence = {FlightRating::B, false};
+    REQUIRE(shipEnabled(pilot) && update(pilot,arm).ground.engines);
+    pilot.ship.required = FlightRating::A;
+    REQUIRE(!shipEnabled(pilot));
+    pilot.phone.licence.flight = FlightRating::A;
+    REQUIRE(shipEnabled(pilot));
+    pilot.phone.held = true;
+    REQUIRE(!shipEnabled(pilot));
+    pilot.phase = Phase::Flying;
+    REQUIRE(shipEnabled(pilot));
+}
+
 static void verticalLift() {
     // Compare steady lift on the two worlds at the same initial mass.
     auto lunar = dispatch();
@@ -256,7 +306,8 @@ static void blackout() {
     auto rescue = fly(impact, 360);
     REQUIRE(driving(rescue) && rescue.pilot == Pilot{});
     REQUIRE(prepare(rescue).visionLoss == 0 && rescue.job == Job::Dispatch);
-    REQUIRE(rescue.phone == opening().phone);
+    REQUIRE(rescue.phone.licence.flight == FlightRating::None && rescue.phone.licence.forklift);
+    REQUIRE(rescue.phone.app == App::Licence && rescue.phone.order == opening().phone.order);
     out.job = Job::Arrived;
     auto later = fly(out, 361);
     REQUIRE(later.phase == Phase::Crashed && !driving(later));
@@ -638,11 +689,11 @@ static void warehouse() {
     REQUIRE(s.phase == Phase::Crashed && s.job == Job::Dispatch);
     s = fly(s, 360);
     REQUIRE(driving(s) && prepare(s).loadStatus == LoadStatus::Waiting);
-    REQUIRE(!prepare(s).phoneDocked && !s.phone.held && !prepare(s).orderClosed);
+    REQUIRE(prepare(s).phoneDocked && !s.phone.held && !prepare(s).orderClosed);
     s = update(s, {.phone = PhoneAction::Toggle});
     REQUIRE(s.phone.held);
     s = update(s, {.phone = PhoneAction::Toggle});
-    REQUIRE(!s.phone.held && !prepare(s).phoneDocked);
+    REQUIRE(!s.phone.held && prepare(s).phoneDocked);
     auto home = s;
     auto away = fly(s, 230, {.thrustAxes = forward + right});
     REQUIRE(away.bay.lifts[Central].truck.position.x > 0 && away.bay.lifts[Central].truck.heading > 0);
@@ -701,6 +752,7 @@ static void warehouse() {
 
 int main() {
     phone();
+    vehicleAccess();
     verticalLift();
     liftSettings();
     fullPowerApproach();

@@ -24,7 +24,7 @@ Base each restriction on a specific physical limit, a safety interlock the equip
 
 **Scenarios set the starting conditions in an open world.** Set the player's location, equipment, cargo and phone records at the start. A pilot can change course, leave a job unfinished or use a different vehicle. Use the same equipment rules in every scenario. Check that a detour changes neither the waybill nor the agreed destination.
 
-Keep the phone independent of ship and depot systems. The handset displays its own assignment and user input. Put live readings on the equipment that measures them.
+Vehicle docks can read the operator licence. Keep all other phone data independent of ship and depot systems. The handset displays its own assignment and user input. Put live readings on the equipment that measures them.
 
 For example, SHUT closes a clear cargo hatch whether the bay is empty or the pallet is loose. Forks in the opening can block the shutter. Closing it leaves the locks alone.
 

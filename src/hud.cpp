@@ -1114,7 +1114,11 @@ void liftCab(Canvas &p, const Scene &s) {
     p.circle(cx, cy, 4, edge, 2);
 
     // Lift encoder and a depot sticker with the standard deck height.
-    p.text(1129, 491, s.depot == Central ? "LIFT 07" : "LIFT 12", 10, paint, .5);
+    bool docked = s.ground.place == Place::Forklift && s.phoneDocked;
+    bool enabled = docked && s.phone.licence.forklift;
+    p.box(1085,483,88,27,enabled ? metal : amber);
+    p.text(1129,491,!docked ? "DOCK ID" : !enabled ? "F DENIED" :
+           s.depot == Central ? "F / 07" : "F / 12",10,enabled ? mint : rubber,.5);
     p.box(1092, 517, 74, 54, metal);
     p.box(1095, 520, 68, 48, {.62, .68, .49, 1});
     p.text(1129, 526, fmt("%03.0f", s.bay.lift * 100), 18, rubber, .5);
@@ -1141,7 +1145,7 @@ namespace mobile {
 constexpr Color blue{.055,.19,.35,1}, ink{.045,.105,.14,1}, white{.95,.97,.92,1};
 constexpr Color aqua{.04,.48,.46,1}, yellow{1,.69,.13,1}, green{.08,.47,.25,1};
 constexpr Color grey{.72,.77,.75,1}, dark{.035,.103,.18,1};
-constexpr Color tints[]{blue,green,aqua,{.38,.26,.57,1},{.84,.24,.09,1},{.16,.29,.46,1}};
+constexpr Color tints[]{blue,green,aqua,{.38,.26,.57,1},{.84,.24,.09,1},{.16,.29,.46,1},{.13,.30,.34,1}};
 
 void icon(Canvas &p, App app, double x, double y) {
     p.plate(x-28,y-26,56,57,9,black);
@@ -1191,6 +1195,12 @@ void icon(Canvas &p, App app, double x, double y) {
         line(-7,0,7,0);
         p.plate(x-5,y-6,10,12,3,white);
         break;
+    case App::Licence:
+        p.plate(x-21,y-15,42,30,4,white);
+        p.circle(x-10,y-5,4,blue,4);
+        p.plate(x-17,y+2,14,8,3,blue);
+        for (int i = -1; i <= 1; ++i) p.box(x+1,y+i*7-1,15,3,i ? aqua : blue);
+        break;
     case App::Home: break;
     }
 }
@@ -1229,7 +1239,7 @@ void home(Canvas &p, const Phone &phone) {
     p.box(184,148,4,4,alarm);
     p.text(40,105,"CT-4",26,white);
     p.text(41,143,"FIELD EDITION",10,white);
-    const char *labels[]{"WMS","PHONE","STORE","WALLET","RUSH","AXLE"};
+    const char *labels[]{"WMS","PHONE","STORE","WALLET","RUSH","AXLE","LICENCE"};
     for (int i = 0; i < int(launch.size()); ++i) {
         if (!installed(phone,App(i))) continue;
         auto b = appTile(i);
@@ -1237,15 +1247,39 @@ void home(Canvas &p, const Phone &phone) {
         p.text(b.x+44,b.y+70,labels[i],12,white,.5);
         if (App(i) == App::Dialler && phone.call) p.box(b.x+58,b.y+1,13,13,yellow);
     }
-    p.plate(32,451,276,137,8,black);
-    p.text(47,464,"STOPWATCH",11,dim);
-    p.text(292,464,phone.timing ? "RUNNING" : "STOPPED",10,phone.timing ? mint : dim,1);
+    p.plate(126,451,182,137,8,black);
+    p.text(217,464,phone.timing ? "TIMER RUNNING" : "STOPWATCH",11,phone.timing ? mint : dim,.5);
     int tenths = phone.elapsed/12;
     char time[16];
     std::snprintf(time,sizeof time,"%02d:%02d.%d",tenths/600,tenths/10%60,tenths%10);
-    p.text(170,486,time,30,mint,.5);
+    p.text(217,488,time,21,mint,.5);
     key(p,stopwatch,phone.timing ? "STOP" : "START",phone.timing ? tints[4] : green);
     key(p,clearTime,"RESET",metal);
+}
+
+void licence(Canvas &p, Licence card) {
+    p.plate(33,134,274,128,7,blue);
+    p.text(48,150,"LUNA  /  TRANSPORT OFFICE",10,white);
+    p.text(48,178,"M. VALE",22,white);
+    p.text(48,214,"OPERATOR  041-803",12,grey);
+    p.box(48,239,244,4,yellow);
+    p.text(40,282,"CLASS",10,ink);
+    p.text(298,282,"ENDORSEMENTS",10,ink,1);
+    auto row = [&](int i, const char *code, const char *vehicle, bool valid, bool revoked = false) {
+        int y = 304 + i*51;
+        p.box(34,y,272,46,white);
+        p.box(39,y+5,36,36,valid ? aqua : blue);
+        p.text(57,y+14,code,17,white,.5);
+        p.text(83,y+18,vehicle,10,ink);
+        p.text(298,y+18,valid ? "VALID" : revoked ? "REVOKED" : "---",10,
+               valid ? green : revoked ? Color{.7,.15,.04,1} : ink,1);
+    };
+    row(0,"A","INTERPLANETARY",card.flight >= FlightRating::A);
+    row(1,"B","ORBITAL",card.flight >= FlightRating::B);
+    row(2,"C","SURFACE FLIGHT",card.flight >= FlightRating::C,card.flight == FlightRating::None);
+    row(3,"F","FORKLIFT",card.forklift);
+    barcode(p,47,527,246,36,"041-803",ink);
+    p.text(170,577,"LUNAR REGISTER / 041-803",10,ink,.5);
 }
 
 void dialler(Canvas &p, const Phone &phone) {
@@ -1405,10 +1439,11 @@ void handset(Canvas &p, const Phone &phone) {
     p.text(62,616,"CT-4",10,dim);
     if (phone.app == App::Home) return mobile::home(p,phone);
     if (phone.app != App::Wms) {
-        const char *names[]{"WMS","PHONE","APP STORE","WALLET","RUSH","AXLE"};
+        const char *names[]{"WMS","PHONE","APP STORE","WALLET","RUSH","AXLE","DRIVER LICENCE"};
         p.box(21,75,298,42,mobile::tints[int(phone.app)]);
         p.text(36,88,names[int(phone.app)],15,white);
         p.text(302,91,"CT-4",10,white,1);
+        if (phone.app == App::Licence) return mobile::licence(p,phone.licence);
         if (phone.app == App::Dialler) return mobile::dialler(p,phone);
         if (phone.app == App::Wallet) return mobile::wallet(p,phone);
         if (phone.app == App::Store) return mobile::store(p,phone);
@@ -1978,7 +2013,10 @@ std::vector<SDL_Vertex> instrumentFaces(const Scene &s) {
         cabinetLabels(p,s);
         return std::move(p.v);
     }
-    if (s.liftCameras) liftCab(p, s);
+    if (s.liftCameras) {
+        liftCab(p, s);
+        if (s.warehouseView && !s.bayWithCockpit) phoneDock(p, s.phone, s.phoneDocked);
+    }
     const bool floorOnly = s.warehouseView && !s.bayWithCockpit;
     if (s.camera == View::Cab && !floorOnly) flightDeck(p, s);
     if (s.warehouseView || s.camera == View::Cab) departurePanels(p,s);

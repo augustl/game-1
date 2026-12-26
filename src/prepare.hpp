@@ -71,7 +71,7 @@ std::optional<SolarClock> solarHit(SolarClock clock, double x, double y, bool dr
 
 constexpr TouchArea homeKey{111,606,118,36};
 constexpr TouchArea appTile(int i) { return {32. + 94*(i%3),242. + 102*(i/3),88,90}; }
-constexpr TouchArea stopwatch{40,531,156,47}, clearTime{201,531,99,47};
+constexpr TouchArea stopwatch{137,531,83,47}, clearTime{222,531,78,47};
 constexpr TouchArea storeButton(int i) { return {42,293. + 201*i,256,43}; }
 constexpr TouchArea brokerButton{42,514,256,53};
 constexpr TouchArea callButton(int i) { return {34,174. + 112*i,272,95}; }

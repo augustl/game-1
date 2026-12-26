@@ -118,6 +118,12 @@ static EnginePanel enginePanel(const State &s) {
     else
         panel.mode = r.reverseSelected ? "REV DEPLOYED" : "MAIN FWD";
     if (!s.ground.engines) panel.mode = s.cockpit.steering == Steering::Taxi ? "TAXI" : "ISOLATED";
+    if (!shipEnabled(s) && s.ground.place == Place::Pilot && s.phase == Phase::Parked) {
+        panel.caution = true;
+        panel.mode = !phoneDocked(s) ? "DOCK PHONE" :
+                     s.ship.required == FlightRating::A ? "CLASS A REQ" :
+                     s.ship.required == FlightRating::B ? "CLASS B REQ" : "CLASS C REQ";
+    }
     panel.output = s.output;
     const Vec jet = s.output.jets;
     panel.jetLevel = std::max({std::abs(jet.x), std::abs(jet.y), std::abs(jet.z)});
@@ -779,6 +785,7 @@ Scene prepare(const State &s, View camera) {
         bay.job = s.job;
         bay.body = s.body;
         bay.phone = s.phone;
+        bay.phoneDocked = phoneDocked(s);
         bay.zoom = player.zoom;
         bay.baySeconds = s.tick * dt;
         bay.loadStatus = loadStatus(s.bay, site);
@@ -852,7 +859,7 @@ Scene prepare(const State &s, View camera) {
     if (!unlimited(s.job)) h.fuelFraction = s.fuelKg / cellCapacityKg;
     const Vec liftAxis = (s.nozzles[0].lift + s.nozzles[1].lift) * .5;
     const double verticalAccel = type.liftN * dot(s.attitude.apply(liftAxis), vertical) / s.ship.massKg;
-    h.canLift = s.ground.engines && h.fuelFraction != 0 && verticalAccel * std::min(s.throttle, powerLimit(s.maintenance.loops[1])) > localGravity;
+    h.canLift = shipEnabled(s) && s.ground.engines && h.fuelFraction != 0 && verticalAccel * std::min(s.throttle, powerLimit(s.maintenance.loops[1])) > localGravity;
     h.stop = liftStop(s, -h.climb, verticalAccel, localGravity);
     if (!h.stop)
         h.warning = Warning::NoBraking;
@@ -902,7 +909,7 @@ Scene prepare(const State &s, View camera) {
             .phone = s.phone,
             .computer = s.computer,
             .glasses = avionicsLive(s) && s.pilot.glasses,
-            .phoneDocked = !walking && !s.phone.held && !s.player.phoneLift,
+            .phoneDocked = phoneDocked(s),
             .orderClosed = false,
             .zoom = player.zoom,
             .cabinToView = toView,

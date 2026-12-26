@@ -3,14 +3,14 @@
 #include <cstdint>
 
 enum class PhoneAction {
-    None, Toggle, Home, Wms, Dialler, Wallet, Store, Rush, Axle,
+    None, Toggle, Home, Wms, Dialler, Wallet, Store, Rush, Axle, Licence,
     DownloadRush, DownloadAxle, Register, Book,
     CentralLine, RidgeLine, HomeLine, HangUp, Stopwatch, ClearTime,
     Job, Waybill, Scanner, Gigs, Read, Pickup, AcceptPallet, AcceptParcel, ResumeDispatch
 };
-enum class App { Wms, Dialler, Store, Wallet, Rush, Axle, Home };
+enum class App { Wms, Dialler, Store, Wallet, Rush, Axle, Licence, Home };
 constexpr std::array launch{PhoneAction::Wms, PhoneAction::Dialler, PhoneAction::Store,
-                            PhoneAction::Wallet, PhoneAction::Rush, PhoneAction::Axle};
+                            PhoneAction::Wallet, PhoneAction::Rush, PhoneAction::Axle, PhoneAction::Licence};
 
 struct Broker {
     const char *name, *trade;
@@ -63,6 +63,14 @@ struct JobProgress {
     int bonus{};
     bool operator==(const JobProgress &) const = default;
 };
+// Higher flight ratings include the lower ones. Industrial equipment is separate.
+enum class FlightRating { None, C, B, A };
+struct Licence {
+    FlightRating flight{FlightRating::C};
+    bool forklift{true};
+    bool operator==(const Licence &) const = default;
+};
+
 struct Phone {
     Assignment assignment{Assignment::Practice};
     bool held{};
@@ -75,6 +83,7 @@ struct Phone {
     int64_t balance{};
     bool verified{}, pickedUp{};
     std::string notice{}, scanCode{};
+    Licence licence{};
     App app{assignment == Assignment::Delivery ? App::Wms : App::Home};
     std::array<Account,brokers.size()> accounts{};
     int deliveries{}, bonus{};

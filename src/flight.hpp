@@ -22,6 +22,7 @@ struct Ship {
     ShipClass type{freighter};
     std::string owner;
     double massKg{type.referenceKg};
+    FlightRating required{FlightRating::C}; // Equipment rating, independent of the flight plan.
     bool operator==(const Ship &) const = default;
 };
 
@@ -321,6 +322,17 @@ inline bool driving(const State &s) {
     return s.ground.place == Place::Forklift;
 }
 inline bool inBay(const State &s) { return driving(s) || s.ground.place == Place::Foot; }
+inline bool phoneDocked(const State &s) {
+    return !s.phone.held && !s.player.phoneLift && !s.wash.active && s.ground.place != Place::Foot;
+}
+inline bool liftEnabled(const State &s) {
+    return driving(s) && phoneDocked(s) && s.phone.licence.forklift;
+}
+inline bool shipEnabled(const State &s) {
+    // The flight contactor holds until touchdown, even if the pilot takes the phone.
+    return s.phase == Phase::Flying || (s.ground.place == Place::Pilot && phoneDocked(s) &&
+                                       s.phone.licence.flight >= s.ship.required);
+}
 inline bool hasFuel(const State &s) { return s.bay.socket && (unlimited(s.job) || s.fuelKg > 0); }
 inline bool cellOnline(const State &s) { return s.power.starter == startTicks && hasFuel(s); }
 inline bool busLive(const State &s) { return s.power.battery || cellOnline(s); }
