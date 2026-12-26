@@ -1830,6 +1830,15 @@ void menus(Canvas &p, const Overlay &ui, double w, double h) {
             p.line(left+3+9*i, top+64, left+8+9*i, top+54, amber, 4);
         p.text(left+40, top+54, "PRE-PRE-PRE-ALPHA", 10, amber);
         p.line(left+224, top+59, left+first.w, top+59, hair, 1);
+        if (ui.screen == Screen::Starting) {
+            const auto &scenario = scenarios[ui.selection];
+            p.box(left, first.y, first.w, 122, black);
+            p.box(left, first.y, 4, 122, amber);
+            p.text(left+18, first.y+17, "LOADING...", 12, amber);
+            p.text(left+18, first.y+49, scenario.name, 15, paper);
+            p.text(left+18, first.y+87, scenario.location, 11, dim);
+            return;
+        }
         if (demos) p.text(left, top+93, "DEMO / TEST", 16, paper);
     } else {
         p.box(0, 0, w, h, {0, .012, .024, .62});

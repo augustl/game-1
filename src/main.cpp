@@ -537,8 +537,13 @@ static void frame(void *data) {
                 EM_ASM({ location.reload(); });
                 return;
             }
-            if (choice >= 0) return startBrowserSession(game, choice);
             double seconds = std::chrono::duration<double>(Clock::now() - game.previous).count();
+            if (choice >= 0) {
+                // Let the browser paint the loading message before the first gameplay draw.
+                game.choice = choice;
+                game.stage = LoadStage::FirstFrame;
+                return render(game.display, titleView(seconds), {.screen=Screen::Starting, .selection=choice});
+            }
             render(game.display, titleView(seconds), ui);
             return;
         }
@@ -2265,20 +2270,25 @@ static void firstFrame(Display &d) {
                 SDL_GetKeyboardFocus() == d.window ? "focused" : "background");
 }
 
-static int mainMenu(Display &d, bool startup) {
+static int mainMenu(Display &d, bool startup, const char *loadingCapture = nullptr) {
     Overlay ui{.screen = Screen::Title};
     capturePointer(d, ui);
     if (d.arrow) check(SDL_SetCursor(d.arrow));
     auto began = Clock::now();
     for (;;) {
         auto frame = Clock::now();
-        render(d, titleView(std::chrono::duration<double>(frame - began).count()), ui);
+        auto scene = titleView(std::chrono::duration<double>(frame - began).count());
+        render(d, scene, ui);
         if (startup) {
             firstFrame(d);
             startup = false;
         }
         int choice = pollTitle(d, ui);
-        if (choice >= 0) return choice;
+        if (choice == exitGame) return exitGame;
+        if (choice >= 0) {
+            render(d, scene, {.screen=Screen::Starting, .selection=choice}, loadingCapture);
+            return choice;
+        }
         // The slow pan needs only 30 frames per second.
         std::this_thread::sleep_until(frame + std::chrono::milliseconds(33));
     }
@@ -2351,7 +2361,9 @@ static void menuSmoke(Display &d) {
             click(Screen::Title, demoButton);
             click(Screen::Demos, i - 1);
         }
-        if (mainMenu(d, false) != i || scenarioIndex(scenarios[i].flag) != i)
+        const char *capture = i == 0 ? "menu-loading.png" :
+                              scenarios[i].flag == "--transfer" ? "menu-loading-demo.png" : nullptr;
+        if (mainMenu(d, false, capture) != i || scenarioIndex(scenarios[i].flag) != i)
             throw std::runtime_error("Wrong scenario");
         render(d, prepare(scenarios[i].start()), {});
     }
