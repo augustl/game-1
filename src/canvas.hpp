@@ -167,7 +167,7 @@ inline std::string fmt(const char *format, double n) {
 } // namespace panel
 
 namespace school {
-void yard(panel::Canvas &p, const TrainingView &v);
-void display(panel::Canvas &p, const Scene &s);
-void instruments(panel::Canvas &p, const Scene &s, double width, double height);
+void yard(panel::Canvas *p, const TrainingView &v);
+void display(panel::Canvas *p, const Scene &s);
+void instruments(panel::Canvas *p, const Scene &s, double width, double height);
 }

@@ -33,9 +33,9 @@ offset_ticks = 600
 
 static State land(State s, Depot site) {
     Vec normal = padNormal(site);
-    s.position = normal * (moon.radius + eyeHeight + .001);
+    s.position = vec_scale(normal, (moon.radius + eyeHeight + .001));
     s.attitude = padFrame(site);
-    s.velocity = normal * -1;
+    s.velocity = vec_scale(normal, -1);
     s.phase = Phase::Flying;
     return update(s, {});
 }
@@ -51,28 +51,28 @@ static void alternateShift() {
     CHECK(scene.ship.owner == "RIDGE HAULAGE");
     CHECK(s.fuelKg == 80 && s.ship.massKg == 10026);
     CHECK(scene.hud.onPad && scene.hud.targetPad == Fix::Central);
-    CHECK(scene.towers[Central].reach == 1 && scene.towers[NorthRidge].reach == 0);
+    CHECK(scene.towers[size_t(Depot::Central)].reach == 1 && scene.towers[size_t(Depot::NorthRidge)].reach == 0);
 
-    CHECK(s.computer.active == directRoute(Central));
-    operateComputer(s, {NavKey::Choose, int(Fix::Ridge)});
-    operateComputer(s, {NavKey::Execute});
-    CHECK(s.computer.active == directRoute(NorthRidge));
+    CHECK(s.computer.active == directRoute(Depot::Central));
+    operateComputer(&s, {NavKey::Choose, int(Fix::Ridge)});
+    operateComputer(&s, {NavKey::Execute});
+    CHECK(s.computer.active == directRoute(Depot::NorthRidge));
     CHECK(prepare(s).phone.order->destination == "CENTRAL 01");
     CHECK(prepare(s).hud.targetPad == Fix::Ridge);
-    auto wrong = land(s, NorthRidge);
+    auto wrong = land(s, Depot::NorthRidge);
     CHECK(!wrong.computer.active.count && prepare(wrong).hud.targetPad == Fix::Ridge);
     CHECK(wrong.phase == Phase::Parked && wrong.job == Job::Dispatch);
-    CHECK(prepare(wrong).depot == NorthRidge && prepare(wrong).hud.onPad);
+    CHECK(prepare(wrong).depot == Depot::NorthRidge && prepare(wrong).hud.onPad);
     CHECK(onFlightPad(wrong));
-    CHECK(land(s, Central).job == Job::Arrived);
+    CHECK(land(s, Depot::Central).job == Job::Arrived);
     auto empty = opening(s.content);
-    CHECK(atBerth(empty) && empty.ground.bridges[Central].connecting);
+    CHECK(atBerth(empty) && empty.ground.bridges[size_t(Depot::Central)].connecting);
     empty.ground.place = Place::Pilot;
     empty.ground.engines = true;
-    auto arrived = land(empty, Central);
+    auto arrived = land(empty, Depot::Central);
     CHECK(arrived.phase == Phase::Parked && arrived.job == Job::Dispatch);
     empty.bay.pallets[0].support = Support::Ship;
-    CHECK(land(empty, Central).job == Job::Arrived);
+    CHECK(land(empty, Depot::Central).job == Job::Arrived);
 
     s.ship.owner = "ANOTHER OWNER";
     s.fuelKg = 0;
@@ -92,16 +92,16 @@ static void staffOneTower() {
     text.resize(text.rfind("[[dispatchers]]"));
     auto s = dispatch(parseShift(text));
     auto scene = prepare(s);
-    CHECK(scene.towers[NorthRidge].staffed && !scene.towers[Central].staffed);
+    CHECK(scene.towers[size_t(Depot::NorthRidge)].staffed && !scene.towers[size_t(Depot::Central)].staffed);
     text.replace(text.find("north-ridge.tower"), std::string_view("north-ridge.tower").size(), "central.tower");
     s = dispatch(parseShift(text));
     auto moved = prepare(s);
-    CHECK(moved.towers[Central].staffed && !moved.towers[NorthRidge].staffed);
-    CHECK(moved.towers[NorthRidge].contact == scene.towers[NorthRidge].contact);
-    CHECK(length(moved.towers[NorthRidge].contact) > 1900);
+    CHECK(moved.towers[size_t(Depot::Central)].staffed && !moved.towers[size_t(Depot::NorthRidge)].staffed);
+    CHECK(moved.towers[size_t(Depot::NorthRidge)].contact == scene.towers[size_t(Depot::NorthRidge)].contact);
+    CHECK(length(moved.towers[size_t(Depot::NorthRidge)].contact) > 1900);
     text.resize(text.find("[[dispatchers]]"));
     auto vacant = prepare(dispatch(parseShift(text)));
-    CHECK(!vacant.towers[Central].staffed && !vacant.towers[NorthRidge].staffed);
+    CHECK(!vacant.towers[size_t(Depot::Central)].staffed && !vacant.towers[size_t(Depot::NorthRidge)].staffed);
 }
 
 static void invalid(std::string_view before, std::string_view after, std::string_view message,
@@ -113,12 +113,12 @@ static void invalid(std::string_view before, std::string_view after, std::string
 
 int main() {
     const auto &shift = openingShift();
-    CHECK(shift.destination == NorthRidge && shift.fuelKg == 54);
+    CHECK(shift.destination == Depot::NorthRidge && shift.fuelKg == 54);
     CHECK(shift.order->cargo == "PUMP ASSEMBLY" && shift.order->owner == "CENTRAL FREIGHT");
     CHECK(shift.order->destination == "NORTH RIDGE 02" && shift.order->pad == "PAD 02");
-    CHECK(shift.dispatcherOffsets[Central] == 0 && shift.dispatcherOffsets[NorthRidge] == 635);
+    CHECK(shift.dispatcherOffsets[size_t(Depot::Central)] == 0 && shift.dispatcherOffsets[size_t(Depot::NorthRidge)] == 635);
     CHECK(shift.order->credits == 360 && shift.offers[0]->item == Item::Valve);
-    CHECK(shift.offers[1]->item == Item::Samples && shift.offers[1]->target == Central);
+    CHECK(shift.offers[1]->item == Item::Samples && shift.offers[1]->target == Depot::Central);
     invalid("credits = 230", "credits = -1", "credits");
     constexpr auto gig = R"(
 [[gigs]]

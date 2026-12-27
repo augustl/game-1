@@ -78,7 +78,7 @@ Shift parseShift(std::string text) {
     shift.order = std::make_shared<const WorkOrder>(WorkOrder{
         label(job, "owner"), label(job, "cargo"), waybill(job),
         label(job, "flight_order"),
-        loadingBayLabel, depots[target].waybillName, depots[target].padLabel,
+        loadingBayLabel, depots[size_t(target)].waybillName, depots[size_t(target)].padLabel,
         target, Item::Pump, credits(job), {}, "SH-41001"});
 
     auto *gigs = toml_array_in(root.get(), "gigs");
@@ -98,8 +98,8 @@ Shift parseShift(std::string text) {
             throw std::runtime_error("Duplicate waybill " + bill);
         offer = std::make_shared<const WorkOrder>(WorkOrder{
             shift.order->owner, label(gig, "cargo"), bill, label(gig, "flight_order"),
-            depots[NorthRidge].waybillName, depots[Central].waybillName, depots[Central].padLabel,
-            Central, parcel ? Item::Samples : Item::Valve, credits(gig),
+            depots[size_t(Depot::NorthRidge)].waybillName, depots[size_t(Depot::Central)].waybillName, depots[size_t(Depot::Central)].padLabel,
+            Depot::Central, parcel ? Item::Samples : Item::Valve, credits(gig),
             toml_key_exists(gig, "return_cargo") ? label(gig, "return_cargo") : "",
             parcel ? "SH-41003" : "SH-41002"});
     }
@@ -116,9 +116,9 @@ Shift parseShift(std::string text) {
         auto offset = toml_int_in(person, "offset_ticks");
         if (!offset.ok || offset.u.i < 0 || offset.u.i >= dispatcherCycle)
             throw std::runtime_error("Invalid offset_ticks at " + workplace);
-        if (shift.dispatcherOffsets[site])
+        if (shift.dispatcherOffsets[size_t(site)])
             throw std::runtime_error("Duplicate dispatcher at " + workplace);
-        shift.dispatcherOffsets[site] = int(offset.u.i);
+        shift.dispatcherOffsets[size_t(site)] = int(offset.u.i);
     }
     return shift;
 }

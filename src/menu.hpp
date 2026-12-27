@@ -54,7 +54,7 @@ constexpr TouchArea menuButton(Screen screen, int i, double width, double height
 
 inline int menuHit(Screen screen, double width, double height, double x, double y) {
     for (int i = 0; i < buttonCount(screen); ++i)
-        if (menuButton(screen, i, width, height).contains(x, y)) return i;
+        if (contains(menuButton(screen, i, width, height), x, y)) return i;
     return -1;
 }
 

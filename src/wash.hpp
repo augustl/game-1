@@ -35,5 +35,5 @@ struct Lance {
 
 State washStart();
 bool canService(const State &s);
-void service(State &s, const Controls &c);
+void service(State *s, const Controls &c);
 Lance lance(const Wash &w);

@@ -45,9 +45,9 @@ constexpr std::array contacts{
 };
 struct Call {
     int contact{}, ticks{};
-    bool ringing() const { return ticks < contacts[contact].connectTicks; }
     bool operator==(const Call &) const = default;
 };
+inline bool ringing(Call call) { return call.ticks < contacts[call.contact].connectTicks; }
 
 struct Payment {
     std::shared_ptr<const WorkOrder> order{};

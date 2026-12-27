@@ -34,24 +34,24 @@ struct Lift {
     double charge{1};
     double travelSetting{5}; // Five marks on the speed dial. Trackpads can stop between marks.
     bool creep{};
-    double driveSetting() const { return creep ? 1 : travelSetting; }
-    double speedLimit(bool loaded) const {
-        return (loaded ? 1.8 : 2.8) * driveSetting() / 5;
-    }
     int charger{-1};
     std::optional<double> booster{}; // Fraction of the portable pack still available.
-    bool connected() const { return charger >= 0 || booster.has_value(); }
-    bool onSide() const { return tip.side && tip.grounded; }
     bool operator==(const Lift &) const = default;
 };
+inline double driveSetting(const Lift &lift) { return lift.creep ? 1 : lift.travelSetting; }
+inline double speedLimit(const Lift &lift, bool loaded) {
+    return (loaded ? 1.8 : 2.8) * driveSetting(lift) / 5;
+}
+inline bool connected(const Lift &lift) { return lift.charger >= 0 || lift.booster.has_value(); }
+inline bool onSide(const Lift &lift) { return lift.tip.side && lift.tip.grounded; }
 
 // Map warehouse points on the upright truck to the tipped frame.
 struct LiftPose {
     Vec pivot;
     Rotation turn;
-    Vec apply(Vec p) const { return pivot + turn.apply(p - pivot); }
-    Vec undo(Vec p) const { return pivot + Rotation{turn.w, turn.v * -1}.apply(p - pivot); }
 };
+inline Vec transformPoint(const LiftPose &pose, Vec p) { return vec_add(pose.pivot, rotate(pose.turn, vec_sub(p, pose.pivot))); }
+inline Vec inversePoint(const LiftPose &pose, Vec p) { return vec_add(pose.pivot, rotate(Rotation{pose.turn.w, vec_scale(pose.turn.v, -1)}, vec_sub(p, pose.pivot))); }
 LiftPose liftPose(const Lift &lift);
 
 // The side lanes hold stock for other drivers. Its inventory tag stays
@@ -65,14 +65,14 @@ struct Stock {
     Depot depot;
 };
 inline constexpr std::array stock{
-    Stock{Freight::Gas, "CT-441", "GAS / 960 KG", 960, {'B',1,3}, Central},
-    Stock{Freight::Ballast, "CT-442", "IRON / 1680 KG", 1680, {'A',1,1}, Central},
-    Stock{Freight::Filters, "CT-443", "FILTERS / 180 KG", 180, {'B',2,1}, Central},
-    Stock{Freight::Cable, "CT-444", "CABLE / 580 KG", 580, {'A',1,4}, Central},
-    Stock{Freight::Cable, "NR-381", "CABLE / 580 KG", 580, {'B',1,3}, NorthRidge},
-    Stock{Freight::Filters, "NR-382", "FILTERS / 180 KG", 180, {'B',2,1}, NorthRidge},
-    Stock{Freight::Ballast, "NR-383", "IRON / 1680 KG", 1680, {'B',1,1}, NorthRidge},
-    Stock{Freight::Gas, "NR-384", "GAS / 960 KG", 960, {'A',1,4}, NorthRidge}
+    Stock{Freight::Gas, "CT-441", "GAS / 960 KG", 960, {'B',1,3}, Depot::Central},
+    Stock{Freight::Ballast, "CT-442", "IRON / 1680 KG", 1680, {'A',1,1}, Depot::Central},
+    Stock{Freight::Filters, "CT-443", "FILTERS / 180 KG", 180, {'B',2,1}, Depot::Central},
+    Stock{Freight::Cable, "CT-444", "CABLE / 580 KG", 580, {'A',1,4}, Depot::Central},
+    Stock{Freight::Cable, "NR-381", "CABLE / 580 KG", 580, {'B',1,3}, Depot::NorthRidge},
+    Stock{Freight::Filters, "NR-382", "FILTERS / 180 KG", 180, {'B',2,1}, Depot::NorthRidge},
+    Stock{Freight::Ballast, "NR-383", "IRON / 1680 KG", 1680, {'B',1,1}, Depot::NorthRidge},
+    Stock{Freight::Gas, "NR-384", "GAS / 960 KG", 960, {'A',1,4}, Depot::NorthRidge}
 };
 constexpr double blowdownSeconds = 5, gasKg = 100;
 
@@ -80,16 +80,16 @@ struct Pallet {
     Vec position;
     double angle{};
     Support support{Support::Floor};
-    Depot site{Central}; // Only meaningful off the ship.
+    Depot site{Depot::Central}; // Only meaningful off the ship.
     const Stock *tag{};
     double lostGasKg{};
     bool leaking{}; // The burst disc stays broken after the gas runs out.
     int truckNumber{7}; // Only meaningful on the forks.
-    bool onForks(const Lift &lift) const {
-        return support == Support::Forks && truckNumber == lift.number;
-    }
     bool operator==(const Pallet &) const = default;
 };
+inline bool onForks(const Pallet &p, const Lift &lift) {
+    return p.support == Support::Forks && p.truckNumber == lift.number;
+}
 inline double grossKg(const Pallet &p) {
     return (p.tag ? p.tag->kg : palletKg) - p.lostGasKg;
 }
@@ -110,10 +110,10 @@ struct Counter {
     bool operator==(const Counter &) const = default;
 };
 inline Pallets initialPallets() {
-    Pallets pallets{{{palletStand}, {.position = outbound, .site = NorthRidge}}};
+    Pallets pallets{{{palletStand}, {.position = outbound, .site = Depot::NorthRidge}}};
     for (size_t i = 0; i < stock.size(); ++i) {
         const auto &item = stock[i];
-        const auto point = item.bin.centre();
+        const auto point = binCentre(item.bin);
         pallets[2+i] = {point, std::copysign(90 * rad,point.x),
                         point.y ? Support::Rack : Support::Floor, item.depot, &item};
     }
@@ -131,34 +131,34 @@ struct Warehouse {
     // The most recently occupied truck stays in lifts[Central].
     std::optional<Lift> spare{};
     std::optional<double> benchPack{}, carriedPack{};
-    bool fullHands() const { return carried >= 0 || carriedCell || carriedPack; }
-    const Lift *parked(Depot site) const {
-        return site == Central && spare ? &*spare : nullptr;
-    }
-    const Lift &carrier(const Pallet &p) const {
-        const Lift *other = parked(p.site);
-        return other && p.onForks(*other) ? *other : lifts[p.site];
-    }
-    Vec pickup(Depot site) const { return site == Central ? centralPickup : outbound; }
     bool operator==(const Warehouse &) const = default;
 };
+inline bool fullHands(const Warehouse &w) { return w.carried >= 0 || w.carriedCell || w.carriedPack; }
+inline const Lift *parkedLift(const Warehouse &w, Depot site) {
+    return site == Depot::Central && w.spare ? &*w.spare : nullptr;
+}
+inline const Lift &palletCarrier(const Warehouse &w, const Pallet &p) {
+    const Lift *other = parkedLift(w, p.site);
+    return other && onForks(p, *other) ? *other : w.lifts[size_t(p.site)];
+}
+inline Vec pickupPoint(const Warehouse &w, Depot site) { return site == Depot::Central ? w.centralPickup : outbound; }
 
 constexpr Vec boostCradle{6.95,1.22,19.92};
 constexpr double boostCapacity = .03; // Fraction of a truck battery.
-void chargeTrucks(Warehouse &w, double seconds);
+void chargeTrucks(Warehouse *w, double seconds);
 constexpr Vec chargingPost(int i) { return {i ? 4.55 : -4.55, 1.08, 18.25}; }
 inline Vec chargePort(const Lift &lift) {
-    return lift.truck.position + turn(up * -lift.truck.heading).apply({0,.87,1.54});
+    return vec_add(lift.truck.position, rotate(turn(vec_scale(up, -lift.truck.heading)), {0,.87,1.54}));
 }
 inline const Lift *connectedTruck(int i, const Lift &a, const Lift &b) {
     return a.charger == i ? &a : b.charger == i ? &b : nullptr;
 }
 inline Vec plugPosition(int i, const Lift &a, const Lift &b) {
     auto *lift = connectedTruck(i,a,b);
-    return lift ? chargePort(*lift) : chargingPost(i) - forward*.33;
+    return lift ? chargePort(*lift) : vec_sub(chargingPost(i), vec_scale(forward, .33));
 }
 inline Vec rearward(const Lift &lift) {
-    return turn(up * -lift.truck.heading).apply(forward * -1.);
+    return rotate(turn(vec_scale(up, -lift.truck.heading)), vec_scale(forward, -1.));
 }
 // Two continuous decks. The steel posts stand between adjacent floor bins.
 constexpr double shelfBottom = shelfHeight - .14;
@@ -172,7 +172,7 @@ inline bool present(const Pallet &p, Depot site) {
 }
 bool onDeck(const Warehouse &w);
 double deckKg(const Warehouse &w);
-void shock(Pallet &p, double speed);
+void shock(Pallet *p, double speed);
 bool carrying(const Warehouse &w, Depot site);
 enum class LoadStatus { Waiting, Aligned, Carrying, AtHatch, OnDeck, Secured };
 LoadStatus loadStatus(const Warehouse &w, Depot site);

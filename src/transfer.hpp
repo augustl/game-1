@@ -12,5 +12,5 @@ Motion moonAt(uint64_t tick);
 Motion inertialMotion(const State &s);
 bool directSun(const State &s, Vec direction);
 Vec flightGravity(Vec position, Body body, uint64_t tick);
-void updateOrigin(State &s);
+void updateOrigin(State *s);
 State transferStart(const Shift &content = openingShift(), bool approach = false);

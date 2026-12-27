@@ -34,12 +34,12 @@ constexpr Vec leverPivot{-1.16, deck + .43, hatch - .14};
 // The camera keys sit below the glass. DOCK sits beside the door panel.
 constexpr Vec aisleScreen{stairPanel.x+.018,stairPanel.y+.382,stairPanel.z};
 inline Vec aisleKey(int i) {
-    return i < 3 ? aisleScreen + Vec{.016,-.126,(1-i)*.111}
-                 : stairPanel + Vec{.034,-.08,-.434};
+    return i < 3 ? vec_add(aisleScreen, Vec{.016,-.126,(1-i)*.111})
+                 : vec_add(stairPanel, Vec{.034,-.08,-.434});
 }
 constexpr double leverThrow = .17;
 inline Vec palletGrip(bool secured) {
-    return leverPivot + up * (secured ? -leverThrow : leverThrow);
+    return vec_add(leverPivot, vec_scale(up, (secured ? -leverThrow : leverThrow)));
 }
 constexpr Vec servicePanel{-1.45, 1.65, hatch + .29};
 constexpr double servicePitch = .21, buttonOffset = .073, capRadius = .053;
@@ -53,7 +53,7 @@ constexpr int rearButton(Switch sw, bool inside) {
 inline Vec serviceButton(int i, bool inside = false) {
     Vec centre = inside ? stairPanel : servicePanel;
     Vec across = inside ? forward : right;
-    return centre + across * (i % 2 ? buttonOffset : -buttonOffset) - up * (servicePitch * (i / 2));
+    return vec_sub(vec_add(centre, vec_scale(across, (i % 2 ? buttonOffset : -buttonOffset))), vec_scale(up, (servicePitch * (i / 2))));
 }
 constexpr int doorTime = 180;
 // Spindle centres on the two pressure doors when shut. +Z faces the warehouse.
@@ -79,13 +79,13 @@ constexpr VehicleSpec undercarriage{
 State newGame(const Shift &content = openingShift());
 State opening(const Shift &content = openingShift());
 State receiving(const Shift &content = openingShift());
-void recordLanding(State &s, Vec normal);
+void recordLanding(State *s, Vec normal);
 bool atBerth(const State &s);
 bool onFlightPad(const State &s);
 bool forksClear(const Lift &lift);
 bool hatchClear(const Warehouse &w, Depot site);
 bool hitsDepot(Vec start, Vec end, Body body);
 bool blockedByTerminal(const State &s, Vec position);
-void groundControls(State &s, const Controls &c);
-void walk(State &s, const Controls &c);
-void taxi(State &s, Vec applied);
+void groundControls(State *s, const Controls &c);
+void walk(State *s, const Controls &c);
+void taxi(State *s, Vec applied);

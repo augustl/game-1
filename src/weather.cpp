@@ -45,7 +45,7 @@ double rainfall(const State &s) {
     if (s.body == moon || s.weather == Weather::Clear || s.weather == Weather::Fog) return 0;
     double fade = std::clamp((cloudBase + 450 - altitude(s.position, s.body)) / 450., 0., 1.);
     if (!fade || s.weather == Weather::Rain) return fade;
-    Vec surface = unit(s.position) * (s.body.radius * .001);
+    Vec surface = vec_scale(unit(s.position), (s.body.radius * .001));
     float seconds = float(s.tick * dt);
     return fade * shower(windPosition(surface, seconds), seconds);
 }
@@ -59,8 +59,8 @@ Vec localWind(const State &s) {
     double time = s.tick * dt;
     Vec normal = unit(s.position);
     Vec spin{spinX * std::cos(time * spinZ), spinX * std::sin(time * spinZ), spinZ};
-    Vec flow = cross(spin, normal) * s.body.radius;
-    Vec region = windPosition(normal * (s.body.radius * .001), float(time));
+    Vec flow = vec_scale(cross(spin, normal), s.body.radius);
+    Vec region = windPosition(vec_scale(normal, (s.body.radius * .001)), float(time));
     double storm = s.weather == Weather::Rain ? 1. : 0.;
     if (s.weather == Weather::Clouds) storm = smoothstep(.61, .81, convection(region, float(time)));
     double phase = dot(normal, Vec{63, 39, -82});
@@ -69,5 +69,5 @@ Vec localWind(const State &s) {
     double strength = .32 + .36 * storm;
     constexpr double scale[] = {0, .24, .72, 1.55};
     double speed = scale[int(s.wind)] * (1. + .35 * storm) * (1. - smoothstep(3500, 18000, height));
-    return (flow * (1. + strength * gust) + cross(normal, flow) * (strength * across)) * speed;
+    return vec_scale((vec_add(vec_scale(flow, (1. + strength * gust)), vec_scale(cross(normal, flow), (strength * across)))), speed);
 }

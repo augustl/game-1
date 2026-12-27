@@ -9,7 +9,7 @@ struct Route {
     int count{};
     bool operator==(const Route &) const = default;
 };
-constexpr Route directRoute(Depot site) { return {{depots[site].fix}, 1}; }
+constexpr Route directRoute(Depot site) { return {{depots[size_t(site)].fix}, 1}; }
 enum class Page { Nav, Route, Legs, Perf, Data };
 struct Computer {
     Route active{};
@@ -32,5 +32,5 @@ struct NavTap {
 struct State;
 Vec fixNormal(Fix id, double radius);
 bool connected(const Route &route);
-void operateComputer(State &s, NavTap tap);
-void sequenceRoute(State &s);
+void operateComputer(State *s, NavTap tap);
+void sequenceRoute(State *s);

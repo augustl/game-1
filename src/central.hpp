@@ -16,8 +16,8 @@ Tram shuttle(int tick);
 bool concourseClear(Vec p, const District &district);
 Vec trainingScreen(const District &district);
 Switch facilityHit(const District &district, Vec eye, Vec ray);
-void useTrainingPC(State &s, const Controls &controls);
-void runDistrict(State &s, const Controls &controls);
+void useTrainingPC(State *s, const Controls &controls);
+void runDistrict(State *s, const Controls &controls);
 State quarters();
 
 struct Listing {

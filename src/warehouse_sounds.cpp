@@ -86,8 +86,8 @@ static void strike(Synth *synth, Sound sound, double seconds, double attack, dou
 
 // Build the depot sounds once, before SDL starts pulling samples. All machines
 // use the same mixer and room reflections as the optional flight recordings.
-void warehouseSamples(Samples &samples) {
-    Synth synth{&samples};
+void warehouseSamples(Samples *samples) {
+    Synth synth{samples};
     loop(&synth, Sound::Fans, [](double t, double low, double mid, double) {
         return 1.36*low + .33*mid + .051*sinHz(97,t) + .032*sinHz(146.5,t);
     });

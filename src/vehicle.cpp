@@ -44,12 +44,12 @@ Vehicle roll(Vehicle v, const VehicleSpec &spec, double mass, double gravity, do
     // Follow the fixed axle. The steering axle swings around it, and
     // the inner and outer tyres trace different circles.
     double fixed = (spec.rearSteer ? -.5 : .5) * spec.wheelbase;
-    Rotation before = turn(up * -v.heading);
-    Rotation halfway = turn(up * -(v.heading + .5 * angle));
+    Rotation before = turn(vec_scale(up, -v.heading));
+    Rotation halfway = turn(vec_scale(up, -(v.heading + .5 * angle)));
     v.heading += angle;
-    Rotation after = turn(up * -v.heading);
+    Rotation after = turn(vec_scale(up, -v.heading));
     Vec axle{0, 0, fixed};
-    v.position = v.position + halfway.apply(forward * distance) + (before.apply(axle) - after.apply(axle));
+    v.position = vec_add(vec_add(v.position, rotate(halfway, vec_scale(forward, distance))), (vec_sub(rotate(before, axle), rotate(after, axle))));
     for (int i = 0; i < 4; ++i) {
         Vec hub = wheelCentre(spec, i);
         auto &wheel = v.wheels[i];

@@ -39,8 +39,8 @@ Station stationAt(uint64_t tick, int number);
 Station nearestStation(uint64_t tick, Vec position);
 Relative relativeMotion(const State &s, const Station &station);
 State orbitalStart(uint64_t tick = 0, const Shift &content = openingShift());
-bool followCollar(State &s, bool press);
-void stationContact(State &s, Vec previous, Rotation attitude);
+bool followCollar(State *s, bool press);
+void stationContact(State *s, Vec previous, Rotation attitude);
 inline bool attached(Capture mode) {
     return mode == Capture::Drawing || mode == Capture::Locked || mode == Capture::Releasing;
 }

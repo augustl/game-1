@@ -7,13 +7,13 @@ Scene titleView(double seconds) {
     s.solar.hour = 17.25;
     s.cockpit.nav = s.cockpit.beacon = s.cockpit.floods = true;
     const double heading = -116 * rad;
-    s.attitude = turn(up * heading);
+    s.attitude = turn(vec_scale(up, heading));
     s.orbit.x = heading - (21.5 + 25 + 4 * std::sin(seconds * .065)) * rad;
     s.orbit.y = 9 * rad - chaseElevation(false);
     s.orbit.zoom = 1.38;
     auto scene = prepare(s, View::Chase);
     // Leave the left side of the frame clear for the scenario list.
-    scene.viewForward = unit(scene.viewForward - scene.viewRight * .34 + scene.viewUp * .17);
+    scene.viewForward = unit(vec_add(vec_sub(scene.viewForward, vec_scale(scene.viewRight, .34)), vec_scale(scene.viewUp, .17)));
     scene.viewRight = unit(cross(scene.viewForward, up));
     scene.viewUp = cross(scene.viewRight, scene.viewForward);
     return scene;
@@ -42,7 +42,7 @@ HelpPage helpPage(const Scene &s) {
                     {"RUNOFF", "CARRIES DIRT DOWN"}}},
                 {"F6", "BACK TO SHIP"}};
     }
-    if (s.school.live())
+    if (liveExercise(s.school))
         return {"VECTOR SCHOOL / SIMULATOR",
                 {"EXERCISE", {
                     {"ESC", "SCHOOL MENU / RESUME"}, {"RETRY", "RESET EXERCISE"},
@@ -57,7 +57,7 @@ HelpPage helpPage(const Scene &s) {
                 {"ESC", "MENU"}, s.school.hint,
                 s.school.lesson == Lesson::Forks ? "WHEEL   SPEED LIMIT     SHIFT   CRAWL     THE TRAINING PHONE IS DOCKED" :
                 "1 FORWARD   2 OVERHEAD   3 COMPUTER   4 THROTTLE   RIGHT TAP FORWARD"};
-    if (s.school.desktop())
+    if (schoolDesktop(s.school))
         return {s.district.active ? "FLAT 3C / TRAINING PC" : "WAREHOUSE / TRAINING PC",
                 {"VECTOR SCHOOL", {
                     {"LEFT CLICK", "SELECT MODULE OR KEY"}, {"RETRY", "RESET THIS EXERCISE"},

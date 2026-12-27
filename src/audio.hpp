@@ -14,7 +14,7 @@ struct Cues {
     std::array<float, size_t(Cue::Reset)> strength{};
 };
 Cues soundCues(const State &before, const State &after, const Controls &input);
-void collect(Cues &pending, Cues incoming);
+void collect(Cues *pending, Cues incoming);
 
 enum class Sound { Cabin, Pump, Drive, Lift, Turbine, Exhaust, Wind, Rain, Servo, Compressor,
                    Fans, Motor, Tyres, Hoist, Valve, Scrape, Leak, Ringback, PcMotor, PcJet,
@@ -39,7 +39,7 @@ struct Stereo {
 };
 using Samples = std::array<std::vector<Stereo>, size_t(Sound::Count)>;
 
-void warehouseSamples(Samples &samples);
+void warehouseSamples(Samples *samples);
 
 struct Voice {
     double position{};
@@ -62,4 +62,4 @@ struct Mixer {
     size_t write{};
     float damped{};
 };
-void mix(Mixer &m, const Samples &samples, const AudioScene &scene, Cues cues, std::span<Stereo> output);
+void mix(Mixer *m, const Samples &samples, const AudioScene &scene, Cues cues, std::span<Stereo> output);

@@ -21,26 +21,26 @@ float smoothstep(float a, float b, float value) {
 
 double groundHeight(Vec position, Body body) {
     if (body == moon)
-        return lunarHeight(unit(position) * body.radius, padNormal(NorthRidge),
+        return lunarHeight(vec_scale(unit(position), body.radius), padNormal(Depot::NorthRidge),
                            ridgeWall.centre.z, ridgeWall.halfSize.x, 2);
     if (body != practice) return 0;
-    return std::max(0., 1000. * relief(unit(position) * (body.radius * .001)));
+    return std::max(0., 1000. * relief(vec_scale(unit(position), (body.radius * .001))));
 }
 
 bool seesSun(Vec position, Body body, Vec direction) {
     const double along = dot(position, direction);
-    if (along < 0 && length(position - direction * along) < body.radius) return false;
+    if (along < 0 && length(vec_sub(position, vec_scale(direction, along))) < body.radius) return false;
     if (body != moon) return true;
     // Sample both sides of a grazing ray. Beyond the highest peaks
     // even a low sun shines directly on the ship.
     const double nearest = std::max(0., -along);
-    Vec tangent = position + direction * nearest;
+    Vec tangent = vec_add(position, vec_scale(direction, nearest));
     for (double distance = 1; distance < 12000; distance *= 1.3) {
-        Vec p = tangent + direction * distance;
+        Vec p = vec_add(tangent, vec_scale(direction, distance));
         double height = length(p) - body.radius;
         if (height > 320) break;
         if (height < groundHeight(p, body)) return false;
-        if (distance < nearest && height < groundHeight(tangent - direction * distance, body))
+        if (distance < nearest && height < groundHeight(vec_sub(tangent, vec_scale(direction, distance)), body))
             return false;
     }
     return true;

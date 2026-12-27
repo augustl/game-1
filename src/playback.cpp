@@ -64,7 +64,7 @@ EM_JS(int, readClip, (const char *key, Stereo *out), {
 #endif
 
 #if defined(AUDIO_DIR) || defined(__EMSCRIPTEN__)
-static void load(Samples &samples) {
+static void load(Samples *samples) {
     struct Recording { Sound sound; const char *name; };
     constexpr auto recordings = std::to_array<Recording>({
         {Sound::Cabin,"cabin"}, {Sound::Pump,"pump"}, {Sound::Drive,"drive"}, {Sound::Lift,"lift"},
@@ -73,7 +73,7 @@ static void load(Samples &samples) {
         {Sound::Switch,"switch"}, {Sound::Vent,"vent"}, {Sound::Lock,"lock"}});
     for (auto [sound,name] : recordings) {
 #ifdef __EMSCRIPTEN__
-        auto &clip = samples[size_t(sound)];
+        auto &clip = (*samples)[size_t(sound)];
         clip.resize(readClip(name, nullptr));
         if (!clip.empty()) readClip(name, clip.data());
 #else
@@ -87,7 +87,7 @@ static void load(Samples &samples) {
         }
         std::unique_ptr<Uint8, decltype(&SDL_free)> buffer(data, SDL_free);
         if (spec.format == SDL_AUDIO_S16LE && spec.channels == 2 && spec.freq == sampleRate && bytes >= 8) {
-            auto &clip = samples[size_t(sound)];
+            auto &clip = (*samples)[size_t(sound)];
             clip.resize(bytes / 4);
             const auto *pcm = reinterpret_cast<const Sint16 *>(buffer.get());
             for (auto &frame : clip) {
@@ -110,29 +110,29 @@ static void SDLCALL supply(void *user, SDL_AudioStream *stream, int bytes, int) 
     std::array<Stereo, 512> frames{};
     while (bytes > 0) {
         int count = std::min(int(frames.size()), (bytes + stride - 1) / stride);
-        mix(audio.mixer, audio.samples, audio.scene, std::exchange(audio.pending, Cues{}),
+        mix(&audio.mixer, audio.samples, audio.scene, std::exchange(audio.pending, Cues{}),
             std::span(frames).first(count));
         if (!SDL_PutAudioStreamData(stream, frames.data(), count * stride)) break;
         bytes -= count * stride;
     }
 }
 
-void open(Playback &audio) {
-    warehouseSamples(audio.samples);
+void open(Playback *audio) {
+    warehouseSamples(&audio->samples);
 #if defined(AUDIO_DIR) || defined(__EMSCRIPTEN__)
-    load(audio.samples);
+    load(&audio->samples);
 #endif
     SDL_AudioSpec spec{SDL_AUDIO_F32, 2, sampleRate};
     if (SDL_InitSubSystem(SDL_INIT_AUDIO))
-        audio.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, supply, &audio);
-    if (!audio.stream || !SDL_ResumeAudioStreamDevice(audio.stream))
+        audio->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, supply, audio);
+    if (!audio->stream || !SDL_ResumeAudioStreamDevice(audio->stream))
         SDL_Log("Audio disabled: %s", SDL_GetError());
 }
 
-void play(Playback &audio, const AudioScene &scene, Cues cues) {
-    if (!audio.stream) return;
-    SDL_LockAudioStream(audio.stream);
-    audio.scene = scene;
-    collect(audio.pending, cues);
-    SDL_UnlockAudioStream(audio.stream);
+void play(Playback *audio, const AudioScene &scene, Cues cues) {
+    if (!audio->stream) return;
+    SDL_LockAudioStream(audio->stream);
+    audio->scene = scene;
+    collect(&audio->pending, cues);
+    SDL_UnlockAudioStream(audio->stream);
 }

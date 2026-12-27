@@ -40,9 +40,9 @@ struct TrainingView {
     Vec position{}, pallet{};
     Rotation attitude{}, palletYaw{};
     bool paused{}, parking{}, reached{}, carried{}, armed{}, reversing{}, moving{};
-    bool live() const { return inExercise(session) && !paused; }
-    bool desktop() const { return session != Session::Off && !live(); }
     bool operator==(const TrainingView &) const = default;
 };
-void train(State &s, const Controls &c);
+inline bool liveExercise(const TrainingView &view) { return inExercise(view.session) && !view.paused; }
+inline bool schoolDesktop(const TrainingView &view) { return view.session != Session::Off && !liveExercise(view); }
+void train(State *s, const Controls &c);
 TrainingView trainingView(const Training &t);

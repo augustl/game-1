@@ -7,35 +7,35 @@
 #include "transfer.hpp"
 #include <algorithm>
 
-static void lookAround(Look &view, const Controls &c, bool exterior, bool forkliftView, Phase phase, bool walking = false) {
-    auto &r = view.returning;
+static void lookAround(Look *view, const Controls &c, bool exterior, bool forkliftView, Phase phase, bool walking = false) {
+    auto &r = view->returning;
     const bool active = c.orbit == exterior;
     if (c.reset) {
-        view = {};
+        *view = {};
     } else if (active && (c.look || c.zoomWheel || (!c.recenterView && (c.panX || c.panY)))) {
         r = {};
-        view.zoom = std::clamp(view.zoom * std::pow(1.15, c.zoomWheel), 1., 3.);
-        double x = view.x + c.panX * .003 / view.zoom;
-        double y = view.y + c.panY * .003 / view.zoom;
+        view->zoom = std::clamp(view->zoom * std::pow(1.15, c.zoomWheel), 1., 3.);
+        double x = view->x + c.panX * .003 / view->zoom;
+        double y = view->y + c.panY * .003 / view->zoom;
         if (exterior) {
             // Wrap at the back so a tap always returns along the shorter arc.
-            view.x = std::remainder(x, 360 * rad);
+            view->x = std::remainder(x, 360 * rad);
             // Stop dragging at ground level so reversing the mouse responds immediately.
             double low = (forkliftView ? -7 : phase == Phase::Parked ? -4 : -85) * rad;
-            view.y = std::clamp(y, low - chaseElevation(forkliftView), 85 * rad - chaseElevation(forkliftView));
+            view->y = std::clamp(y, low - chaseElevation(forkliftView), 85 * rad - chaseElevation(forkliftView));
         } else {
-            view.x = walking ? std::remainder(x, 360 * rad) : std::clamp(x, -3.14, 3.14);
-            view.y = std::clamp(y, -1.57, 1.57);
+            view->x = walking ? std::remainder(x, 360 * rad) : std::clamp(x, -3.14, 3.14);
+            view->y = std::clamp(y, -1.57, 1.57);
         }
-    } else if (r.ticks || (active && c.recenterView && (view.x || view.y || view.zoom != 1))) {
+    } else if (r.ticks || (active && c.recenterView && (view->x || view->y || view->zoom != 1))) {
         // Ease both axes together. A glance returns faster than a look over the shoulder.
-        if (!r.ticks) r = {view.x, view.y, view.zoom};
+        if (!r.ticks) r = {view->x, view->y, view->zoom};
         double duration = .18 + .08 * std::hypot(r.fromX, r.fromY);
         double t = std::min(1., ++r.ticks * dt / duration);
         double remaining = 1 - t * t * (3 - 2 * t);
-        view.x = r.fromX * remaining;
-        view.y = r.fromY * remaining;
-        view.zoom = 1 + (r.fromZoom - 1) * remaining;
+        view->x = r.fromX * remaining;
+        view->y = r.fromY * remaining;
+        view->zoom = 1 + (r.fromZoom - 1) * remaining;
         if (t == 1) r = {};
     }
 }
@@ -55,32 +55,32 @@ Stick stickPosition(const State &s) {
     return {axis(s.stickX, s.stickY), axis(s.stickY, s.stickX)};
 }
 
-static Vec aim(State &s, Controls c) {
-    if (c.swapMode) s.mode = s.mode == Mouse::Stick ? Mouse::Impulse : Mouse::Stick;
-    if (c.center || c.swapMode || c.look) s.stickX = s.stickY = 0;
+static Vec aim(State *s, Controls c) {
+    if (c.swapMode) s->mode = s->mode == Mouse::Stick ? Mouse::Impulse : Mouse::Stick;
+    if (c.center || c.swapMode || c.look) s->stickX = s->stickY = 0;
     Vec command = c.rotation;
     if (!c.look && !c.center) {
-        if (s.mode == Mouse::Stick) {
-            s.stickX = std::clamp(s.stickX + c.mouseX / 150, -1., 1.);
-            s.stickY = std::clamp(s.stickY + c.mouseY / 150, -1., 1.);
-            const Stick stick = stickPosition(s);
-            command = command + Vec{-stick.y, 0, -stick.x};
+        if (s->mode == Mouse::Stick) {
+            s->stickX = std::clamp(s->stickX + c.mouseX / 150, -1., 1.);
+            s->stickY = std::clamp(s->stickY + c.mouseY / 150, -1., 1.);
+            const Stick stick = stickPosition(*s);
+            command = vec_add(command, Vec{-stick.y, 0, -stick.x});
         } else {
             // Show the pulse on the grip for one tick. The impulse is independent of grip travel.
-            s.stickX = std::clamp(c.mouseX * .003 / dt, -1., 1.);
-            s.stickY = std::clamp(c.mouseY * .003 / dt, -1., 1.);
+            s->stickX = std::clamp(c.mouseX * .003 / dt, -1., 1.);
+            s->stickY = std::clamp(c.mouseY * .003 / dt, -1., 1.);
             // Each pixel requests three milliseconds of full input. Gimbals have travel limits.
-            command = command + Vec{-c.mouseY, 0, -c.mouseX} * (.003 / dt);
+            command = vec_add(command, vec_scale(Vec{-c.mouseY, 0, -c.mouseX}, (.003 / dt)));
         }
     }
     // The horizontal stick and arrows control yaw in GIMBAL. Q/E take roll.
-    if (s.cockpit.steering == Steering::Gimbal) std::swap(command.y, command.z);
+    if (s->cockpit.steering == Steering::Gimbal) std::swap(command.y, command.z);
     return command;
 }
 
 static bool hitsStructure(Vec start, Vec end, Structure building) {
-    Vec local = start - up * (moon.radius + eyeHeight) - building.centre;
-    Vec delta = end - start;
+    Vec local = vec_sub(vec_sub(start, vec_scale(up, (moon.radius + eyeHeight))), building.centre);
+    Vec delta = vec_sub(end, start);
     double lo = 0, hi = 1;
     Vec h = building.halfSize;
     struct Axis { double x, dx, half; };
@@ -106,8 +106,8 @@ static bool hitsBase(Vec start, Vec end, Body body, bool northRidge = false) {
         if (northRidge && hitsStructure(start, end, ridgeWall)) return true;
         // The arms overhang the shoulders of the lane. Leave the centre clear.
         if (std::min(start.y, end.y) < radius + eyeHeight + taxiLamp.y + 2) {
-            auto lane = turn(up * -depots[northRidge ? NorthRidge : Central].terminalHeading);
-            Vec a = lane.apply(start), b = lane.apply(end);
+            auto lane = turn(vec_scale(up, -depots[size_t(northRidge ? Depot::NorthRidge : Depot::Central)].terminalHeading));
+            Vec a = rotate(lane, start), b = rotate(lane, end);
             for (int side : {-1,1}) for (int row = -1; row <= 1; ++row) {
                 double z = lampStation(side, row);
                 double arm = (taxiHalfWidth - taxiLamp.x) / 2;
@@ -120,13 +120,13 @@ static bool hitsBase(Vec start, Vec end, Body body, bool northRidge = false) {
             if (hitsStructure(start, end, building)) return true;
     }
     if (std::min(start.y, end.y) > radius + eyeHeight + beacon.z || start.y < 0) return false;
-    Vec delta = end - start;
+    Vec delta = vec_sub(end, start);
     double horizontal = delta.x * delta.x + delta.z * delta.z;
     for (double x : {-beacon.x, beacon.x}) {
         for (double z : {-beacon.y, beacon.y}) {
             Vec to{x - start.x, 0, z - start.z};
             double t = horizontal > 0 ? std::clamp(dot(to, delta) / horizontal, 0., 1.) : 0;
-            Vec at = start + delta * t;
+            Vec at = vec_add(start, vec_scale(delta, t));
             if (at.y - radius - eyeHeight < beacon.z && std::hypot(x - at.x, z - at.z) < 1.5)
                 return true;
         }
@@ -137,9 +137,9 @@ static bool hitsBase(Vec start, Vec end, Body body, bool northRidge = false) {
 bool hitsDepot(Vec start, Vec end, Body body) {
     if (hitsBase(start, end, body)) return true;
     if (body != moon) return false;
-    auto q = padFrame(NorthRidge);
-    Rotation local{q.w, q.v * -1};
-    return hitsBase(local.apply(start), local.apply(end), body, true);
+    auto q = padFrame(Depot::NorthRidge);
+    Rotation local{q.w, vec_scale(q.v, -1)};
+    return hitsBase(rotate(local, start), rotate(local, end), body, true);
 }
 
 // Gameplay tuning for a seated pilot. The seat back supports more sustained load
@@ -178,25 +178,25 @@ static double jet(double axis, double duty) {
     return axis == 0 ? 0. : std::copysign(duty, axis);
 }
 
-static void fireEngines(State &s, Controls c) {
+static void fireEngines(State *s, Controls c) {
     const Vec axes = c.thrustAxes;
     const bool main = axes.z < 0 && !c.fine;
-    s.primaryThrustRequested = main || axes.y > 0;
-    s.actualThrottle = nextThrottle(s.actualThrottle, cellOnline(s) ? s.throttle : 0);
-    auto &out = s.output;
-    auto &r = s.reverser;
-    if (busLive(s) && c.toggleReverser && !r.ticksLeft && !(main && s.actualThrottle > 0)) {
+    s->primaryThrustRequested = main || axes.y > 0;
+    s->actualThrottle = nextThrottle(s->actualThrottle, cellOnline(*s) ? s->throttle : 0);
+    auto &out = s->output;
+    auto &r = s->reverser;
+    if (busLive(*s) && c.toggleReverser && !r.ticksLeft && !(main && s->actualThrottle > 0)) {
         r.reverseSelected = !r.reverseSelected;
         r.ticksLeft = reverserTravel;
     }
     // Accept X on release. Let the old burn die away before moving the vanes.
     if (main && !r.ticksLeft)
         out.main = follow(out.main, (r.reverseSelected ? -1 : 1) *
-                          std::min(s.actualThrottle, powerLimit(s.maintenance.loops[0])), .24);
+                          std::min(s->actualThrottle, powerLimit(s->maintenance.loops[0])), .24);
     else
         out.main = follow(out.main, 0, .05);
-    if (busLive(s) && r.ticksLeft && out.main == 0) --r.ticksLeft;
-    out.lift = nextLift(out.lift, std::min(s.actualThrottle, powerLimit(s.maintenance.loops[1])), axes.y > 0);
+    if (busLive(*s) && r.ticksLeft && out.main == 0) --r.ticksLeft;
+    out.lift = nextLift(out.lift, std::min(s->actualThrottle, powerLimit(s->maintenance.loops[1])), axes.y > 0);
 
     // Jets are on or off. Integrate each full-power fine pulse within this tick.
     const double duty = c.fine ? .2 : 1.;
@@ -207,60 +207,59 @@ static void fireEngines(State &s, Controls c) {
 // diagonal command cannot exceed the mechanical stop or add thrust.
 static Vec swivel(Vec axis, Vec current, Vec command, double sensitivity) {
     const double limit = std::sin(5 * rad);
-    Vec target = command * (limit * sensitivity / std::max(1., length(command)));
-    Vec lateral = current - axis * dot(current, axis);
-    Vec change = target - lateral;
+    Vec target = vec_scale(command, (limit * sensitivity / std::max(1., length(command))));
+    Vec lateral = vec_sub(current, vec_scale(axis, dot(current, axis)));
+    Vec change = vec_sub(target, lateral);
     const double step = limit * dt / .125;
     const double distance = length(change);
-    lateral = distance <= step ? target : lateral + change * (step / distance);
-    return lateral + axis * std::sqrt(1 - dot(lateral, lateral));
+    lateral = distance <= step ? target : vec_add(lateral, vec_scale(change, (step / distance)));
+    return vec_add(lateral, vec_scale(axis, std::sqrt(1 - dot(lateral, lateral))));
 }
 
 struct Burn {
     Vec force{}, torque{};
 };
 
-static Burn vectorThrust(State &s, Vec command, double sensitivity, double mainN, double liftN) {
+static Burn vectorThrust(State *s, Vec command, double sensitivity, double mainN, double liftN) {
     Burn burn{};
     // Keep steering sense when the exhaust is redirected forward. During
     // spool-down the outgoing thrust still has its original sign.
-    const bool reverse = mainN < 0 || (mainN == 0 && s.reverser.reverseSelected);
+    const bool reverse = mainN < 0 || (mainN == 0 && s->reverser.reverseSelected);
     for (int i = 0; i < 2; ++i) {
         const double side = i ? 1 : -1;
-        auto &pod = s.nozzles[i];
+        auto &pod = s->nozzles[i];
         // Common deflection pitches both pairs. Opposite deflections roll
         // the mains or yaw the lift bells without translating the ship.
         Vec main{command.y, -command.x + side * command.z, 0};
         Vec lift{command.z, 0, -command.x - side * command.y};
-        pod.main = swivel(forward, pod.main, reverse ? main * -1 : main, sensitivity);
+        pod.main = swivel(forward, pod.main, reverse ? vec_scale(main, -1) : main, sensitivity);
         pod.lift = swivel(up, pod.lift, lift, sensitivity);
-        Vec drive = pod.main * (.5 * mainN), raise = pod.lift * (.5 * liftN);
-        burn.force = burn.force + drive + raise;
+        Vec drive = vec_scale(pod.main, (.5 * mainN)), raise = vec_scale(pod.lift, (.5 * liftN));
+        burn.force = vec_add(vec_add(burn.force, drive), raise);
         // MF-10 gimbal pivot offsets in metres from the centre of mass. The
         // straight main thrust lines are trimmed to pass at centre height.
-        burn.torque = burn.torque + cross({side * 4.46, 0, 2.71}, drive)
-                                  + cross({side * 3.12, -1.13, 0}, raise);
+        burn.torque = vec_add(vec_add(burn.torque, cross({side * 4.46, 0, 2.71}, drive)), cross({side * 3.12, -1.13, 0}, raise));
     }
     return burn;
 }
 
 // Count the main and lift engines separately from any jets opposing them.
 // One full steering axis costs as much as one manoeuvring jet.
-static double burnFuel(State &s, double mainN, double liftN, Vec deltaRate) {
-    if (unlimited(s.job)) return 1;
-    const auto &type = s.ship.type;
+static double burnFuel(State *s, double mainN, double liftN, Vec deltaRate) {
+    if (unlimited(s->job)) return 1;
+    const auto &type = s->ship.type;
     auto total = [](Vec v) { return std::abs(v.x) + std::abs(v.y) + std::abs(v.z); };
-    const double force = std::abs(mainN) + liftN + type.jetN * total(s.output.jets);
+    const double force = std::abs(mainN) + liftN + type.jetN * total(s->output.jets);
     const double impulse = force * dt + total(deltaRate) * type.jetN / type.angularAccel;
     if (impulse == 0) return 1;
     const double requested = impulse / exhaustSpeed;
-    const double used = std::min(s.fuelKg, requested);
-    s.fuelKg -= used;
-    if (s.fuelKg == 0) {
-        s.power.starter = 0;
-        s.ground.engines = false;
+    const double used = std::min(s->fuelKg, requested);
+    s->fuelKg -= used;
+    if (s->fuelKg == 0) {
+        s->power.starter = 0;
+        s->ground.engines = false;
     }
-    s.ship.massKg -= used;
+    s->ship.massKg -= used;
     return used / requested;
 }
 
@@ -271,19 +270,19 @@ static SeatedBody sway(SeatedBody body, uint64_t tick, Vec deltaV = {}, bool har
     if (length(deltaV) > .06) {
         uint32_t seed = uint32_t(tick) * 2654435761u;
         double brace = double(seed >> 16) / 65535. - .5;
-        deltaV = turn(up * (.08 * brace)).apply(deltaV) * (1 + .1 * brace);
+        deltaV = vec_scale(rotate(turn(vec_scale(up, (.08 * brace))), deltaV), (1 + .1 * brace));
     }
     double impulse = length(deltaV);
-    if (impulse > 3) deltaV = deltaV * (3 / impulse);
+    if (impulse > 3) deltaV = vec_scale(deltaV, (3 / impulse));
     // A spring and damper return the torso to the seat back. The harness limits lean.
-    body.rate = body.rate - (body.lean * 225 + body.rate * 24) * dt + cross(deltaV, up) * .52;
-    body.lean = body.lean + body.rate * dt;
+    body.rate = vec_add(vec_sub(body.rate, vec_scale((vec_add(vec_scale(body.lean, 225), vec_scale(body.rate, 24))), dt)), vec_scale(cross(deltaV, up), .52));
+    body.lean = vec_add(body.lean, vec_scale(body.rate, dt));
     constexpr double limit = 2.5 * rad;
     double angle = length(body.lean);
     if (angle > limit) {
-        Vec axis = body.lean * (1 / angle);
-        body.lean = axis * limit;
-        body.rate = body.rate - axis * dot(body.rate, axis);
+        Vec axis = vec_scale(body.lean, (1 / angle));
+        body.lean = vec_scale(axis, limit);
+        body.rate = vec_sub(body.rate, vec_scale(axis, dot(body.rate, axis)));
     }
     // A cushion resists positive loads. Under negative load the straps
     // take up slack first, then pull tight. Gravity is common to both bodies.
@@ -306,21 +305,21 @@ double bladeTravel(int ticks) {
     return t * t * (3 - 2 * t);
 }
 
-static void wetGlass(Windscreen &glass, double rain, int before, int after) {
+static void wetGlass(Windscreen *glass, double rain, int before, int after) {
     // Store film on the glass so a skipped frame cannot miss a blade pass.
     double change = dt * (rain * .72 - (1 - rain) * .21);
-    glass.wet = std::clamp(glass.wet + change, 0., 1.);
+    glass->wet = std::clamp(glass->wet + change, 0., 1.);
     double a = bladeTravel(before), b = bladeTravel(after);
-    for (size_t i = 0; i < glass.arc.size(); ++i) {
-        double angle = (i + .5) / glass.arc.size();
+    for (size_t i = 0; i < glass->arc.size(); ++i) {
+        double angle = (i + .5) / glass->arc.size();
         bool wiped = angle >= std::min(a, b) && angle <= std::max(a, b);
-        glass.arc[i] = wiped ? 0 : std::clamp(glass.arc[i] + change, 0., 1.);
+        glass->arc[i] = wiped ? 0 : std::clamp(glass->arc[i] + change, 0., 1.);
     }
 }
 
-static void electrical(State &s, const Controls &c) {
-    auto &p = s.power;
-    const bool seated = !inBay(s) && !s.phone.held;
+static void electrical(State *s, const Controls &c) {
+    auto &p = s->power;
+    const bool seated = !inBay(*s) && !s->phone.held;
     const Clicks clicks = seated ? c.clicks : Clicks{};
     if (clicks[size_t(Switch::Battery)]) p.battery = !p.battery;
     if (clicks[size_t(Switch::Feed)]) p.feed = !p.feed;
@@ -329,16 +328,16 @@ static void electrical(State &s, const Controls &c) {
     p.starting = seated && (c.heldButton == Switch::Start || clicks[size_t(Switch::Start)]);
     p.stopping = seated && (c.heldButton == Switch::Stop || clicks[size_t(Switch::Stop)]);
 
-    const bool live = busLive(s);
-    p.pressure = std::clamp(p.pressure + (live && p.feed && hasFuel(s) ? 1 : -2), 0, primeTicks);
+    const bool live = busLive(*s);
+    p.pressure = std::clamp(p.pressure + (live && p.feed && hasFuel(*s) ? 1 : -2), 0, primeTicks);
     p.flow = std::clamp(p.flow + (live && p.coolant ? 1 : -2), 0, flowTicks);
     // The contactor holds itself closed once the starter reaches full speed.
     // Releasing early lets it wind down. Low flow trips a running cell.
-    if (p.stopping || !live || !hasFuel(s) || p.pressure < primeTicks*3/4 || p.flow < flowTicks*3/4)
+    if (p.stopping || !live || !hasFuel(*s) || p.pressure < primeTicks*3/4 || p.flow < flowTicks*3/4)
         p.starter = 0;
-    else if (!cellOnline(s))
+    else if (!cellOnline(*s))
         p.starter = std::clamp(p.starter + (p.starting ? 1 : -2), 0, startTicks);
-    if (!cellOnline(s)) s.ground.engines = false;
+    if (!cellOnline(*s)) s->ground.engines = false;
 }
 
 static Cockpit operate(const State &s, const Controls &input) {
@@ -361,7 +360,7 @@ static Cockpit operate(const State &s, const Controls &input) {
     // Outside is the roof skin in vacuum. Approximate radiative equilibrium
     // with a 200 K shaded floor and a 390 K sun-facing surface.
     const Vec sun = sunDirection(s.solar);
-    double exposure = directSun(s, sun) ? std::max(0., dot(s.attitude.apply(up), sun)) : 0;
+    double exposure = directSun(s, sun) ? std::max(0., dot(rotate(s.attitude, up), sun)) : 0;
     constexpr double shaded = 200., sunlit = 390.;
     double radiation = std::lerp(std::pow(shaded, 4), std::pow(sunlit, 4), exposure);
     double skin = std::sqrt(std::sqrt(radiation)) - 273.15;
@@ -373,7 +372,7 @@ static Cockpit operate(const State &s, const Controls &input) {
     if (s.phase == Phase::Flying && clicks[size_t(Switch::Gear)]) cab.gearUp = !cab.gearUp;
     if (!busLive(s)) {
         if (double rain = rainfall(s); rain > 0 || cab.glass.wet > 0)
-            wetGlass(cab.glass, rain, cab.wipeTicks, cab.wipeTicks);
+            wetGlass(&cab.glass, rain, cab.wipeTicks, cab.wipeTicks);
         return cab;
     }
     cab.coverTicks = std::clamp(cab.coverTicks + (cab.gloveboxOpen ? 1 : -1), 0, coverTravel);
@@ -393,31 +392,31 @@ static Cockpit operate(const State &s, const Controls &input) {
         if (!cab.wipeTicks && cab.wiper == Wiper::Interval) cab.intervalTicks = int(4 / dt);
     }
     if (double rain = rainfall(s); rain > 0 || cab.glass.wet > 0)
-        wetGlass(cab.glass, rain, s.cockpit.wipeTicks, cab.wipeTicks);
+        wetGlass(&cab.glass, rain, s.cockpit.wipeTicks, cab.wipeTicks);
     cab.retractionTicks = std::clamp(cab.retractionTicks + (cab.gearUp ? 1 : -1), 0, gearTravel);
     return cab;
 }
 
-void updateLook(State &s, const Controls &c) {
+void updateLook(State *s, const Controls &c) {
     // Presets move the same head as free look. The next drag starts here.
-    if (c.pilotView && s.ground.place == Place::Pilot && !s.phone.held) {
+    if (c.pilotView && s->ground.place == Place::Pilot && !s->phone.held) {
         switch (*c.pilotView) {
-        case PilotView::Forward: s.cabLook = {}; break;
-        case PilotView::Overhead: s.cabLook = {0, -1.23}; break;
-        case PilotView::Throttle: s.cabLook = {-1.01, .586, 2.4}; break;
-        case PilotView::Computer: s.cabLook = {1.375, .202, 3}; break;
+        case PilotView::Forward: s->cabLook = {}; break;
+        case PilotView::Overhead: s->cabLook = {0, -1.23}; break;
+        case PilotView::Throttle: s->cabLook = {-1.01, .586, 2.4}; break;
+        case PilotView::Computer: s->cabLook = {1.375, .202, 3}; break;
         }
     }
-    lookAround(s.cabLook, c, false, driving(s), s.phase, s.ground.place == Place::Foot);
-    lookAround(s.orbit, c, true, driving(s), s.phase);
+    lookAround(&s->cabLook, c, false, driving(*s), s->phase, s->ground.place == Place::Foot);
+    lookAround(&s->orbit, c, true, driving(*s), s->phase);
 }
 
-static void ventCargo(State &s) {
-    for (auto &p : s.bay.pallets) {
+static void ventCargo(State *s) {
+    for (auto &p : s->bay.pallets) {
         if (!p.leaking || p.lostGasKg >= gasKg) continue;
         double loss = std::min(gasKg - p.lostGasKg, gasKg * dt / blowdownSeconds);
         p.lostGasKg += loss;
-        if (p.support == Support::Ship) s.ship.massKg -= loss;
+        if (p.support == Support::Ship) s->ship.massKg -= loss;
     }
 }
 
@@ -427,17 +426,17 @@ static double gripAxis(double keyboard, const Clicks &pressed, Switch positive, 
 
 State update(State s, Controls c) {
     if (s.training.session != Session::Off) {
-        train(s, c);
+        train(&s, c);
         c = {};
     }
-    if (!s.district.active) ventCargo(s);
+    if (!s.district.active) ventCargo(&s);
     if ((s.wash.active || (c.serviceBay && canService(s))) && !c.restart) {
-        service(s, c);
+        service(&s, c);
         return s;
     }
     s.thrustKeys = s.rotationKeys = {};
     const double previousChair = chairAngle(s);
-    if (!s.district.active) actuateCovers(s.maintenance);
+    if (!s.district.active) actuateCovers(&s.maintenance);
     ++s.tick;
     if (c.restart || (c.reset && s.district.active)) {
         auto fresh = s.district.active ? quarters() : newGame(s.content);
@@ -460,7 +459,7 @@ State update(State s, Controls c) {
         s.solar.hour = std::fmod(s.solar.hour + dt * 24 / 60, 24.);
     // Momentary controls spring back to neutral. Never cancel momentum or rotation.
     if (s.pilot.unconsciousTicks > 0) c = {.center = true, .reset = c.reset};
-    usePhone(s, c.phone);
+    usePhone(&s, c.phone);
     auto &player = s.player;
     player.phoneLift = std::clamp(player.phoneLift + (s.phone.held ? 1 : -1), 0, phoneTicks);
     // Keep the scanner aligned with the eye. Otherwise move the handset
@@ -482,55 +481,55 @@ State update(State s, Controls c) {
         }
     }
     if (s.phase != Phase::Crashed) {
-        updateLook(s, c);
-        useTrainingPC(s, c);
+        updateLook(&s, c);
+        useTrainingPC(&s, c);
         if (s.district.active) {
-            runDistrict(s, c);
+            runDistrict(&s, c);
         } else {
-            electrical(s, c);
-            groundControls(s, c);
-            handleFreight(s, c);
+            electrical(&s, c);
+            groundControls(&s, c);
+            handleFreight(&s, c);
         }
         Place before = s.ground.place;
         Vec feet = s.ground.feet;
-        walk(s, c);
+        walk(&s, c);
         if (before != s.ground.place) {
             player.step = {};
             if (before == Place::Forklift || s.ground.place == Place::Forklift) return s;
             c = {.center = true};
         }
         if (before == Place::Foot && s.ground.place == Place::Foot) {
-            Vec delta = s.ground.feet - feet;
+            Vec delta = vec_sub(s.ground.feet, feet);
             delta.y = 0;
             double distance = length(delta);
             player.stride = std::fmod(player.stride + distance * (360 * rad / 1.42), 360 * rad);
             Vec direction = distance > 0 ? unit(delta) : Vec{};
-            player.step = player.step * .88 + direction * .12;
+            player.step = vec_add(vec_scale(player.step, .88), vec_scale(direction, .12));
         }
     }
     if (s.district.active) return s;
-    chargeTrucks(s.bay, dt);
-    if (s.bay.spare && s.bay.spare->tip.angle && !s.bay.spare->onSide()) {
-        std::swap(s.bay.lifts[Central], *s.bay.spare);
-        s.bay = drive(s.bay, Central, s.ground.secured, 0, 0, 0, true, moon.surfaceG, dt);
-        std::swap(s.bay.lifts[Central], *s.bay.spare);
+    chargeTrucks(&s.bay, dt);
+    if (s.bay.spare && s.bay.spare->tip.angle && !onSide(*s.bay.spare)) {
+        std::swap(s.bay.lifts[size_t(Depot::Central)], *s.bay.spare);
+        s.bay = drive(s.bay, Depot::Central, s.ground.secured, 0, 0, 0, true, moon.surfaceG, dt);
+        std::swap(s.bay.lifts[size_t(Depot::Central)], *s.bay.spare);
     }
     // An empty seat cannot stop a truck halfway through a fall.
-    for (Depot site : {Central, NorthRidge}) {
-        const auto &lift = s.bay.lifts[site];
-        if (!lift.tip.angle || lift.onSide() || (driving(s) && site == nearestDepot(s.position))) continue;
+    for (Depot site : {Depot::Central, Depot::NorthRidge}) {
+        const auto &lift = s.bay.lifts[size_t(site)];
+        if (!lift.tip.angle || onSide(lift) || (driving(s) && site == nearestDepot(s.position))) continue;
         s.bay = drive(s.bay, site, s.ground.secured, 0, 0, 0, true, moon.surfaceG, dt);
     }
     // Walking consumes the player's input, never the ship's simulation tick.
     if (s.ground.place == Place::Foot && s.ground.feet.z <= hatch) {
         c = {.center = true, .reset = c.reset};
     } else if (inBay(s) && s.phase != Phase::Crashed) {
-        for (auto &o : s.maintenance.loops) circulate(o, 0, false, dt);
+        for (auto &o : s.maintenance.loops) circulate(&o, 0, false, dt);
         // The parked ship keeps accessory power when the pilot stands up.
         s.cockpit = operate(s, {});
         if (driving(s)) {
             const Depot site = nearestDepot(s.position);
-            auto &lift = s.bay.lifts[site];
+            auto &lift = s.bay.lifts[size_t(site)];
             lift.travelSetting = std::clamp(lift.travelSetting + c.wheel, 1., 5.);
             lift.creep = c.fine;
             double speed = lift.truck.speed, heading = lift.truck.heading;
@@ -540,24 +539,24 @@ State update(State s, Controls c) {
             auto moved = drive(s.bay, site, s.ground.secured, enabled ? -c.thrustAxes.z : 0,
                                c.thrustAxes.x, enabled ? -c.rotation.y : 0,
                                c.thrustAxes.y > 0, moon.surfaceG, dt);
-            auto &truck = moved.lifts[site].truck;
+            auto &truck = moved.lifts[size_t(site)].truck;
             bool blockedHatch = s.ground.shutter.travel < doorTime && !hatchClear(moved, site);
             if (blockedHatch || (s.ground.airstair.travel && truck.position.z < hatch + swingReach + 3.2 &&
                                  std::abs(truck.position.x - stairX) < 1.8)) {
                 moved = s.bay;
                 for (auto &p : moved.pallets)
-                    if (p.site == site && p.onForks(lift)) shock(p, std::abs(speed));
+                    if (p.site == site && onForks(p, lift)) shock(&p, std::abs(speed));
                 truck.speed = truck.torque = 0;
             }
             s.ship.massKg += deckKg(moved) - deckKg(s.bay);
             s.bay = moved;
             double angle = lift.truck.heading - heading;
-            Vec deltaV = right * (speed * std::sin(angle)) +
-                         forward * (lift.truck.speed - speed * std::cos(angle)) -
-                         up * (movingMass * (lift.liftSpeed - liftSpeed));
+            Vec deltaV = vec_sub(vec_add(vec_scale(right, (speed * std::sin(angle))),
+                         vec_scale(forward, (lift.truck.speed - speed * std::cos(angle)))),
+                         vec_scale(up, (movingMass * (lift.liftSpeed - liftSpeed))));
             s.rider = sway(s.rider, s.tick, deltaV);
         }
-        moveDrinks(s,up * s.body.surfaceG,{},previousChair);
+        moveDrinks(&s,vec_scale(up, s.body.surfaceG),{},previousChair);
         return s;
     }
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
@@ -594,7 +593,7 @@ State update(State s, Controls c) {
     }
     if (s.phase == Phase::Crashed) return s;
     if (!s.phone.held && avionicsLive(s))
-        for (auto tap : c.taps) operateComputer(s, tap);
+        for (auto tap : c.taps) operateComputer(&s, tap);
     const double startRetraction = gearRetraction(s.cockpit);
     s.cockpit = operate(s, s.phone.held ? Controls{} : c);
     const double retraction = gearRetraction(s.cockpit);
@@ -633,65 +632,65 @@ State update(State s, Controls c) {
     const Rotation startAttitude = s.attitude;
     const Vec startRate = s.rate;
     const Vec startVelocity = s.velocity;
-    const Vec command = aim(s, c);
+    const Vec command = aim(&s, c);
     s.ground.taxiStick = taxiMode && busLive(s) ? Stick{std::clamp(-command.z, -1., 1.),
                                          std::clamp(-command.x, -1., 1.)} : Stick{};
     const auto &type = s.ship.type;
     if (s.body == moon && s.phase == Phase::Flying &&
-        followCollar(s, busLive(s) && !s.phone.held && c.clicks[size_t(Switch::Dock)])) {
+        followCollar(&s, busLive(s) && !s.phone.held && c.clicks[size_t(Switch::Dock)])) {
         // The contact interlock cuts thrust. The levers and reverser still move.
         c.thrustAxes = {};
         s.output = {};
-        fireEngines(s, c);
-        for (auto &o : s.maintenance.loops) circulate(o, 0, false, dt);
+        fireEngines(&s, c);
+        for (auto &o : s.maintenance.loops) circulate(&o, 0, false, dt);
         s.load = 0;
         s.rider = sway(s.rider, s.tick);
         s.pilot = feelLoad(s.pilot, {});
-        Vec forceAccel = (s.velocity-startVelocity)*(1/dt) - flightGravity(s.position,s.body,s.tick);
-        moveDrinks(s,Rotation{s.attitude.w,s.attitude.v * -1}.apply(forceAccel),startRate,previousChair);
+        Vec forceAccel = vec_sub(vec_scale(vec_sub(s.velocity, startVelocity), (1/dt)), flightGravity(s.position,s.body,s.tick));
+        moveDrinks(&s,rotate(Rotation{s.attitude.w,vec_scale(s.attitude.v, -1)}, forceAccel),startRate,previousChair);
         return s;
     }
-    fireEngines(s, c);
+    fireEngines(&s, c);
     auto &out = s.output;
     const double mainN = out.main * (out.main < 0 ? type.reverseN : type.mainN);
     const double liftN = out.lift * type.liftN;
     const double sensitivity = c.fine ? .2 : 1;
     const bool vectoring = steering == Steering::Gimbal && s.ground.engines;
-    const Burn burn = vectorThrust(s, vectoring ? command : Vec{}, sensitivity, mainN, liftN);
-    const Vec force = out.jets * type.jetN + burn.force;
+    const Burn burn = vectorThrust(&s, vectoring ? command : Vec{}, sensitivity, mainN, liftN);
+    const Vec force = vec_add(vec_scale(out.jets, type.jetN), burn.force);
     Vec rcsDelta{};
     if (steering == Steering::Rcs && s.ground.engines && s.phase == Phase::Flying)
-        rcsDelta = command * (type.angularAccel * dt * sensitivity);
+        rcsDelta = vec_scale(command, (type.angularAccel * dt * sensitivity));
     // Share a partial last burn across translation and steering.
     const double mass = s.ship.massKg;
-    const double fraction = burnFuel(s, mainN, liftN, rcsDelta);
+    const double fraction = burnFuel(&s, mainN, liftN, rcsDelta);
     out.main *= fraction;
     out.lift *= fraction;
-    out.jets = out.jets * fraction;
-    out.steering = rcsDelta * (fraction / (type.angularAccel * dt));
-    circulate(s.maintenance.loops[0], std::abs(out.main), s.ground.engines, dt);
-    circulate(s.maintenance.loops[1], out.lift, s.ground.engines, dt);
-    if (s.body == moon && (out.lift > 0 || out.main != 0)) scatterDust(s);
+    out.jets = vec_scale(out.jets, fraction);
+    out.steering = vec_scale(rcsDelta, (fraction / (type.angularAccel * dt)));
+    circulate(&s.maintenance.loops[0], std::abs(out.main), s.ground.engines, dt);
+    circulate(&s.maintenance.loops[1], out.lift, s.ground.engines, dt);
+    if (s.body == moon && (out.lift > 0 || out.main != 0)) scatterDust(&s);
     // Equal principal moments with a squared radius of gyration of 12 m².
     // The landing gear resists torque while parked.
     Vec delta{};
     if (s.phase == Phase::Flying)
-        delta = (rcsDelta + burn.torque * (dt / (mass * 12))) * fraction;
-    s.attitude = s.attitude * turn((s.rate + delta * .5) * dt);
-    s.rate = s.rate + delta;
-    Vec seatAccel = force * (fraction / mass);
-    Vec applied = s.attitude.apply(seatAccel);
+        delta = vec_scale((vec_add(rcsDelta, vec_scale(burn.torque, (dt / (mass * 12))))), fraction);
+    s.attitude = compose(s.attitude, turn(vec_scale((vec_add(s.rate, vec_scale(delta, .5))), dt)));
+    s.rate = vec_add(s.rate, delta);
+    Vec seatAccel = vec_scale(force, (fraction / mass));
+    Vec applied = rotate(s.attitude, seatAccel);
     const Vec down = flightGravity(s.position, s.body, s.tick - 1);
-    if (s.phase == Phase::Parked && dot(applied + down, s.position) <= 0) {
+    if (s.phase == Phase::Parked && dot(vec_add(applied, down), s.position) <= 0) {
         const bool rolling = s.ground.gear.speed != 0;
         if (taxiMode || rolling || s.ground.gear.steering ||
             std::abs(s.ground.gear.wheels[0].rate) > .0001)
-            taxi(s, applied);
-        if (rolling && !s.ground.gear.speed) sequenceRoute(s);
-        Vec deltaV = Rotation{s.attitude.w,s.attitude.v * -1}.apply(s.velocity - startVelocity);
+            taxi(&s, applied);
+        if (rolling && !s.ground.gear.speed) sequenceRoute(&s);
+        Vec deltaV = rotate(Rotation{s.attitude.w,vec_scale(s.attitude.v, -1)}, vec_sub(s.velocity, startVelocity));
         s.rider = sway(s.rider, s.tick, deltaV);
-        moveDrinks(s,up*s.body.surfaceG + deltaV*(1/dt),startRate,previousChair);
-        s.pilot = feelLoad(s.pilot, up * s.load);
+        moveDrinks(&s,vec_add(vec_scale(up, s.body.surfaceG), vec_scale(deltaV, (1/dt))),startRate,previousChair);
+        s.pilot = feelLoad(s.pilot, vec_scale(up, s.load));
         return s;
     }
     s.phase = Phase::Flying;
@@ -702,32 +701,32 @@ State update(State s, Controls c) {
     Vec wind = localWind(s);
     double speed = length(wind);
     if (speed > .001) {
-        Vec along = wind * (1 / speed);
+        Vec along = vec_scale(wind, (1 / speed));
         double slip = std::clamp(speed - dot(s.velocity, along), -speed, speed);
-        Vec push = along * (slip * .055);
-        applied = applied + push;
-        seatAccel = seatAccel + Rotation{s.attitude.w, s.attitude.v * -1}.apply(push);
+        Vec push = vec_scale(along, (slip * .055));
+        applied = vec_add(applied, push);
+        seatAccel = vec_add(seatAccel, rotate(Rotation{s.attitude.w, vec_scale(s.attitude.v, -1)}, push));
     }
-    const Vec a = applied + down;
+    const Vec a = vec_add(applied, down);
     s.load = length(seatAccel) / g;
-    s.pilot = feelLoad(s.pilot, seatAccel * (1 / g));
+    s.pilot = feelLoad(s.pilot, vec_scale(seatAccel, (1 / g)));
 
     // Velocity Verlet for inverse-square gravity, constant applied force over one tick.
-    const Vec next = s.position + s.velocity * dt + a * (.5 * dt * dt);
+    const Vec next = vec_add(vec_add(s.position, vec_scale(s.velocity, dt)), vec_scale(a, (.5 * dt * dt)));
     const double radius = s.body.radius;
     bool obstacle = hitsDepot(s.position, next, s.body) || blockedByTerminal(s, next);
     // All terrain lies within 5 km of the reference sphere.
     if (!obstacle && (altitude(next, s.body)>5000 || clearance(next, s.body) + retraction > 0)) {
         // Gravity accelerates the ship and pilot together.
-        s.rider = sway(s.rider, s.tick, seatAccel * dt, true);
-        moveDrinks(s,seatAccel,startRate,previousChair);
-        s.velocity = s.velocity + (a + applied + flightGravity(next, s.body, s.tick)) * (.5 * dt);
+        s.rider = sway(s.rider, s.tick, vec_scale(seatAccel, dt), true);
+        moveDrinks(&s,seatAccel,startRate,previousChair);
+        s.velocity = vec_add(s.velocity, vec_scale((vec_add(vec_add(a, applied), flightGravity(next, s.body, s.tick))), (.5 * dt)));
         Vec previous = s.position;
         s.position = next;
-        if (s.body == moon) stationContact(s, previous, startAttitude);
+        if (s.body == moon) stationContact(&s, previous, startAttitude);
         if (s.phase == Phase::Crashed) return s;
-        updateOrigin(s);
-        sequenceRoute(s);
+        updateOrigin(&s);
+        sequenceRoute(&s);
         return s;
     }
 
@@ -735,49 +734,49 @@ State update(State s, Controls c) {
     double lo = 0, hi = dt;
     for (int i = 0; !obstacle && i < 18; ++i) {
         double t = (lo + hi) * .5;
-        double gap = clearance(s.position + s.velocity * t + a * (.5 * t * t), s.body);
+        double gap = clearance(vec_add(vec_add(s.position, vec_scale(s.velocity, t)), vec_scale(a, (.5 * t * t))), s.body);
         if (gap + std::lerp(startRetraction, retraction, t / dt) > 0)
             lo = t;
         else
             hi = t;
     }
-    Vec normal = unit(s.position + s.velocity * hi + a * (.5 * hi * hi));
-    Vec impact = s.velocity + a * hi;
+    Vec normal = unit(vec_add(vec_add(s.position, vec_scale(s.velocity, hi)), vec_scale(a, (.5 * hi * hi))));
+    Vec impact = vec_add(s.velocity, vec_scale(a, hi));
     s.impactSink = -dot(impact, normal);
     // A straight rolling touchdown spins up the wheels. Side slip and
     // rotation still load the legs, including the outboard wheel pairs.
     Vec rolling{};
-    Vec tangent = cross(normal, cross(s.attitude.apply(forward), normal));
+    Vec tangent = cross(normal, cross(rotate(s.attitude, forward), normal));
     if (length(tangent) > .99 && length(s.rate) < .08) {
         Vec along = unit(tangent);
         double speed = dot(impact, along);
-        if (speed > 0 && speed <= 12) rolling = along * speed;
+        if (speed > 0 && speed <= 12) rolling = vec_scale(along, speed);
     }
-    s.impactDrift = length(impact + normal * s.impactSink - rolling);
+    s.impactDrift = length(vec_sub(vec_add(impact, vec_scale(normal, s.impactSink)), rolling));
     if (!obstacle) {
         double contactHeight = eyeHeight - std::lerp(startRetraction, retraction, hi / dt);
-        s.position = normal * (radius + groundHeight(normal, s.body) + contactHeight);
+        s.position = vec_scale(normal, (radius + groundHeight(normal, s.body) + contactHeight));
         // Stop the turn at contact, which can occur partway through the tick.
-        const Vec rate = startRate + (s.rate - startRate) * (hi / dt);
-        s.attitude = startAttitude * turn((startRate + rate) * (.5 * hi));
+        const Vec rate = vec_add(startRate, vec_scale(vec_sub(s.rate, startRate), (hi / dt)));
+        s.attitude = compose(startAttitude, turn(vec_scale(vec_add(startRate, rate), (.5 * hi))));
 
         // Check the centre and all four feet against the same local surface.
         for (double x : {-type.gearHalfWidth, type.gearHalfWidth}) {
             for (double z : {-type.gearHalfLength, type.gearHalfLength}) {
-                const Vec foot = impact + s.attitude.apply(cross(rate, {x, -contactHeight, z}));
+                const Vec foot = vec_add(impact, rotate(s.attitude, cross(rate, {x, -contactHeight, z})));
                 const double sink = -dot(foot, normal);
                 s.impactSink = std::max(s.impactSink, sink);
-                s.impactDrift = std::max(s.impactDrift, length(foot + normal * sink - rolling));
+                s.impactDrift = std::max(s.impactDrift, length(vec_sub(vec_add(foot, vec_scale(normal, sink)), rolling)));
             }
         }
     }
     s.impactTilt = tilt(s);
-    Rotation toSeat{s.attitude.w, s.attitude.v * (-1)};
-    Vec impactDelta = seatAccel * hi - toSeat.apply(impact - rolling);
+    Rotation toSeat{s.attitude.w, vec_scale(s.attitude.v, (-1))};
+    Vec impactDelta = vec_sub(vec_scale(seatAccel, hi), rotate(toSeat, vec_sub(impact, rolling)));
     s.rider = sway(s.rider, s.tick, impactDelta);
     // A free rack slams into its stops. Tied down, it rides the oleos.
     for (auto &p : s.bay.pallets)
-        if (p.support == Support::Ship) shock(p, length(impactDelta) * (s.ground.secured ? .32 : 1.));
+        if (p.support == Support::Ship) shock(&p, length(impactDelta) * (s.ground.secured ? .32 : 1.));
     const bool locked = startRetraction == 0 && retraction == 0;
     bool safe = !obstacle && locked && s.impactSink <= safeSink && s.impactDrift <= safeDrift &&
                 s.impactTilt <= safeTilt;
@@ -792,7 +791,7 @@ State update(State s, Controls c) {
     }
     s.rate = {};
     s.velocity = safe ? rolling : Vec{};
-    if (safe) moveDrinks(s,impactDelta*(1/dt),startRate,previousChair);
+    if (safe) moveDrinks(&s,vec_scale(impactDelta, (1/dt)),startRate,previousChair);
     s.ground.gear.speed = length(s.velocity);
     if (safe)
         for (auto &wheel : s.ground.gear.wheels) wheel.rate = -s.impactSink;
@@ -800,8 +799,8 @@ State update(State s, Controls c) {
     s.load = s.body.surfaceG / g;
     s.impactTick = s.tick;
     if (safe) {
-        sequenceRoute(s);
-        recordLanding(s, normal);
+        sequenceRoute(&s);
+        recordLanding(&s, normal);
     }
     return s;
 }

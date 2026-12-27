@@ -82,7 +82,7 @@ static SDL_Cursor *makeCursor(std::span<const std::string_view> rows, int tip) {
     return SDL_CreateColorCursor(image.get(),tip,0);
 }
 
-void openCursors(Display &d) {
-    d.arrow = makeCursor(arrow,0);
-    d.glove = makeCursor(glove,8);
+void openCursors(Display *d) {
+    d->arrow = makeCursor(arrow,0);
+    d->glove = makeCursor(glove,8);
 }

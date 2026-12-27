@@ -32,7 +32,7 @@ static void starter() {
         auto next = update(s,c);
         auto cues = soundCues(s,next,c);
         CHECK(cues.flags[size_t(Cue::Switch)]);
-        CHECK(cues.sources[size_t(Cue::Switch)] == pilotEye + powerKey(i));
+        CHECK(cues.sources[size_t(Cue::Switch)] == vec_add(pilotEye, powerKey(i)));
         s = next;
     }
     for (int i = 0; i < flowTicks; ++i) s = update(s,{});
@@ -119,7 +119,7 @@ static void perspective() {
 static Cues tick(State *s, const Controls &c, Cues *pending = nullptr) {
     auto next = update(*s, c);
     auto events = soundCues(*s, next, c);
-    if (pending) collect(*pending, events);
+    if (pending) collect(pending, events);
     *s = next;
     return events;
 }
@@ -138,9 +138,9 @@ static void mechanisms() {
     for (int i = 1; i < reverserTravel; ++i) tick(&s, {}, &e.sounds);
     CHECK(listen(s).loops[size_t(Sound::Servo)].gain == 0);
     Cues cues{};
-    readSnapshot(e, &cues);
+    readSnapshot(&e, &cues);
     CHECK(cues.flags[size_t(Cue::Ignite)] && cues.flags[size_t(Cue::Lock)]);
-    readSnapshot(e, &cues);
+    readSnapshot(&e, &cues);
     CHECK(cues.flags.none());
     tick(&s, {forward}, &e.sounds);
     CHECK(s.output.main < 0 && listen(s).loops[size_t(Sound::Drive)].gain > 0);
@@ -179,7 +179,7 @@ static void panelClicks() {
         Samples clips{};
         clips[size_t(Sound::Switch)] = std::vector<Stereo>(64, {.5f,.5f});
         std::array<Stereo, 32> out{};
-        mix(mixer, clips, listener, down, out);
+        mix(&mixer, clips, listener, down, out);
         CHECK(out[31].left > 0);
     }
 }
@@ -210,7 +210,7 @@ static Stereo hear(const Samples &clips, const AudioScene &scene, Cues cue) {
     Mixer mixer{};
     mixer.volume = 1;
     std::array<Stereo, 64> out{};
-    mix(mixer, clips, scene, cue, out);
+    mix(&mixer, clips, scene, cue, out);
     return out.back();
 }
 
@@ -247,7 +247,7 @@ static void acoustics() {
     CHECK(listen(s).loops[hatchLoop].gain > 0 && listen(s).loops[stairLoop].gain > 0);
     auto both = soundCues(s,update(s,{}),{});
     CHECK(both.flags[size_t(Cue::HatchStop)] && both.flags[size_t(Cue::StairStop)]);
-    s.ground.bridges[Central] = {};
+    s.ground.bridges[size_t(Depot::Central)] = {};
     CHECK(hum(listen(s)).gain == 0);
 
     // The switch stays put while the listener looks across the dashboard.
@@ -268,13 +268,13 @@ static void acoustics() {
     CHECK(turned.left < turned.right);
     auto key = click(opening(),Switch::CloseHatch);
     CHECK(key.flags.none()); // Still seated on the forklift.
-    s.ground.bridges[Central] = {bridgeOpen,true};
+    s.ground.bridges[size_t(Depot::Central)] = {bridgeOpen,true};
     key = click(s,Switch::CloseHatch);
     auto close = hear(clips, near,key), distant = hear(clips, far,key);
     CHECK(close.left + close.right > distant.left + distant.right);
     Mixer mixer{};
     std::vector<Stereo> out(sampleRate);
-    mix(mixer,clips,near,key,out);
+    mix(&mixer,clips,near,key,out);
     CHECK(out[800].left == 0 && out[1600].left > 0 && out[1600].right == 0);
     CHECK(out[2100].right > 0);
     CHECK(peak(out, 1) > peak(out, 4) && peak(out, 4) > peak(out, 9));
@@ -283,7 +283,7 @@ static void acoustics() {
 
 static double energy(Mixer *mixer, const Samples &clips, const AudioScene &audio, Cues cue = {}) {
     std::array<Stereo, 400> out{};
-    mix(*mixer, clips, audio, cue, out);
+    mix(mixer, clips, audio, cue, out);
     double power = 0;
     for (auto x : out) power += x.left*x.left+x.right*x.right;
     return power;
@@ -291,23 +291,23 @@ static double energy(Mixer *mixer, const Samples &clips, const AudioScene &audio
 
 static void warehouse() {
     Samples clips{};
-    warehouseSamples(clips);
+    warehouseSamples(&clips);
     auto s = opening();
     CHECK(layer(s, Sound::Fans).gain > 0 && !layer(s, Sound::Motor).gain);
     CHECK(!layer(s, Sound::Leak).gain && !clips[size_t(Sound::Leak)].empty());
     auto broken = s;
     auto &gas = broken.bay.pallets[2];
-    shock(gas,2);
+    shock(&gas,2);
     auto burst = soundCues(s,broken,{});
-    CHECK(burst.flags[size_t(Cue::Rupture)] && burst.sources[size_t(Cue::Rupture)] == gas.position + up*1.57);
+    CHECK(burst.flags[size_t(Cue::Rupture)] && burst.sources[size_t(Cue::Rupture)] == vec_add(gas.position, vec_scale(up, 1.57)));
     CHECK(!soundCues(broken,update(broken,{}),{}).flags[size_t(Cue::Rupture)]);
     auto full = layer(broken, Sound::Leak);
     CHECK(full.gain > 0 && full.pan < 0);
     gas.lostGasKg = 80;
     CHECK(layer(broken, Sound::Leak).gain > 0 && layer(broken, Sound::Leak).gain < full.gain);
-    gas.site = NorthRidge;
+    gas.site = Depot::NorthRidge;
     CHECK(!layer(broken, Sound::Leak).gain);
-    gas.site = Central;
+    gas.site = Depot::Central;
     gas.lostGasKg = gasKg;
     CHECK(!layer(broken, Sound::Leak).gain);
     auto parked = s;
@@ -337,7 +337,7 @@ static void warehouse() {
         CHECK(!soundCues(braking,next,{up}).flags[size_t(Cue::Bump)]);
         braking = next;
     }
-    CHECK(!braking.bay.lifts[Central].truck.speed);
+    CHECK(!braking.bay.lifts[size_t(Depot::Central)].truck.speed);
     int hits = 0;
     for (int i=200; i<400; ++i) {
         auto c = tick(&s, {forward});
@@ -346,23 +346,23 @@ static void warehouse() {
     }
     CHECK(hits == 1 && joints == 2);
     auto falling = opening();
-    falling.bay.lifts[Central].tip = {1,89.9*rad,.65};
+    falling.bay.lifts[size_t(Depot::Central)].tip = {1,89.9*rad,.65};
     auto down = update(falling,{});
     auto thud = soundCues(falling,down,{});
-    CHECK(down.bay.lifts[Central].onSide() && thud.flags[size_t(Cue::Bump)]);
+    CHECK(onSide(down.bay.lifts[size_t(Depot::Central)]) && thud.flags[size_t(Cue::Bump)]);
     CHECK(thud.sources[size_t(Cue::Bump)].y < .2);
     CHECK(!soundCues(down,update(down,{}),{}).flags[size_t(Cue::Bump)]);
     CHECK(!layer(s, Sound::Motor).gain && !layer(s, Sound::Scrape).gain);
     int pickups = 0;
     for (int i=0; i<70; ++i) {
-        auto c = tick(&s, {.rotation=up*-1});
+        auto c = tick(&s, {.rotation=vec_scale(up, -1)});
         CHECK(!c.flags[size_t(Cue::Bump)]);
         if (c.flags[size_t(Cue::Pickup)]) {
             ++pickups;
             CHECK(c.sources[size_t(Cue::Pickup)] == s.bay.pallets[0].position);
         }
     }
-    CHECK(pickups == 1 && carrying(s.bay,Central));
+    CHECK(pickups == 1 && carrying(s.bay,Depot::Central));
     CHECK(layer(s, Sound::Hoist).gain > 0 && !layer(s, Sound::Valve).gain);
     auto empty = s;
     empty.bay.pallets[0] = {palletStand};
@@ -377,7 +377,7 @@ static void warehouse() {
     CHECK(drops == 1 && !layer(s, Sound::Valve).gain);
     s = floor;
     for (int i=0; i<1400; ++i) tick(&s, {forward});
-    for (int i=0; i<200; ++i) tick(&s, {.rotation=up*-1});
+    for (int i=0; i<200; ++i) tick(&s, {.rotation=vec_scale(up, -1)});
     for (int i=0; i<350; ++i) tick(&s, {forward});
     Cues pending{};
     int landings = 0, stops = 0;
@@ -385,7 +385,7 @@ static void warehouse() {
         auto c = tick(&s, {.rotation=up});
         landings += c.flags[size_t(Cue::Deck)];
         stops += c.flags[size_t(Cue::MastStop)];
-        collect(pending,c);
+        collect(&pending,c);
     }
     CHECK(landings == 1 && stops == 1 && onDeck(s.bay));
     CHECK(pending.strength[size_t(Cue::Deck)] > .8f);
@@ -393,15 +393,15 @@ static void warehouse() {
     mixer.volume = 1;
     CHECK(energy(&mixer, clips, {.volume=1,.ear=listen(s).ear,.room=Room::Warehouse},pending) > .1);
     CHECK(!layer(s, Sound::Scrape).gain);
-    for (int i=0; i<40; ++i) tick(&s, {forward*-1});
+    for (int i=0; i<40; ++i) tick(&s, {vec_scale(forward, -1)});
     CHECK(layer(s, Sound::Scrape).gain > 0);
-    for (int i=0; i<330; ++i) tick(&s, {forward*-1});
+    for (int i=0; i<330; ++i) tick(&s, {vec_scale(forward, -1)});
     CHECK(!layer(s, Sound::Scrape).gain);
 
     // A clean pass fits between the skids. Moving a tine against a runner scrapes.
     s = opening();
-    auto &truck = s.bay.lifts[Central].truck;
-    truck.position = palletStand - forward*forkReach;
+    auto &truck = s.bay.lifts[size_t(Depot::Central)].truck;
+    truck.position = vec_sub(palletStand, vec_scale(forward, forkReach));
     truck.speed = .5;
     CHECK(!layer(s, Sound::Scrape).gain);
     truck.position.x += .27;
@@ -427,7 +427,7 @@ static void warehouse() {
         s.player.stride = 0;
         int steps = 0;
         for (int i=0; i<76; ++i)
-            steps += tick(&s, {forward*-1}).flags[size_t(metal ? Cue::MetalStep : Cue::ConcreteStep)];
+            steps += tick(&s, {vec_scale(forward, -1)}).flags[size_t(metal ? Cue::MetalStep : Cue::ConcreteStep)];
         CHECK(steps == (metal ? 1 : 2));
     }
 }
@@ -437,19 +437,19 @@ static void playback() {
     Mixer mixer{};
     std::array<Stereo, 1600> output{};
     auto cab = listen(dispatch());
-    mix(mixer, samples, cab, {}, output);
+    mix(&mixer, samples, cab, {}, output);
     auto silent = [](Stereo x) { return x.left == 0 && x.right == 0; };
     CHECK(std::all_of(output.begin(), output.end(), silent));
     // Two frames force fractional interpolation across the loop seam.
     samples[size_t(Sound::Cabin)] = {{.1f, -.1f}, {.2f, -.2f}};
-    mix(mixer, samples, cab, {}, output);
+    mix(&mixer, samples, cab, {}, output);
     CHECK(output[1599].left > 0 && output[1599].right < 0);
     samples[size_t(Sound::Lock)] = std::vector<Stereo>(4000, {.4f, .4f});
-    mix(mixer, samples, cab, Cues{.flags = 1u << size_t(Cue::Lock)}, output);
+    mix(&mixer, samples, cab, Cues{.flags = 1u << size_t(Cue::Lock)}, output);
     CHECK(output[0].right > 0);
-    mix(mixer, samples, listen(dispatch(), View::Chase), {}, output);
+    mix(&mixer, samples, listen(dispatch(), View::Chase), {}, output);
     CHECK(std::all_of(output.begin() + 1100, output.end(), silent));
-    mix(mixer, samples, cab, Cues{.flags = 1u << size_t(Cue::Reset)}, output);
+    mix(&mixer, samples, cab, Cues{.flags = 1u << size_t(Cue::Reset)}, output);
     CHECK(output[1599].right < 0);
 }
 
@@ -459,15 +459,15 @@ static void thrustButtons() {
     auto held = update(idle, lift);
     auto press = soundCues(idle, held, lift);
     CHECK(press.flags[size_t(Cue::ButtonDown)]);
-    CHECK(length(press.sources[size_t(Cue::ButtonDown)] - pilotEye - prepare(held).grips[2].centre) < 1e-8);
+    CHECK(length(vec_sub(vec_sub(press.sources[size_t(Cue::ButtonDown)], pilotEye), prepare(held).grips[2].centre)) < 1e-8);
     CHECK(!soundCues(held, update(held, lift), lift).flags[size_t(Cue::ButtonDown)]);
     auto full = update(idle,{.wheel=20});
     auto raised = soundCues(full,update(full,lift),lift);
-    auto travel = raised.sources[size_t(Cue::ButtonDown)] - press.sources[size_t(Cue::ButtonDown)];
-    CHECK(length(travel-forward*throttleTravel)<1e-8);
+    auto travel = vec_sub(raised.sources[size_t(Cue::ButtonDown)], press.sources[size_t(Cue::ButtonDown)]);
+    CHECK(length(vec_sub(travel, vec_scale(forward, throttleTravel)))<1e-8);
     auto firing = update(idle,{.thrustAxes=forward,.mouseX=130});
     auto trigger = soundCues(idle,firing,{forward});
-    CHECK(length(trigger.sources[size_t(Cue::ButtonDown)]-pilotEye-prepare(firing).grips[1].centre)<1e-8);
+    CHECK(length(vec_sub(vec_sub(trigger.sources[size_t(Cue::ButtonDown)], pilotEye), prepare(firing).grips[1].centre))<1e-8);
     CHECK(soundCues(held, update(held, {}), {}).flags[size_t(Cue::ButtonUp)]);
 }
 
