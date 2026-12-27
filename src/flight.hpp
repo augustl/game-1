@@ -8,7 +8,6 @@
 #include "navigation.hpp"
 #include <bitset>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -143,7 +142,7 @@ struct EngineOutput {
 inline Vec sunDirection(SolarClock clock) {
     const Vec east = unit(Vec{.531, 0, -.829});
     double angle = (clock.hour - 6) * 15 * rad;
-    return east * std::cos(angle) + up * std::sin(angle);
+    return vec_add(vec_scale(east, std::cos(angle)), vec_scale(up, std::sin(angle)));
 }
 
 enum class FreightCamera { Hold, Rear, Dock };
@@ -211,9 +210,9 @@ struct Actuator {
     bool locking{};
     int bolts{};
     bool leaking{}, sealFault{}; // Physical defect and result of the last pressure test.
-    bool locked() const { return !travel && bolts == lockTicks; }
     bool operator==(const Actuator &) const = default;
 };
+inline bool isLocked(const Actuator &door) { return !door.travel && door.bolts == lockTicks; }
 constexpr Actuator latchedDoor{.locking=true, .bolts=lockTicks};
 struct Bridge {
     int stroke{}; // Timed depot sequence, from stowed to fully open.
@@ -284,13 +283,14 @@ struct Training {
     bool paused{};
     Lesson lesson{};
     std::bitset<size_t(Lesson::Count)> passed{};
-    // Only a running exercise owns a second world. Its own PC is always off.
-    std::shared_ptr<const State> machine{};
+    // Only an active lesson owns a world. A vector permits the recursive
+    // State element type and keeps copies independent. The inner PC stays off.
+    std::vector<State> worlds{};
     int elapsed{}, held{}, resultTicks{};
     double yaw{}, initialSpeed{};
     bool reached{}, backedIn{};
     std::string_view result{};
-    bool operator==(const Training &) const;
+    bool operator==(const Training &) const = default;
 };
 
 struct State {
@@ -351,9 +351,9 @@ inline bool phoneDocked(const State &s) {
     return !s.phone.held && !s.player.phoneLift && !s.wash.active && s.ground.place != Place::Foot;
 }
 inline bool liftEnabled(const State &s) {
-    const auto &lift = s.bay.lifts[nearestDepot(s.position)];
+    const auto &lift = s.bay.lifts[size_t(nearestDepot(s.position))];
     return driving(s) && phoneDocked(s) && s.phone.licence.forklift &&
-           !lift.connected() && lift.charge > 0;
+           !connected(lift) && lift.charge > 0;
 }
 inline bool dockHasRating(const State &s, ShipRating required) {
     return s.ground.place == Place::Pilot && phoneDocked(s) && s.phone.licence.ship >= required;
@@ -371,7 +371,7 @@ inline double clearance(Vec p, Body body) {
     return altitude(p, body) - groundHeight(p, body);
 }
 inline double tilt(const State &s) {
-    return std::acos(std::fmin(1., std::fmax(-1., dot(s.attitude.apply(up), unit(s.position)))));
+    return std::acos(std::fmin(1., std::fmax(-1., dot(rotate(s.attitude, up), unit(s.position)))));
 }
 
 Stick stickPosition(const State &s);
@@ -380,6 +380,6 @@ Vec localWind(const State &s);
 double bladeTravel(int ticks);
 double nextThrottle(double position, double setting);
 double nextLift(double output, double throttle, bool firing);
-void scatterDust(State &s);
-void updateLook(State &s, const Controls &c);
+void scatterDust(State *s);
+void updateLook(State *s, const Controls &c);
 State update(State s, Controls c);

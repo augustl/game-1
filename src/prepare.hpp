@@ -55,14 +55,14 @@ struct Instruments {
 // Coordinates on the hand-held device, in a 340 by 656 design space.
 struct TouchArea {
     double x, y, w, h;
-    bool contains(double u, double v) const { return u >= x && u < x + w && v >= y && v < y + h; }
 };
+inline bool contains(TouchArea area, double u, double v) { return u >= area.x && u < area.x + area.w && v >= area.y && v < area.y + area.h; }
 // Anchor the developer panel at the right to leave the tower in view.
 constexpr double devLeft(double width) { return width - 356; }
 // The flight controls only work from the pilot seat with the phone docked.
 // Pick and draw the same panel from either the simulation or its scene.
-inline bool compactDevMenu(const auto &s) {
-    return s.wash.active || s.ground.place != Place::Pilot || s.phone.held || s.phase == Phase::Crashed;
+inline bool compactDevMenu(bool washing, Place place, bool phoneHeld, Phase phase) {
+    return washing || place != Place::Pilot || phoneHeld || phase == Phase::Crashed;
 }
 constexpr TouchArea devReset(Body body, bool compact = false) {
     return {32, compact ? 60. : body == practice ? 342. : 251., 292, 36};
@@ -106,12 +106,9 @@ struct GigList {
 };
 inline GigList gigList(const Phone &phone) {
     GigList list;
-    auto add = [&](const auto &order, PhoneAction action) {
-        if (order) list.rows[list.count++] = {order.get(), action};
-    };
-    add(phone.dispatch, PhoneAction::ResumeDispatch);
-    add(phone.offers[0], PhoneAction::AcceptPallet);
-    add(phone.offers[1], PhoneAction::AcceptParcel);
+    if (phone.dispatch) list.rows[list.count++] = {&*phone.dispatch, PhoneAction::ResumeDispatch};
+    if (phone.offers[0]) list.rows[list.count++] = {&*phone.offers[0], PhoneAction::AcceptPallet};
+    if (phone.offers[1]) list.rows[list.count++] = {&*phone.offers[1], PhoneAction::AcceptParcel};
     return list;
 }
 PhoneAction phoneHit(double x, double y, const Phone &phone);
@@ -126,7 +123,7 @@ struct LiftCameras {
 };
 
 // Orientation of the instrument bank and the resting gaze in the ship.
-inline const Rotation cockpitRest = turn(right * (-12 * rad));
+inline const Rotation cockpitRest = turn(vec_scale(right, (-12 * rad)));
 
 // Leave room for the top of the side stick under the phone.
 constexpr double cockpitScale = .90;
@@ -147,12 +144,12 @@ constexpr double selectorPitch = .04, selectorWidth = .15;
 // Both grips and their controls use seat coordinates, in metres.
 constexpr Vec idleGrip{-.397, -.475, -.157};
 constexpr double throttleTravel = .15;
-inline Vec throttleGrip(double setting) { return idleGrip + forward * (throttleTravel * setting); }
+inline Vec throttleGrip(double setting) { return vec_add(idleGrip, vec_scale(forward, (throttleTravel * setting))); }
 constexpr Vec throttleDrag{.055,.030,-.035};
 struct StickFrame {
     Vec x,y,z;
-    Vec point(Vec p) const { return stickPivot + x*p.x + y*p.y + z*p.z; }
 };
+inline Vec stickPoint(const StickFrame &frame, Vec p) { return vec_add(vec_add(vec_add(stickPivot, vec_scale(frame.x, p.x)), vec_scale(frame.y, p.y)), vec_scale(frame.z, p.z)); }
 inline StickFrame stickFrame(Stick stick, Steering mode) {
     double fore = mode == Steering::Taxi ? stick.y : -stick.y;
     Vec y = unit({.31*stick.x,1,.27*fore});
@@ -206,11 +203,11 @@ constexpr std::array powerKeys{Switch::Battery, Switch::Feed, Switch::Coolant,
 constexpr Vec roofCentre{0,.563,-.169};
 constexpr Vec powerKey(int i) { return {(i-2.5)*.116, roofCentre.y-.038, roofCentre.z+.014}; }
 inline Vec lightKey(int i) {
-    return overheadCentre + right*((50.+100*i-480)*overheadScale) + Vec{0,-.019,.027};
+    return vec_add(vec_add(overheadCentre, vec_scale(right, ((50.+100*i-480)*overheadScale))), Vec{0,-.019,.027});
 }
 constexpr Vec gearPivot{firstButton.x,firstButton.y - buttonStep*.5,firstButton.z};
 inline Vec gearHandle(bool raised) {
-    return gearPivot + Vec{.015,raised ? .043 : -.013,.048};
+    return vec_add(gearPivot, Vec{.015,raised ? .043 : -.013,.048});
 }
 constexpr TouchArea overheadKey(int i) { return {overheadX(i) - 46, 51, 92, 92}; }
 
@@ -394,9 +391,9 @@ struct Scene {
     bool socket{true};
     double shipFuel{};
     std::optional<double> carriedCell{};
-    std::shared_ptr<const WorkOrder> dispatchOrder{};
+    std::optional<WorkOrder> dispatchOrder{};
     Offers consignments{};
-    std::shared_ptr<const WorkOrder> posting{};
+    std::optional<WorkOrder> posting{};
     double baySeconds{}, bayFocal{360. / .62};
     std::optional<LiftCameras> liftCameras{};
     PlayerPose player{};
@@ -417,10 +414,10 @@ struct PointerHit {
     PhoneAction phone{};
     std::optional<NavTap> tablet{};
     Switch control{Switch::None};
-    bool interactive() const {
-        return phone != PhoneAction::None || (tablet && tablet->key != NavKey::None) || control != Switch::None;
-    }
 };
+inline bool interactive(const PointerHit &hit) {
+    return hit.phone != PhoneAction::None || (hit.tablet && hit.tablet->key != NavKey::None) || hit.control != Switch::None;
+}
 PointerHit pointerHit(const Scene &scene, double x, double y);
 Scene prepare(const State &s, View camera = View::Cab);
 constexpr Vec freightScreen{-.82, -.272, -.21};
@@ -428,8 +425,8 @@ constexpr Switch cameraKeys[]{Switch::HoldCamera, Switch::RearCamera, Switch::Do
 constexpr Switch aisleKeys[]{Switch::HoldCamera, Switch::RearCamera, Switch::DockCamera,
                              Switch::BridgeRequest};
 inline Vec freightKey(int i) {
-    Vec n = unit(freightScreen * -1), x = unit(cross(up, n));
-    return freightScreen + x * ((i - 1.) * .111) - cross(n, x) * .126 + n * .016;
+    Vec n = unit(vec_scale(freightScreen, -1)), x = unit(cross(up, n));
+    return vec_add(vec_sub(vec_add(freightScreen, vec_scale(x, ((i - 1.) * .111))), vec_scale(cross(n, x), .126)), vec_scale(n, .016));
 }
 bool aisleMonitorVisible(const Scene &s, int width, int height);
 bool freightMonitorVisible(const Scene &s, int width, int height);

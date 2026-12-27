@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Check the C++ subset with LLVM 23. See docs/cpp-subset.md."""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+BUILD = Path("build-lint")
+FIXTURES = Path("tests/lint")
+
+
+def find_tidy():
+    candidates = ["clang-tidy-23", "clang-tidy"]
+    for prefix in ("/opt/homebrew", "/usr/local"):
+        candidates.append(prefix + "/opt/llvm@23/bin/clang-tidy")
+        candidates.append(prefix + "/opt/llvm/bin/clang-tidy")
+    if os.environ.get("CLANG_TIDY"):
+        candidates = [os.environ["CLANG_TIDY"]]
+    for name in candidates:
+        tool = shutil.which(name)
+        if not tool:
+            continue
+        version = subprocess.run([tool, "--version"], capture_output=True, text=True)
+        if version.returncode == 0 and re.search(r"LLVM version 23\.", version.stdout):
+            return tool
+    sys.exit("Set CLANG_TIDY to clang-tidy from LLVM 23 (brew install llvm@23).")
+
+
+@lru_cache(None)
+def lines(path):
+    return path.read_text().splitlines()
+
+
+def check(path, fixture=False):
+    args = [tidy, "--experimental-custom-checks", "--quiet", "--config-file=.clang-tidy"]
+    if fixture:
+        args += [path, "--", "-std=c++20", *flags]
+    else:
+        args += ["-p", BUILD, path, *("--extra-arg=" + flag for flag in flags)]
+    result = subprocess.run(args, capture_output=True, text=True)
+    output = result.stdout + result.stderr
+    if result.returncode or "[clang-tidy-config]" in output:
+        sys.exit(output or f"clang-tidy failed on {path}")
+    diagnostics = {}
+    for line in output.splitlines():
+        match = re.fullmatch(r"(.+):(\d+):(\d+): warning: (.+) \[([^]]+)\]", line)
+        if match:
+            file, row, col, message, rule = match.groups()
+            source = Path(file).resolve().relative_to(ROOT)
+            diagnostics[source, int(row), int(col), rule] = message
+        elif re.match(r"^(?:\S.*: )?(?:warning|error):", line):
+            sys.exit(output)
+    return diagnostics
+
+
+def test_rules():
+    for path in (FIXTURES / "allowed.cpp", FIXTURES / "rejected.cpp"):
+        expected = Counter()
+        for row, line in enumerate(lines(path), 1):
+            match = re.search(r"// ((?:custom|cppcoreguidelines)-[\w-]+)$", line)
+            if match:
+                expected[row, match[1]] += 1
+        found = Counter((row, rule) for _, row, _, rule in check(path, True))
+        if found != expected:
+            sys.exit(f"{path} unexpected {found - expected}, missing {expected - found}")
+    print("C++ lint fixtures passed.", flush=True)
+
+
+def scan():
+    if not shutil.which("cmake"):
+        sys.exit("Install the native build dependencies listed in README.md.")
+    config = subprocess.run(["cmake", "-S", ".", "-B", BUILD, "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                             "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_PLAYGROUND=ON"])
+    if config.returncode:
+        sys.exit(config.returncode)
+    database = BUILD / "compile_commands.json"
+    if not database.exists():
+        sys.exit("Use a Makefile or Ninja CMake generator to export compile_commands.json.")
+    sources = sorted({Path(c["file"]).relative_to(ROOT) for c in json.loads(database.read_text())
+                      if c["file"].endswith(".cpp")})
+    if not sources:
+        sys.exit("No C++ files in the compilation database.")
+    # The same header can be diagnosed by many translation units.
+    diagnostics = {}
+    with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
+        for result in pool.map(check, sources):
+            diagnostics.update(result)
+    return diagnostics
+
+
+def report(diagnostics):
+    for (path, row, col, rule), message in sorted(diagnostics.items()):
+        code = lines(path)[row - 1].strip()
+        print(f"{path}:{row}:{col}: error: {message} [{rule}]\n    {code}")
+    print(f"{len(diagnostics)} violations.")
+    return int(bool(diagnostics))
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--all", action="store_true", help="check all native sources and tests (default)")
+    mode.add_argument("--test", action="store_true", help="run only the rule fixtures")
+    args = parser.parse_args()
+    tidy = find_tidy()
+    flags = ["-fno-rtti"]
+    if sys.platform == "darwin":
+        flags += ["-isysroot", subprocess.check_output(["xcrun", "--show-sdk-path"], text=True).strip()]
+    test_rules()
+    if not args.test:
+        sys.exit(report(scan()))

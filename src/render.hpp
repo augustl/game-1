@@ -53,9 +53,9 @@ struct Overlay {
 };
 
 enum class LoadStage { Displays, Landscape, Vehicles, Depot, World, Audio, FirstFrame };
-bool open(Display &d, WindowMode mode);
-bool loading(Display &d, LoadStage stage, const char *capture = nullptr);
-void openCursors(Display &d);
-void loadGraphics(Display &d, LoadStage stage);
-void render(Display &d, const Scene &frame, Overlay ui, const char *capture = nullptr);
+bool open(Display *d, WindowMode mode);
+bool loading(Display *d, LoadStage stage, const char *capture = nullptr);
+void openCursors(Display *d);
+void loadGraphics(Display *d, LoadStage stage);
+void render(Display *d, const Scene &frame, Overlay ui, const char *capture = nullptr);
 void check(bool ok);

@@ -20,7 +20,7 @@ constexpr Waypoint fixes[] = {
 constexpr Waypoint waypoint(Fix id) { return fixes[int(id)]; }
 
 // The order matches the bridges and control rooms in the lunar scene.
-enum Depot { Central, NorthRidge };
+enum class Depot { Central, NorthRidge };
 struct DepotSite {
     std::string_view pad, tower;
     std::string_view waybillName, padLabel;
@@ -31,7 +31,7 @@ constexpr std::array depots{
     DepotSite{"central.pad01", "central.tower", "CENTRAL 01", "PAD 01", Fix::Central, 7.2 * rad},
     DepotSite{"north-ridge.pad02", "north-ridge.tower", "NORTH RIDGE 02", "PAD 02", Fix::Ridge, 90 * rad}
 };
-constexpr double routeLength = waypoint(depots[NorthRidge].fix).north, padRadius = 24;
+constexpr double routeLength = waypoint(depots[size_t(Depot::NorthRidge)].fix).north, padRadius = 24;
 // The paved apron extends beyond the marked landing area.
 constexpr double apronRadius = 44, taxiHalfWidth = 9.44;
 // Three staggered pairs of downlights in the local frame of each loading lane.
@@ -41,18 +41,18 @@ constexpr double lampStation(int side, int row) {
     return taxiLamp.z + (row + .15 * side) * lampPitch;
 }
 inline Rotation padFrame(Depot site) {
-    return turn(right * (-waypoint(depots[site].fix).north / moon.radius));
+    return turn(vec_scale(right, (-waypoint(depots[size_t(site)].fix).north / moon.radius)));
 }
-inline Vec padNormal(Depot site) { return padFrame(site).apply(up); }
+inline Vec padNormal(Depot site) { return rotate(padFrame(site), up); }
 inline Depot nearestDepot(Vec position) {
-    return position.z < -.5 * routeLength ? NorthRidge : Central;
+    return position.z < -.5 * routeLength ? Depot::NorthRidge : Depot::Central;
 }
 inline Rotation terminalFrame(Depot site) {
-    return padFrame(site) * turn(up * depots[site].terminalHeading);
+    return compose(padFrame(site), turn(vec_scale(up, depots[size_t(site)].terminalHeading)));
 }
 inline Vec terminalPoint(Vec p, Depot site) {
     Rotation q = terminalFrame(site);
-    Vec local = Rotation{q.w, q.v * -1}.apply(p);
+    Vec local = rotate(Rotation{q.w, vec_scale(q.v, -1)}, p);
     local.y -= moon.radius;
     return local;
 }
@@ -68,16 +68,16 @@ constexpr double uprightZ(int index) { return binSpacing * (index - .5); }
 struct Bin {
     char row;
     int level, position;
-    constexpr Vec centre() const {
-        return {row == 'A' ? rowX : -rowX, level == 1 ? 0. : shelfHeight,
-                (row == 'A' ? position-1 : binsPerRow-position)*binSpacing};
-    }
-    std::string address() const {
-        return std::string(1,row)+"-"+std::to_string(level)+"-0"+std::to_string(position);
-    }
 };
+constexpr Vec binCentre(Bin bin) {
+    return {bin.row == 'A' ? rowX : -rowX, bin.level == 1 ? 0. : shelfHeight,
+            (bin.row == 'A' ? bin.position-1 : binsPerRow-bin.position)*binSpacing};
+}
+inline std::string binAddress(Bin bin) {
+    return std::string(1,bin.row)+"-"+std::to_string(bin.level)+"-0"+std::to_string(bin.position);
+}
 constexpr Bin pumpBin{'A',2,3};
-constexpr Vec pumpRack = pumpBin.centre();
+constexpr Vec pumpRack = binCentre(pumpBin);
 constexpr double padOffset = 78;
 
 // Clear opening shared by the crew steps and pallet lane. Distances in metres.

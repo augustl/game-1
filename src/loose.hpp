@@ -43,4 +43,4 @@ constexpr double emptySeatYaw = 58 * rad;
 struct State;
 double chairAngle(const State &s);
 std::array<ItemPose,2> drinkPoses(const State &s);
-void moveDrinks(State &s, Vec properAcceleration, Vec previousRate, double previousChair);
+void moveDrinks(State *s, Vec properAcceleration, Vec previousRate, double previousChair);

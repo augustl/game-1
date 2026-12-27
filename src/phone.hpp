@@ -45,12 +45,12 @@ constexpr std::array contacts{
 };
 struct Call {
     int contact{}, ticks{};
-    bool ringing() const { return ticks < contacts[contact].connectTicks; }
     bool operator==(const Call &) const = default;
 };
+inline bool ringing(Call call) { return call.ticks < contacts[call.contact].connectTicks; }
 
 struct Payment {
-    std::shared_ptr<const WorkOrder> order{};
+    std::optional<WorkOrder> order{};
     int bonus{};
     bool operator==(const Payment &) const = default;
 };
@@ -76,9 +76,9 @@ struct Phone {
     Assignment assignment{Assignment::Practice};
     bool held{};
     PhonePage page{assignment == Assignment::Delivery ? PhonePage::Job : PhonePage::Gigs};
-    std::shared_ptr<const WorkOrder> order{};
+    std::optional<WorkOrder> order{};
     Offers offers{};
-    std::shared_ptr<const WorkOrder> dispatch{};
+    std::optional<WorkOrder> dispatch{};
     std::array<JobProgress,3> parked{}; // Unfinished orders other than the one on screen.
     bool floorPickup{}; // Dispatch may issue a floor pickup for the forklift demo.
     bool signedReceipt{};

@@ -4,6 +4,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <type_traits>
+
+// These records travel by value with each snapshot.
+static_assert(std::is_trivially_copyable_v<Vehicle>);
+static_assert(std::is_trivially_copyable_v<Pallet>);
+static_assert(std::is_trivially_copyable_v<Maintenance>);
 
 #define CHECK(condition)                                                                               \
     do {                                                                                               \
@@ -29,9 +35,9 @@ State burn(State s, Vec thrust, int ticks) {
 }
 
 void physics() {
-    CHECK(near(length(gravity(up * radius, practice)), g));
-    CHECK(near(gravity(right * (2 * radius), practice).x, -g / 4));
-    CHECK(near(altitude(right * (radius + eyeHeight + 30), practice), 30));
+    CHECK(near(length(gravity(vec_scale(up, radius), practice)), g));
+    CHECK(near(gravity(vec_scale(right, (2 * radius)), practice).x, -g / 4));
+    CHECK(near(altitude(vec_scale(right, (radius + eyeHeight + 30)), practice), 30));
     State s{.throttle = 1, .actualThrottle = 1};
     CHECK(update(s, {}).phase == Phase::Parked);
     s.output.lift = 1; // Start at steady lift to isolate the gravity calculation.
@@ -58,7 +64,7 @@ void physics() {
     spin.rate.y = 90 * rad;
     spin.velocity.x = 120;
     spin = burn(spin, {}, 120);
-    CHECK(near(spin.rate.y, 90 * rad) && near(spin.attitude.apply(forward).x, -1));
+    CHECK(near(spin.rate.y, 90 * rad) && near(rotate(spin.attitude, forward).x, -1));
     CHECK(near(spin.velocity.x, 120, .002));
     // A circular orbit should return to its starting point after one revolution.
     auto orbit = airborne(70000);
@@ -67,25 +73,25 @@ void physics() {
     int ticks = int(std::round(2 * std::numbers::pi * r / orbit.velocity.x / dt));
     auto end = burn(orbit, {}, ticks);
     CHECK(near(length(end.position), r, .001));
-    CHECK(length(end.position - orbit.position) < 10);
+    CHECK(length(vec_sub(end.position, orbit.position)) < 10);
 }
 
 void seatedPilot() {
     auto idle = airborne(500);
-    idle.velocity = forward * 250;
+    idle.velocity = vec_scale(forward, 250);
     auto freeFall = burn(idle, {}, 60);
     CHECK(freeFall.rider == SeatedBody{});
     auto inverted = idle;
-    inverted.attitude = turn(forward * (180*rad));
+    inverted.attitude = turn(vec_scale(forward, (180*rad)));
     CHECK(burn(inverted,{},60).rider == SeatedBody{});
-    auto negative = burn(idle,up*-1,80);
+    auto negative = burn(idle,vec_scale(up, -1),80);
     CHECK(negative.rider.compression < 0 && negative.rider.compression >= -.038);
     CHECK(prepare(negative).eye.y > negative.position.y);
     CHECK(prepare(negative).player.harness > .99);
     auto walking = update(idle,{.seat=true});
     CHECK(walking.ground.place == Place::Foot && walking.position.z < idle.position.z);
     walking.cabLook = {};
-    walking = burn(walking,forward*-1,60);
+    walking = burn(walking,vec_scale(forward, -1),60);
     auto coast = burn(idle,{},61);
     CHECK(!prepare(walking).showWarehouse && !prepare(walking).liftCameras);
     CHECK(walking.position == coast.position && walking.velocity == coast.velocity);
@@ -95,17 +101,17 @@ void seatedPilot() {
     CHECK(pushed.rider.lean.x > 0 && length(pushed.rider.lean) <= 2.5 * rad + 1e-9);
     CHECK(seated.eye.z > pushed.position.z && seated.eye.y < pushed.position.y);
     CHECK(seated.viewForward.y > prepare(idle).viewForward.y);
-    CHECK(length(seated.eye - pushed.position) < .03);
+    CHECK(length(vec_sub(seated.eye, pushed.position)) < .03);
     auto chase = prepare(pushed, View::Chase);
     CHECK(chase.eye.z > pushed.position.z && chase.eye.y > pushed.position.y);
     CHECK(chase.viewForward.z < 0 && chase.viewForward.y < 0);
     CHECK(chase.hud == seated.hud && !chase.phoneDocked);
     CHECK(cockpitHit(chase, -523 * cockpitScale, 296 * cockpitScale) == Switch::None);
     auto turned = pushed;
-    turned.attitude = turn(up * (90 * rad));
+    turned.attitude = turn(vec_scale(up, (90 * rad)));
     turned.cabLook.x = 1.;
     auto rotated = prepare(turned, View::Chase);
-    CHECK(near(length(rotated.chaseOffset - chase.chaseOffset), 0));
+    CHECK(near(length(vec_sub(rotated.chaseOffset, chase.chaseOffset)), 0));
     CHECK(near(rotated.viewForward.x, chase.viewForward.z));
     CHECK(length(burn(pushed, {}, 180).rider.lean) < 1e-6);
     auto braking = idle;
@@ -130,28 +136,28 @@ void engineResponse() {
     auto ready = burn(set, {}, 960);
     CHECK(ready.actualThrottle == 1 && ready.output == EngineOutput{});
 
-    auto start = update(ready, {forward + up + right});
+    auto start = update(ready, {vec_add(vec_add(forward, up), right)});
     CHECK(start.output.jets == right && start.output.main > 0);
     CHECK(start.output.main < start.output.lift && start.output.lift < .1);
-    auto rising = burn(start, forward + up, 29);
+    auto rising = burn(start, vec_add(forward, up), 29);
     CHECK(rising.output.jets == Vec{} && near(rising.output.main, .65, .01));
     CHECK(near(rising.output.lift, .92, .01));
     CHECK(near(rising.load, std::hypot(5.5 * rising.output.main, 1.25 * rising.output.lift)));
-    auto full = burn(rising, forward + up, 180);
+    auto full = burn(rising, vec_add(forward, up), 180);
     CHECK(full.output.main == 1 && full.output.lift == 1);
-    auto reduced = update(full, {.thrustAxes = forward + up, .wheel = -16});
+    auto reduced = update(full, {.thrustAxes = vec_add(forward, up), .wheel = -16});
     CHECK(near(reduced.throttle, .2) && reduced.actualThrottle > .9 && reduced.actualThrottle < 1);
     CHECK(reduced.output.main < 1 && reduced.output.main > reduced.actualThrottle);
     auto cut = update(reduced, {});
     CHECK(cut.actualThrottle > .9 && cut.output.lift < .8);
     CHECK(burn(reduced, {}, 247).actualThrottle > .28);
     CHECK(burn(reduced, {}, 248).actualThrottle <= .28);
-    auto steady = burn(reduced, forward + up, 840);
+    auto steady = burn(reduced, vec_add(forward, up), 840);
     CHECK(near(steady.output.main, .2) && near(steady.output.lift, .2));
-    auto closing = update(steady, {.thrustAxes = forward + up, .wheel = -20});
+    auto closing = update(steady, {.thrustAxes = vec_add(forward, up), .wheel = -20});
     CHECK(closing.throttle == 0 && closing.actualThrottle > 0);
     CHECK(closing.output.main > 0 && closing.output.lift > 0);
-    auto closed = burn(closing, forward + up, 720);
+    auto closed = burn(closing, vec_add(forward, up), 720);
     CHECK(closed.actualThrottle == 0 && closed.output == EngineOutput{});
     auto released = update(steady, {});
     CHECK(released.output.main < .2 && released.output.main > released.output.lift);
@@ -166,30 +172,30 @@ void thrusters() {
     // Each engine delivers its full rated force during a steady combined burn.
     auto running = s;
     running.output = {.main = 1, .lift = 1};
-    auto combined = update(running, {up + forward + right});
-    Vec thrustG = (combined.velocity - update(s, {}).velocity) * (1 / (g * dt));
+    auto combined = update(running, {vec_add(vec_add(up, forward), right)});
+    Vec thrustG = vec_scale((vec_sub(combined.velocity, update(s, {}).velocity)), (1 / (g * dt)));
     CHECK(near(thrustG.x, .1) && near(thrustG.y, 1.25) && near(thrustG.z, -5.5));
     CHECK(near(combined.load, std::hypot(5.5, 1.25, .1)));
     for (double setting : {0., .13, 1.}) {
         s.throttle = s.actualThrottle = setting;
-        for (Vec axis : {right, right * -1, forward * -1, up * -1}) {
+        for (Vec axis : {right, vec_scale(right, -1), vec_scale(forward, -1), vec_scale(up, -1)}) {
             State fired = update(s, {axis});
             CHECK(near(fired.load, .1));
-            CHECK(near(dot(fired.velocity - update(s, {}).velocity, axis), .1 * g * dt));
+            CHECK(near(dot(vec_sub(fired.velocity, update(s, {}).velocity), axis), .1 * g * dt));
             auto panel = prepare(fired).hud.engines;
             CHECK(panel.jetLevel == 1 && !panel.zeroThrottle);
         }
-        for (Vec axis : {forward, forward * -1, right, right * -1}) {
+        for (Vec axis : {forward, vec_scale(forward, -1), right, vec_scale(right, -1)}) {
             auto fine = update(s, {.thrustAxes = axis, .fine = true});
             CHECK(near(fine.load, .02) && fine.output.main == 0);
             auto panel = prepare(fine).hud.engines;
             CHECK(near(panel.jetLevel, .2) && !panel.zeroThrottle);
         }
-        CHECK(near(update(s, {.thrustAxes = up * -1, .fine = true}).load, .1));
+        CHECK(near(update(s, {.thrustAxes = vec_scale(up, -1), .fine = true}).load, .1));
         auto yaw = update(s, {.rotation = up});
         CHECK(near(yaw.rate.y, s.ship.type.angularAccel * dt));
         CHECK(!prepare(yaw).hud.engines.zeroThrottle);
-        auto mixed = burn(s, up + forward + right, 210);
+        auto mixed = burn(s, vec_add(vec_add(up, forward), right), 210);
         CHECK(mixed.output.lift == setting && mixed.output.main == setting);
         CHECK(mixed.output.jets == right);
         CHECK(prepare(mixed).hud.engines.zeroThrottle == (setting == 0));
@@ -205,7 +211,7 @@ void thrusters() {
     CHECK(!prepare(s).hud.canLift);
     s.throttle = s.actualThrottle = 1;
     s.output.main = 1;
-    s.attitude = turn(up * (90 * rad));
+    s.attitude = turn(vec_scale(up, (90 * rad)));
     CHECK(near(update(s, {forward}).velocity.x, -5.5 * g * dt));
     s.velocity.y = -10;
     s.output = {.lift = 1};
@@ -221,22 +227,23 @@ void thrusters() {
         CHECK(coast.rate == ship.rate && coast.attitude != ship.attitude);
         ship = coast;
         for (int i = 0; i < 120; i++)
-            ship = update(ship, {.rotation = axis * -1});
+            ship = update(ship, {.rotation = vec_scale(axis, -1)});
         CHECK(near(length(ship.rate), 0));
     }
 }
 
+static Scene firing(const State &s, Vec axes, Vec rotation, bool fine = false) {
+    return prepare(update(s, {.thrustAxes = axes, .rotation = rotation, .fine = fine}), View::Chase);
+}
+
 void exhaust() {
     auto s = airborne(500);
-    auto firing = [&](Vec axes, Vec rotation, bool fine = false) {
-        return prepare(update(s, {.thrustAxes = axes, .rotation = rotation, .fine = fine}), View::Chase);
-    };
-    auto strafe = firing(right, {});
-    auto yaw = firing({}, up);
-    auto pitch = firing({}, right);
-    auto roll = firing({}, forward * -1);
-    auto trim = firing(forward + right, {}, true);
-    auto down = firing(up * -1 + forward * -1, {});
+    auto strafe = firing(s, right, {});
+    auto yaw = firing(s, {}, up);
+    auto pitch = firing(s, {}, right);
+    auto roll = firing(s, {}, vec_scale(forward, -1));
+    auto trim = firing(s, vec_add(forward, right), {}, true);
+    auto down = firing(s, vec_add(vec_scale(up, -1), vec_scale(forward, -1)), {});
     for (int i = 0; i < 4; ++i) {
         bool port = i < 2, aft = i % 2;
         CHECK(strafe.vents[i].x == (port ? 1 : 0));
@@ -252,7 +259,13 @@ void exhaust() {
     CHECK(coasting.rates.y > 0);
     for (auto vent : coasting.vents) CHECK(vent == Vec{});
     s.phase = Phase::Parked;
-    for (auto vent : firing({}, up).vents) CHECK(vent == Vec{});
+    for (auto vent : firing(s, {}, up).vents) CHECK(vent == Vec{});
+}
+
+static double launchDensity(State start, Depot site, double x, double z) {
+    start.attitude = terminalFrame(site);
+    start.position = vec_scale(unit(rotate(start.attitude, {x, moon.radius, z})), (moon.radius + eyeHeight));
+    return prepare(burn(start, up, 10)).dust.waves[0].density;
 }
 
 void lunarDust() {
@@ -277,20 +290,14 @@ void lunarDust() {
     auto pad = prepare(burn(s, up, 10)).dust;
     CHECK(pad.count == 2 && high.count == 2);
     CHECK(high.waves[0].density < pad.waves[0].density);
-    away.attitude = turn(right * (180 * rad));
+    away.attitude = turn(vec_scale(right, (180 * rad)));
     CHECK(!prepare(burn(away, up, 10)).dust.count);
 
-    auto launch = [&](Depot site, double x, double z) {
-        auto start = s;
-        start.attitude = terminalFrame(site);
-        start.position = unit(start.attitude.apply({x, moon.radius, z})) * (moon.radius + eyeHeight);
-        return prepare(burn(start, up, 10)).dust.waves[0].density;
-    };
-    for (Depot site : {Central, NorthRidge}) {
+    for (Depot site : {Depot::Central, Depot::NorthRidge}) {
         // The same attitude over a curved surface changes bell clearance slightly.
-        CHECK(near(launch(site, 32, 0), pad.waves[0].density, .0001));
-        CHECK(near(launch(site, 0, 54), pad.waves[0].density, .0001));
-        CHECK(launch(site, 64, 0) > 3 * pad.waves[0].density);
+        CHECK(near(launchDensity(s, site, 32, 0), pad.waves[0].density, .0001));
+        CHECK(near(launchDensity(s, site, 0, 54), pad.waves[0].density, .0001));
+        CHECK(launchDensity(s, site, 64, 0) > 3 * pad.waves[0].density);
     }
 
     // A short burn leaves a pair of expanding rings. Neither a change of
@@ -299,15 +306,15 @@ void lunarDust() {
     CHECK(!pulse.output.lift);
     auto here = prepare(pulse);
     CHECK(here.dust.count == 2);
-    CHECK(near(length(here.dust.waves[0].centre - here.dust.waves[1].centre), 6.24, .001));
+    CHECK(near(length(vec_sub(here.dust.waves[0].centre, here.dust.waves[1].centre)), 6.24, .001));
     auto centre = [](const Scene &view) {
         const auto &dust = view.dust;
         Vec q = dust.waves[0].centre;
-        return view.eye + dust.east * q.x + dust.vertical * q.y + cross(dust.east, dust.vertical) * q.z;
+        return vec_add(vec_add(vec_add(view.eye, vec_scale(dust.east, q.x)), vec_scale(dust.vertical, q.y)), vec_scale(cross(dust.east, dust.vertical), q.z));
     };
-    CHECK(length(centre(here) - centre(prepare(pulse, View::Chase))) < 1e-6);
+    CHECK(length(vec_sub(centre(here), centre(prepare(pulse, View::Chase)))) < 1e-6);
     auto later = burn(pulse, {}, 120);
-    later.position = later.position + right * 8;
+    later.position = vec_add(later.position, vec_scale(right, 8));
     auto cloud = prepare(later);
     CHECK(cloud.dust.count == 2);
     CHECK(near(cloud.dust.waves[0].radius - here.dust.waves[0].radius, 10));
@@ -321,7 +328,7 @@ void lunarDust() {
 
 void reversers() {
     auto s = airborne(1500);
-    s.velocity = forward * 42;
+    s.velocity = vec_scale(forward, 42);
     auto firing = update(s, {.thrustAxes = forward, .toggleReverser = true});
     CHECK(firing.reverser == Reverser{} && firing.load > 0);
     firing = burn(firing, forward, 60);
@@ -329,9 +336,9 @@ void reversers() {
     CHECK(prepare(s).hud.engines.mode == "SPOOL DOWN");
     CHECK(prepare(s, View::Chase).reverserExtension == 0);
     CHECK(s.output.main > 0 && s.output.main < firing.output.main);
-    auto jets = update(s, {.thrustAxes = forward * -1 + right + up, .toggleReverser = true});
+    auto jets = update(s, {.thrustAxes = vec_add(vec_add(vec_scale(forward, -1), right), up), .toggleReverser = true});
     CHECK(jets.reverser.reverseSelected && jets.output.lift > 0);
-    CHECK(jets.output.jets == right + forward * -1);
+    CHECK(jets.output.jets == vec_add(right, vec_scale(forward, -1)));
     for (int i = 0; i < 48 && s.output.main > 0; ++i) {
         CHECK(s.reverser.ticksLeft == 120);
         s = update(s, {forward});
@@ -354,13 +361,13 @@ void reversers() {
     CHECK(prepare(idle).hud.engines.zeroThrottle && idle.load == 0);
     auto trim = update(idle, {.thrustAxes = forward, .fine = true});
     CHECK(!prepare(trim).hud.engines.zeroThrottle && near(trim.output.jets.z, -.2));
-    CHECK(near(update(idle, {forward * -1}).load, .1));
+    CHECK(near(update(idle, {vec_scale(forward, -1)}).load, .1));
     CHECK(update(braking, {.thrustAxes = forward, .toggleReverser = true}).reverser == s.reverser);
-    auto aft = update(s, {forward * -1});
+    auto aft = update(s, {vec_scale(forward, -1)});
     CHECK(near(aft.load, .1) && aft.velocity.z > s.velocity.z);
     CHECK(prepare(aft).hud.engines.jetLabel == "AFT" && aft.output.main == 0);
     for (double sign : {-1., 1.}) {
-        auto fine = update(s, {.thrustAxes = forward * sign, .fine = true});
+        auto fine = update(s, {.thrustAxes = vec_scale(forward, sign), .fine = true});
         CHECK(near(fine.load, .02) && near(fine.output.jets.z, -.2 * sign));
         CHECK(fine.output.main == 0);
     }
@@ -382,7 +389,7 @@ void reversers() {
 State turnAround(State s) {
     // Five seconds of yaw, five seconds of counter-yaw. Maintain lift.
     for (int i = 0; i < 1200; i++)
-        s = update(s, {.thrustAxes = up, .rotation = up * (i < 600 ? 1 : -1)});
+        s = update(s, {.thrustAxes = up, .rotation = vec_scale(up, (i < 600 ? 1 : -1))});
     CHECK(near(length(s.rate), 0));
     return s;
 }
@@ -394,7 +401,7 @@ void approaches() {
     s.velocity.x = 2.5;
     CHECK(update(s, {}).phase == Phase::Crashed);
     s.velocity.x = 0;
-    s.attitude = turn(forward * (13 * rad));
+    s.attitude = turn(vec_scale(forward, (13 * rad)));
     auto crash = update(s, {});
     CHECK(crash.phase == Phase::Crashed);
     CHECK(update(crash, {.reset = true}).phase == Phase::Parked);
@@ -410,18 +417,18 @@ void approaches() {
     CHECK(gentle.phase == Phase::Parked);
     CHECK(near(gentle.impactDrift, .3 * std::hypot(4.34, 1.7)));
     // The gear touches down just before 5 ms, partway through the tick.
-    CHECK(near(gentle.attitude.apply(forward).x, -.3 * .00488, .00001));
+    CHECK(near(rotate(gentle.attitude, forward).x, -.3 * .00488, .00001));
     s.velocity.z = -.85;
     auto skid = update(s, {});
     CHECK(skid.phase == Phase::Crashed && prepare(skid).drift > safeDrift);
     // Turn the wider gear axis into the drift and the same approach is safe.
-    s.attitude = turn(up * (90 * rad));
+    s.attitude = turn(vec_scale(up, (90 * rad)));
     CHECK(update(s, {}).phase == Phase::Parked);
 
     // Rolling drives one side down too fast even with little sideways motion.
     s.attitude = {};
     s.velocity = {0, -2, 0};
-    s.rate = forward * .3;
+    s.rate = vec_scale(forward, .3);
     auto roll = update(s, {});
     CHECK(roll.phase == Phase::Crashed && roll.impactDrift < safeDrift);
     CHECK(prepare(roll).sink > safeSink && roll.impactTilt < safeTilt);
@@ -438,9 +445,9 @@ void approaches() {
     s = burn(update(s, {.thrustAxes = up, .wheel = -4}), up, 239);
     s = burn(s, {}, 72);
     for (int leg = 0; leg < 2; ++leg) {
-        s = burn(s, up + forward, 440);
+        s = burn(s, vec_add(up, forward), 440);
         s = turnAround(s);
-        s = burn(s, up + forward, 440);
+        s = burn(s, vec_add(up, forward), 440);
         s = burn(s, up, 48);
         if (leg == 0) CHECK(prepare(s).hud.padDistance > 2000);
         CHECK(prepare(s).hud.speed < 2);
@@ -462,7 +469,7 @@ void instruments() {
     sideways.velocity = {3, 2, 4};
     auto h = prepare(sideways).hud;
     CHECK(near(h.motion.x, .6) && near(h.motion.z, .8) && h.motion.y == 1);
-    sideways.attitude = turn(up * (90 * rad));
+    sideways.attitude = turn(vec_scale(up, (90 * rad)));
     h = prepare(sideways).hud;
     CHECK(near(h.motion.x, -.8) && near(h.motion.z, .6));
     sideways.velocity = {.01, -.01, 0};
@@ -472,7 +479,7 @@ void instruments() {
     // Compare the cold lift prediction with the height lost in a real burn.
     auto falling = airborne(300);
     falling.actualThrottle = 0;
-    falling.velocity = up * -10;
+    falling.velocity = vec_scale(up, -10);
     const double predicted = prepare(falling).hud.stop.value();
     CHECK(predicted > 50 / (.25 * g));
     auto stopped = falling;
@@ -485,11 +492,11 @@ void instruments() {
     CHECK(prepare(s).hud.warning == Warning::TooLow);
     s.throttle = .4;
     CHECK(prepare(s).hud.warning == Warning::NoBraking);
-    s.attitude = turn(forward * (90 * rad));
+    s.attitude = turn(vec_scale(forward, (90 * rad)));
     CHECK(near(prepare(s).hud.bank, -90 * rad));
     CHECK(near(prepare(s).hud.clearance, 4));
-    s.position = right * (radius + eyeHeight + 50);
-    s.attitude = turn(forward * (90 * rad));
+    s.position = vec_scale(right, (radius + eyeHeight + 50));
+    s.attitude = turn(vec_scale(forward, (90 * rad)));
     CHECK(near(prepare(s).hud.bank, 0));
     CHECK(near(prepare(s).hud.clearance, 50));
     CHECK(altitude(prepare(s, View::Chase).eye, practice) > 0);
@@ -514,51 +521,52 @@ void instruments() {
 }
 
 Controls click(Switch button) {
-    Controls c;
+    Controls c{};
     c.clicks.set(size_t(button));
     return c;
 }
 
+static State holdStart(State s, int ticks) {
+    for (int i = 0; i < ticks; ++i) s = update(s, {.heldButton = Switch::Start});
+    return s;
+}
+
 void electricalPower() {
     auto s = coldStart();
-    auto press = [&](Switch key) { s = update(s, click(key)); };
-    auto holdStart = [&](int ticks) {
-        for (int i = 0; i < ticks; ++i) s = update(s, {.heldButton = Switch::Start});
-    };
     CHECK(!prepare(s).bus && !prepare(s).displays && prepare(s).busAmps == 0);
     CHECK(update(s, {.phone = PhoneAction::Toggle}).phone.held);
-    press(Switch::Engines);
+    s = update(s, click(Switch::Engines));
     s.throttle = .25;
-    press(Switch::Head);
-    press(Switch::Feed);
+    s = update(s, click(Switch::Head));
+    s = update(s, click(Switch::Feed));
     s = burn(s, up, primeTicks);
     CHECK(!s.ground.engines && s.output == EngineOutput{} && !s.power.pressure);
     CHECK(!prepare(s).headlights && prepare(s).lightSwitches[0]);
-    press(Switch::Battery);
+    s = update(s, click(Switch::Battery));
     CHECK(prepare(s).headlights && prepare(s).onBattery && !prepare(s).displays);
-    holdStart(startTicks);
+    s = holdStart(s, startTicks);
     CHECK(s.power.pressure == primeTicks && !s.power.flow && !s.power.starter);
-    press(Switch::Coolant);
+    s = update(s, click(Switch::Coolant));
     s = burn(s, {}, flowTicks);
     auto primed = s;
     s.bay.socket = false;
-    holdStart(startTicks);
+    s = holdStart(s, startTicks);
     CHECK(!prepare(s).fuelAvailable && !s.power.starter);
     s = primed;
-    holdStart(startTicks - 1);
+    s = holdStart(s, startTicks - 1);
     CHECK(!cellOnline(s) && s.power.starter == startTicks - 1);
     s = burn(s, {}, startTicks / 2);
     CHECK(!s.power.starter);
-    holdStart(startTicks);
-    press(Switch::Battery);
+    s = holdStart(s, startTicks);
+    s = update(s, click(Switch::Battery));
     CHECK(cellOnline(s) && prepare(s).bus && !prepare(s).onBattery);
-    press(Switch::Engines);
+    s = update(s, click(Switch::Engines));
     s = burn(s, up, 520);
     CHECK(s.phase == Phase::Flying && !prepare(s).displays);
-    press(Switch::Avionics);
+    s = update(s, click(Switch::Avionics));
     CHECK(prepare(s).displays);
-    press(Switch::Gear);
-    press(Switch::Coolant);
+    s = update(s, click(Switch::Gear));
+    s = update(s, click(Switch::Coolant));
     CHECK(cellOnline(s)); // Residual flow keeps the contactor closed briefly.
     s = burn(s, {}, flowTicks / 8);
     CHECK(!busLive(s) && !s.ground.engines && !prepare(s).displays);
@@ -566,20 +574,20 @@ void electricalPower() {
     int travel = s.cockpit.retractionTicks;
     s = burn(s, {}, 10);
     CHECK(travel > 0 && s.cockpit.retractionTicks == travel);
-    press(Switch::Battery);
+    s = update(s, click(Switch::Battery));
     CHECK(prepare(s).onBattery && prepare(s).displays && s.cockpit.retractionTicks > travel);
     auto instruments = prepare(s).hud;
     CHECK(!instruments.taxiDisplay && instruments.director && !instruments.director->reverseAvailable);
-    press(Switch::Coolant);
+    s = update(s, click(Switch::Coolant));
     s = burn(s, {}, flowTicks);
     CHECK(!cellOnline(s));
-    holdStart(startTicks);
+    s = holdStart(s, startTicks);
     CHECK(cellOnline(s) && !s.ground.engines && s.phase == Phase::Flying);
-    press(Switch::Engines);
+    s = update(s, click(Switch::Engines));
     CHECK(s.ground.engines);
-    press(Switch::Stop);
+    s = update(s, click(Switch::Stop));
     CHECK(!cellOnline(s) && !s.ground.engines && prepare(s).onBattery);
-    press(Switch::Battery);
+    s = update(s, click(Switch::Battery));
     CHECK(!prepare(s).bus && !prepare(s).headlights);
 }
 
@@ -669,36 +677,37 @@ void gimbals() {
     CHECK(dry.rate == last.rate && dry.output == EngineOutput{});
 }
 
+static Switch powerControlHit(Rotation attitude, const Scene &scene, Vec key) {
+    Vec ray = rotate(attitude, vec_sub(key, rotate(cockpitRest, scene.cabinEye)));
+    double k = focalLength * cockpitScale * scene.zoom / dot(ray, scene.viewForward);
+    double x = k * dot(ray, scene.viewRight), y = -k * dot(ray, scene.viewUp);
+    CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
+    CHECK(!tabletHit(scene, x, y));
+    return cockpitHit(scene, x, y);
+}
+
 void powerControls() {
     auto s = update(dispatch(), {.pilotView = PilotView::Throttle});
-    auto hit = [&](const Scene &scene, Vec key) {
-        Vec ray = s.attitude.apply(key - cockpitRest.apply(scene.cabinEye));
-        double k = focalLength * cockpitScale * scene.zoom / dot(ray, scene.viewForward);
-        double x = k * dot(ray, scene.viewRight), y = -k * dot(ray, scene.viewUp);
-        CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
-        CHECK(!tabletHit(scene, x, y));
-        return cockpitHit(scene, x, y);
-    };
     Vec hand = prepare(s).player.left.hand;
     for (double setting : {0., .5, 1.}) {
         auto moved = update(s, {.wheel = setting * 20});
         auto view = prepare(moved);
         CHECK(view.throttle == setting && (setting == 0 || view.actualThrottle < setting));
         CHECK(moved.output == EngineOutput{} && moved.fuelKg == s.fuelKg);
-        CHECK(near(length(view.player.left.hand - hand), setting * throttleTravel));
-        CHECK(hit(view, throttleGrip(setting) + throttleDrag) == Switch::Throttle);
+        CHECK(near(length(vec_sub(view.player.left.hand, hand)), setting * throttleTravel));
+        CHECK(powerControlHit(s.attitude, view, vec_add(throttleGrip(setting), throttleDrag)) == Switch::Throttle);
         for (size_t i=0; i<thrustKeys.size(); ++i) {
             if (thrustKeys[i] == Switch::Main) continue;
-            CHECK(hit(view,view.grips[i].centre) == thrustKeys[i]);
+            CHECK(powerControlHit(s.attitude, view, view.grips[i].centre) == thrustKeys[i]);
             auto pushed = prepare(update(moved,click(thrustKeys[i])));
             CHECK(pushed.grips[i].centre != view.grips[i].centre);
-            CHECK(hit(pushed,pushed.grips[i].centre) == thrustKeys[i]);
+            CHECK(powerControlHit(s.attitude, pushed, pushed.grips[i].centre) == thrustKeys[i]);
         }
-        CHECK(hit(view,{-.297,-.543,-.454}) == Switch::None); // Former panel.
+        CHECK(powerControlHit(s.attitude, view, {-.297,-.543,-.454}) == Switch::None); // Former panel.
         auto lifting = prepare(update(moved,{up}));
-        auto dropping = prepare(update(moved,{up*-1}));
-        auto hinge = [](const Scene &v) { return (v.grips[2].centre+v.grips[6].centre)*.5; };
-        CHECK(length(hinge(lifting)-hinge(dropping))<1e-8);
+        auto dropping = prepare(update(moved,{vec_scale(up, -1)}));
+        auto hinge = [](const Scene &v) { return vec_scale(vec_add(v.grips[2].centre, v.grips[6].centre), .5); };
+        CHECK(length(vec_sub(hinge(lifting), hinge(dropping)))<1e-8);
         CHECK(lifting.grips[2].centre.y < dropping.grips[2].centre.y);
         CHECK(lifting.grips[6].centre.y > dropping.grips[6].centre.y);
     }
@@ -708,7 +717,7 @@ void powerControls() {
         ship.cabLook = {.86,.58,2.4};
         for(double x : {-1.,0.,1.}) for(double y : {-1.,0.,1.}) {
             auto view = prepare(update(ship,{.mouseX=150*x,.mouseY=150*y}));
-            CHECK(hit(view,view.grips[1].centre) == Switch::Main);
+            CHECK(powerControlHit(s.attitude, view, view.grips[1].centre) == Switch::Main);
             CHECK(view.grips[2].centre == prepare(ship).grips[2].centre);
         }
     }
@@ -716,22 +725,22 @@ void powerControls() {
     s.cabLook = {0,.84,1.4};
     for (int side : {-1,1}) {
         auto pedal = side < 0 ? Switch::LeftPedal : Switch::RightPedal;
-        CHECK(hit(prepare(s), pedalFace(side,0)) == pedal);
+        CHECK(powerControlHit(s.attitude, prepare(s), pedalFace(side,0)) == pedal);
         for (auto mode : {Steering::Rcs, Steering::Gimbal}) {
             auto ship = s;
             ship.cockpit.steering = mode;
             auto pushed = update(ship, {.thrustAxes = up, .heldButton = pedal});
-            CHECK(pushed == update(ship, {.thrustAxes = up, .rotation = up * -side}));
+            CHECK(pushed == update(ship, {.thrustAxes = up, .rotation = vec_scale(up, -side)}));
             auto view = prepare(pushed);
             CHECK(view.leftPedal - view.rightPedal == -side);
-            CHECK(hit(view, pedalFace(side,1)) == pedal);
+            CHECK(powerControlHit(s.attitude, view, pedalFace(side,1)) == pedal);
         }
     }
     auto arrows = prepare(update(s, {.rotation = {1,0,-1}}));
     CHECK(arrows.stickX == 1 && arrows.stickY == -1);
     for (auto [key, axis] : {std::pair{Switch::Main, forward}, {Switch::Lift, up},
-                            {Switch::Aft, forward * -1}, {Switch::Port, right * -1},
-                            {Switch::Starboard, right}, {Switch::Down, up * -1}}) {
+                            {Switch::Aft, vec_scale(forward, -1)}, {Switch::Port, vec_scale(right, -1)},
+                            {Switch::Starboard, right}, {Switch::Down, vec_scale(up, -1)}}) {
         auto pushed = update(s, {.heldButton = key});
         CHECK(pushed == update(s, {axis}) && pushed == update(s, click(key)));
         CHECK(prepare(pushed).pressedKeys.count() == 1);
@@ -765,11 +774,11 @@ void cockpit() {
     s.rider.lean = {.04, 0, -.02};
     const double focal = focalLength * cockpitScale;
     auto view = prepare(s);
-    Vec p = view.cabinToView.apply(gloveButton - view.cabinEye);
+    Vec p = rotate(view.cabinToView, vec_sub(gloveButton, view.cabinEye));
     s = update(s, {.zoomWheel = 12});
     auto zoomed = prepare(s);
     CHECK(zoomed.zoom == 3 && prepare(s, View::Chase).zoom == 1);
-    Vec q = zoomed.cabinToView.apply(gloveButton - zoomed.cabinEye);
+    Vec q = rotate(zoomed.cabinToView, vec_sub(gloveButton, zoomed.cabinEye));
     CHECK(cockpitHit(zoomed, -q.x * focal * 3 / q.z, q.y * focal * 3 / q.z) ==
           Switch::Glovebox);
     s.cabLook = {.55, .51, 3};
@@ -779,9 +788,9 @@ void cockpit() {
         armrest.player.seatYaw = yaw;
         if (yaw != 0) armrest.zoom = 1;
         for (int i = 0; i < 3; ++i) {
-            Vec key = selectorCentre + selectorUp * ((1 - i) * selectorPitch);
-            key = seatPivot + turn(up * yaw).apply(key - seatPivot);
-            Vec ray = s.attitude.apply(key - cockpitRest.apply(armrest.cabinEye));
+            Vec key = vec_add(selectorCentre, vec_scale(selectorUp, ((1 - i) * selectorPitch)));
+            key = vec_add(seatPivot, rotate(turn(vec_scale(up, yaw)), vec_sub(key, seatPivot)));
+            Vec ray = rotate(s.attitude, vec_sub(key, rotate(cockpitRest, armrest.cabinEye)));
             double k = focal * armrest.zoom / dot(ray, armrest.viewForward);
             double x = k * dot(ray, armrest.viewRight), y = -k * dot(ray, armrest.viewUp);
             CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
@@ -834,20 +843,20 @@ void cockpit() {
     auto lights = prepare(pad);
     CHECK(lights.sunVisible);
     Vec lamp{-beacon.x, beacon.z - .22 - eyeHeight, -beacon.y};
-    CHECK(length(lights.padLamps[0] - lamp) < 1e-8);
+    CHECK(length(vec_sub(lights.padLamps[0], lamp)) < 1e-8);
     pad.cabLook.x = 1.7;
     CHECK(prepare(pad).padLamps[0] == lights.padLamps[0]);
-    pad.attitude = turn(up * (90 * rad));
-    CHECK(length(pad.attitude.apply(prepare(pad).padLamps[0]) - lamp) < 1e-8);
-    pad.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
-    pad.attitude = turn(right * (-routeLength / moon.radius));
-    CHECK(length(prepare(pad).padLamps[0] - lamp) < 1e-8);
+    pad.attitude = turn(vec_scale(up, (90 * rad)));
+    CHECK(length(vec_sub(rotate(pad.attitude, prepare(pad).padLamps[0]), lamp)) < 1e-8);
+    pad.position = vec_scale(padNormal(Depot::NorthRidge), (moon.radius + eyeHeight));
+    pad.attitude = turn(vec_scale(right, (-routeLength / moon.radius)));
+    CHECK(length(vec_sub(prepare(pad).padLamps[0], lamp)) < 1e-8);
     auto shaded = airborne(500);
-    shaded.position = sunDirection({}) * -length(shaded.position);
+    shaded.position = vec_scale(sunDirection({}), -length(shaded.position));
     CHECK(!prepare(shaded).sunVisible && prepare(shaded).padLamps[0] == Vec{});
     // Clear the planet's limb at altitude even on the far side of the terminator.
     auto high = shaded;
-    high.position = unit(cross(up, sunDirection({}))) * (radius + 500) - sunDirection({}) * 1000;
+    high.position = vec_sub(vec_scale(unit(cross(up, sunDirection({}))), (radius + 500)), vec_scale(sunDirection({}), 1000));
     CHECK(prepare(high).sunVisible);
     CHECK(update(shaded, {}).cockpit.outsideC < update(airborne(500), {}).cockpit.outsideC);
 
@@ -859,7 +868,7 @@ void cockpit() {
     CHECK(prepare(s).gear == Gear::Up && near(prepare(s).gearExtension, 0));
     auto belly = s;
     belly.position.y = radius + eyeHeight - 1.099;
-    belly.velocity = up * -1;
+    belly.velocity = vec_scale(up, -1);
     CHECK(update(belly, {}).phase == Phase::Crashed);
     s = update(s, gear);
     CHECK(prepare(s).gear == Gear::Lowering);
@@ -870,7 +879,7 @@ void cockpit() {
     s = burn(s, {}, gearTravel - 1);
     CHECK(prepare(s).gear == Gear::Down && prepare(s).gearExtension == 1);
     s.position.y = radius + eyeHeight + .001;
-    s.velocity = up * -1;
+    s.velocity = vec_scale(up, -1);
     CHECK(update(s, {}).phase == Phase::Parked);
 }
 
@@ -923,7 +932,7 @@ void towerCrew() {
     CHECK(prepare(s).towers[0].facing == -1);
     s.tick = 1680;
     CHECK(prepare(s).towers[0] == initial.towers[0]);
-    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight);
+    s.position = vec_scale(padNormal(Depot::NorthRidge), (moon.radius + eyeHeight));
     CHECK(length(prepare(s).towers[1].contact) < 1e-6);
     CHECK(prepare(State{}).towers[0] == TowerShift{});
 }
@@ -931,9 +940,9 @@ void towerCrew() {
 // Both worlds use the same ground for the instruments, impact and chase camera.
 void terrainContact(State s, Vec normal, double h) {
     s.phase = Phase::Flying;
-    s.position = normal * (s.body.radius + h + eyeHeight + .004);
-    s.attitude = turn(unit(cross(up, normal)) * std::acos(dot(up, normal)));
-    s.velocity = normal * -1.;
+    s.position = vec_scale(normal, (s.body.radius + h + eyeHeight + .004));
+    s.attitude = turn(vec_scale(unit(cross(up, normal)), std::acos(dot(up, normal))));
+    s.velocity = vec_scale(normal, -1.);
     CHECK(near(prepare(s).hud.clearance, .004, .001));
     auto parked = update(s, {});
     CHECK(parked.phase == Phase::Parked);
@@ -944,27 +953,27 @@ void terrainContact(State s, Vec normal, double h) {
         Vec eye = prepare(parked, View::Chase).eye;
         CHECK(length(eye) >= s.body.radius + groundHeight(eye, s.body) + 1.49);
     }
-    s.velocity = normal * -4.;
+    s.velocity = vec_scale(normal, -4.);
     CHECK(update(s, {}).phase == Phase::Crashed);
 }
 
 void lunarTerrain() {
     // Keep the full taxi and warehouse footprints level in each local frame.
-    for (Depot site : {Central, NorthRidge}) {
+    for (Depot site : {Depot::Central, Depot::NorthRidge}) {
         for (double x : {-16., 0., 16.})
             for (double z = 0; z <= 100; z += 5)
-                CHECK(groundHeight(terminalFrame(site).apply({x, moon.radius, z}), moon) == 0);
+                CHECK(groundHeight(rotate(terminalFrame(site), {x, moon.radius, z}), moon) == 0);
         for (auto building : buildings)
             for (double x : {-1., 1.})
                 for (double z : {-1., 1.}) {
-                    Vec corner = building.centre + Vec{x * building.halfSize.x, moon.radius,
-                                                       z * building.halfSize.z};
-                    CHECK(groundHeight(padFrame(site).apply(corner), moon) == 0);
+                    Vec corner = vec_add(building.centre, Vec{x * building.halfSize.x, moon.radius,
+                                                       z * building.halfSize.z});
+                    CHECK(groundHeight(rotate(padFrame(site), corner), moon) == 0);
                 }
     }
     for (double x = -ridgeWall.halfSize.x; x <= ridgeWall.halfSize.x; x += 10)
-        CHECK(groundHeight(padFrame(NorthRidge).apply({x, moon.radius, ridgeWall.centre.z}), moon) == 0);
-    CHECK(std::abs(groundHeight(up * -1, moon)) > .1);
+        CHECK(groundHeight(rotate(padFrame(Depot::NorthRidge), {x, moon.radius, ridgeWall.centre.z}), moon) == 0);
+    CHECK(std::abs(groundHeight(vec_scale(up, -1), moon)) > .1);
 
     // Sample the whole sphere, including the seams between projections.
     // The height texture starts at -512 m and the ray search starts at 320 m.
@@ -972,10 +981,10 @@ void lunarTerrain() {
         double longitude = i * 137.508 * rad;
         double y = (i + .5) / 1024 - 1;
         double r = std::sqrt(1 - y*y);
-        Vec point = Vec{r * std::cos(longitude), y, r * std::sin(longitude)} * moon.radius;
+        Vec point = vec_scale(Vec{r * std::cos(longitude), y, r * std::sin(longitude)}, moon.radius);
         double h = groundHeight(point, moon);
         CHECK(h > -512 && h < 320);
-        CHECK(std::abs(groundHeight(point + right * .05, moon) - h) < .25);
+        CHECK(std::abs(groundHeight(vec_add(point, vec_scale(right, .05)), moon) - h) < .25);
     }
 
     // The eastern basin drops below the reference sphere. Neither altitude
@@ -985,10 +994,10 @@ void lunarTerrain() {
     CHECK(groundHeight(rim, moon) > 40);
     for (Vec normal : {floor, rim}) {
         double h = groundHeight(normal, moon);
-        CHECK(near(groundHeight(normal * moon.radius, moon), h, .001));
+        CHECK(near(groundHeight(vec_scale(normal, moon.radius), moon), h, .001));
         terrainContact(dispatch(), normal, h);
     }
-    Vec bottom = floor * (moon.radius + groundHeight(floor, moon) + eyeHeight);
+    Vec bottom = vec_scale(floor, (moon.radius + groundHeight(floor, moon) + eyeHeight));
     CHECK(!seesSun(bottom, moon, sunDirection({})));
     CHECK(seesSun(bottom, moon, floor));
     auto s = dispatch();
@@ -996,7 +1005,7 @@ void lunarTerrain() {
     auto scene = prepare(s);
     CHECK(scene.corridor.count == 4);
     for (auto gate : scene.corridor.gates)
-        CHECK(near(clearance(scene.eye + gate, moon), 40, .001));
+        CHECK(near(clearance(vec_add(scene.eye, gate), moon), 40, .001));
 }
 
 void practiceTerrain() {
@@ -1005,7 +1014,7 @@ void practiceTerrain() {
     Vec ridge = unit({-11, 600, -12});
     double peak = groundHeight(ridge, practice);
     CHECK(peak > 1800 && peak < 3700);
-    CHECK(near(groundHeight(ridge * radius, practice), peak, .001));
+    CHECK(near(groundHeight(vec_scale(ridge, radius), practice), peak, .001));
     terrainContact(airborne(0), ridge, peak);
 }
 
@@ -1017,19 +1026,19 @@ void practiceWeather() {
     CHECK(!weatherHit(1, 247));
     for (auto body : {moon,practice}) for (bool compact : {false,true}) {
         auto reset = devReset(body,compact);
-        CHECK(devPanel(body,compact).contains(reset.x+reset.w,reset.y+reset.h));
+        CHECK(contains(devPanel(body,compact), reset.x+reset.w,reset.y+reset.h));
         CHECK(compact || reset.y >= (body == moon ? glassesKey.y+glassesKey.h : windPreset(0).y+windPreset(0).h));
     }
-    CHECK(devPanel(practice).contains(280, 247));
+    CHECK(contains(devPanel(practice), 280, 247));
     auto moonFlight = update(dispatch(), {.setWeather = Weather::Rain});
     CHECK(moonFlight == update(dispatch(), {}));
     CHECK(prepare(moonFlight).rain == 0);
 
     // The initial storm is visible ahead of a dry pad. It moves over
     // the parked ship and clears again without changing presets.
-    State local;
+    State local{};
     CHECK(rainfall(local) == 0);
-    local.position = unit({5, 600, -14}) * (radius + eyeHeight);
+    local.position = vec_scale(unit({5, 600, -14}), (radius + eyeHeight));
     CHECK(rainfall(local) > 0);
     local = State{.tick = 760 * 120};
     double rate = rainfall(local);
@@ -1084,16 +1093,16 @@ void practiceWind() {
     CHECK(localWind(s) == Vec{});
     auto gale = update(s, {.setWind = Wind::Gale});
     auto breeze = update(s, {.setWind = Wind::Breeze});
-    CHECK(length(gale.velocity - update(s, {}).velocity) > length(breeze.velocity - update(s, {}).velocity));
+    CHECK(length(vec_sub(gale.velocity, update(s, {}).velocity)) > length(vec_sub(breeze.velocity, update(s, {}).velocity)));
     CHECK(dot(localWind(gale), gale.velocity) > 0);
     CHECK(prepare(gale).windVelocity == prepare(gale, View::Chase).windVelocity);
     auto wet = gale;
     wet.weather = Weather::Rain;
     CHECK(length(localWind(wet)) > length(localWind(gale)));
     wet.tick += 120;
-    CHECK(length(localWind(wet) - localWind(gale)) > 1);
-    CHECK(length(burn(gale, up, 360).velocity - burn(s, up, 361).velocity) > 2);
-    gale.position = up * (radius + 20000);
+    CHECK(length(vec_sub(localWind(wet), localWind(gale))) > 1);
+    CHECK(length(vec_sub(burn(gale, up, 360).velocity, burn(s, up, 361).velocity)) > 2);
+    gale.position = vec_scale(up, (radius + 20000));
     CHECK(localWind(gale) == Vec{});
 }
 
@@ -1104,7 +1113,7 @@ void replay() {
         State s{.throttle = 1};
         int display = 0;
         for (int i = 0; i < 930; ++i) {
-            Controls c;
+            Controls c{};
             if (i < 495 || (i >= 575 && i < 755)) c.thrustAxes = up;
             s = update(s, c);
             display += hz;
@@ -1123,36 +1132,36 @@ void replay() {
 }
 
 void browserFrames() {
-    Exchange e;
+    Exchange e{};
     double remainder = 0;
     Controls input{.thrustAxes = up, .wheel = 19, .toggleReverser = true};
-    send(e, input, true, false);
-    simulateFrame(e, remainder, .5 * dt);
+    send(&e, input, true, false);
+    simulateFrame(&e, &remainder, .5 * dt);
     CHECK(e.latest->state.tick == 0);
-    send(e, {.thrustAxes = up}, false, false);
-    simulateFrame(e, remainder, 3 * dt);
+    send(&e, {.thrustAxes = up}, false, false);
+    simulateFrame(&e, &remainder, 3 * dt);
     auto expected = burn(update({}, input), up, 2);
     CHECK(e.latest->state == expected);
-    simulateFrame(e, remainder, 60);
+    simulateFrame(&e, &remainder, 60);
     expected = burn(expected, up, 1);
     CHECK(e.latest->state == expected);
-    send(e, {}, false, true);
-    simulateFrame(e, remainder, .2);
+    send(&e, {}, false, true);
+    simulateFrame(&e, &remainder, .2);
     CHECK(e.latest->state == expected);
-    send(e, {}, false, false);
-    simulateFrame(e, remainder, dt);
+    send(&e, {}, false, false);
+    simulateFrame(&e, &remainder, dt);
     CHECK(e.latest->state == update(expected, {}));
 }
 
 void stallDisplay() {
     using namespace std::chrono_literals;
-    Exchange e;
-    send(e, {.thrustAxes = up, .wheel = 19, .toggleReverser = true}, true, false);
-    auto old = readSnapshot(e);
+    Exchange e{};
+    send(&e, {.thrustAxes = up, .wheel = 19, .toggleReverser = true}, true, false);
+    auto old = readSnapshot(&e);
     auto scene = prepare(old->state);
-    std::jthread worker(simulate, std::ref(e));
+    std::jthread worker(simulate, &e);
     std::this_thread::sleep_for(250ms);
-    auto latest = readSnapshot(e);
+    auto latest = readSnapshot(&e);
     CHECK(latest->state.tick >= 15);
     CHECK(prepare(old->state) == scene);
     auto expected = update({}, {.thrustAxes = up, .wheel = 19, .toggleReverser = true});
@@ -1161,6 +1170,10 @@ void stallDisplay() {
     std::printf("250 ms display stall: %llu physics ticks, %.2f ms snapshot age\n",
                 (unsigned long long)latest->state.tick,
                 std::chrono::duration<double, std::milli>(Clock::now() - latest->published).count());
+}
+
+static State tap(const State &s, NavKey key, int i = 0) {
+    return update(s, {.taps = {{key, i}}});
 }
 
 void navigation() {
@@ -1172,33 +1185,32 @@ void navigation() {
     CHECK(first.hud.director->lateralCue > 0 && first.hud.director->verticalCue > 0);
     CHECK(first.corridor.count == 0 && !first.glasses);
     CHECK(!prepare({}).hud.director);
-    auto tap = [&](NavKey key, int i = 0) { s = update(s, {.taps = {{key, i}}}); };
-    tap(NavKey::Insert);
-    tap(NavKey::Execute);
+    s = tap(s, NavKey::Insert);
+    s = tap(s, NavKey::Execute);
     CHECK(s.computer.draft && !connected(*s.computer.draft));
-    CHECK(s.computer.active == directRoute(NorthRidge));
-    tap(NavKey::Choose, int(Fix::Ridge));
+    CHECK(s.computer.active == directRoute(Depot::NorthRidge));
+    s = tap(s, NavKey::Choose, int(Fix::Ridge));
     CHECK(!connected(*s.computer.draft));
-    tap(NavKey::Choose, int(Fix::East));
+    s = tap(s, NavKey::Choose, int(Fix::East));
     CHECK(prepare(s).hud.director == first.hud.director);
-    tap(NavKey::Execute);
+    s = tap(s, NavKey::Execute);
     CHECK(s.computer.active.count == 2 && !s.computer.draft);
     auto east = prepare(s).hud.director.value();
     CHECK(east.fix == Fix::East && near(east.range, std::hypot(300., 1000.)));
     CHECK(east.fixRight > 400 && east.fixAhead > 900);
     CHECK(s.phone == first.phone);
     CHECK(near(prepare(s).hud.padDistance, routeLength));
-    tap(NavKey::Row, 1);
-    tap(NavKey::Direct);
+    s = tap(s, NavKey::Row, 1);
+    s = tap(s, NavKey::Direct);
     CHECK(s.computer.draft->count == 1 && s.computer.draft->legs[0] == Fix::Ridge);
-    tap(NavKey::Cancel);
+    s = tap(s, NavKey::Cancel);
     CHECK(s.computer.active.count == 2 && !s.computer.draft);
     s.phase = Phase::Flying;
     Vec eastNormal = fixNormal(Fix::East, moon.radius);
-    s.position = eastNormal * (moon.radius + groundHeight(eastNormal, moon) + 50);
-    s.velocity = forward * 22;
+    s.position = vec_scale(eastNormal, (moon.radius + groundHeight(eastNormal, moon) + 50));
+    s.velocity = vec_scale(forward, 22);
     auto coast = update(s, {});
-    tap(NavKey::Glasses);
+    s = tap(s, NavKey::Glasses);
     CHECK(s.position == coast.position && s.velocity == coast.velocity && s.attitude == coast.attitude);
     CHECK(s.computer.active.count == 1 && s.computer.active.legs[0] == Fix::Ridge);
     auto ar = prepare(s);
@@ -1208,38 +1220,49 @@ void navigation() {
     CHECK(prepare(s).corridor == ar.corridor);
     s.rider.compression = .04;
     auto moved = prepare(s);
-    CHECK(length(moved.corridor.gates[0] + moved.eye - ar.corridor.gates[0] - ar.eye) < 1e-7);
-    tap(NavKey::Inertial);
-    CHECK(prepare(s).hud.referenceVelocity == s.velocity + moonAt(s.tick).velocity && prepare(s).corridor.count == 4);
-    tap(NavKey::Surface);
+    CHECK(length(vec_sub(vec_sub(vec_add(moved.corridor.gates[0], moved.eye), ar.corridor.gates[0]), ar.eye)) < 1e-7);
+    s = tap(s, NavKey::Inertial);
+    CHECK(prepare(s).hud.referenceVelocity == vec_add(s.velocity, moonAt(s.tick).velocity) && prepare(s).corridor.count == 4);
+    s = tap(s, NavKey::Surface);
     CHECK(prepare(s).hud.referenceVelocity != s.velocity);
-    s.position = padNormal(NorthRidge) * (moon.radius + 13);
-    s.velocity = right * 4;
+    s.position = vec_scale(padNormal(Depot::NorthRidge), (moon.radius + 13));
+    s.velocity = vec_scale(right, 4);
     s = update(s, {});
     auto final = prepare(s);
     CHECK(final.hud.director->landing && final.hud.director->brake);
     CHECK(final.hud.director->targetSpeed == 0 && final.hud.director->targetHeight == 0);
     CHECK(final.corridor.ring && !final.corridor.count && s.job == Job::Dispatch);
-    s.position = padNormal(NorthRidge) * (moon.radius + eyeHeight + .001);
-    s.velocity = padNormal(NorthRidge) * -1;
+    s.position = vec_scale(padNormal(Depot::NorthRidge), (moon.radius + eyeHeight + .001));
+    s.velocity = vec_scale(padNormal(Depot::NorthRidge), -1);
     s = update(s, {});
     CHECK(s.job == Job::Arrived && !prepare(s).hud.director);
 
     s = dispatch();
-    tap(NavKey::Remove);
-    tap(NavKey::Execute);
+    s = tap(s, NavKey::Remove);
+    s = tap(s, NavKey::Execute);
     CHECK(!prepare(s).hud.director && s.job == Job::Dispatch);
     s = update(s, {.phone = PhoneAction::Toggle});
-    tap(NavKey::Insert);
+    s = tap(s, NavKey::Insert);
     CHECK(!s.computer.draft && s.phone.held);
     s = update(s, {.restart = true});
-    CHECK(!s.pilot.glasses && s.computer.active == directRoute(NorthRidge));
+    CHECK(!s.pilot.glasses && s.computer.active == directRoute(Depot::NorthRidge));
 
     s = dispatch();
-    Exchange e;
-    send(e, {.taps = {{NavKey::Insert}}}, true, false);
-    send(e, {.taps = {{NavKey::Choose, int(Fix::West)}, {NavKey::Execute}}}, true, false);
+    Exchange e{};
+    send(&e, {.taps = {{NavKey::Insert}}}, true, false);
+    send(&e, {.taps = {{NavKey::Choose, int(Fix::West)}, {NavKey::Execute}}}, true, false);
     CHECK(update(s, e.pending).computer.active.legs[0] == Fix::West);
+}
+
+static NavTap tabletTap(Rotation attitude, const Scene &view, TouchArea area) {
+    Vec n = unit(vec_scale(tabletCentre, -1)), x = unit(cross(up, n));
+    Vec point = vec_sub(vec_add(tabletCentre, vec_scale(x, ((area.x + area.w / 2 - tablet.w / 2) * tabletScale))),
+                vec_scale(cross(n, x), ((area.y + area.h / 2 - tablet.h / 2) * tabletScale)));
+    Vec p = vec_sub(rotate(attitude, vec_add(point, vec_scale(up, (moon.radius + eyeHeight)))), view.eye);
+    double k = focalLength * cockpitScale * view.zoom / dot(view.viewForward, p);
+    auto pointer = pointerHit(view, k * dot(p, view.viewRight), -k * dot(p, view.viewUp));
+    CHECK(pointer.tablet && interactive(pointer) == (pointer.tablet->key != NavKey::None));
+    return *pointer.tablet;
 }
 
 void tabletInput() {
@@ -1247,20 +1270,10 @@ void tabletInput() {
     s.cabLook = {1.36, .32, 2.5};
     s.rider.lean = {.04, 0, -.02};
     const auto view = prepare(s);
-    Vec n = unit(tabletCentre * -1), x = unit(cross(up, n));
-    auto hit = [&](TouchArea area) {
-        Vec point = tabletCentre + x * ((area.x + area.w / 2 - tablet.w / 2) * tabletScale) -
-                    cross(n, x) * ((area.y + area.h / 2 - tablet.h / 2) * tabletScale);
-        Vec p = s.attitude.apply(point + up * (moon.radius + eyeHeight)) - view.eye;
-        double k = focalLength * cockpitScale * view.zoom / dot(view.viewForward, p);
-        auto pointer = pointerHit(view, k * dot(p, view.viewRight), -k * dot(p, view.viewUp));
-        CHECK(pointer.tablet && pointer.interactive() == (pointer.tablet->key != NavKey::None));
-        return pointer.tablet;
-    };
-    CHECK(hit(navTab(4)) == (NavTap{NavKey::Tab, 4}));
-    CHECK(hit(editKey(4))->key == NavKey::Execute);
-    CHECK(hit(routeRow(1)) == (NavTap{NavKey::Row, 1}));
-    CHECK(hit({2, 120, 3, 3})->key == NavKey::None);
+    CHECK(tabletTap(s.attitude, view, navTab(4)) == (NavTap{NavKey::Tab, 4}));
+    CHECK(tabletTap(s.attitude, view, editKey(4)).key == NavKey::Execute);
+    CHECK(tabletTap(s.attitude, view, routeRow(1)) == (NavTap{NavKey::Row, 1}));
+    CHECK(tabletTap(s.attitude, view, {2, 120, 3, 3}).key == NavKey::None);
     CHECK(!tabletHit(prepare(s, View::Chase), 0, 0));
     s.phone.held = true;
     CHECK(!tabletHit(prepare(s), 0, 0));
@@ -1271,38 +1284,38 @@ void looseDrinks() {
     auto resting = prepare(s).drinks;
     // A parked ship cannot accelerate down through the pad. Neither
     // an ordinary chair swivel nor free fall alone dislodges a drink.
-    CHECK(prepare(burn(s,up*-1,120)).drinks == resting);
+    CHECK(prepare(burn(s,vec_scale(up, -1),120)).drinks == resting);
     auto aisle = burn(update(s,{.seat=true}),{},seatTicks);
     CHECK(!aisle.drinks[0].loose && !aisle.drinks[1].loose);
     auto moved = prepare(aisle);
     for (int i=0; i<2; ++i) {
-        auto expected = seatPivot + turn(up*emptySeatYaw).apply(resting[i].centre-seatPivot);
-        CHECK(length(moved.drinks[i].centre-expected)<1e-8);
+        auto expected = vec_add(seatPivot, rotate(turn(vec_scale(up, emptySeatYaw)), vec_sub(resting[i].centre, seatPivot)));
+        CHECK(length(vec_sub(moved.drinks[i].centre, expected))<1e-8);
     }
     s.phase = Phase::Flying;
     s.position.y += 500;
-    s.attitude = turn(forward * (180*rad));
+    s.attitude = turn(vec_scale(forward, (180*rad)));
     CHECK(prepare(burn(s,{},120)).drinks == resting);
     s.attitude = {};
-    auto small = burn(s,up*-1,12);
+    auto small = burn(s,vec_scale(up, -1),12);
     CHECK(!small.drinks[0].loose && small.drinks[0].rise>0);
     small.throttle = small.actualThrottle = .25;
     small = burn(small,up,60);
     CHECK(prepare(small).drinks == resting);
 
-    auto lift = burn(transferStart(),up*-1,95);
+    auto lift = burn(transferStart(),vec_scale(up, -1),95);
     CHECK(lift.drinks[0].loose && lift.drinks[1].loose);
     auto coast = burn(lift,{},20);
     auto b = *lift.drinks[0].loose;
-    CHECK(length(coast.drinks[0].loose->velocity-b.velocity)<1e-8);
-    CHECK(length(prepare(coast).drinks[0].centre-b.pose.centre-b.velocity*(dt*20))<1e-8);
+    CHECK(length(vec_sub(coast.drinks[0].loose->velocity, b.velocity))<1e-8);
+    CHECK(length(vec_sub(vec_sub(prepare(coast).drinks[0].centre, b.pose.centre), vec_scale(b.velocity, (dt*20))))<1e-8);
     auto ceiling = burn(burn(lift,right,45),{},145);
     CHECK(ceiling.drinks[0].loose->velocity.y<0 && length(ceiling.drinks[0].loose->spin)>.5);
     CHECK(prepare(ceiling).drinks == prepare(ceiling,View::Chase).drinks);
     CHECK(prepare(update(ceiling,{.reset=true})).drinks == resting);
     // The fingers resist the weaker pull from pitching the ship.
     auto pitch = s;
-    for (int i=0; i<95; ++i) pitch = update(pitch,{.rotation=right*-1});
+    for (int i=0; i<95; ++i) pitch = update(pitch,{.rotation=vec_scale(right, -1)});
     CHECK(!pitch.drinks[0].loose && pitch.drinks[0].rise==0);
     CHECK(!pitch.drinks[1].loose && pitch.drinks[1].rise==0);
 
@@ -1318,7 +1331,7 @@ void looseDrinks() {
 
     // Deck friction starts a roll. Resistance eventually brings it to rest.
     auto floor = receiving();
-    floor.drinks[0].loose = LooseBody{{{-1.88,-1.44,1.53},turn(right*90*rad)},{-.6,0,0}};
+    floor.drinks[0].loose = LooseBody{{{-1.88,-1.44,1.53},turn(vec_scale(vec_scale(right, 90), rad))},{-.6,0,0}};
     auto rolling = burn(floor,{},50);
     CHECK(length(rolling.drinks[0].loose->spin)>1);
     CHECK(rolling.drinks[0].loose->pose.centre.x < -1.95);
@@ -1327,7 +1340,7 @@ void looseDrinks() {
     CHECK(burn(stopped,{},120).drinks==stopped.drinks);
     auto cruise = transferStart();
     cruise.drinks = stopped.drinks;
-    CHECK(burn(cruise,right*-1,10).drinks[0].loose->velocity.x>.01);
+    CHECK(burn(cruise,vec_scale(right, -1),10).drinks[0].loose->velocity.x>.01);
     CHECK(std::abs(stopped.drinks[0].loose->pose.centre.y+1.446)<.006);
 
     // A glancing impact transfers momentum to the other drink.
@@ -1341,27 +1354,27 @@ void looseDrinks() {
 void liquids() {
     auto s = transferStart();
     auto held = drinkPoses(s);
-    for (int i=0; i<240; ++i) moveDrinks(s,up*-.4,{},{});
+    for (int i=0; i<240; ++i) moveDrinks(&s,vec_scale(up, -.4),{},{});
     CHECK(drinkPoses(s)==held && !s.coffee.lid);
 
     // Side load tilts water before the lid seal gives way. A short
     // jolt dies away. Vertical lift presses the coffee into the cup.
     s = transferStart();
-    for (int i=0; i<12; ++i) moveDrinks(s,right*11,{},{});
+    for (int i=0; i<12; ++i) moveDrinks(&s,vec_scale(right, 11),{},{});
     CHECK(s.water.normal.x>.3 && s.coffee.surge>0 && !s.coffee.lid);
-    for (int i=0; i<600; ++i) moveDrinks(s,up*12,{},{});
-    CHECK(length(s.water.normal-up)<.001 && length(s.water.spin)<.001);
+    for (int i=0; i<600; ++i) moveDrinks(&s,vec_scale(up, 12),{},{});
+    CHECK(length(vec_sub(s.water.normal, up))<.001 && length(s.water.spin)<.001);
     CHECK(!s.coffee.lid && s.coffee.surge==0);
 
     // The loose bottle spins around its contents during a burn. The
     // loose cup feels no load until it strikes the instrument panel.
     s = transferStart();
-    s.drinks[0].loose = LooseBody{{{.6,0,0},turn(right*1.2)}};
+    s.drinks[0].loose = LooseBody{{{.6,0,0},turn(vec_scale(right, 1.2))}};
     s.drinks[1].loose = LooseBody{{{-.5,-.52,-.4},{}}};
-    for (int i=0; i<10; ++i) moveDrinks(s,forward*-20,{},{});
-    CHECK(!s.coffee.lid && length(s.water.normal-up)<1e-6);
-    CHECK(length(prepare(s).waterNormal-turn(right*-1.2).apply(up))<1e-6);
-    for (int i=0; i<18; ++i) moveDrinks(s,forward*-20,{},{});
+    for (int i=0; i<10; ++i) moveDrinks(&s,vec_scale(forward, -20),{},{});
+    CHECK(!s.coffee.lid && length(vec_sub(s.water.normal, up))<1e-6);
+    CHECK(length(vec_sub(prepare(s).waterNormal, rotate(turn(vec_scale(right, -1.2)), up)))<1e-6);
+    for (int i=0; i<18; ++i) moveDrinks(&s,vec_scale(forward, -20),{},{});
     CHECK(s.coffee.lid && length(s.coffee.lid->spin)>0);
 
     // Follow the transfer controls. Let the throttle and reversers settle.
@@ -1372,7 +1385,7 @@ void liquids() {
     auto spray = prepare(first);
     CHECK(spray.openCup && spray.spill.flying==12);
     CHECK(!first.drinks[1].loose && spray.drinks==held);
-    CHECK(length(spray.spill.lid.centre-held[1].centre)>.15);
+    CHECK(length(vec_sub(spray.spill.lid.centre, held[1].centre))>.15);
     auto braking = burn(first,forward,80);
     auto view = prepare(braking);
     CHECK(view.spill.flying==0 && view.spill.count==12);
@@ -1392,8 +1405,8 @@ void liquids() {
     auto &spot = braking.coffee.drops[0];
     spot = {.centre=cupTray,.surface=up,.onChair=true};
     walking = burn(update(braking,{.seat=true}),{},seatTicks);
-    Vec moved = seatPivot + turn(up*emptySeatYaw).apply(cupTray-seatPivot);
-    CHECK(length(prepare(walking).spill.spots[0].centre-moved)<1e-8);
+    Vec moved = vec_add(seatPivot, rotate(turn(vec_scale(up, emptySeatYaw)), vec_sub(cupTray, seatPivot)));
+    CHECK(length(vec_sub(prepare(walking).spill.spots[0].centre, moved))<1e-8);
 }
 
 int main() {

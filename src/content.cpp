@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 void checkKeys(toml_table_t *table, std::initializer_list<std::string_view> keys) {
@@ -75,11 +76,11 @@ Shift parseShift(std::string text) {
     Shift shift{};
     shift.destination = target;
     shift.fuelKg = double(fuel.u.i);
-    shift.order = std::make_shared<const WorkOrder>(WorkOrder{
+    shift.order = WorkOrder{
         label(job, "owner"), label(job, "cargo"), waybill(job),
         label(job, "flight_order"),
-        loadingBayLabel, depots[target].waybillName, depots[target].padLabel,
-        target, Item::Pump, credits(job), {}, "SH-41001"});
+        loadingBayLabel, depots[size_t(target)].waybillName, depots[size_t(target)].padLabel,
+        target, Item::Pump, credits(job), {}, "SH-41001"};
 
     auto *gigs = toml_array_in(root.get(), "gigs");
     if (!gigs && toml_key_exists(root.get(), "gigs")) throw std::runtime_error("Expected [[gigs]]");
@@ -96,12 +97,12 @@ Shift parseShift(std::string text) {
         const auto &other = shift.offers[parcel ? 0 : 1];
         if (bill == shift.order->waybill || (other && other->waybill == bill))
             throw std::runtime_error("Duplicate waybill " + bill);
-        offer = std::make_shared<const WorkOrder>(WorkOrder{
+        offer = WorkOrder{
             shift.order->owner, label(gig, "cargo"), bill, label(gig, "flight_order"),
-            depots[NorthRidge].waybillName, depots[Central].waybillName, depots[Central].padLabel,
-            Central, parcel ? Item::Samples : Item::Valve, credits(gig),
+            depots[size_t(Depot::NorthRidge)].waybillName, depots[size_t(Depot::Central)].waybillName, depots[size_t(Depot::Central)].padLabel,
+            Depot::Central, parcel ? Item::Samples : Item::Valve, credits(gig),
             toml_key_exists(gig, "return_cargo") ? label(gig, "return_cargo") : "",
-            parcel ? "SH-41003" : "SH-41002"});
+            parcel ? "SH-41003" : "SH-41002"};
     }
 
     auto *crew = toml_array_in(root.get(), "dispatchers");
@@ -116,11 +117,20 @@ Shift parseShift(std::string text) {
         auto offset = toml_int_in(person, "offset_ticks");
         if (!offset.ok || offset.u.i < 0 || offset.u.i >= dispatcherCycle)
             throw std::runtime_error("Invalid offset_ticks at " + workplace);
-        if (shift.dispatcherOffsets[site])
+        if (shift.dispatcherOffsets[size_t(site)])
             throw std::runtime_error("Duplicate dispatcher at " + workplace);
-        shift.dispatcherOffsets[site] = int(offset.u.i);
+        shift.dispatcherOffsets[size_t(site)] = int(offset.u.i);
     }
     return shift;
+}
+
+std::optional<std::string> shiftValidationError(const std::string &text) {
+    try {
+        parseShift(text);
+        return std::nullopt;
+    } catch (const std::runtime_error &e) {
+        return e.what();
+    }
 }
 
 const Shift &openingShift() {
@@ -134,4 +144,8 @@ const Shift &openingShift() {
         }
     }();
     return shift;
+}
+
+HullFinish hullFinish(Coating film, double dust) {
+    return {std::make_shared<const Coating>(std::move(film)), dust};
 }

@@ -1,3 +1,10 @@
+// Keep the GPU expressions inline. The CPU uses the functions in math.hpp.
+#ifndef __cplusplus
+#define vec_add(a, b) ((a) + (b))
+#define vec_sub(a, b) ((a) - (b))
+#define vec_scale(v, s) ((v) * (s))
+#endif
+
 // Shared by flight and both view passes. Positions and heights in this
 // file are in kilometres on the practice planet. Negative relief is water.
 const uint terrainSeed = 124217u;
@@ -22,13 +29,13 @@ float terrainNoise(vec3 p) {
 }
 
 float continent(vec3 p) {
-    float land = terrainNoise(p * .009) + .39 * terrainNoise(p * .033)
-         + .17 * terrainNoise(p * .095) + .071 * terrainNoise(p * .35) - .8255;
-    return mix(.12, land, smoothstep(4., 8., length(p - vec3(0., 600., 0.))));
+    float land = terrainNoise(vec_scale(p, .009)) + .39 * terrainNoise(vec_scale(p, .033))
+         + .17 * terrainNoise(vec_scale(p, .095)) + .071 * terrainNoise(vec_scale(p, .35)) - .8255;
+    return mix(.12, land, smoothstep(4., 8., length(vec_sub(p, vec3(0., 600., 0.)))));
 }
 
 float mountainBelt(vec3 p) {
-    return smoothstep(.44, .89, terrainNoise(p * .028 + vec3(3., 7., 9.)));
+    return smoothstep(.44, .89, terrainNoise(vec_add(vec_scale(p, .028), vec3(3., 7., 9.))));
 }
 
 float ridge(vec3 p) {
@@ -37,7 +44,7 @@ float ridge(vec3 p) {
 
 float relief(vec3 p) {
     // Reserve a level approach around the fixed landing site.
-    float distance = length(p - vec3(0., 600., 0.));
+    float distance = length(vec_sub(p, vec3(0., 600., 0.)));
     if (distance < 4.) return 0.;
     float land = continent(p);
     if (land <= 0.) return land;
@@ -45,8 +52,8 @@ float relief(vec3 p) {
     float peak = range * range * smoothstep(0., .22, land);
     float height = land * .5;
     if (peak > .001) {
-        float crags = ridge(p * .37) + .45 * ridge(p * .89) + .21 * ridge(p * 1.93);
-        height += (peak - .001) * (.62 + 1.13 * ridge(p * .12) + .91 * crags);
+        float crags = ridge(vec_scale(p, .37)) + .45 * ridge(vec_scale(p, .89)) + .21 * ridge(vec_scale(p, 1.93));
+        height += (peak - .001) * (.62 + 1.13 * ridge(vec_scale(p, .12)) + .91 * crags);
     }
     return smoothstep(4., 13., distance) * height;
 }

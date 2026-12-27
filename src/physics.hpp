@@ -11,5 +11,5 @@ inline double surfaceDistance(Body body, Vec normal, Vec target) {
     return body.radius * std::atan2(length(cross(normal, target)), dot(normal, target));
 }
 inline Vec gravity(Vec p, Body body) {
-    return unit(p) * (-body.surfaceG * body.radius * body.radius / dot(p, p));
+    return vec_scale(unit(p), (-body.surfaceG * body.radius * body.radius / dot(p, p)));
 }

@@ -40,9 +40,9 @@ struct OilReading {
 
 OilReading readOil(const OilLoop &oil, bool powered);
 double powerLimit(const OilLoop &oil);
-void circulate(OilLoop &oil, double load, bool powered, double seconds);
-void actuateCovers(Maintenance &m);
-void maintain(State &s, const Controls &c);
+void circulate(OilLoop *oil, double load, bool powered, double seconds);
+void actuateCovers(Maintenance *m);
+void maintain(State *s, const Controls &c);
 State maintenanceStart();
 Touch serviceHit(const State &s, double x, double y);
 constexpr Vec cabinet(int i) { return {i ? 1.04 : -1.04, 5.41, .095}; }

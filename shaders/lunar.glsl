@@ -65,23 +65,23 @@ float gradeDistance(vec3 p, vec3 ridgeUp, float wallZ, float wallHalfWidth) {
 float lunarHeight(vec3 p, vec3 ridgeUp, float wallZ, float wallHalfWidth, int detail) {
     float edge = gradeDistance(p, ridgeUp, wallZ, wallHalfWidth);
     if (edge <= 0.) return 0.;
-    vec3 q = p + vec3(9379., 781., 2842.);
-    float broad = terrainNoise(q * .00037);
-    float hills = terrainNoise(q * .0016);
+    vec3 q = vec_add(p, vec3(9379., 781., 2842.));
+    float broad = terrainNoise(vec_scale(q, .00037));
+    float hills = terrainNoise(vec_scale(q, .0016));
     float h = 205. * (broad - .5) + 82. * (hills - .5);
-    h += 34. * (ridge(q * .0037) - .65);
+    h += 34. * (ridge(vec_scale(q, .0037)) - .65);
     if (detail > 0) {
-        h += 8. * (terrainNoise(q * .014) - .5);
-        h += 3. * (ridge(q * .036) - .65);
+        h += 8. * (terrainNoise(vec_scale(q, .014)) - .5);
+        h += 3. * (ridge(vec_scale(q, .036)) - .65);
     }
-    if (detail > 1) h += .58 * (terrainNoise(q * .25) - .5);
+    if (detail > 1) h += .58 * (terrainNoise(vec_scale(q, .25)) - .5);
     // Blend projections at high latitudes to avoid a seam on the sphere.
     float radius = length(p);
     float x = smoothstep(.42, .78, abs(p.x) / radius);
     float y = smoothstep(.42, .78, abs(p.y) / radius);
     float z = smoothstep(.42, .78, abs(p.z) / radius);
     // Deflect the impact grids and break up the rims with the same geology.
-    p = p + vec3(hills - .5, broad - .5, terrainNoise(q * .0021) - .5) * 83.;
+    p = vec_add(p, vec_scale(vec3(hills - .5, broad - .5, terrainNoise(vec_scale(q, .0021)) - .5), 83.));
     float pits = 0.;
     if (x > 0.) pits += x * impacts(p.y, p.z, detail);
     if (y > 0.) pits += y * impacts(p.x, p.z, detail);

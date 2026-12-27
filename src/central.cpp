@@ -67,7 +67,7 @@ static constexpr Key keys[] = {{Switch::FlatDoor, {1.54, 1.32, 73.19}, {0, 0, 1}
                                {Switch::NextPosting, {4.72, 1.12, 31}, {-1, 0, 0}, .55, .14}};
 
 static bool reachable(Vec eye, const Key &key) {
-    Vec delta = eye - key.centre;
+    Vec delta = vec_sub(eye, key.centre);
     return dot(delta, key.normal) > 0 && length(delta) < 2.65;
 }
 
@@ -84,8 +84,8 @@ static Key monitor(const District &district) {
 static bool hit(const Key &key, Vec eye, Vec ray) {
     double slope = dot(ray, key.normal);
     if (slope >= -.001 || !reachable(eye, key)) return false;
-    Vec q = eye - key.centre;
-    Vec p = q - ray * (dot(q, key.normal) / slope);
+    Vec q = vec_sub(eye, key.centre);
+    Vec p = vec_sub(q, vec_scale(ray, (dot(q, key.normal) / slope)));
     double across = key.normal.x ? p.z : p.x;
     double vertical = key.normal.y ? p.z : p.y;
     return std::abs(vertical) < key.halfHeight && std::abs(across) < key.halfWidth;
@@ -100,22 +100,22 @@ Switch facilityHit(const District &district, Vec eye, Vec ray) {
     return Switch::None;
 }
 
-void useTrainingPC(State &s, const Controls &c) {
-    if (s.ground.place != Place::Foot || s.phone.held || !c.clicks[size_t(Switch::TrainingPC)]) return;
-    Vec eye = s.ground.feet + up * 1.65;
-    if (reachable(eye, monitor(s.district)) || (s.district.active && reachable(eye, keyboard)))
-        s.training.session = Session::Menu;
+void useTrainingPC(State *s, const Controls &c) {
+    if (s->ground.place != Place::Foot || s->phone.held || !c.clicks[size_t(Switch::TrainingPC)]) return;
+    Vec eye = vec_add(s->ground.feet, vec_scale(up, 1.65));
+    if (reachable(eye, monitor(s->district)) || (s->district.active && reachable(eye, keyboard)))
+        s->training.session = Session::Menu;
 }
 
-void runDistrict(State &s, const Controls &c) {
-    auto &district = s.district;
-    auto &feet = s.ground.feet;
-    if (!s.phone.held && c.clicks[size_t(Switch::Eat)])
+void runDistrict(State *s, const Controls &c) {
+    auto &district = s->district;
+    auto &feet = s->ground.feet;
+    if (!s->phone.held && c.clicks[size_t(Switch::Eat)])
         district.carried = Lunch::None;
-    if (!s.phone.held && c.clicks.any()) {
+    if (!s->phone.held && c.clicks.any()) {
         bool freeHand = district.carried == Lunch::None;
         for (auto &key : keys) {
-            if (!c.clicks[size_t(key.key)] || !reachable(feet + up * 1.65, key)) continue;
+            if (!c.clicks[size_t(key.key)] || !reachable(vec_add(feet, vec_scale(up, 1.65)), key)) continue;
             switch (key.key) {
             case Switch::FlatDoor:
                 district.open = !district.open;
@@ -127,7 +127,7 @@ void runDistrict(State &s, const Controls &c) {
                 district.model = (district.model + 1) % showroom.size();
                 break;
             case Switch::NextPosting:
-                district.posting = (district.posting + 1) % (1 + s.content.offers.size());
+                district.posting = (district.posting + 1) % (1 + s->content.offers.size());
                 break;
             case Switch::Soup:
             case Switch::Stew:
