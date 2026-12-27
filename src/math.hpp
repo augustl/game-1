@@ -23,7 +23,7 @@ inline double length(Vec v) {
     return std::sqrt(dot(v, v));
 }
 inline Vec unit(Vec v) {
-    return vec_scale(v, (1 / length(v)));
+    return vec_scale(v, 1 / length(v));
 }
 
 constexpr Vec right{1, 0, 0}, up{0, 1, 0}, forward{0, 0, -1};
@@ -49,5 +49,5 @@ inline Vec rotate(Rotation q, Vec p) {
 inline Rotation turn(Vec rotation) {
     double angle = length(rotation);
     if (angle == 0) return {};
-    return {std::cos(angle / 2), vec_scale(rotation, (std::sin(angle / 2) / angle))};
+    return {std::cos(angle / 2), vec_scale(rotation, std::sin(angle / 2) / angle)};
 }

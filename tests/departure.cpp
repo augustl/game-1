@@ -33,7 +33,9 @@ static void click(State *s, Switch sw) {
             bool stair = sw == Switch::StairLock;
             auto door = stair ? s->ground.airstair : s->ground.shutter;
             double sign = stair ? -1 : 1;
-            cap = vec_add(vec_sub((stair ? stairSpindle : hatchSpindle), vec_scale(forward, (sign * handleDepth(door)))), vec_scale((isLocked(door) ? vec_scale(right, sign) : vec_scale(up, -1.)), .16));
+            Vec spindle = stair ? stairSpindle : hatchSpindle;
+            Vec grip = isLocked(door) ? vec_scale(right, sign) : vec_scale(up, -1.);
+            cap = vec_add(vec_sub(spindle, vec_scale(forward, sign * handleDepth(door))), vec_scale(grip, .16));
         }
         for (int k = 0; k < int(std::size(aisleKeys)); ++k)
             if (sw == aisleKeys[k]) cap = aisleKey(k);

@@ -536,7 +536,9 @@ static void orbitCamera() {
             low.bay.lifts[size_t(Depot::Central)].truck.position.x = -8;
             auto wall = prepare(low, View::Chase);
             REQUIRE(wall.eye.x >= -9 && wall.eye.y > 5);
-            REQUIRE(length(vec_sub(vec_sub(vec_add(wall.eye, vec_scale(wall.viewForward, radius)), low.bay.lifts[size_t(Depot::Central)].truck.position), vec_scale(up, 1.45))) < 1e-8);
+            Vec pivot = vec_add(wall.eye, vec_scale(wall.viewForward, radius));
+            Vec truck = low.bay.lifts[size_t(Depot::Central)].truck.position;
+            REQUIRE(length(vec_sub(vec_sub(pivot, truck), vec_scale(up, 1.45))) < 1e-8);
         }
     }
 }

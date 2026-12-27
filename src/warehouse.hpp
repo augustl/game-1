@@ -50,8 +50,13 @@ struct LiftPose {
     Vec pivot;
     Rotation turn;
 };
-inline Vec transformPoint(const LiftPose &pose, Vec p) { return vec_add(pose.pivot, rotate(pose.turn, vec_sub(p, pose.pivot))); }
-inline Vec inversePoint(const LiftPose &pose, Vec p) { return vec_add(pose.pivot, rotate(Rotation{pose.turn.w, vec_scale(pose.turn.v, -1)}, vec_sub(p, pose.pivot))); }
+inline Vec transformPoint(const LiftPose &pose, Vec p) {
+    return vec_add(pose.pivot, rotate(pose.turn, vec_sub(p, pose.pivot)));
+}
+inline Vec inversePoint(const LiftPose &pose, Vec p) {
+    Rotation inverse{pose.turn.w, vec_scale(pose.turn.v, -1)};
+    return vec_add(pose.pivot, rotate(inverse, vec_sub(p, pose.pivot)));
+}
 LiftPose liftPose(const Lift &lift);
 
 // The side lanes hold stock for other drivers. Its inventory tag stays

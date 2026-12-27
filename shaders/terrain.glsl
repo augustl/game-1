@@ -1,8 +1,8 @@
-// The CPU versions of these operations live in math.hpp.
+// Keep the GPU expressions inline. The CPU uses the functions in math.hpp.
 #ifndef __cplusplus
-vec3 vec_add(vec3 a, vec3 b) { return a + b; }
-vec3 vec_sub(vec3 a, vec3 b) { return a - b; }
-vec3 vec_scale(vec3 v, float s) { return v * s; }
+#define vec_add(a, b) ((a) + (b))
+#define vec_sub(a, b) ((a) - (b))
+#define vec_scale(v, s) ((v) * (s))
 #endif
 
 // Shared by flight and both view passes. Positions and heights in this

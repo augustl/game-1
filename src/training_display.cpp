@@ -224,7 +224,9 @@ static void field(Canvas *p,const TrainingView &v) {
         auto color=i%5?Color{.035,.174,.16,1}:grid;
         for (double k:{-1.,1.}) {
             Vec a=k<0?right:forward, b=k<0?forward:right;
-            plotLine(&plot, vec_sub(vec_add(floor, vec_scale(a, (i*cell))), vec_scale(b, (10*cell))),vec_add(vec_add(floor, vec_scale(a, (i*cell))), vec_scale(b, (10*cell))),color,1);
+            Vec centre = vec_add(floor, vec_scale(a, i * cell));
+            Vec extent = vec_scale(b, 10 * cell);
+            plotLine(&plot, vec_sub(centre, extent), vec_add(centre, extent), color, 1);
         }
     }
     if (v.lesson==Lesson::Taxi) {
