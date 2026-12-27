@@ -65,13 +65,15 @@ Press **T** to raise or lower the phone with your left hand. In either seat, low
 - **Store** installs the [premium gig apps](#premium-gig-apps). A download takes about 2.5 seconds and continues while you use another app.
 - **Stopwatch** on the home screen times up to 100 minutes before rolling over. Start it, dock the phone and time a burn. The game clock stops during pause and help.
 
-**WMS Mobile** keeps your last tab and your paperwork. Leaving the scanner closes the camera and returns to the work order. Tap **WORK ORDER** for the pickup bin, drop point, recipient and pay. **WAYBILL** shows the document number and bars. The simulation keeps running while you use it.
+**Open WMS Mobile from Home to see Gigs.** Each row shows the route, cargo, weight, equipment classes, pickup bin and pay. Tap a row to take or resume a job. **Tasks** lists the pickup and delivery in order. **Waybill** identifies the shipment and its contents. Tap **< GIGS** to return to the list. Finished jobs leave the list. Wallet keeps recent payments.
 
-**Tap GIGS at any time to take or resume an order.** The phone remembers each job’s scan and pickup report separately. You can leave Dispatch open, haul another load and come back for the pump. Switching orders leaves the flight computer alone.
+**New Game opens directly on Dispatch 17.** Walk with **WASD** while the phone is up. Hold the right mouse button to look around and move the phone aside. Release it to tap the screen. The scanner stays centred while you aim. Lowering the phone keeps your place except in the scanner, which returns to Tasks.
 
-**To check a shipment, stand within 3 m of the document.** Tap **SCAN**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
+The phone remembers each job’s scan and pickup report separately. You can leave Dispatch open, haul another load and come back for the pump. Switching orders leaves the flight computer alone.
 
-A successful scan records the document for that job. You can do it at either depot. To report collection, return to **WORK ORDER** and tap **CONFIRM PICKUP**. This optional report records your word. Some brokers pay extra for it. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
+**To check a shipment, stand within 3 m of the document.** Tap **SCAN DOCUMENT**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
+
+A successful scan records the document for that job. You can do it at either depot. To report collection, return to **TASKS** and tap **CONFIRM PICKUP**. This optional report records your word. Some brokers pay extra for it. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
 
 ## Premium gig apps
 
@@ -84,14 +86,14 @@ A successful scan records the document for that job. You can do it at either dep
 
 1. On the phone, press **HOME**, open **STORE** and select **DOWNLOAD**. Open the installed app and tap **SIGN UP** once you qualify.
 2. Check the route, bins and pay. Tap **BOOK IN WMS**. The broker uses the same exchange shipment and waybill as the WMS listing. You can switch orders and resume through **GIGS** without losing the bonus terms.
-3. Scan the freight. Open **WORK ORDER** and tap **CONFIRM PICKUP** before the receiver signs. If you skip this report, the receiver can still accept the shipment and pay the base rate.
+3. Scan the freight. Open **TASKS** and tap **CONFIRM PICKUP** before the receiver signs. If you skip this report, the receiver can still accept the shipment and pay the base rate.
 4. Deliver the item and [scan the receiver’s badge](#unload-and-get-paid). Check **WALLET** for the payment. A new waybill needs a new booking.
 
 The network and store run inside the game. The handset keeps its apps, accounts and receipts for the current session. A fresh start clears them.
 
 ## Side lane stock
 
-**Every pallet on the warehouse floor can move.** Each depot has four extra loads facing the centre lane. Drive squarely into the pockets from the aisle. You can clear space for a turn, block your own unloading bin or take somebody else’s freight across the moon. The clerk pays only for the item on the order.
+**Every pallet in the racks can move.** Each depot has four extra loads facing the centre lane. Drive squarely into the pockets from the aisle. You can clear space for a turn, block your own unloading bin or take somebody else’s freight across the moon. The clerk pays only for the item on the order.
 
 | Load | Central | North Ridge | Gross mass |
 | --- | --- | --- | --- |
@@ -102,13 +104,13 @@ The network and store run inside the game. The handset keeps its apps, accounts 
 
 Try lifting the filters and then the ballast. The heavier load slows the carriage and the truck. Once the load rests on the deck, the extra mass also affects takeoff and braking.
 
-**Look left of the pump for the red gas rack.** Hit it hard with raised forks, slam it into the end of the hold or land hard with the rack loose. A ruptured disc exposes a red flag. The rack hisses and sprays for five seconds as the gauge falls. The empty rack still weighs 860 kg. Scanning its label always reads the original shipping weight. Check the gauge on the rack for the remaining pressure.
+**Look for the red gas rack in B-1-03 at Central.** Hit it hard with raised forks, slam it into the end of the hold or land hard with the rack loose. A ruptured disc exposes a red flag. The rack hisses and sprays for five seconds as the gauge falls. The empty rack still weighs 860 kg. Scanning its label always reads the original shipping weight. Check the gauge on the rack for the remaining pressure.
 
 ## Forklift stability
 
 **Keep the load low and close to the mast.** The truck can tip even when the forks can lift the pallet. Watch the **TILT** light beside the speedometer. It comes on once the truck leans more than three degrees. Press **V** to see which wheels have lifted.
 
-- **Try a shallow pickup.** Approach the iron ballast at Central. Stop about 30 cm short of a full pickup, with the forks still in the pockets. Hold **E**. The rear wheels lift and steering stops working. The load can catch against the wall or the floor. Hold **Q** to put the load down, drive farther into the pockets and try again.
+- **Try a shallow pickup.** Approach the iron ballast at Central. Move it out from under the shelf first. Set it down, then stop about 30 cm short of a full pickup, with the forks still in the pockets. Hold **E**. The rear wheels lift and steering stops working. The load can catch against the wall or the floor. Hold **Q** to put the load down, drive farther into the pockets and try again.
 - **Try a tight turn.** Carry the pump just above the floor and turn in open space. Try the same turn at full speed with the pump raised all the way. A sustained turn can roll the truck onto its side. A hard impact can also rupture a gas rack.
 
 A fallen truck stays where it lands. Press **F** to climb out once it stops. In the opening bay **Reset Scenario** in F3 resets the whole departure, including the freight. The depot has no recovery vehicle yet.
@@ -121,9 +123,13 @@ A fallen truck stays where it lands. Press **F** to climb out once it stops. In 
 
 **If you run flat away from a post, take the orange booster from the Lift Service bench.** Click the pack, then click the rear socket on the truck. A full pack supplies 3% of the truck battery in 30 seconds. Click it again to disconnect. Return it to the bench cradle to recharge.
 
-**Find A-12-2 on the right as you face the loading bridge.** Check the pump’s sleeve against the waybill with the [scanner](#the-work-phone). Approach squarely with the fork display near **62 cm**. Drive into the pockets, lift clear of the shelf and reverse before turning into the centre lane. Look for **MF-10 / FLEET 17** above **CENTRAL / BAY 04**. The teal floor bin is for incoming deliveries.
+**Find row A on the right as you face the loading bridge.** Each row has two levels and four positions per level. Face the row and count from the left. **A-2-03** means the third position on the upper level. Read the tag above the opening. Floor positions have white tags and upper positions have yellow tags.
 
-For a quick loading test, `./run --forklift` starts you in the seat with the pump at floor level directly ahead. Leave the forks down to enter its pockets.
+**Match shipment SH-41001 to its waybill with the [scanner](#the-work-phone).** The bin label stays on the beam. The shipment ID, waybill number and barcode travel on the pump’s sleeve. Moving the pallet leaves the original pickup address on the issued order.
+
+**Approach squarely with the fork display near 209 cm.** Drive into the pockets, lift clear and reverse until the tips clear the beam. Lower the pallet before turning into the centre lane. Look for **MF-10 / FLEET 17** above **CENTRAL / BAY 04**. The teal floor bin is for incoming deliveries.
+
+For a quick loading test, `./run --forklift` starts you in the seat with the pump at floor level in **OUT-02** directly ahead. Leave the forks down to enter its pockets.
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
@@ -204,7 +210,7 @@ Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear p
 1. Press **F** and walk aft down the left aisle. Click the white handle on the crew door to unlock it. Press **OPEN** under **AIRSTAIR** and go down. Turn the yellow grip on the cargo hatch to **UNLOCK** and press **OPEN** under **HATCH**. Step close to the left edge of the pallet and click the striped handle to raise it. Scan the exposed shipping document if you have yet to verify the pump.
 2. Get into Lift 12. With the truck stopped, raise the empty forks to **117 cm**. The pockets sit above a 105 cm deck. The forks clear the deck at 113 cm and reach the underside of the load at 123 cm.
 3. Drive straight into the pockets and lift a little. Reverse until the pallet clears the sill. Keep the truck straight and lower the load for travel. Use V and right-drag to check the floor behind you.
-4. Centre the pallet in **A-12-1** under the suspended sign. Lower the forks fully and back clear. Stop and get out.
+4. Centre the pallet in **IN-01** under the suspended sign. Lower the forks fully and back clear. Stop and get out.
 5. Find **RECEIVING** to the right as you face the ship. Scan **M. Dahl’s staff ID**. If the receiver reports a missing scan or a misplaced load, correct it and scan the ID again. The signed receipt credits **360** once.
 
 ## Choose a return load
@@ -213,8 +219,8 @@ Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear p
 
 | Cargo | Pick at North Ridge | Deliver at Central | Pay |
 | --- | --- | --- | --- |
-| Valve block | B-24-3 | A-12-1 | 420 credits |
-| Core samples | C-06-2 | Yellow desk tray | 185 credits |
+| Valve block | OUT-01 | IN-01 | 420 credits |
+| Core samples | C-1-02 | Yellow desk tray | 185 credits |
 
 **Take both jobs on one flight for 605 credits.** Open each order before scanning its freight. Load the valve block and carry the samples aboard by hand. At Central, deliver both items and scan the receiver’s ID once with each order open. Either order can go first.
 
@@ -228,7 +234,7 @@ Shut and lock the hatch outside. Board, shut and lock the airstair inside, then 
 
 At Central, face along the yellow line away from the warehouse and reverse to the buffers. Connect and unload with Lift 07 or put the carton on the receiving tray. Scan **S. Ito’s staff ID** for payment. The prototype keeps credits for the current run only.
 
-**Open GIGS again to keep hauling.** Receiving immediately repacks the case and puts a fresh waybill on it. Scan the new slip after accepting the job. Take a rebuilt valve from **A-12-1** to **B-24-3** at North Ridge, or sample kits from the desk tray to **C-06-2**. Each pays the same as the trip to Central. Set **N RIDGE 02** on the flight computer. When M. Dahl signs, the next load for Central appears at that same drop point.
+**Open GIGS again to keep hauling.** Receiving immediately repacks the case and puts a fresh waybill on it. Scan the new slip after accepting the job. Take a rebuilt valve from **IN-01** to **OUT-01** at North Ridge, or sample kits from the desk tray to **C-1-02**. Each pays the same as the trip to Central. Set **N RIDGE 02** on the flight computer. When M. Dahl signs, the next load for Central appears at that same drop point.
 
 ## Standard docking ports
 

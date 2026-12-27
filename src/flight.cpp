@@ -452,6 +452,10 @@ State update(State s, Controls c) {
     usePhone(s, c.phone);
     auto &player = s.player;
     player.phoneLift = std::clamp(player.phoneLift + (s.phone.held ? 1 : -1), 0, phoneTicks);
+    // Keep the scanner aligned with the eye. Otherwise move the handset
+    // out of the sight line while the player looks around on foot.
+    bool aside = s.phone.held && s.ground.place == Place::Foot && c.look;
+    player.phoneAside = scanning(s.phone) ? 0 : std::clamp(player.phoneAside + (aside ? 1 : -1), 0, glanceTicks);
     if (player.move.remaining) {
         --player.move.remaining;
         if (!player.move.remaining) player.move = {};
@@ -461,7 +465,7 @@ State update(State s, Controls c) {
         c.center = true;
         c.mouseX = c.mouseY = c.wheel = 0;
         c.swapMode = false;
-        if (!scanning(s.phone) || s.ground.place != Place::Foot) {
+        if (s.ground.place != Place::Foot) {
             c.panX = c.panY = c.zoomWheel = 0;
             c.recenterView = c.look = false;
         }

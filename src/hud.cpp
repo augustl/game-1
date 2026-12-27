@@ -1261,7 +1261,7 @@ void broker(Canvas &p, const Phone &phone, int i) {
     } else if (offer) {
         p.text(42,250,offer->cargo,15,ink);
         p.text(42,282,offer->target == Central ? "N RIDGE 02 > CENTRAL 01" : "CENTRAL 01 > N RIDGE 02",11,blue);
-        p.text(42,319,"PICK "+std::string(pickBin(*offer)),11,ink);
+        p.text(42,319,"PICK "+pickBin(*offer),11,ink);
         p.text(42,345,"DROP "+std::string(dropBin(*offer)),11,ink);
         p.text(42,382,fmt("BASE PAY  %.0f CR",offer->credits),12,ink);
     } else p.text(42,251,"NO OPEN LISTINGS",12,ink);
@@ -1278,7 +1278,6 @@ void broker(Canvas &p, const Phone &phone, int i) {
 void handset(Canvas &p, const Phone &phone) {
     const bool trial = phone.assignment == Assignment::DockTrial;
     const bool transfer = phone.assignment == Assignment::Transfer;
-    const bool test = transfer || trial || phone.assignment == Assignment::Practice;
     constexpr Color yellow{.97, .66, .11, 1}, navy{.045, .15, .33, 1}, grey{.71, .74, .72, 1};
     constexpr Color ink{.07, .105, .12, 1}, white{.93, .96, .91, 1}, lcdWhite{.84, .87, .82, 1};
     p.plate(4, 9, 340, 653, 29, {0, 0, 0, .6});
@@ -1336,8 +1335,59 @@ void handset(Canvas &p, const Phone &phone) {
             if (phone.app == brokers[i].app) return mobile::broker(p,phone,i);
     }
     p.box(21, 75, 298, 42, navy);
-    p.text(32, 88, "WMS MOBILE", 15, white);
-    p.text(307, 91, "V3.14", 10, white, 1);
+    auto loadInfo = [](const WorkOrder &order) {
+        return order.item == Item::Samples ? fmt("CARTON  %.0f KG",cartonKg) : fmt("PALLET  %.0f KG",palletKg);
+    };
+    auto ratings = [](const WorkOrder &order) {
+        return order.item == Item::Samples ? "CLASS C" : "CLASS F + C";
+    };
+    auto pay = [](const WorkOrder &order, int bonus) {
+        auto amount = std::to_string(order.credits);
+        if (bonus) amount += "+" + std::to_string(bonus);
+        return amount + " CR";
+    };
+    const auto *job = phone.order.get();
+    if (phone.page == PhonePage::Gigs || !job) {
+        auto list = gigList(phone);
+        p.text(32,88,"WMS MOBILE",15,white);
+        p.text(307,91,"V3.14",10,white,1);
+        p.box(21,117,298,46,ink);
+        p.text(34,132,"GIGS",15,white);
+        p.text(304,134,std::to_string(list.count)+" OPEN",12,yellow,1);
+        if (!list.count) {
+            p.text(170,228,"NO OPEN GIGS",14,navy,.5);
+            if (phone.assignment != Assignment::Delivery) {
+                p.text(170,295,trial ? "PORT SERVICES / L01" : "FLIGHT TEST",12,ink,.5);
+                p.text(170,323,trial ? "CLAMP TEST" : transfer ? "LUNAR ORBIT > HOME FLYBY" :
+                       "PAD 01 / 1.00 G",11,navy,.5);
+            }
+        }
+        for (int i=0; i<list.count; ++i) {
+            auto area = gigRow(i);
+            double y = area.y;
+            const auto &order = *list.rows[i].order;
+            const auto &saved = phone.parked[int(order.item)];
+            bool current = job == &order;
+            auto status = current ? "CURRENT" : saved.accepted ? "IN PROGRESS" : "AVAILABLE";
+            p.box(area.x,y,area.w,area.h-2,i%2 ? lcdWhite : white);
+            if (current) p.box(area.x,y,5,area.h-2,yellow);
+            p.text(35,y+13,order.flightOrder,11,navy);
+            p.text(305,y+13,status,11,navy,1);
+            p.text(35,y+39,order.cargo,15,ink);
+            p.text(305,y+40,">",14,navy,1);
+            auto from = order.origin == loadingBayLabel ? "CENTRAL 04" : order.origin;
+            p.text(35,y+68,std::string(from)+" > "+std::string(order.destination),10,ink);
+            p.text(35,y+91,loadInfo(order),10,navy);
+            p.text(305,y+91,ratings(order),10,navy,1);
+            p.text(35,y+116,"PICK "+pickBin(order,phone.floorPickup),11,ink);
+            p.text(305,y+114,pay(order,current ? phone.bonus : saved.bonus),11,ink,1);
+        }
+        return;
+    }
+    // Every detail view has the same path back to its parent list.
+    p.text(34,88,"< GIGS",15,white);
+    p.box(131,81,1,30,grey);
+    p.text(306,90,job->flightOrder,12,white,1);
     auto button = [&](TouchArea b, const char *name, bool active) {
         p.box(b.x, b.y, b.w, b.h, active ? ink : white);
         p.box(b.x + 2, b.y + 2, b.w - 2, b.h - 2, active ? white : ink);
@@ -1345,24 +1395,19 @@ void handset(Canvas &p, const Phone &phone) {
         p.text(b.x + b.w * .5, b.y + (b.h - 12) * .5, name, 12, ink, .5);
     };
     const bool bill = phone.page == PhonePage::Waybill;
-    const bool board = phone.page == PhonePage::Gigs;
     const bool scan = phone.page == PhonePage::Scanner;
     const bool done = paid(phone);
-    button(jobTab, done ? "RECEIPT" : "WORK ORDER", phone.page == PhonePage::Job);
+    button(jobTab, done ? "RECEIPT" : "TASKS", phone.page == PhonePage::Job);
     button(billTab, "WAYBILL", bill);
-    if (!test) {
-        button(scanTab, "SCAN", scan);
-        button(gigsTab, "GIGS", board);
+    if (!scan) button(scanTab, done ? "SCAN CODE" : phone.verified ? "SCAN STAFF ID" : "SCAN DOCUMENT", true);
+    if (bill || scan || done) {
+        p.box(30,174,280,33,ink);
+        p.text(40,185,scan ? "SCANNER / 1D" : job->flightOrder,11,white);
+        p.text(300,185,done ? "PAID" : phone.pickedUp ? "PICKED UP" :
+               phone.verified ? "VERIFIED" : "ISSUED",11,yellow,1);
     }
-    p.box(30, 174, 280, 33, ink);
-    const auto *job = phone.order.get();
-    std::string heading = test ? "TEST FLIGHT" : board ? "OPEN BOARD" : scan ? "SCAN / 1D" :
-                               job->flightOrder;
-    p.text(40, 185, heading, 11, white);
-    p.text(300, 185, board ? std::to_string(phone.balance) + " CR" :
-           done ? "PAID" : phone.pickedUp ? "PICKED UP" : phone.verified ? "VERIFIED" : "ISSUED", 11, yellow, 1);
     auto row = [&](int i, const char *key, std::string_view value) {
-        int height = bill || test ? 42 : 35;
+        int height = bill ? 42 : 35;
         int y = 207 + i * height;
         p.box(30, y, 280, height, i % 2 ? lcdWhite : white);
         p.box(30, y + height - 1, 280, 1, grey);
@@ -1370,52 +1415,17 @@ void handset(Canvas &p, const Phone &phone) {
         p.text(40, y + height / 2 - 6, key, 10, navy);
         p.text(127, y + height / 2 - 6, value, 11, ink);
     };
-    if (transfer) {
-        row(0, "UNIT", "FLIGHT TEST");
-        row(1, "FROM", "LUNAR ORBIT");
-        row(2, "TO", "HOME FLYBY");
-        row(3, "CARGO", "NONE");
-    } else if (trial) {
-        row(0, "UNIT", "PORT SERVICES");
-        row(1, "SITE", "L01 / LUNAR");
-        row(2, "TASK", "CLAMP TEST");
-        row(3, "CARGO", "TEST LOAD");
-    } else if (test) {
-        row(0, "UNIT", "FLIGHT TEST");
-        row(1, "SITE", "PAD 01");
-        row(2, "GRAVITY", "1.00 G");
-        row(3, "CARGO", "NONE");
-    } else if (scan) {
+    if (scan) {
         p.box(30, 218, 280, 220, ink);
         p.text(170, 444, phone.scanCode.empty() ? "AIM AT LABEL OR STAFF ID" : phone.scanCode, 10, navy, .5);
         p.text(170, 465, phone.notice.empty() ? "RIGHT DRAG TO AIM" : phone.notice, 11, ink, .5);
         button(readButton, "READ CODE", true);
-    } else if (board) {
-        for (int i = 0; i < 2; ++i) {
-            auto offer = phone.offers[i];
-            if (!offer) continue;
-            int y = 214 + 145 * i;
-            p.box(30, y, 280, 135, white);
-            p.box(30, y, 4, 135, navy);
-            p.text(42, y + 11, offer->flightOrder, 11, navy);
-            p.text(298, y + 11, std::to_string(offer->credits) + " CR", 12, ink, 1);
-            p.text(42, y + 35, offer->cargo, 13, ink);
-            p.text(42, y + 55, offer->target == Central ? "N RIDGE 02 > CENTRAL 01" :
-                                                         "CENTRAL 01 > N RIDGE 02", 10, navy);
-            p.text(42, y + 72, "PICK " + std::string(pickBin(*offer)), 10, navy);
-            bool accepted = phone.parked[int(offer->item)].accepted;
-            button(acceptButton(i), job == offer.get() ? "OPEN CURRENT" :
-                   accepted ? "RESUME ORDER" : i ? "TAKE / PARCEL" : "TAKE / PALLET", true);
-        }
-        if (phone.dispatch)
-            button(dispatchButton, job == phone.dispatch.get() ? "OPEN DISPATCH" : "RESUME DISPATCH", true);
-        else if (!phone.offers[0] && !phone.offers[1])
-            p.text(170, 514, "NO OPEN LISTINGS", 10, navy, .5);
+        p.text(170,560,"CARGO OR STAFF ID",11,navy,.5);
     } else if (bill) {
-        row(0, "CARGO", job->cargo);
-        row(1, "PACK", job->item == Item::Samples ? "1 CARTON" : "1 PALLET");
-        row(2, "PICK BIN", pickBin(*job));
-        row(3, "DROP", dropBin(*job));
+        row(0, "SHIPMENT", job->shipment);
+        row(1, "GOODS", job->cargo);
+        row(2, "QTY", job->item == Item::Samples ? "1 CARTON" : "1 PALLET");
+        row(3, "GROSS", fmt("%.0f KG",job->item == Item::Samples ? cartonKg : palletKg));
         p.box(30, 385, 280, 147, white);
         barcode(p, 46, 398, 248, 58, job->waybill, ink);
         p.text(170, 472, job->waybill, 12, ink, .5);
@@ -1453,20 +1463,38 @@ void handset(Canvas &p, const Phone &phone) {
             stroke({{105,506},{266,495}});
         }
     } else {
-        row(0, "SHIP", "MF-10 / FLEET 17");
-        row(1, "LOAD AT", job->origin);
-        row(2, "PICK BIN", pickBin(*job));
-        row(3, "CARGO", job->cargo);
-        row(4, "TO", job->destination);
-        row(5, "DROP BIN", dropBin(*job));
-        row(6, "SIGN", clerk(job->target));
-        p.box(30, 465, 280, 67, white);
-        p.text(41, 477, phone.bonus ? "PICKUP BONUS" : job->owner, 10, navy);
-        auto extra = phone.bonus ? " + " + std::to_string(phone.bonus) : "";
-        p.text(298, 477, std::to_string(job->credits) + extra + " CR", 10, navy, 1);
-        if (phone.verified && !phone.pickedUp) button(pickupButton, "CONFIRM PICKUP", true);
-        else p.text(41, 503, phone.pickedUp ? "SCAN RECEIVER ID" :
-                    phone.bonus ? "SCAN THEN CONFIRM PICKUP" : "SCAN CARGO AND STAFF ID", 11, ink);
+        p.box(30,170,280,88,white);
+        p.text(40,181,job->cargo,13,ink);
+        p.text(300,183,job->shipment,10,navy,1);
+        p.text(40,210,job->owner,11,navy);
+        p.text(300,209,pay(*job,0),12,ink,1);
+        p.text(40,235,loadInfo(*job),10,ink);
+        p.text(300,235,ratings(*job),10,ink,1);
+
+        const bool carton = job->item == Item::Samples;
+        auto task = [&](int number, const char *action, std::string_view site,
+                        std::string_view bin, std::string_view detail) {
+            int y = 266 + (number-1)*115;
+            p.box(30,y,280,107,white);
+            p.box(30,y,280,31,navy);
+            p.box(30,y,31,31,yellow);
+            p.text(46,y+9,std::to_string(number),13,ink,.5);
+            p.text(71,y+9,action,13,white);
+            p.text(40,y+42,site,12,ink);
+            p.text(40,y+63,"BIN",11,navy);
+            p.text(90,y+61,bin,14,ink);
+            p.text(40,y+86,detail,11,navy);
+        };
+        task(1,carton ? "COLLECT CARTON" : "LOAD PALLET",job->origin,pickBin(*job,phone.floorPickup),"MF-10 / FLEET 17");
+        task(2,carton ? "DELIVER CARTON" : "DELIVER PALLET",job->destination,dropBin(*job),
+             "RECEIVER  "+std::string(clerk(job->target)));
+        if (phone.verified && !phone.pickedUp) button(pickupButton, "CONFIRM PICKUP", false);
+        else {
+            std::string report = phone.pickedUp ? "PICKUP REPORTED" : "CONFIRM PICKUP";
+            if (phone.bonus) report += " +" + std::to_string(phone.bonus) + " CR";
+            else if (!phone.pickedUp) report = "SCAN FREIGHT THEN STAFF ID";
+            p.text(170,512,report,10,navy,.5);
+        }
     }
 
 }
@@ -1491,10 +1519,10 @@ void stationery(Canvas &p, const Scene &s) {
         p.box(134,95,26,7,ink);
         p.scale = scale;
     };
-    form(0,s.dispatchOrder->waybill,"FREIGHT NOTE");
-    form(1,s.consignments[0] ? s.consignments[0]->waybill : "STOCK","FREIGHT NOTE");
+    form(0,s.dispatchOrder->waybill,s.dispatchOrder->shipment);
+    form(1,s.consignments[0] ? s.consignments[0]->waybill : "STOCK",s.consignments[0] ? s.consignments[0]->shipment : "FREIGHT NOTE");
     form(2,otherCartons[0],"EXPRESS");
-    form(3,s.consignments[1] ? s.consignments[1]->waybill : "STOCK","EXPRESS");
+    form(3,s.consignments[1] ? s.consignments[1]->waybill : "STOCK",s.consignments[1] ? s.consignments[1]->shipment : "EXPRESS");
     form(4,otherCartons[1],"EXPRESS");
     form(5,clerk(s.depot),"STAFF ID");
     for (int i=0; i<int(stock.size()); ++i) form(6+i,stock[i].code,stock[i].description);
@@ -1508,24 +1536,39 @@ void stationery(Canvas &p, const Scene &s) {
     p.ox = 1284;
     p.oy = 620;
     auto sign = [&](int row, std::string_view name, Color ground, Color type) {
-        p.box(0,row*33,348,31,ground);
-        p.text(174,row*33+6,name,18,type,.5);
+        p.box(0,row*24,348,23,ground);
+        p.text(174,row*24+4,name,15,type,.5);
     };
     sign(0,s.depot == Central ? "CENTRAL / BAY 04" : "NORTH RIDGE / 02",ink,paper);
     sign(1,"RECEIVING",yellow,ink);
     sign(2,"C / EXPRESS",ink,paper);
-    sign(3,"A-12-1   IN",ink,paper);
-    sign(4,s.pickupBin.y > 0 ? "A-12-2  FORK 62CM" : s.depot == Central ? "A-12-2   OUT" : "B-24-3   OUT",yellow,ink);
+    sign(3,"IN-01 / RECEIVING",ink,paper);
+    sign(4,s.depot == Central ? "OUT-02 / STAGING" : "OUT-01 / STAGING",yellow,ink);
     sign(5,"FC-12 / CELL",ink,yellow);
     sign(6,"PARCEL TRAY",ink,paper);
     sign(7,"STAFF ENTRY",ink,paper);
     sign(8,"LIFT POOL / CHARGE",ink,yellow);
     sign(9,"LIFT SERVICE",yellow,ink);
     sign(10,"MF-10 / FLEET 17",ink,yellow);
+    // Two permanent row signs and sixteen shelf-edge labels, even for empty bins.
+    p.oy = 884;
+    for (int row=0; row<2; ++row) {
+        p.box(row*174,0,172,25,row ? ink : yellow);
+        p.text(row*174+86,4,row ? "ROW B" : "ROW A",17,row ? paper : ink,.5);
+        for (int level : {1,2}) for (int i=0; i<4; ++i) {
+            const Bin bin{row ? 'B' : 'A',level,i+1};
+            int y = 28 + (2*row+level-1)*18;
+            p.box(i*87,y,85,17,level == 2 ? yellow : paper);
+            p.text(i*87+37,y+3,bin.address(),11,ink,.5);
+            const int x = i*87+77;
+            p.line(x-4,y+7,x,y+11,ink,2);
+            p.line(x+4,y+7,x,y+11,ink,2);
+        }
+    }
     p.oy = 986;
     for (int i=0;i<3;++i) {
         p.box(i*116,0,112,37,yellow);
-        p.text(i*116+56,12,"C-06-" + std::to_string(1+i),13,ink,.5);
+        p.text(i*116+56,12,"C-1-0" + std::to_string(1+i),13,ink,.5);
     }
     for (int i=0;i<3;++i) {
         p.box(i*116,44,112,37,ink);
@@ -1984,8 +2027,8 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         return std::move(p.v);
     }
     if (s.player.phoneRaise > 0) {
-        auto centre = handsetOffset(s.player.phoneRaise);
-        p.box(-p.ox, -p.oy, w, h, {0, 0, 0, float(.26 * s.player.phoneRaise)});
+        auto centre = handsetOffset(s.player.phoneRaise, s.player.phoneAside);
+        p.box(-p.ox, -p.oy, w, h, {0, 0, 0, float((.18 - .15 * s.player.phoneAside) * s.player.phoneRaise)});
         p.ox += 470 + centre.x;
         p.oy += 32 + centre.y;
         handset(p, s.phone);
@@ -1998,14 +2041,21 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
     if (!s.wash.active && ui.screen == Screen::Play) {
         p.ox = 0;
         p.oy = h - 53;
-        p.plate(16, 0, 62, 37, 6, glass);
-        p.text(27, 13, "T", 12, paper);
-        p.plate(50, 7, 15, 24, 2, paper);
-        p.box(52, 10, 11, 16, black);
-        p.box(56, 27, 3, 2, black);
+        if (s.phone.held) {
+            p.plate(16,-6,201,43,6,black);
+            p.plate(23,0,31,31,4,amber);
+            p.text(39,8,"T",15,black,.5);
+            p.text(66,9,s.ground.place == Place::Foot ? "HIDE PHONE" : "DOCK PHONE",14,paper);
+        } else {
+            p.plate(16, 0, 62, 37, 6, glass);
+            p.text(27, 13, "T", 12, paper);
+            p.plate(50, 7, 15, 24, 2, paper);
+            p.box(52, 10, 11, 16, black);
+            p.box(56, 27, 3, 2, black);
+        }
     }
     if (ui.screen == Screen::Play) {
-        p.ox = s.wash.active ? 16 : 84;
+        p.ox = s.wash.active ? 16 : s.phone.held ? 223 : 84;
         p.oy = h - 53;
         p.plate(0, 0, 98, 37, 6, glass);
         p.text(12, 13, "F1", 11, paper);

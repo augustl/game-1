@@ -3,7 +3,7 @@ vec3 printAt(vec2 uv,vec4 area) {
     return textureLod(faces,(area.xy+clamp(uv,.005,.995)*area.zw)/sheetSize,0.).rgb;
 }
 vec4 form(int id) { return vec4(1284+119*(id%3),2+71*(id/3),106,69); }
-vec4 legend(int row) { return vec4(1284,620+row*33,348,31); }
+vec4 legend(int row) { return vec4(1284,620+row*24,348,23); }
 
 void plate(vec3 centre,vec2 size,vec4 art) {
     float last=scene.t;

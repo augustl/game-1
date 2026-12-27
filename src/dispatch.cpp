@@ -36,6 +36,7 @@ State opening(const Shift &content) {
     s.bay.pallets[0] = {palletStand};
     s.ship.massKg -= palletKg;
     s.ground.start = BerthStart::Forklift;
+    s.phone.floorPickup = true;
     s.ground.place = Place::Forklift;
     s.ground.secured = false;
     s.ground.shutter = {true, doorTime};
@@ -47,6 +48,7 @@ State newGame(const Shift &content) {
     State s = opening(content);
     s.ground.place = Place::Foot;
     s.ground.start = BerthStart::StaffEntrance;
+    s.phone.floorPickup = false;
     s.ground.feet = staffEntrance;
     s.phone.held = true;
     s.player.phoneLift = phoneTicks;

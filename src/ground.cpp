@@ -72,7 +72,7 @@ static bool canStand(const State &s, Vec p) {
     const Depot site = nearestDepot(s.position);
     const auto &w = s.bay.lifts[site];
     if (g.feet.z < hatch && p.z >= hatch && !atBerth(s)) return false;
-    if (hitsCounter(p, .26) || overlapsRack(s.bay.pickup(site),p,walkerRadius,walkerRadius)) return false;
+    if (hitsCounter(p, .26) || underShelf(p,walkerRadius,walkerRadius)) return false;
     if (std::abs(p.x) > 9.1 || p.z > warehouseEnd - walkerRadius || p.z < -19.9) return false;
     if (s.bay.parked(site)) {
         for (int i : {0,1}) {
@@ -138,7 +138,6 @@ static void changeSeat(State &s, Place place, Vec feet, double heading) {
 }
 
 void walk(State &s, const Controls &c) {
-    if (s.phone.held && !scanning(s.phone) && !c.seat) return;
     auto &g = s.ground;
     const Depot site = nearestDepot(s.position);
     auto &w = s.bay.lifts[site];
@@ -193,7 +192,7 @@ void walk(State &s, const Controls &c) {
             // The parcel travels with its carrier across the sill, even
             // when they leave the seat during flight.
             if ((p.z <= hatch) != (g.feet.z <= hatch)) {
-                double kg = s.bay.carriedPack ? 8. : s.bay.carried >= 0 ? 2. : s.bay.carriedCell.value_or(0.);
+                double kg = s.bay.carriedPack ? 8. : s.bay.carried >= 0 ? cartonKg : s.bay.carriedCell.value_or(0.);
                 s.ship.massKg += p.z <= hatch ? kg : -kg;
             }
             g.feet = p;

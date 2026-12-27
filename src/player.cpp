@@ -80,6 +80,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
     p.head = body.apply({0,-.025,.08});
     p.facing = (vehicle * head * turn(up * -cab.x) * turn(right * -cab.y)).apply(forward);
     p.phoneRaise = ease(double(s.player.phoneLift) / phoneTicks);
+    p.phoneAside = ease(double(s.player.phoneAside) / glanceTicks);
     double stride = s.player.stride;
     double speed = length(s.player.step);
     double stepSide = dot(standing - seat, yaw.apply(right)) > 0 ? 1 : -1;
@@ -129,7 +130,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
             a.hand = gaze.apply(lunchPosition + Vec{.076,-.049,.076});
         if (side < 0 && p.phoneRaise > 0) {
             double f = std::lerp(360. / .62, focalLength * cockpitScale, truck ? 0. : seated) * zoom;
-            Vec centre = handsetOffset(p.phoneRaise);
+            Vec centre = handsetOffset(p.phoneRaise, p.phoneAside);
             Vec hold = gaze.apply({.255 * (centre.x - 164) / f,-.255 * (centre.y + 140) / f,-.255});
             a.hand = blend(a.hand, hold,ease(p.phoneRaise * 3));
         }

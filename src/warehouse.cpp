@@ -104,10 +104,20 @@ static bool entersWall(Vec p, double margin, double end) {
     return std::abs(p.x) + margin > 9.5 || p.z + margin > end;
 }
 
-// Project a rectangular footprint onto the two axes of the picking stand.
-static bool aboveRack(Vec bin, Vec centre, double yaw, double width, double depth) {
-    double x = std::abs(std::cos(yaw)), z = std::abs(std::sin(yaw));
-    return overlapsRack(bin,centre,width*x+depth*z,depth*x+width*z);
+// Project the truck, blades or load onto the two axes of the storage rows.
+static bool atRack(Vec centre, double yaw, double width, double depth, bool postsOnly = false) {
+    double c = std::abs(std::cos(yaw)), s = std::abs(std::sin(yaw));
+    double x = width*c + depth*s, z = depth*c + width*s;
+    if (!postsOnly) return underShelf(centre,x,z);
+    if (!underShelf(centre,x+.1,z+.1)) return false;
+    // A blade can sweep past the end of a beam without hitting the upright.
+    for (int i=0; i<=binsPerRow; ++i) {
+        if (std::abs(centre.z-uprightZ(i)) >= z+.1) continue;
+        Vec post{std::copysign(rowX-.84,centre.x),0,uprightZ(i)};
+        Vec delta = turn(up*yaw).apply(post-centre);
+        if (std::abs(delta.x)<width+.1 && std::abs(delta.z)<depth+.1) return true;
+    }
+    return false;
 }
 
 static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int &hit) {
@@ -127,13 +137,16 @@ static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int &
     if (entersWall(lift.truck.position, 1.45, end) || entersWall(tip, .7, end) || lift.truck.position.z < hatch + 1.06)
         return true;
     if (overDeck(lift) && (lift.lift < deck + .08 || std::abs(tip.x) > 1.5)) return true;
-    const Vec bin = w.pickup(site);
-    if (bin.y > 0) {
-        if (aboveRack(bin,lift.truck.position,lift.truck.heading,1.,1.2)) return true;
-        if (lift.lift < bin.y + .08 && aboveRack(bin,fork,lift.truck.heading,.56,1.01)) return true;
-        if (carried && carried->position.y < bin.y &&
-            aboveRack(bin,carried->position,carried->angle,1.02,.73)) return true;
-    }
+    const double yaw = lift.truck.heading;
+    // The beam crosses the overhead guard. The wider rear counterweight
+    // passes below it but must still clear the uprights.
+    if (atRack(lift.truck.position,yaw,.86,1.) ||
+        atRack(lift.truck.position,yaw,.90,1.41,true)) return true;
+    if (atRack(fork,yaw,.56,1.01) && (atRack(fork,yaw,.56,1.01,true) ||
+        (lift.lift > shelfBottom && lift.lift < shelfHeight+.08))) return true;
+    if (carried && atRack(carried->position,carried->angle,1.02,.73) &&
+        (atRack(carried->position,carried->angle,1.02,.73,true) ||
+         (carried->position.y < shelfHeight && carried->position.y+palletHeight > shelfBottom))) return true;
     for (int i = 0; i < int(w.pallets.size()); ++i) {
         const auto &p = w.pallets[i];
         if (!present(p, site)) continue;
@@ -146,13 +159,13 @@ static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int &
         } else {
             Vec delta = p.position - lift.truck.position;
             if (std::hypot(delta.x, delta.z) < 1.94 ||
-                (overPallet(lift, p) && lift.lift > p.position.y + slot && lift.lift < p.position.y + 1.66)) {
+                (overPallet(lift, p) && lift.lift > p.position.y + slot && lift.lift < p.position.y + palletHeight)) {
                 hit = i;
                 return true;
             }
             // Keep the lifted skid clear of other loads, even with the tines above them.
-            if (carried && std::hypot(carried->position.x - p.position.x,
-                                      carried->position.z - p.position.z) < 2.1) {
+            if (carried && std::abs(carried->position.y-p.position.y) < palletHeight &&
+                std::hypot(carried->position.x - p.position.x, carried->position.z - p.position.z) < 2.1) {
                 hit = i;
                 return true;
             }
@@ -318,16 +331,18 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
     double travelTo = lift.lift + .5 * (previous + lift.liftSpeed) * seconds;
     double height = std::clamp(travelTo, .09, 2.25);
     if (overDeck(lift)) height = std::max(height, deck + .08);
-    const Vec bin = w.pickup(site);
-    if (bin.y > 0 && aboveRack(bin,tines(lift),lift.truck.heading,.56,1.01))
-        height = std::max(height, bin.y + .08);
+    if (atRack(tines(lift),lift.truck.heading,.56,1.01)) {
+        // Approach either side of the beam. Never snap low forks up through it.
+        if (lift.lift < shelfHeight) height = std::min(height,shelfBottom);
+        else height = std::max(height,shelfHeight+.08);
+    }
     Payload payload{};
     double offset = 0;
     for (auto &p : w.pallets) {
         if (!present(p, site)) continue;
         if (!loaded && p.support != Support::Forks && overPallet(lift, p)) {
             const double pocket = p.position.y + slot;
-            if (lift.lift >= p.position.y + 1.66) height = std::max(height, p.position.y + 1.66);
+            if (lift.lift >= p.position.y + palletHeight) height = std::max(height, p.position.y + palletHeight);
             if (height > pocket && lift.lift <= pocket) {
                 if (aligned(lift, p) && !(p.support == Support::Ship && secured)) {
                     p.support = Support::Forks;
@@ -339,10 +354,13 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
         }
         if (!p.onForks(lift)) continue;
         if (p.position.z - halfDepth(p) < hatch && !inHold(p)) height = std::max(height, deck + slot);
-        bool rack = bin.y > 0 && overlapsRack(bin,p.position,0,0);
-        if (!rack && bin.y > 0 && aboveRack(bin,p.position,p.angle,1.02,.73))
-            height = std::max(height, bin.y + slot);
-        const double surface = inHold(p) ? deck : rack ? bin.y : 0;
+        const bool upper = p.position.y >= shelfHeight;
+        const bool rack = upper && underShelf(p.position,0,0);
+        if (atRack(p.position,p.angle,1.02,.73)) {
+            if (!upper) height = std::min(height,shelfBottom-palletHeight+slot);
+            else if (!rack) height = std::max(height,shelfHeight+slot+.001);
+        }
+        const double surface = inHold(p) ? deck : rack ? shelfHeight : 0;
         p.position.y = std::max(surface, height - slot);
         if (height <= surface + slot) p.support = inHold(p) ? Support::Ship : rack ? Support::Rack : Support::Floor;
         else {

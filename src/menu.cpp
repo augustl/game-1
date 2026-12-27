@@ -77,11 +77,13 @@ HelpPage helpPage(const Scene &s) {
                     {"STORE", "INSTALL GIG APPS"}, {"START / STOP", "TIME A RUN"},
                     {"LICENCE", "CHECK RATINGS"}}},
                 {"WMS MOBILE", {
-                    {"WORK ORDER", "BINS AND RECIPIENT"}, {"WAYBILL", "SHIPPING DOCUMENT"},
+                    {"TASKS", "LOAD AND DELIVERY"}, {"WAYBILL", "SHIPPING DOCUMENT"},
                     {"GIGS", "TAKE OR RESUME JOB"}, {"SCAN", "CAMERA ON FOOT"},
-                    {"RIGHT DRAG", "AIM CAMERA"}, {"READ CODE", "CARGO OR STAFF ID"},
+                    {"RIGHT DRAG", "LOOK / AIM ON FOOT"}, {"READ CODE", "CARGO OR STAFF ID"},
                     {"PICKUP", "REPORT COLLECTION"}}},
-                {"T", s.ground.place == Place::Foot ? "PUT AWAY" : "DOCK PHONE"}, "DOWNLOADS AND CALLS CONTINUE WHEN YOU SWITCH APPS OR LOWER THE PHONE"};
+                {"T", s.ground.place == Place::Foot ? "PUT AWAY" : "DOCK PHONE"}, s.ground.place == Place::Foot ?
+                    "WASD   WALK WITH PHONE    RIGHT DRAG   LOOK AROUND    LEFT CLICK   TAP" :
+                    "DOWNLOADS AND CALLS CONTINUE WHEN YOU SWITCH APPS OR LOWER THE PHONE"};
     if (s.district.active)
         return {"OFF DUTY / HAB 03",
                 {"ON FOOT", {

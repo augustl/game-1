@@ -1,6 +1,7 @@
 #pragma once
 #include "physics.hpp"
 #include <array>
+#include <string>
 #include <string_view>
 
 constexpr Body practice{600000, g}, moon{150000, .16 * g};
@@ -60,7 +61,23 @@ inline Vec terminalPoint(Vec p, Depot site) {
 constexpr std::string_view loadingBay = "central.bay04", loadingBayLabel = "CENTRAL / BAY 04";
 constexpr Vec forkliftParking{0, 0, 9}, palletStand{0, 0, 3.5};
 constexpr Vec staffEntrance{-2.1, 0, 19.6}, liftStand{-3.5, 0, 15.7};
-constexpr Vec pumpRack{7.55, .50, 7.0};
+// Positions count left to right while facing each row. Level 1 is the floor.
+constexpr int binsPerRow = 4;
+constexpr double rowX = 7.55, binSpacing = 3.5, shelfHeight = 1.97;
+constexpr double uprightZ(int index) { return binSpacing * (index - .5); }
+struct Bin {
+    char row;
+    int level, position;
+    constexpr Vec centre() const {
+        return {row == 'A' ? rowX : -rowX, level == 1 ? 0. : shelfHeight,
+                (row == 'A' ? position-1 : binsPerRow-position)*binSpacing};
+    }
+    std::string address() const {
+        return std::string(1,row)+"-"+std::to_string(level)+"-0"+std::to_string(position);
+    }
+};
+constexpr Bin pumpBin{'A',2,3};
+constexpr Vec pumpRack = pumpBin.centre();
 constexpr double padOffset = 78;
 
 // Clear opening shared by the crew steps and pallet lane. Distances in metres.

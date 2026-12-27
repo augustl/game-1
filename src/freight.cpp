@@ -26,6 +26,13 @@ bool obscures(Vec eye, Vec end, Vec centre, Vec half, double angle) {
 }
 
 bool clearView(const Warehouse &w, Depot site, Vec eye, Vec end) {
+    for (double side : {-1.,1.}) {
+        constexpr double span = binSpacing*binsPerRow;
+        Vec beam{side*rowX,shelfHeight-.07,uprightZ(0)+span*.5};
+        if (obscures(eye,end,beam,{.85,.07,span*.5},0)) return false;
+        for (int i=0; i<=binsPerRow; ++i)
+            if (obscures(eye,end,{side*rowX,2,uprightZ(i)},{.93,2,.08},0)) return false;
+    }
     for (auto *lift : {&w.lifts[site],w.parked(site)}) {
         if (!lift) continue;
         auto pose = liftPose(*lift);
@@ -59,6 +66,7 @@ void postExchange(State &s, const WorkOrder &received) {
         auto serial = std::to_string(s.nextWaybill++);
         next.waybill = "RT-" + serial;
         next.flightOrder = "FL-RT" + serial;
+        next.shipment = "SH-R" + serial;
     } while (reserved(s.content.order) || std::any_of(s.content.offers.begin(),s.content.offers.end(),reserved));
     s.consignments[slot] = std::make_shared<const WorkOrder>(std::move(next));
     s.phone.offers[slot] = s.consignments[slot];
@@ -300,6 +308,7 @@ void usePhone(State &s, PhoneAction action) {
     if (p.app == App::Home) {
         if (action == PhoneAction::Stopwatch) p.timing = !p.timing;
         if (action == PhoneAction::ClearTime) p.elapsed = 0;
+        if (action == PhoneAction::Wms) p.page = PhonePage::Gigs;
         for (size_t i = 0; i < launch.size(); ++i)
             if (action == launch[i] && installed(p, App(i))) p.app = App(i);
         return;
@@ -327,6 +336,14 @@ void usePhone(State &s, PhoneAction action) {
         return;
     }
     if (p.app != App::Wms) return;
+    if (action == PhoneAction::Gigs) p.page = PhonePage::Gigs;
+    if (p.page == PhonePage::Gigs) {
+        auto next = action == PhoneAction::ResumeDispatch ? p.dispatch :
+                    action == PhoneAction::AcceptPallet ? p.offers[0] :
+                    action == PhoneAction::AcceptParcel ? p.offers[1] : nullptr;
+        if (next) selectOrder(p, next);
+        return;
+    }
     if (action == PhoneAction::Job) p.page = PhonePage::Job;
     if (action == PhoneAction::Waybill) p.page = PhonePage::Waybill;
     if (!p.order) return;
@@ -338,10 +355,4 @@ void usePhone(State &s, PhoneAction action) {
     if (action == PhoneAction::Read && p.page == PhonePage::Scanner) scan(s);
     if (action == PhoneAction::Pickup && p.page == PhonePage::Job && p.verified && !paid(p))
         p.pickedUp = true;
-    if (action == PhoneAction::Gigs) p.page = PhonePage::Gigs;
-    if (p.page != PhonePage::Gigs) return;
-    auto next = action == PhoneAction::ResumeDispatch ? p.dispatch :
-                action == PhoneAction::AcceptPallet ? p.offers[0] :
-                action == PhoneAction::AcceptParcel ? p.offers[1] : nullptr;
-    selectOrder(p, next);
 }

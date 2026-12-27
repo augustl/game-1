@@ -16,7 +16,7 @@ constexpr VehicleSpec forklift{
     .motorResponse = .105, .grip = .93,
     // The solid tyres provide most of the give on a rigid warehouse truck.
     .spring = 360000, .damping = 28500, .travel = .018};
-constexpr double palletKg = 720;
+constexpr double palletKg = 720, cartonKg = 2;
 
 // Once a pair of wheels unloads, the whole truck pivots about the
 // remaining contact edge. Side is -1 for left, +1 for right, 0 for front.
@@ -55,18 +55,18 @@ struct Stock {
     Freight kind;
     std::string_view code, description;
     double kg;
-    Vec stand;
+    Bin bin;
     Depot depot;
 };
 inline constexpr std::array stock{
-    Stock{Freight::Gas, "CT-441", "GAS / 960 KG", 960, {-7.55,0,3.5}, Central},
-    Stock{Freight::Ballast, "CT-442", "IRON / 1680 KG", 1680, {7.55,0,.1}, Central},
-    Stock{Freight::Filters, "CT-443", "FILTERS / 180 KG", 180, {-7.55,0,10.5}, Central},
-    Stock{Freight::Cable, "CT-444", "CABLE / 580 KG", 580, {7.55,0,10.5}, Central},
-    Stock{Freight::Cable, "NR-381", "CABLE / 580 KG", 580, {-7.55,0,3.5}, NorthRidge},
-    Stock{Freight::Filters, "NR-382", "FILTERS / 180 KG", 180, {7.55,0,.1}, NorthRidge},
-    Stock{Freight::Ballast, "NR-383", "IRON / 1680 KG", 1680, {-7.55,0,10.5}, NorthRidge},
-    Stock{Freight::Gas, "NR-384", "GAS / 960 KG", 960, {7.55,0,10.5}, NorthRidge}
+    Stock{Freight::Gas, "CT-441", "GAS / 960 KG", 960, {'B',1,3}, Central},
+    Stock{Freight::Ballast, "CT-442", "IRON / 1680 KG", 1680, {'A',1,1}, Central},
+    Stock{Freight::Filters, "CT-443", "FILTERS / 180 KG", 180, {'B',2,1}, Central},
+    Stock{Freight::Cable, "CT-444", "CABLE / 580 KG", 580, {'A',1,4}, Central},
+    Stock{Freight::Cable, "NR-381", "CABLE / 580 KG", 580, {'B',1,3}, NorthRidge},
+    Stock{Freight::Filters, "NR-382", "FILTERS / 180 KG", 180, {'B',2,1}, NorthRidge},
+    Stock{Freight::Ballast, "NR-383", "IRON / 1680 KG", 1680, {'B',1,1}, NorthRidge},
+    Stock{Freight::Gas, "NR-384", "GAS / 960 KG", 960, {'A',1,4}, NorthRidge}
 };
 constexpr double blowdownSeconds = 5, gasKg = 100;
 
@@ -107,7 +107,9 @@ inline Pallets initialPallets() {
     Pallets pallets{{{palletStand}, {.position = outbound, .site = NorthRidge}}};
     for (size_t i = 0; i < stock.size(); ++i) {
         const auto &item = stock[i];
-        pallets[2+i] = {item.stand, std::copysign(90 * rad,item.stand.x), Support::Floor, item.depot, &item};
+        const auto point = item.bin.centre();
+        pallets[2+i] = {point, std::copysign(90 * rad,point.x),
+                        point.y ? Support::Rack : Support::Floor, item.depot, &item};
     }
     return pallets;
 }
@@ -118,7 +120,7 @@ struct Warehouse {
     std::optional<double> carriedCell{};
     std::array<Lift, depots.size()> lifts{};
     Pallets pallets{initialPallets()};
-    // A raised steel stand in the side lane, or a floor bin for quick loading tests.
+    // The quick forklift start stages the shipment on the floor.
     Vec centralPickup{palletStand};
     // The most recently occupied truck stays in lifts[Central].
     std::optional<Lift> spare{};
@@ -152,9 +154,12 @@ inline Vec plugPosition(int i, const Lift &a, const Lift &b) {
 inline Vec rearward(const Lift &lift) {
     return turn(up * -lift.truck.heading).apply(forward * -1.);
 }
-inline bool overlapsRack(Vec bin, Vec point, double marginX, double marginZ) {
-    return bin.y > 0 && std::abs(point.x-bin.x) < .85 + marginX &&
-           std::abs(point.z-bin.z) < 1.23 + marginZ;
+// Two continuous decks. The steel posts stand between adjacent floor bins.
+constexpr double shelfBottom = shelfHeight - .14;
+constexpr double palletHeight = 1.66;
+inline bool underShelf(Vec p, double x, double z) {
+    return std::abs(std::abs(p.x)-rowX) < .85+x &&
+           p.z > uprightZ(0)-z && p.z < uprightZ(binsPerRow)+z;
 }
 inline bool present(const Pallet &p, Depot site) {
     return p.support == Support::Ship || p.site == site;

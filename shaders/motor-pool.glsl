@@ -126,23 +126,49 @@ void motorPool() {
     if(boost.x>=0.) booster(vec3(6.95,1.22,19.92),boost.x);
 }
 
-void pickingStand() {
-    vec3 p=outbound.xyz;
-    if(inRay(p,vec3(1.28,2.5,1.43))) {
-        box(p-vec3(0,.062,0),vec3(.85,.062,1.23),steel,0);
-        box(p-vec3(.855,.083,0),vec3(.025,.083,1.23),orange,0);
-        for(int j=-1;j<=1;j+=2) {
-            for(int i=-1;i<=1;i+=2)
-                box(p+vec3(.69*i,-.25,1.08*j),vec3(.07,.25,.07),dark,0);
-            box(p+vec3(1.1,.99,1.17*j),vec3(.065,1.49,.065),teal,0);
+// Floor bins under one continuous upper deck. A faces west and B faces east.
+// Only intersect the detailed steelwork for rays entering a storage row.
+void storageRows() {
+    for(int row=0;row<2;++row) {
+        float k=row==0?1.:-1.;
+        vec3 p=vec3(k*7.55,0,0);
+        // Cantilever the row marker over the aisle, clear of the parked trucks.
+        if(inRay(vec3(k*5.9,4.65,8.75),vec3(1.9,.78,.09))) {
+            box(vec3(k*6.71,4.67,8.75),vec3(.07,.69,.07),teal,0);
+            box(vec3(k*5.46,5.34,8.75),vec3(1.32,.06,.064),steel,0);
+            plate(vec3(k*5.41,4.96,8.75),vec2(1.26,.32),vec4(1284+174*row,884,172,25));
         }
-        box(p+vec3(1.1,2.37,0),vec3(.066,.12,1.18),orange,0);
-        float before=scene.t;
-        box(p-vec3(.89,.083,0),vec3(.015,.078,.85),dark,0);
-        if(scene.t<before && scene.n.x<-.98) {
-            vec3 q=ro+dir*scene.t-p;
-            scene.c=printAt(vec2(.5+q.z/1.7,.5-(q.y+.083)/.156),legend(4));
+        if(!inRay(p+vec3(0,2.,5.25),vec3(1.,2.05,7.14))) continue;
+        box(p+vec3(0,1.9,5.25),vec3(.85,.07,7),steel,0);
+        box(p+vec3(-k*.84,1.9,5.25),vec3(.024,.07,7),orange,0);
+        box(p+vec3(-k*.8,3.92,5.25),vec3(.06,.09,7),orange,0);
+        box(p+vec3(k*.84,3.92,5.25),vec3(.06,.09,7),steel,0);
+        for(int i=0;i<=4;i++) {
+            vec3 end=p+vec3(0,0,3.5*i-1.75);
+            if(!inRay(end+vec3(0,2,0),vec3(.98,2.04,.1))) continue;
+            for(int j=-1;j<=1;j+=2)
+                box(end+vec3(.84*j,2,0),vec3(.07,2,.07),teal,0);
+            box(end+vec3(-k*.84,.32,0),vec3(.12,.32,.095),gold,2);
+            for(int j=0;j<3;j++)
+                box(end+vec3(0,.08+1.91*j,0),vec3(.85,.052,.049),dark,0);
+        }
+        for(int i=0;i<4;i++) {
+            vec3 bay=p+vec3(0,0,3.5*i);
+            if(!inRay(bay+vec3(0,2,0),vec3(1.,2.1,1.73))) continue;
+            for(int level=0;level<2;level++) {
+                // Label each pocket on the beam immediately above its opening.
+                vec3 tag=bay+vec3(-k*.91,level==0?1.88:3.92,0);
+                float last=scene.t;
+                float height=level==0?.09:.119;
+                box(tag,vec3(.046,height,.64),dark,0);
+                if(scene.t<last && scene.n.x*k<-.98) {
+                    vec3 q=ro+dir*scene.t-tag;
+                    int col=row==0?i:3-i;
+                    scene.c=printAt(vec2(.5+k*q.z/1.28,.5-q.y/(2.*height)),
+                                    vec4(1284+87*col,912+18*(row*2+level),85,17));
+                }
+            }
+            box(bay+vec3(-k*.85,3.78,0),vec3(.05,.026,.85),light,0);
         }
     }
-    aisleSign(p-vec3(.76,p.y,0),4);
 }

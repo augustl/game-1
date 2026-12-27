@@ -196,11 +196,12 @@ struct SeatMove {
     int remaining{};
     bool operator==(const SeatMove &) const = default;
 };
+constexpr int glanceTicks = 20;
 struct Player {
     SeatMove move{};
     double stride{};
     Vec step{}; // Smoothed direction in the warehouse, zero at rest.
-    int phoneLift{};
+    int phoneLift{}, phoneAside{};
     bool operator==(const Player &) const = default;
 };
 constexpr int lockTicks = 72;

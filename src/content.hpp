@@ -14,6 +14,8 @@ struct WorkOrder {
     Item item;
     int credits;
     std::string returnCargo{};
+    // One packed shipment per gig. A repacked return receives a fresh identity.
+    std::string shipment;
 };
 using Offers = std::array<std::shared_ptr<const WorkOrder>, 2>;
 struct Shift {

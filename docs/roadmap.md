@@ -43,6 +43,8 @@ For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) b
 
 The phone keeps a separate scan, pickup report and [broker bonus](freight.md#premium-gig-apps) for each open job. Include installed apps, broker accounts and payment history in a saved shift. Drivers can also move [unassigned stock](freight.md#side-lane-stock) between depots. Each signed exchange posts a fresh waybill for the trip back. Depots replace spent cells left in the rack when the bridge stows. Stock, fuel and credits last until reset or exit.
 
+The driver currently collects packed shipments. Later, try a separate packing job that builds the shipment from stock and issues its waybill. Keep the shipment ID independent of the product code and storage bin.
+
 **Next, save with the pallet on the forks, again with it secured and once more after payment.** Verify that resuming preserves both depots, the carried item, fuel, scan history and completed jobs. Try moving a carton to the wrong shelf, closing the app mid-transfer and collecting an old receipt twice.
 
 ## 4. Orbital flight

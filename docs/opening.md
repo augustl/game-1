@@ -14,8 +14,8 @@ Plan enough serviceable trucks for the workers on duty. Keep the charging posts 
 | --- | --- |
 | Central / Bay 04 | Sign over the loading bridge |
 | MF-10 / Fleet 17 | Assignment plate above the bay number |
-| A-12-2 | Hanging aisle sign and yellow shelf edge |
-| Pump assembly | Freight note on the pallet, matched against the waybill |
+| A-2-03 | Row A, upper level, third position from the left as you face the row |
+| SH-41001 | Shipment ID on the pump’s sleeve and waybill |
 | North Ridge 02 | Flight computer and destination signs |
 
 Test the opening with first-time players. Watch for the first place they lose their bearings and improve the sight line or wording there. Keep the job off the HUD. Try swapping trucks, scanning the wrong pallet and leaving empty. The machinery should keep working.

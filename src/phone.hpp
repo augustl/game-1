@@ -37,9 +37,9 @@ struct Contact {
 };
 constexpr std::array contacts{
     Contact{"CENTRAL", "01 440 104", "LUNAR", PhoneAction::CentralLine, 180,
-            {"RECEIVING / S. ITO", "PALLETS TO A-12-1", "CARTONS TO DESK TRAY", "SCAN STAFF ID FOR PAY"}},
+            {"RECEIVING / S. ITO", "PALLETS TO IN-01", "CARTONS TO DESK TRAY", "SCAN STAFF ID FOR PAY"}},
     Contact{"NORTH RIDGE", "02 440 118", "LUNAR", PhoneAction::RidgeLine, 180,
-            {"RECEIVING / M. DAHL", "PUMPS TO A-12-1", "VALVES TO B-24-3", "SAMPLES TO C-06-2"}},
+            {"RECEIVING / M. DAHL", "PUMPS TO IN-01", "VALVES TO OUT-01", "SAMPLES TO C-1-02"}},
     Contact{"HOME FREIGHT", "+90 011 880", "ORBITAL RELAY", PhoneAction::HomeLine, 420,
             {"IMPORTS / RECORDED LINE", "NO WALK-IN BOOKINGS", "KEEP SEALS FREE OF DUST", "HAVE WAYBILLS READY"}}
 };
@@ -75,11 +75,12 @@ struct Licence {
 struct Phone {
     Assignment assignment{Assignment::Practice};
     bool held{};
-    PhonePage page{};
+    PhonePage page{assignment == Assignment::Delivery ? PhonePage::Job : PhonePage::Gigs};
     std::shared_ptr<const WorkOrder> order{};
     Offers offers{};
     std::shared_ptr<const WorkOrder> dispatch{};
     std::array<JobProgress,3> parked{}; // Unfinished orders other than the one on screen.
+    bool floorPickup{}; // Dispatch may issue a floor pickup for the forklift demo.
     bool signedReceipt{};
     int64_t balance{};
     bool verified{}, pickedUp{};

@@ -89,11 +89,31 @@ constexpr TouchArea brokerButton{42,514,256,53};
 constexpr TouchArea callButton(int i) { return {34,174. + 112*i,272,95}; }
 constexpr TouchArea hangUp{42,519,256,52};
 constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
-constexpr TouchArea scanTab{30, 548, 136, 44}, gigsTab{174, 548, 136, 44};
-constexpr TouchArea pickupButton{30, 492, 280, 41};
+constexpr TouchArea scanTab{30, 546, 280, 46}, gigsBack{21, 75, 110, 42};
+constexpr TouchArea pickupButton{30, 496, 280, 42};
 constexpr TouchArea viewfinder{36, 224, 268, 208}, readButton{30, 487, 280, 46};
-constexpr TouchArea dispatchButton{38, 501, 264, 38};
-constexpr TouchArea acceptButton(int i) { return {38, 303. + i * 145, 264, 38}; }
+constexpr TouchArea gigRow(int i) { return {21, 163. + i * 144, 298, 144}; }
+
+// Use the same compact list for touch targets and the handset, including
+// shifts with only one exchange route or no outstanding work.
+struct GigRow {
+    const WorkOrder *order{};
+    PhoneAction open{};
+};
+struct GigList {
+    std::array<GigRow,3> rows{};
+    int count{};
+};
+inline GigList gigList(const Phone &phone) {
+    GigList list;
+    auto add = [&](const auto &order, PhoneAction action) {
+        if (order) list.rows[list.count++] = {order.get(), action};
+    };
+    add(phone.dispatch, PhoneAction::ResumeDispatch);
+    add(phone.offers[0], PhoneAction::AcceptPallet);
+    add(phone.offers[1], PhoneAction::AcceptParcel);
+    return list;
+}
 PhoneAction phoneHit(double x, double y, const Phone &phone);
 
 // Front of the dual camera monitor, relative to the sprung chassis.
@@ -235,14 +255,14 @@ struct Limb {
     bool operator==(const Limb &) const = default;
 };
 // Handset centre in design pixels, relative to the centre of the view.
-inline Vec handsetOffset(double raised) {
+inline Vec handsetOffset(double raised, double aside) {
     double down = 1 - raised;
-    return {-156 * down, 742 * down * down, 0};
+    return {-156 * down - 300 * aside, 742 * down * down - 24 * aside, 0};
 }
 struct PlayerPose {
     Vec hips, chest, head, facing;
     Limb left, right;
-    double phoneRaise{}, seatYaw{}, harness{};
+    double phoneRaise{}, phoneAside{}, seatYaw{}, harness{};
     bool operator==(const PlayerPose &) const = default;
 };
 struct StationView {

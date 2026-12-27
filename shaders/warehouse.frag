@@ -114,6 +114,11 @@ void room(vec3 d) {
             if(p.z>18.8 && p.z<20. && p.x>4.6) c=caution(p.x*2.+p.z);
             c*=.32+.68*smoothstep(.8,1.7,length((yaw(parkedBase.w)*(q-parkedBase.xz))*vec2(1.,.68)));
         }
+        if(p.z> -1.75 && p.z<12.25 && x>6.3) {
+            float edge=abs(mod(p.z+1.75,3.5)-1.75);
+            if(x<8.4 && (edge>1.69 || x<6.37)) c=white;
+            c*=1.-.53*smoothstep(6.45,7.4,x);
+        }
         if(p.z< -2.3 && x>3.4 && x<7.35) c*=.55;
         if(x>8.8 && x<9.4) c=caution(p.z*1.2+x);
         if(abs(p.z-(liftPool.w>0.?17.65:14.8))<.08) c=gold;
@@ -218,9 +223,9 @@ void hangar() {
     if(inRay(vec3(0,6.,equipment.z+portSize.z*.5),vec3(16.1,6.2,portSize.z*.5+.45)))
         loadingBridge();
     plate(vec3(0,4.58,equipment.z+portSize.z+.31),vec2(1.48,.20),legend(0));
+    storageRows();
     aisleSign(inbound.xyz,3);
     if(outbound.y>0.) {
-        pickingStand();
         plate(vec3(0,5.08,equipment.z+portSize.z+.34),vec2(2.15,.24),legend(10));
     } else aisleSign(outbound.xyz,4);
     receiving();
@@ -736,6 +741,8 @@ vec3 illuminate(vec3 origin,vec3 d) {
        ((abs(p.z-equipment.z-portSize.z-.34)<.02 && abs(p.y-5.08)<.25) ||
         (abs(p.z-16.3)<.05 && abs(p.y-4.49)<.22) ||
         (abs(p.z-20.38)<.02 && abs(p.y-2.73)<.2))) c+=paint*.72;
+    if((abs(abs(p.x)-6.594)<.002 && abs(n.x)>.98) ||
+       (abs(p.z-8.765)<.002 && p.y>4.63 && p.y<5.29)) c+=paint*.73;
     if(emissive) c=paint;
     if(abs(p.y-equipment.y)<.02 && n.y>.95)
         c*=drinkShadow(p-vec3(0,equipment.y+1.49,equipment.z-9.));

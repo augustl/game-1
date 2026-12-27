@@ -33,14 +33,14 @@ The native game starts in borderless fullscreen. Press **F11** to switch to a re
 Turn around to use the PC under the window. To explore Hab 03, walk up to the door and click **OPEN** on the right. Follow the painted arrows to Market or board the shuttle on the left. Press **F1** for local controls.
 
 - [**Vector School**](docs/freight.md#vector-school) runs on the desk PC. Practise with the forklift or ship controls in a glowing grid world. Press **2** for the overhead switches and **1** to face forward. **Esc** opens the school menu. **RETRY** resets just the exercise. Click **EXIT PC** to leave the desk and check **LICENCE** on the phone.
-- **Loop 01** runs between Homes and Market. Walk through the gates when the light turns green. Clear the doorway so the doors can close. The ride takes eight seconds. You can walk inside the car or check your phone. Lower the phone with **T** to walk out.
+- **Loop 01** runs between Homes and Market. Walk through the gates when the light turns green. Clear the doorway so the doors can close. The ride takes eight seconds. You can walk inside the car or check your phone. You can keep walking with the phone raised.
 - **Hot Shift** heats pea soup or bean stew. Click your choice, wait for **TAKE MEAL** and click the tray with a free hand. Click the pack in your hand to eat. At home, click the teal mat under the window to put the pack down or pick it up. The machine holds six meals per session. There is no hunger meter.
 - **Orbital Motors** displays a rotating model. Click **NEXT MODEL** to compare the PV-4 panel van, MF-10 day cab and MF-16 sleeper. The prices are examples. You cannot buy or lease a ship yet.
 - **Load Board** shows sample waybills. Click **NEXT LOAD** to compare routes and pay.
 
 ## Try the work phone
 
-**New Game opens with WMS Mobile in your hand.** Press **T** to put the phone away or bring it back. Click the **HOME** key below the screen to see your apps. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Your current app stays open when you lower the phone.
+**New Game opens on the first gig in WMS Mobile.** Read **Tasks** for the pickup and delivery addresses. **Waybill** lists the shipment ID, contents, quantity and gross weight. Tap **< GIGS** to browse other jobs. You can walk with **WASD** and hold the right mouse button to look around while reading. Press **T** to put the phone away or bring it back. Click the **HOME** key below the screen to see your apps. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Your current app stays open when you lower the phone.
 
 **Open LICENCE to check your ratings.** Press **T** to return the phone to the vehicle dock. Dispatch 17 starts with Class C for surface flight and Class F for forklifts. Class C includes Class T for ground handling. After an opening crash you lose C but [keep T and F](docs/freight.md#driver-licence). You can still taxi the ship and drive the forklift. To regain C, use [Vector School](docs/freight.md#vector-school) at the **Operator Training** terminal on the wall behind the forklift.
 
@@ -49,7 +49,7 @@ Turn around to use the PC under the window. To explore Hab 03, walk up to the do
 ## From Bay 04 to Pad 01
 
 1. Read the pick bin, ship and bay on your phone. Press **T** to lower it. Walk alongside either forklift with **WASD** and press **F** to sit. F07 is ready. To take F08, first click the plug on its rear grille.
-2. Look for **A-12-2** on the right. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. Set the forks near **62 cm**, pick up the pump and back out. [Load Fleet 17](docs/freight.md#bay-04) through the bridge at the far end. Back the forks past the striped warehouse threshold, lower them and stop. Press **F** to get out.
+2. Look for **A-2-03** on the right. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. The address means row A, level 2, third position from the left as you face the row. Set the forks near **209 cm**, lift the pump clear, reverse out and lower it before turning. [Load Fleet 17](docs/freight.md#bay-04) through the bridge at the far end. Back the forks past the striped warehouse threshold, lower them and stop. Press **F** to get out.
 3. Right-drag to look, then release and click the buttons beside the cargo opening. With the hatch open, step close to the pallet and click the striped yellow lever on its left. The handle folds down and exposes a green flag. Press **SHUT** under **HATCH**. When the shutter stops, click the yellow handle on its outside face to turn it to **LOCK**.
 4. Stand clear and press **OPEN** under **AIRSTAIR**. Walk two metres past the top step. Look left and press **SHUT** under **AIRSTAIR**. Turn around and click the white handle on the door to lock it. Check for four green lamps on the aisle wall and press **DOCK**. Watch the bridge retract on the [BAY camera](docs/ship-systems.md#cargo-monitors).
 5. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Check the bridge on the left monitor, then release **PARK** overhead. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
@@ -57,7 +57,7 @@ Turn around to use the PC under the window. To explore Hab 03, walk up to the do
 
 ## First flight
 
-**Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument switches to [landing guidance](docs/flight.md#landing-display) on final approach. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Work Order** and **Waybill**. Press **T** again to return it. The simulation keeps running.
+**Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument switches to [landing guidance](docs/flight.md#landing-display) on final approach. The docked work phone shows the assigned job. Press **T** to pick it up. Use the mouse to read the **Tasks** and **Waybill**. Press **T** again to return it. The simulation keeps running.
 
 **Choose Demo / Test → Cold and Dark or run `./run --cold` to [start the ship yourself](docs/ship-systems.md).** Press **2**. Switch on **BATT**, **FEED** and **COOL**. Once both pump readings turn green, hold **START** until **RUN**. Switch on **AVION** and arm **THRUST**. Press **1** to look forward.
 
@@ -100,8 +100,8 @@ Press **F3** or the backtick key to open the [developer menu](docs/flight.md#dev
 **At North Ridge, point west, stop and isolate THRUST.** Select **TAXI**, release **PARK** and [reverse along the yellow line](docs/freight.md#back-into-a-dock). The dashboard lights **DOCK RDY** as soon as the **BAY** camera has a picture. Stop and set **PARK**. Press **F**, walk down the left aisle and press **DOCK** on the wall to your right. Wait for **DOCKED**. The `--receiving` shortcut starts here.
 
 1. Click the white handle on the airstair to unlock it. Press **OPEN** under **AIRSTAIR** and step down. Unlock the hatch with its yellow handle outside and press **OPEN** under **HATCH**. Click the striped lever beside the pallet to release the load.
-2. Face the paper on the pump. Press **T**, tap **SCAN**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
-3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **A-12-1** bin.
+2. Face the paper on the pump. Press **T**, tap **SCAN DOCUMENT**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
+3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **IN-01** bin.
 4. At **RECEIVING**, scan **M. Dahl’s staff ID**. Check the signed receipt for **360 credits**. Tap **GIGS** to take a valve block, a carton of core samples or both to Central.
 5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. If you changed the cell, return to the pilot seat and hold **START** overhead until **RUN**. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The dock reads your licence only.
 6. At Central, deliver the freight and scan **S. Ito’s staff ID** once per order. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.

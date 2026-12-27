@@ -964,7 +964,7 @@ static void staffEntranceRun() {
     auto order = s.phone.order;
     auto scan = s;
     scan.ground.feet = {5.6,0,pumpRack.z};
-    scan.cabLook = {90*rad,.1};
+    scan.cabLook = {90*rad,-.83};
     scan = update(scan,{.phone=PhoneAction::Scanner});
     scan = update(scan,{.phone=PhoneAction::Read});
     CHECK(scan.phone.verified && scan.phone.scanCode==order->waybill);
@@ -984,9 +984,10 @@ static void staffEntranceRun() {
         run(s,240,right);
     }
     auto tooLow = s;
-    run(tooLow,600,forward);
-    CHECK(tooLow.bay.lifts[Central].truck.position.x<4 && !carrying(tooLow.bay,Central));
-    run(s,96,{},-1);
+    run(tooLow,354,forward);
+    run(tooLow,500,{},-1);
+    CHECK(tooLow.bay.lifts[Central].lift == shelfBottom && !carrying(tooLow.bay,Central));
+    run(s,348,{},-1);
     run(s,80);
     run(s,354,forward);
     run(s,350,up);
@@ -999,12 +1000,15 @@ static void staffEntranceRun() {
     CHECK(replace.bay.pallets[0].support==Support::Rack);
     CHECK(replace.bay.pallets[0].position.y==pumpRack.y);
 
-    // Back out and swing the counterweight towards the staff entrance.
+    // Back clear of the upper beam and lower the load before the tight turn.
     run(s,66,forward*-1);
     run(s,120,up);
     run(s,60,right);
-    for(int i=0;i<6;++i) {
-        run(s,126,right-forward);
+    run(s,145,right-forward);
+    run(s,310,right);
+    run(s,272,right,1);
+    for (int i=0; i<5; ++i) {
+        run(s,133,right-forward);
         run(s,310,right);
     }
     run(s,60);

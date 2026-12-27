@@ -709,6 +709,8 @@ static void stability() {
     auto pickIron = [](double reach) {
         auto s = opening();
         auto &iron = s.bay.pallets[3];
+        // Test tipping beside the wall, clear of the overhead shelf beam.
+        iron.position.z = 13.45;
         s.bay.lifts[Central].truck.position = iron.position - right * reach;
         s.bay.lifts[Central].truck.heading = iron.angle;
         return fly(s, 720, {.rotation = up * -1});

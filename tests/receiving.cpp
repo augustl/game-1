@@ -101,7 +101,7 @@ static void tap(State &s, TouchArea area) {
     auto action = phoneHit(area.x + area.w/2, area.y + area.h/2, s.phone);
     CHECK(action != PhoneAction::None);
     const auto scene = prepare(s);
-    const auto centre = handsetOffset(scene.player.phoneRaise);
+    const auto centre = handsetOffset(scene.player.phoneRaise, scene.player.phoneAside);
     auto hit = pointerHit(scene, centre.x + area.x + area.w/2 - 170, centre.y + area.y + area.h/2 - 328);
     CHECK(hit.phone == action && hit.interactive());
     s = update(s, {.phone = action});
@@ -162,7 +162,9 @@ static void handset() {
     CHECK(s.phone.call && s.phone.call->ringing());
     tap(s,homeKey);
     tap(s,appTile(int(App::Wms)));
-    CHECK(s.phone.page == PhonePage::Waybill && s.phone.app == App::Wms);
+    CHECK(s.phone.page == PhonePage::Gigs && s.phone.app == App::Wms);
+    tap(s,gigRow(0));
+    CHECK(s.phone.page == PhonePage::Job && s.phone.order == job);
     run(s,contacts[2].connectTicks);
     CHECK(s.phone.call && !s.phone.call->ringing());
     tap(s,scanTab);
@@ -177,6 +179,7 @@ static void handset() {
     toggle(test);
     CHECK(test.phone.app == App::Home);
     tap(test,appTile(int(App::Wms)));
+    CHECK(test.phone.page == PhonePage::Gigs && gigList(test.phone).count == 0);
     CHECK(phoneHit(120,556,test.phone) == PhoneAction::None);
     tap(test,homeKey);
     tap(test,appTile(int(App::Dialler)));
@@ -184,6 +187,47 @@ static void handset() {
     CHECK(test.phone.call && test.phone.call->contact == 0);
     run(test,4000);
     CHECK(!test.phone.call);
+}
+
+static void walkingPhone() {
+    auto s = newGame();
+    auto job = s.phone.order;
+    const auto route = s.computer;
+    for (int i=0; i<glanceTicks; ++i)
+        s = update(s,{.thrustAxes=forward, .look=true, .panX=3, .panY=2});
+    CHECK(s.ground.feet.z < staffEntrance.z && s.cabLook.x > 0 && s.cabLook.y > 0);
+    CHECK(prepare(s).player.phoneAside == 1 && s.phone.order == job);
+    tap(s,gigsBack);
+    CHECK(s.phone.page == PhonePage::Gigs && gigList(s.phone).count == 3);
+    CHECK(phoneHit(170,135,s.phone) == PhoneAction::None);
+    run(s,glanceTicks);
+    CHECK(!prepare(s).player.phoneAside);
+    tap(s,gigRow(2));
+    CHECK(s.phone.order->item == Item::Samples && s.phone.page == PhonePage::Job);
+    tap(s,billTab);
+    toggle(s);
+    toggle(s);
+    CHECK(s.phone.page == PhonePage::Waybill);
+    tap(s,gigsBack);
+    tap(s,gigRow(0));
+    CHECK(s.phone.order == job && s.computer == route);
+    tap(s,scanTab);
+    auto before = s.cabLook;
+    s = update(s,{.look=true,.panX=20});
+    CHECK(s.cabLook.x != before.x && !prepare(s).player.phoneAside);
+    tap(s,homeKey);
+    auto feet = s.ground.feet;
+    run(s,20,right);
+    CHECK(s.ground.feet != feet && s.phone.app == App::Home);
+    tap(s,appTile(int(App::Wms)));
+    // Missing rows leave no invisible targets, and the first available
+    // job keeps its identity even if the pallet listing is absent.
+    s.phone.dispatch.reset();
+    s.phone.offers[0].reset();
+    CHECK(gigList(s.phone).count == 1);
+    CHECK(phoneHit(170,gigRow(1).y+4,s.phone) == PhoneAction::None);
+    tap(s,gigRow(0));
+    CHECK(s.phone.order->item == Item::Samples);
 }
 
 static void checkScanner() {
@@ -209,12 +253,12 @@ static void checkScanner() {
     CHECK(s.bay.pallets[0].support == Support::Floor);
     sign(s);
     CHECK(!paid(s.phone) && s.phone.notice == "WRONG DEPOT");
-    tap(s, gigsTab);
-    tap(s, acceptButton(1));
+    tap(s, gigsBack);
+    tap(s, gigRow(2));
     CHECK(s.phone.order == s.content.offers[1] && !s.phone.verified && !s.phone.pickedUp);
     CHECK(s.bay.pallets[0].position == palletStand && s.computer.active == directRoute(NorthRidge));
-    tap(s, gigsTab);
-    tap(s, dispatchButton);
+    tap(s, gigsBack);
+    tap(s, gigRow(0));
     CHECK(s.phone.order == s.content.order && s.phone.verified && s.phone.pickedUp);
     s = receiving();
     s = update(s, {.seat = true});
@@ -230,7 +274,42 @@ static void checkScanner() {
     // A verified slip and a different load in the right bin do not pay.
     s.bay.pallets[6].position = inbound;
     sign(s);
-    CHECK(!paid(s.phone) && s.phone.notice == "CHECK BIN A-12-1");
+    CHECK(!paid(s.phone) && s.phone.notice == "CHECK BIN IN-01");
+}
+
+static void binAddresses() {
+    auto s = newGame();
+    const auto &job = *s.phone.order;
+    CHECK(pickBin(job) == "A-2-03" && dropBin(job) == "IN-01");
+    CHECK(job.shipment != job.waybill && job.shipment != job.flightOrder);
+    for (char row : {'A','B'}) {
+        const Vec across = row == 'A' ? forward*-1. : forward;
+        for (int i=1; i<4; ++i) {
+            Bin a{row,1,i}, b{row,1,i+1};
+            CHECK(dot(b.centre()-a.centre(),across) > 0);
+        }
+    }
+
+    // A driver puts the shipment in a different, empty pocket. Its sleeve
+    // remains scannable and the issued pickup address stays on the order.
+    const Bin other{'A',2,2};
+    auto &load = s.bay.pallets[0];
+    auto &lift = s.bay.lifts[Central];
+    lift.truck.heading = load.angle;
+    lift.truck.position = other.centre()-right*forkReach-up*shelfHeight;
+    lift.lift = 2.23;
+    load.position = other.centre()+up*(lift.lift-slot-shelfHeight);
+    load.support = Support::Forks;
+    s.phone.held = false;
+    s.ground.place = Place::Forklift;
+    run(s,80,{},1);
+    CHECK(load.support == Support::Rack && load.position == other.centre());
+    run(s,220,forward*-1);
+    run(s,300,up);
+    s.ground.place = Place::Foot;
+    read(s,{5.6,0,other.centre().z},load.position + up*1.02 - right*.725);
+    CHECK(s.phone.verified && s.phone.scanCode == job.waybill && s.phone.order->shipment == job.shipment);
+    CHECK(pickBin(job) == pumpBin.address() && pickBin(job) != other.address());
 }
 
 static void sideLanes() {
@@ -243,19 +322,20 @@ static void sideLanes() {
         auto &lift = s.bay.lifts[tag.depot];
         Vec intoLane = right * std::copysign(1.,p.position.x);
         s.ground.place = Place::Foot;
-        read(s, original - intoLane*2.5, original + up*1.02 - intoLane*.725);
+        read(s, original - up*original.y - intoLane*2.5, original + up*1.02 - intoLane*.725);
         CHECK(!s.phone.verified && s.phone.scanCode == tag.code && s.phone.notice == tag.description);
         toggle(s);
         s.ground.place = Place::Forklift;
-        lift.truck.position = original - intoLane*forkReach;
+        lift.truck.position = original - up*original.y - intoLane*forkReach;
+        lift.lift = original.y+.12;
         lift.truck.heading = p.angle;
         run(s, 140, {}, -1);
         CHECK(p.support == Support::Forks && grossKg(p) == tag.kg);
-        CHECK(tag.kind != Freight::Ballast || lift.lift < .65);
-        CHECK(tag.kind != Freight::Filters || lift.lift > .73);
-        run(s, 135, forward * -1);
+        CHECK(tag.kind != Freight::Ballast || lift.lift < original.y+.65);
+        CHECK(tag.kind != Freight::Filters || lift.lift > original.y+.26);
+        run(s, original.y ? 249 : 135, forward * -1);
         run(s, 220, up);
-        run(s, 240, {}, 1);
+        run(s, 530, {}, 1);
         CHECK(p.support == Support::Floor && length(p.position-original) > .4 && !p.leaking);
         CHECK(s.ship.massKg == mass && s.phone.order == s.content.order);
     }
@@ -359,8 +439,8 @@ static void accept(State &s, int i) {
     const auto computer = s.computer;
     const auto offer = s.phone.offers[i];
     if (!s.phone.held) toggle(s);
-    tap(s, gigsTab);
-    tap(s, acceptButton(i));
+    tap(s, gigsBack);
+    tap(s, gigRow(i));
     CHECK(s.phone.order == offer && !paid(s.phone) && !s.phone.verified);
     CHECK(!prepare(s).orderClosed && !s.phone.pickedUp && s.computer == computer);
     toggle(s);
@@ -493,11 +573,11 @@ static void premium(State s) {
     auto missingReport = s;
     tap(s,pickupButton);
     // Park the booking and reopen it through WMS. The supplement follows the waybill.
-    tap(s,gigsTab);
-    tap(s,acceptButton(0));
+    tap(s,gigsBack);
+    tap(s,gigRow(0));
     CHECK(!s.phone.bonus);
-    tap(s,gigsTab);
-    tap(s,acceptButton(1));
+    tap(s,gigsBack);
+    tap(s,gigRow(1));
     CHECK(s.phone.bonus == 60 && s.phone.pickedUp);
     for (auto *test : {&s,&missingReport}) {
         auto &r = *test;
@@ -512,8 +592,8 @@ static void premium(State s) {
         CHECK(r.phone.recent[1].order == r.content.order);
         CHECK(r.phone.recent[0].bonus == (r.phone.pickedUp ? 60 : 0));
         CHECK(r.phone.balance == (r.phone.pickedUp ? 605 : 545));
-        tap(r,gigsTab);
-        tap(r,acceptButton(1));
+        tap(r,gigsBack);
+        tap(r,gigRow(1));
         CHECK(!r.phone.bonus && !r.phone.verified && !r.phone.pickedUp);
     }
 }
@@ -559,9 +639,10 @@ static void parcel(State s) {
     CHECK(other.phone.order == s.content.offers[0]);
     const auto first = s.phone.order;
     const auto kits = s.phone.offers[1];
+    CHECK(kits->shipment != first->shipment);
     CHECK(kits->waybill != first->waybill && kits->target == NorthRidge);
     CHECK(kits->cargo == "SAMPLE KITS");
-    CHECK(pickBin(*kits) == "DESK TRAY" && dropBin(*kits) == "C-06-2");
+    CHECK(pickBin(*kits) == "DESK TRAY" && dropBin(*kits) == "C-1-02");
     sign(s);
     CHECK(s.phone.order == first && s.phone.offers[1] == kits);
     CHECK(s.phone.notice == "ALREADY PAID" && s.phone.balance == 545);
@@ -590,7 +671,7 @@ static void parcel(State s) {
     dock(s);
     s = update(s,{.seat=true});
     sign(s);
-    CHECK(!paid(s.phone) && s.phone.notice == "CHECK C-06-2");
+    CHECK(!paid(s.phone) && s.phone.notice == "CHECK C-1-02");
     toggle(s);
     click(s,feet,shelf(1),Switch::ShelfMiddle);
     sign(s);
@@ -616,7 +697,7 @@ static void valve(State s) {
     const Vec left = right * -1, back = forward * -1;
     run(s, 50, right);
     run(s, 304, forward + right);
-    run(s, 62, forward);
+    run(s, 57, forward);
     run(s, 186, left);
     run(s, 35, forward + left);
     run(s, 300, up);
@@ -660,8 +741,8 @@ static void valve(State s) {
     click(s, {6.49,0,-1.35}, tray - up * cartonHalf.y, Switch::Tray);
     sign(s);
     CHECK(paid(s.phone) && s.phone.balance == 545);
-    tap(s,gigsTab);
-    tap(s,acceptButton(0));
+    tap(s,gigsBack);
+    tap(s,gigRow(0));
     CHECK(s.phone.order->item == Item::Valve && s.phone.verified && !paid(s.phone));
     sign(s);
     CHECK(paid(s.phone) && s.phone.balance == 965);
@@ -678,27 +759,30 @@ static void valve(State s) {
     const auto old = s.phone.order;
     const auto stock = s.bay.pallets;
     accept(s,0);
+    CHECK(s.phone.order->shipment != old->shipment);
     CHECK(s.phone.order->target == NorthRidge && s.phone.order->waybill != old->waybill);
-    CHECK(pickBin(*s.phone.order) == "A-12-1" && dropBin(*s.phone.order) == "B-24-3");
+    CHECK(pickBin(*s.phone.order) == "IN-01" && dropBin(*s.phone.order) == "OUT-01");
     CHECK(s.bay.pallets == stock);
     auto pos = stock[1].position;
     read(s,pos+forward*2,pos+Vec{0,1.02,-.725});
     CHECK(s.phone.verified && s.phone.scanCode == s.phone.order->waybill);
-    // Isolate the receiving check. The original pump still occupies A-12-1.
+    // Isolate the receiving check. The original pump still occupies IN-01.
     s.position = receiving().position;
     s.attitude = terminalFrame(NorthRidge);
     s.ground.bridges[Central] = {};
     s.ground.bridges[NorthRidge] = {bridgeOpen,true};
     sign(s);
-    CHECK(!paid(s.phone) && s.phone.notice == "CHECK BIN B-24-3");
+    CHECK(!paid(s.phone) && s.phone.notice == "CHECK BIN OUT-01");
     s.bay.pallets[1] = {outbound,0,Support::Floor,NorthRidge};
     sign(s);
     CHECK(paid(s.phone) && s.phone.balance == 1385 && s.phone.offers[0]->target == Central);
 }
 
 int main() {
+    walkingPhone();
     handset();
     checkScanner();
+    binAddresses();
     sideLanes();
     cylinders();
     auto s = receipt(unload(receiving(), NorthRidge, 0));

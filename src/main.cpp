@@ -224,9 +224,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                 }
             }
             if (shown.wash.active) break;
-            if (shown.phone.held && !(scanning(shown.phone) && shown.ground.place == Place::Foot &&
-                                      event.button.button == SDL_BUTTON_RIGHT)) {
-                if (event.button.button != SDL_BUTTON_LEFT) break;
+            if (shown.phone.held && !(shown.ground.place == Place::Foot && event.button.button == SDL_BUTTON_RIGHT)) {
+                if (ui.drag || event.button.button != SDL_BUTTON_LEFT) break;
                 int w, h;
                 check(SDL_GetWindowSize(d.window, &w, &h));
                 c.phone = windowHit(prepare(shown),w,h,event.button.x,event.button.y).phone;
@@ -433,7 +432,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                   double(key[SDL_SCANCODE_Q] - key[SDL_SCANCODE_E]),
                   double(key[SDL_SCANCODE_LEFT] - key[SDL_SCANCODE_RIGHT])};
     c.fine = key[SDL_SCANCODE_LSHIFT] || key[SDL_SCANCODE_RSHIFT];
-    if ((shown.phone.held && !scanning(shown.phone)) || shown.pilot.unconsciousTicks ||
+    if ((shown.phone.held && shown.ground.place != Place::Foot) || shown.pilot.unconsciousTicks ||
         shown.phase == Phase::Crashed || c.phone == PhoneAction::Toggle)
         release();
     if (shown.wash.active && !ui.dev && !c.reset) {
@@ -690,6 +689,13 @@ static void checkMouse(Display &d) {
         if (ui.drag || ui.camera != View::Cab || s.cabLook != Look{} || s.rate != rate)
             throw std::runtime_error("Right tap failed to return to the forward cockpit view");
     }
+    s = newGame();
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+    input(SDL_EVENT_MOUSE_MOTION);
+    if (!s.cabLook.x || !ui.drag || !s.phone.held)
+        throw std::runtime_error("Could not look around with the phone out");
+    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+    if (ui.drag || !s.phone.held) throw std::runtime_error("Phone did not regain the pointer");
 }
 
 static void checkSwitches(Display &d, State s) {
@@ -1793,6 +1799,24 @@ static void freightViews(Display &d) {
         s = update(s, {.phone = a});
         if (a == PhoneAction::Toggle) s = settle(s, phoneTicks);
     };
+    auto start = newGame();
+    render(d,prepare(start),{},"phone-tasks.png");
+    render(d,prepare(update(start,{.phone=PhoneAction::Gigs})),{},"phone-gigs.png");
+    auto rows = settle(update(start,{.phone=PhoneAction::Toggle}),phoneTicks);
+    render(d,prepare(rows),{},"storage-rows.png");
+    rows.ground.feet = {1.6,0,7};
+    rows.cabLook = {90*rad,-.1};
+    render(d,prepare(rows),{},"pump-shelf.png");
+    rows.ground.feet = {5.7,0,7};
+    rows.cabLook = {90*rad,-.87};
+    render(d,prepare(rows),{},"shipment-slip.png");
+    render(d,prepare(update(start,{.phone=PhoneAction::Waybill})),{},"pump-waybill.png");
+    for (int i=0; i<glanceTicks; ++i)
+        start = update(start,{.thrustAxes=forward,.look=true,.panX=3});
+    render(d,prepare(start),{},"phone-look.png");
+    auto empty = update(State{},{.phone=PhoneAction::Toggle});
+    empty = settle(update(empty,{.phone=PhoneAction::Wms}),phoneTicks);
+    render(d,prepare(empty),{},"phone-empty.png");
     face({0,0,-4.5},cellSocket);
     capture("cell.png");
     face({-2.5,0,12.5},{.8,2.5,1});
@@ -2074,7 +2098,9 @@ static void smoke(Display &d) {
     touchPhone(storeButton(0),PhoneAction::DownloadRush);
     touchPhone(homeKey,PhoneAction::Home);
     touchPhone(appTile(int(App::Wms)),PhoneAction::Wms);
-    if (s.phone.page != PhonePage::Waybill) throw std::runtime_error("WMS lost the waybill");
+    if (s.phone.page != PhonePage::Gigs) throw std::runtime_error("WMS missed the gig list");
+    touchPhone(gigRow(0),PhoneAction::ResumeDispatch);
+    touchPhone(billTab,PhoneAction::Waybill);
     phoneInput(toggle, PhoneAction::Toggle);
     if (!prepare(s).phoneDocked) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");

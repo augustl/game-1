@@ -1,4 +1,4 @@
-# The opening order uses the loose pallet at Central.
+# Central issues one packed shipment for each order.
 [delivery]
 origin = "central.bay04"
 destination = "north-ridge.pad02"

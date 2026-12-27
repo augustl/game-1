@@ -79,7 +79,7 @@ Shift parseShift(std::string text) {
         label(job, "owner"), label(job, "cargo"), waybill(job),
         label(job, "flight_order"),
         loadingBayLabel, depots[target].waybillName, depots[target].padLabel,
-        target, Item::Pump, credits(job)});
+        target, Item::Pump, credits(job), {}, "SH-41001"});
 
     auto *gigs = toml_array_in(root.get(), "gigs");
     if (!gigs && toml_key_exists(root.get(), "gigs")) throw std::runtime_error("Expected [[gigs]]");
@@ -100,7 +100,8 @@ Shift parseShift(std::string text) {
             shift.order->owner, label(gig, "cargo"), bill, label(gig, "flight_order"),
             depots[NorthRidge].waybillName, depots[Central].waybillName, depots[Central].padLabel,
             Central, parcel ? Item::Samples : Item::Valve, credits(gig),
-            toml_key_exists(gig, "return_cargo") ? label(gig, "return_cargo") : ""});
+            toml_key_exists(gig, "return_cargo") ? label(gig, "return_cargo") : "",
+            parcel ? "SH-41003" : "SH-41002"});
     }
 
     auto *crew = toml_array_in(root.get(), "dispatchers");

@@ -83,20 +83,20 @@ PhoneAction phoneHit(double x, double y, const Phone &phone) {
     }
     if (phone.app != App::Wms) return PhoneAction::None;
     auto page = phone.page;
-    if (page == PhonePage::Job && phone.verified && !paid(phone) && !phone.pickedUp && pickupButton.contains(x,y))
-        return PhoneAction::Pickup;
+    if (page == PhonePage::Gigs || !phone.order) {
+        auto list = gigList(phone);
+        for (int i=0; i<list.count; ++i)
+            if (gigRow(i).contains(x,y)) return list.rows[i].open;
+        return PhoneAction::None;
+    }
+    if (gigsBack.contains(x,y)) return PhoneAction::Gigs;
     if (jobTab.contains(x, y)) return PhoneAction::Job;
     if (billTab.contains(x, y)) return PhoneAction::Waybill;
-    if (!phone.order) return PhoneAction::None;
-    if (scanTab.contains(x, y)) return PhoneAction::Scanner;
-    if (gigsTab.contains(x, y)) return PhoneAction::Gigs;
-    if (page == PhonePage::Scanner && (readButton.contains(x, y) || viewfinder.contains(x, y)))
-        return PhoneAction::Read;
-    if (page == PhonePage::Gigs) {
-        if (phone.dispatch && dispatchButton.contains(x,y)) return PhoneAction::ResumeDispatch;
-        if (phone.offers[0] && acceptButton(0).contains(x, y)) return PhoneAction::AcceptPallet;
-        if (phone.offers[1] && acceptButton(1).contains(x, y)) return PhoneAction::AcceptParcel;
-    }
+    if (page == PhonePage::Scanner) {
+        if (readButton.contains(x,y) || viewfinder.contains(x,y)) return PhoneAction::Read;
+    } else if (scanTab.contains(x,y)) return PhoneAction::Scanner;
+    if (page == PhonePage::Job && phone.verified && !paid(phone) && !phone.pickedUp && pickupButton.contains(x,y))
+        return PhoneAction::Pickup;
     return PhoneAction::None;
 }
 
@@ -1211,7 +1211,7 @@ std::optional<NavTap> tabletHit(const Scene &s, double x, double y) {
 // absorbs the click without advertising a button or grabbing the stick.
 PointerHit pointerHit(const Scene &s, double x, double y) {
     if (s.phone.held) {
-        const auto centre = handsetOffset(s.player.phoneRaise);
+        const auto centre = handsetOffset(s.player.phoneRaise, s.player.phoneAside);
         return {.phone = phoneHit(x + 170 - centre.x, y + 328 - centre.y, s.phone)};
     }
     if (auto tap = tabletHit(s,x,y)) return {.tablet = tap};
