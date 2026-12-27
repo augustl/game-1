@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <iterator>
 
-// A button and its command-line shortcut create exactly the same starting state.
+// The forklift shortcut skips the walk from the staff door.
 struct Scenario {
     std::string_view flag, name, location;
     State (*start)();
@@ -22,7 +22,10 @@ inline constexpr Scenario scenarios[] = {
     {"--maintenance", "MAINTENANCE", "PAD 01", maintenanceStart},
     {"--quarters", "OFF DUTY", "HAB 03 / FLAT 3C", quarters},
 };
-// New Game uses the first start. Demo / Test lists the remaining starts in order.
+inline State menuStart(int choice) {
+    return choice == 0 ? newGame() : scenarios[choice].start();
+}
+// Demo / Test lists the remaining starts in order.
 constexpr int scenarioCount = int(std::size(scenarios));
 constexpr int exitGame = scenarioCount;
 enum class Screen { Play, Title, Demos, Starting, Pause, Help };

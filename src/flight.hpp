@@ -44,6 +44,7 @@ enum class Switch {
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
+    ChargeLeft, ChargeRight, BoostCradle, TruckPort, SparePort,
     TrainingPC, SchoolForks, SchoolTaxi, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
     SchoolRetry, SchoolMenu, SchoolExit, SchoolPause,
     FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat,
@@ -348,7 +349,9 @@ inline bool phoneDocked(const State &s) {
     return !s.phone.held && !s.player.phoneLift && !s.wash.active && s.ground.place != Place::Foot;
 }
 inline bool liftEnabled(const State &s) {
-    return driving(s) && phoneDocked(s) && s.phone.licence.forklift;
+    const auto &lift = s.bay.lifts[nearestDepot(s.position)];
+    return driving(s) && phoneDocked(s) && s.phone.licence.forklift &&
+           !lift.connected() && lift.charge > 0;
 }
 inline bool dockHasRating(const State &s, ShipRating required) {
     return s.ground.place == Place::Pilot && phoneDocked(s) && s.phone.licence.ship >= required;

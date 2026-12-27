@@ -26,14 +26,16 @@ bool obscures(Vec eye, Vec end, Vec centre, Vec half, double angle) {
 }
 
 bool clearView(const Warehouse &w, Depot site, Vec eye, Vec end) {
-    const auto &truck = w.lifts[site].truck;
-    auto pose = liftPose(w.lifts[site]);
-    Vec from = pose.undo(eye), to = pose.undo(end);
-    if (obscures(from, to, truck.position + up * 1.25, {.88, 1.25, 1.14}, truck.heading)) return false;
+    for (auto *lift : {&w.lifts[site],w.parked(site)}) {
+        if (!lift) continue;
+        auto pose = liftPose(*lift);
+        if (obscures(pose.undo(eye),pose.undo(end),lift->truck.position + up * 1.25,
+                     {.88,1.25,1.14},lift->truck.heading)) return false;
+    }
     for (const auto &p : w.pallets) {
         if (!present(p, site)) continue;
-        bool carried = p.support == Support::Forks;
-        if (obscures(carried ? from : eye, carried ? to : end, p.position + up * .8, {.97, .8, .68}, p.angle))
+        auto pose = p.support == Support::Forks ? liftPose(w.carrier(p)) : LiftPose{};
+        if (obscures(pose.undo(eye),pose.undo(end), p.position + up * .8, {.97, .8, .68}, p.angle))
             return false;
     }
     return true;
@@ -134,7 +136,7 @@ void scan(State &s) {
         const auto &load = w.pallets[i];
         if (!present(load, site)) continue;
         if (load.support == Support::Ship && s.ground.shutter.travel < doorTime) continue;
-        auto pose = load.support == Support::Forks ? liftPose(w.lifts[site]) : LiftPose{};
+        auto pose = load.support == Support::Forks ? liftPose(w.carrier(load)) : LiftPose{};
         auto attitude = pose.turn * turn(up * -load.angle);
         auto local = Rotation{attitude.w, attitude.v * -1};
         Vec base = pose.apply(load.position);
@@ -185,9 +187,48 @@ void handleFreight(State &s, const Controls &c) {
         s.district.carried != Lunch::None) return;
     auto &w = s.bay;
     Depot site = nearestDepot(s.position);
+    Vec eye = s.ground.feet + up * 1.65;
+    if (w.parked(site) && c.clicks[size_t(Switch::BoostCradle)]) {
+        if (length(eye - boostCradle) <= 2.25 && (w.carriedPack || !w.fullHands()))
+            std::swap(w.benchPack, w.carriedPack);
+        return;
+    }
+    const bool spare = w.parked(site) && c.clicks[size_t(Switch::SparePort)];
+    if (spare || c.clicks[size_t(Switch::TruckPort)]) {
+        auto &lift = spare ? *w.spare : w.lifts[site];
+        Vec port = chargePort(lift);
+        if (!lift.truck.speed && !lift.tip.angle && lift.charger < 0 &&
+            length(eye-port) <= 2.25 && clearView(w,site,eye,port) &&
+            (w.carriedPack || !w.fullHands()))
+            std::swap(lift.booster, w.carriedPack);
+        return;
+    }
+    if (w.parked(site)) {
+        for (int i : {0,1}) {
+            if (!c.clicks[size_t(i ? Switch::ChargeRight : Switch::ChargeLeft)]) continue;
+            auto &a = w.lifts[Central], &b = *w.spare;
+            Vec plug = plugPosition(i,a,b);
+            if (length(eye-plug) > 2.25 || !clearView(w,site,eye,plug)) return;
+            if (a.charger == i) a.charger = -1;
+            else if (b.charger == i) b.charger = -1;
+            else {
+                Lift *nearest = nullptr;
+                double reach = 2.65;
+                for (Lift *lift : {&a,&b}) {
+                    Vec cable = chargingPost(i) - chargePort(*lift);
+                    if (lift->connected() || lift->truck.speed || lift->tip.angle ||
+                        dot(cable,rearward(*lift)) < 0 || length(cable) > reach) continue;
+                    nearest = lift;
+                    reach = length(cable);
+                }
+                if (nearest) nearest->charger = i;
+            }
+            return;
+        }
+    }
+    if (w.carriedPack) return;
     auto &counter = w.counters[site];
     auto hit = [&](Switch sw, Vec centre) {
-        Vec eye = s.ground.feet + up * 1.65;
         return c.clicks[size_t(sw)] && eye.z > centre.z && length(eye - centre) < 2.4 &&
                clearView(w, site, eye, centre);
     };

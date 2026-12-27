@@ -76,6 +76,7 @@ constexpr VehicleSpec undercarriage{
     .rearSteer = false, .motorTorque = 4400, .regenTorque = 1250, .brakeTorque = 15000,
     .motorResponse = .22, .grip = .68, .spring = 300000, .damping = 45000, .travel = .26};
 
+State newGame(const Shift &content = openingShift());
 State opening(const Shift &content = openingShift());
 State receiving(const Shift &content = openingShift());
 void recordLanding(State &s, Vec normal);

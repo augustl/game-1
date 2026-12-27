@@ -43,6 +43,25 @@ State opening(const Shift &content) {
     return s;
 }
 
+State newGame(const Shift &content) {
+    State s = opening(content);
+    s.ground.place = Place::Foot;
+    s.ground.feet = staffEntrance;
+    s.phone.held = true;
+    s.player.phoneLift = phoneTicks;
+    s.bay.lifts[Central].truck.position = liftStand;
+    s.bay.lifts[Central].charge = .86;
+    auto &spare = s.bay.spare.emplace();
+    spare.number = 8;
+    spare.truck.position = {-liftStand.x,0,liftStand.z};
+    spare.charge = .42;
+    spare.charger = 1;
+    s.bay.benchPack = 1.;
+    s.bay.centralPickup = pumpRack;
+    s.bay.pallets[0] = {pumpRack, 90 * rad, Support::Rack};
+    return s;
+}
+
 // Playtest shortcut. Park a loaded ship at the receiving end of the route.
 State receiving(const Shift &content) {
     State s = dispatch(content);

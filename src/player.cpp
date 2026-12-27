@@ -123,7 +123,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
                             : stickFrame(stick,s.cockpit.steering).point({0,.098,.025});
         }
         a.hand = blend(hand,body.apply(grip) - lean,ease((t - .24) / .76));
-        if (side > 0 && walking && (s.bay.carried >= 0 || s.bay.carriedCell))
+        if (side > 0 && walking && s.bay.fullHands())
             a.hand = gaze.apply({.442,-.343,-.542});
         if (side > 0 && walking && s.district.carried!=Lunch::None)
             a.hand = gaze.apply(lunchPosition + Vec{.076,-.049,.076});

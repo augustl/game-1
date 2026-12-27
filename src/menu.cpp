@@ -103,7 +103,8 @@ HelpPage helpPage(const Scene &s) {
                 {"CARGO AND ACCESS", {
                     {"LEVER DOWN", "SECURE PALLET"}, {"LEVER UP", "RELEASE PALLET"},
                     {"HATCH LOCK", "OUTSIDE HANDLE"}, {"STAIR LOCK", "INSIDE HANDLE"},
-                    {"AIRSTAIR", "OPEN / SHUT STEPS"}, {"DOCK", "CONNECT / RELEASE"}, {"BAY", "DEPOT CAMERA"}}}};
+                    {"AIRSTAIR", "OPEN / SHUT STEPS"}, {"DOCK", "CONNECT / RELEASE"}, {"BAY", "DEPOT CAMERA"}}},
+                {"T", "PHONE"}, s.parkedLift ? "CLICK REAR PLUG TO UNPLUG    LIFT SERVICE HAS A BOOSTER PACK" : ""};
     if (s.ground.place == Place::Forklift)
         return {"WAREHOUSE / FORKLIFT",
                 {"DRIVING", {

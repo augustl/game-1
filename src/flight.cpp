@@ -429,7 +429,7 @@ State update(State s, Controls c) {
     if (!s.district.active) actuateCovers(s.maintenance);
     ++s.tick;
     if (c.restart) {
-        auto fresh = s.district.active ? quarters() : opening(s.content);
+        auto fresh = s.district.active ? quarters() : newGame(s.content);
         fresh.tick = s.tick;
         return fresh;
     }
@@ -461,7 +461,7 @@ State update(State s, Controls c) {
     if (s.phase != Phase::Crashed) {
         updateLook(s, c);
         if (c.reset && s.ground.startedAtBerth && s.job == Job::Dispatch && !s.ground.engines) {
-            State fresh = opening(s.content);
+            State fresh = s.bay.spare ? newGame(s.content) : opening(s.content);
             fresh.tick = s.tick;
             fresh.solar = s.solar;
             fresh.phone.licence = s.phone.licence;
@@ -494,6 +494,12 @@ State update(State s, Controls c) {
         }
     }
     if (s.district.active) return s;
+    chargeTrucks(s.bay, dt);
+    if (s.bay.spare && s.bay.spare->tip.angle && !s.bay.spare->onSide()) {
+        std::swap(s.bay.lifts[Central], *s.bay.spare);
+        s.bay = drive(s.bay, Central, s.ground.secured, 0, 0, 0, true, moon.surfaceG, dt);
+        std::swap(s.bay.lifts[Central], *s.bay.spare);
+    }
     // An empty seat cannot stop a truck halfway through a fall.
     for (Depot site : {Central, NorthRidge}) {
         const auto &lift = s.bay.lifts[site];
@@ -523,7 +529,7 @@ State update(State s, Controls c) {
                                  std::abs(truck.position.x - stairX) < 1.8)) {
                 moved = s.bay;
                 for (auto &p : moved.pallets)
-                    if (p.site == site && p.support == Support::Forks) shock(p, std::abs(speed));
+                    if (p.site == site && p.onForks(lift)) shock(p, std::abs(speed));
                 truck.speed = truck.torque = 0;
             }
             s.ship.massKg += deckKg(moved) - deckKg(s.bay);

@@ -77,6 +77,9 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 gripSize,doorLamps; // depths and length, lock and fault pairs
     vec4 transit, shops; // car position, gates, apartment door and lights, then shop settings
     vec4 lunch; // centre relative to the walking eye, meal in hand
+    vec4 boost; // bench, carried, active truck and spare pack charge (-1 if absent)
+    vec4 parkedBase, parkedTip, liftPool; // parked lift height, pack levels, second truck number (0 if absent)
+    vec4 post[2], plug[2]; // post w holds truck number and parked skid index, plug w selects cradle, current truck or spare
     vec4 truckTip, truckBase; // rigid rotation, tipped origin and one-based carried skid index
     vec4 skids[20]; // centre and cos yaw, then sin yaw, document, kind and remaining gas (-1 intact)
 #elif defined(VIEW_PLANET) || defined(VIEW_TERRAIN) || defined(VIEW_CABIN) || defined(VIEW_CHASE) || defined(VIEW_DUST)

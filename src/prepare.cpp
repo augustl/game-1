@@ -200,6 +200,28 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         }
         Switch facility = facilityHit(s.district, eye, ray);
         if (s.district.active || facility != Switch::None) return facility;
+        auto aimed = [&](Vec pos, double radius) {
+            Vec delta = pos - eye;
+            double t = dot(delta, ray);
+            return t > 0 && length(delta) <= 2.23 && length(delta-ray*t) < radius;
+        };
+        if (s.parkedLift) {
+            if (aimed(boostCradle,.25)) return Switch::BoostCradle;
+            for (int i : {0,1}) {
+                Vec plug = plugPosition(i,s.bay,*s.parkedLift);
+                auto *lift = connectedTruck(i,s.bay,*s.parkedLift);
+                Vec normal = lift ? rearward(*lift) : forward * -1.;
+                if (dot(eye-plug,normal) > 0 && aimed(plug + normal*.1,.18))
+                    return i ? Switch::ChargeRight : Switch::ChargeLeft;
+            }
+        }
+        auto portHit = [&](const Lift &lift) {
+            if (lift.charger >= 0 || lift.tip.angle || (!lift.booster && !s.carriedPack)) return false;
+            Vec port = chargePort(lift);
+            return dot(eye-port,rearward(lift)) > 0 && aimed(port,.22);
+        };
+        if (portHit(s.bay)) return Switch::TruckPort;
+        if (s.parkedLift && portHit(*s.parkedLift)) return Switch::SparePort;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
         // Only the exposed side of a shut door has a handle. Match the
         // projecting lever, including its hub, in the local face plane.
@@ -851,11 +873,14 @@ static Scene prepareVehicle(const State &s, View camera) {
         }
         scene.depot = site;
         scene.bay = lift;
+        if (scene.showWarehouse && s.bay.parked(site)) scene.parkedLift = s.bay.spare;
         scene.pallets = s.bay.pallets;
-        if (lift.tip.angle)
-            for (auto &p : scene.pallets)
-                if (p.site == site && p.support == Support::Forks)
-                    p.position = liftPose(lift).apply(p.position);
+        scene.pickupBin = s.bay.pickup(site);
+        scene.benchPack = s.bay.benchPack;
+        scene.carriedPack = s.bay.carriedPack;
+        for (auto &p : scene.pallets)
+            if (p.site == site && p.support == Support::Forks)
+                p.position = liftPose(s.bay.carrier(p)).apply(p.position);
         scene.counter = s.bay.counters[site];
         scene.socket = s.bay.socket;
         scene.shipFuel = s.fuelKg;

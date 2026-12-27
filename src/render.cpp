@@ -222,7 +222,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[s.depot];
     const auto pose = liftPose(s.bay);
-    constexpr int flightSlots = 165, baySlots = 44;
+    constexpr int flightSlots = 165, baySlots = 52;
     const auto &spill = s.spill;
     constexpr int spots = std::tuple_size_v<decltype(spill.spots)>;
     static_assert(spots == 12); // camera.glsl
@@ -231,6 +231,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
     const bool exercise = s.school.live();
     const double course = !exercise ? 0 : s.school.lesson == Lesson::Taxi ? 2 :
                           s.school.lesson == Lesson::Dock || s.school.lesson == Lesson::Burn ? 3 : 1;
+    const Lift &other = s.parkedLift ? *s.parkedLift : s.bay;
+    const auto parkedPose = liftPose(other);
+    auto plug = [&](int i) {
+        const Lift *connected = connectedTruck(i,s.bay,other);
+        return Float4{plugPosition(i,s.bay,other), connected == &s.bay ? 1. : connected ? 2. : 0.};
+    };
     const Float4 prefix[] = {
         {s.eye, length(s.eye) - s.body.radius},
         {s.viewRight, double(width)},
@@ -331,7 +337,7 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {stairPanel, s.buttonDepth[dockButton]},
         {leverPivot, leverThrow},
         {{s.zoom, double(s.bay.truck.braking), double(s.district.active)}, 360. / s.bayFocal},
-        {inbound, double(s.counter.shelf[0])}, {s.depot == Central ? palletStand : outbound, double(s.counter.shelf[1])},
+        {inbound, double(s.counter.shelf[0])}, {s.pickupBin, double(s.counter.shelf[1])},
         {shelf(1), double(s.counter.shelf[2])}, {tray, double(s.counter.tray)},
         {badge, double(s.counter.rack[0].has_value())}, {rack(0), double(s.counter.rack[1].has_value())},
         {cellSocket, double(s.socket)}, {cartonHalf, double(s.carried)},
@@ -349,6 +355,12 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         {{s.tram.z,s.tram.opening,double(s.district.door)/flatTravel},double(s.district.light)},
         {{double(s.district.model),double(s.district.meal),double(s.district.heating)/heatTicks},double(s.district.desk)},
         {lunchPosition,double(s.district.carried)},
+        {{s.benchPack.value_or(-1.), s.carriedPack.value_or(-1.), s.bay.booster.value_or(-1.)},
+            other.booster.value_or(-1.)},
+        {parkedPose.apply(other.truck.position),other.truck.heading},
+        {parkedPose.turn.v,parkedPose.turn.w},
+        {{other.lift, other.charge, s.bay.charge},s.parkedLift ? double(other.number) : 0.},
+        {chargingPost(0), double(s.bay.number)}, {chargingPost(1),0}, plug(0), plug(1),
         {pose.turn.v,pose.turn.w}, {s.showWarehouse ? pose.apply(s.bay.truck.position) : Vec{0,-100,0},0}};
     static_assert(std::size(prefix) == flightSlots + baySlots);
     Float4 base[std::size(prefix) + 2 * std::tuple_size_v<Pallets>]{};
@@ -376,7 +388,9 @@ void render(Display &d, const Scene &s, Overlay ui, const char *capture) {
         if (p.support != Support::Ship && (!s.showWarehouse || p.site != s.depot)) continue;
         auto *entry = base + flightSlots + baySlots + 2 * count++;
         entry[0] = {p.position, std::cos(p.angle)};
-        if (p.support == Support::Forks && s.bay.tip.angle)
+        if (s.parkedLift && p.onForks(other) && other.tip.angle)
+            base[flightSlots + baySlots - 5].w = float(count);
+        if (p.onForks(s.bay) && s.bay.tip.angle)
             base[flightSlots + baySlots - 1].w = float(count);
         const int form = p.tag ? 6 + (i - 2) : i; // After the two orders, three cartons and staff ID.
         const auto kind = p.tag ? p.tag->kind : Freight::General;

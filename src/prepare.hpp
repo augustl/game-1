@@ -353,7 +353,10 @@ struct Scene {
     StationView station{};
     SystemView system{};
     Lift bay{};
+    std::optional<Lift> parkedLift{};
     Pallets pallets{};
+    Vec pickupBin{};
+    std::optional<double> benchPack{}, carriedPack{};
     Counter counter{};
     int carried{-1};
     bool socket{true};

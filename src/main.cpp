@@ -501,6 +501,7 @@ struct Browser {
 };
 
 static void startBrowserSession(Browser &game, int choice) {
+    bool fromMenu = game.ui.screen == Screen::Starting;
     game.ui = {};
     game.remainder = 0;
     if (choice < 0) {
@@ -511,7 +512,7 @@ static void startBrowserSession(Browser &game, int choice) {
         render(game.display, titleView(0), game.ui);
     } else {
         auto &e = game.exchange.emplace();
-        e.latest = std::make_shared<const Snapshot>(Snapshot{scenarios[choice].start(), Clock::now()});
+        e.latest = std::make_shared<const Snapshot>(Snapshot{fromMenu ? menuStart(choice) : scenarios[choice].start(), Clock::now()});
         render(game.display, prepare(e.latest->state), game.ui);
         game.ui.unfocused = SDL_GetKeyboardFocus() != game.display.window;
     }
@@ -561,6 +562,7 @@ static void frame(void *data) {
             double seconds = std::chrono::duration<double>(Clock::now() - game.previous).count();
             if (choice >= 0) {
                 // Let the browser paint the loading message before the first gameplay draw.
+                ui.screen = Screen::Starting;
                 game.choice = choice;
                 game.stage = LoadStage::FirstFrame;
                 return render(game.display, titleView(seconds), {.screen=Screen::Starting, .selection=choice});
@@ -2429,7 +2431,7 @@ static void menuSmoke(Display &d) {
                               scenarios[i].flag == "--transfer" ? "menu-loading-demo.png" : nullptr;
         if (mainMenu(d, false, capture) != i || scenarioIndex(scenarios[i].flag) != i)
             throw std::runtime_error("Wrong scenario");
-        render(d, prepare(scenarios[i].start()), {});
+        render(d, prepare(menuStart(i)), {}, i == 0 ? "menu-work-order.png" : nullptr);
     }
     click(Screen::Title, demoButton);
     click(Screen::Demos, backButton);
@@ -2447,6 +2449,21 @@ static void menuSmoke(Display &d) {
     key(SDL_SCANCODE_RETURN);
     if (mainMenu(d, false) != scenarioIndex("--pad")) throw std::runtime_error("Demo selection failed");
 
+    auto arrival = menuStart(0);
+    arrival = settle(update(arrival,{.phone=PhoneAction::Toggle}),phoneTicks);
+    render(d,prepare(arrival),{},"menu-entrance.png");
+    arrival.ground.feet = {0.,0.,8.};
+    arrival.cabLook = {180*rad,-.15};
+    render(d,prepare(arrival),{},"menu-pool.png");
+    arrival.ground.feet = {4.,0.,18.9};
+    arrival.cabLook = {-.16,.35};
+    render(d,prepare(arrival),{},"menu-charge.png");
+    arrival.ground.feet = {2.6,0.,9.1};
+    arrival.cabLook = {1.21,.08};
+    render(d,prepare(arrival),{},"menu-rack.png");
+    arrival.ground.feet = {6.8,0.,16.45};
+    arrival.cabLook = {180*rad,.02};
+    render(d,prepare(arrival),{},"menu-workshop.png");
     State s = opening();
     Exchange e;
     Overlay ui;
@@ -2556,7 +2573,7 @@ static void run(std::string_view option) {
             if (choice == exitGame) return;
             startup = false;
         }
-        if (!playScenario(d, audio, scenarios[choice].start(), startup)) return;
+        if (!playScenario(d, audio, startup ? scenarios[choice].start() : menuStart(choice), startup)) return;
         startup = false;
         choice = -1;
     }

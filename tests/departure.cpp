@@ -550,7 +550,7 @@ static void depart() {
     CHECK(s.phase==Phase::Flying && s.fuelKg<openingShift().fuelKg);
     CHECK(s.cockpit.steering == Steering::Rcs);
     CHECK(update(s, {.mouseX = 150}).rate.z < 0);
-    CHECK(update(s,{.restart=true}).ground==opening().ground);
+    CHECK(update(s,{.restart=true}).ground==newGame().ground);
 }
 
 static void surfaceInstruments() {
@@ -934,7 +934,162 @@ static void playerMotion() {
     CHECK(prepare(s).player.right.hand == rest.right.hand);
 }
 
+static void staffEntranceRun() {
+    State s = menuStart(0);
+    auto view = prepare(s);
+    CHECK(s.ground.place == Place::Foot && s.ground.feet == staffEntrance);
+    CHECK(s.phone.held && view.player.phoneRaise == 1 && !view.phoneDocked);
+    CHECK(s.phone.app == App::Wms && s.phone.page == PhonePage::Job);
+    CHECK(s.phone.order == s.content.order && view.pickupBin == pumpRack);
+    CHECK(view.parkedLift && s.bay.pallets[0].support == Support::Rack);
+    CHECK(driving(scenarios[0].start()) && liftEnabled(scenarios[0].start()));
+    CHECK(update(s,{.reset=true}).ground.place==Place::Foot);
+    auto order = s.phone.order;
+    auto scan = s;
+    scan.ground.feet = {5.6,0,pumpRack.z};
+    scan.cabLook = {90*rad,.1};
+    scan = update(scan,{.phone=PhoneAction::Scanner});
+    scan = update(scan,{.phone=PhoneAction::Read});
+    CHECK(scan.phone.verified && scan.phone.scanCode==order->waybill);
+
+    s = update(s,{.phone=PhoneAction::Toggle});
+    run(s,190,forward);
+    s = update(s,{.seat=true});
+    run(s,seatTicks);
+    CHECK(driving(s) && liftEnabled(s) && s.bay.lifts[Central].number==7);
+    // Turn across the aisle in three slow pulls. Coasting gives the tyres
+    // enough lateral grip to steer under lunar gravity.
+    run(s,285,forward);
+    run(s,320,up);
+    run(s,60,right);
+    for (int ticks : {97,97,98}) {
+        run(s,ticks,forward+right);
+        run(s,240,right);
+    }
+    auto tooLow = s;
+    run(tooLow,600,forward);
+    CHECK(tooLow.bay.lifts[Central].truck.position.x<4 && !carrying(tooLow.bay,Central));
+    run(s,96,{},-1);
+    run(s,80);
+    run(s,354,forward);
+    run(s,350,up);
+    CHECK(loadStatus(s.bay,Central)==LoadStatus::Aligned);
+    run(s,45,{},-1);
+    run(s,120);
+    CHECK(carrying(s.bay,Central));
+    auto replace = s;
+    run(replace,120,{},1);
+    CHECK(replace.bay.pallets[0].support==Support::Rack);
+    CHECK(replace.bay.pallets[0].position.y==pumpRack.y);
+
+    // Back out and swing the counterweight towards the staff entrance.
+    run(s,66,forward*-1);
+    run(s,120,up);
+    run(s,60,right);
+    for(int i=0;i<6;++i) {
+        run(s,126,right-forward);
+        run(s,310,right);
+    }
+    run(s,60);
+    run(s,1600,forward);
+    run(s,145,{},-1);
+    run(s,100);
+    run(s,400,forward);
+    run(s,220,{},1);
+    CHECK(s.bay.pallets[0].support==Support::Ship && s.ship.massKg==freighter.referenceKg);
+    CHECK(s.phone.order==order && !s.phone.verified && !s.ground.secured);
+    CHECK(s.bay.spare->charge>.42 && s.bay.lifts[Central].charge<.86);
+}
+
+static void poolTrucks() {
+    State s = newGame();
+    s = update(s,{.phone=PhoneAction::Toggle});
+    run(s,phoneTicks);
+    auto &other = *s.bay.spare;
+    s.ground.feet = {2.1,0,16.};
+    auto plugged = update(s,{.seat=true});
+    CHECK(driving(plugged) && !liftEnabled(plugged));
+    run(plugged,180,forward,-1);
+    CHECK(plugged.bay.lifts[Central].truck.position==other.truck.position);
+    CHECK(plugged.bay.lifts[Central].lift==.09);
+
+    auto plug = [&] {
+        Vec pos = plugPosition(1,s.bay.lifts[Central],*s.bay.spare);
+        s.ground.feet = {pos.x,0,pos.z+1.};
+        s.cabLook = {0,std::atan(1.65-pos.y)};
+        auto sw = pointerHit(prepare(s),0,0).control;
+        CHECK(sw==Switch::ChargeRight);
+        press(s,sw);
+    };
+    plug();
+    CHECK(s.bay.spare->charger<0);
+    plug();
+    CHECK(s.bay.spare->charger==1);
+    plug();
+
+    // The aisle between two trucks can be within reach of both seats.
+    auto close = s;
+    close.bay.lifts[Central].truck.position.x = -1.8;
+    close.bay.spare->truck.position.x = 1.8;
+    close.ground.feet = {.42,0,16.};
+    close = update(close,{.seat=true});
+    CHECK(driving(close) && close.bay.lifts[Central].number==8);
+    run(close,seatTicks);
+    close.bay.lifts[Central].truck.speed = .01;
+    close = update(close,{.seat=true});
+    CHECK(!driving(close) && !close.bay.lifts[Central].truck.speed);
+
+    // A driver can leave one load on the first truck and move the other.
+    auto &first = s.bay.lifts[Central];
+    first.lift = .5;
+    s.bay.pallets[0] = {first.truck.position+forward*forkReach+up*(first.lift-slot),0,Support::Forks};
+    auto load = s.bay.pallets[0];
+    s.ground.feet = {2.1,0,16.};
+    s = update(s,{.seat=true});
+    CHECK(driving(s) && liftEnabled(s) && s.bay.lifts[Central].number==8);
+    run(s,200,forward,-1);
+    CHECK(s.bay.lifts[Central].truck.position.z < 15 && s.bay.pallets[0]==load);
+    CHECK(!carrying(s.bay,Central) && s.bay.carrier(load).number==7);
+}
+
+static void boostTruck() {
+    auto s = update(newGame(), {.phone=PhoneAction::Toggle});
+    run(s,phoneTicks);
+    auto &lift = s.bay.lifts[Central];
+    lift.charge = 0;
+    lift.truck.position = {0,0,10};
+    auto use = [&](Switch control, Vec point, int side) {
+        s.ground.feet = {point.x,0,point.z+side*1.45};
+        s.cabLook = {side>0 ? 0. : 180*rad, std::atan((1.65-point.y)/1.45)};
+        CHECK(pointerHit(prepare(s),0,0).control == control);
+        press(s,control);
+    };
+    use(Switch::BoostCradle,boostCradle,-1);
+    CHECK(s.bay.carriedPack == 1. && !s.bay.benchPack);
+    use(Switch::TruckPort,chargePort(lift),1);
+    CHECK(!s.bay.carriedPack && lift.booster);
+    run(s,1200);
+    CHECK(lift.charge > .009 && lift.charge < .011);
+    CHECK(std::abs(*lift.booster * boostCapacity + lift.charge - boostCapacity) < 1e-9);
+    s.ground.feet = lift.truck.position + right*1.38;
+    auto plugged = update(s,{.seat=true});
+    CHECK(driving(plugged) && !liftEnabled(plugged));
+    use(Switch::TruckPort,chargePort(lift),1);
+    CHECK(!lift.connected() && s.bay.carriedPack);
+    double remaining = *s.bay.carriedPack;
+    use(Switch::BoostCradle,boostCradle,-1);
+    CHECK(!s.bay.carriedPack && *s.bay.benchPack > remaining);
+    s.ground.feet = lift.truck.position + right*1.38;
+    s = update(s,{.seat=true});
+    CHECK(liftEnabled(s));
+    run(s,220,forward);
+    CHECK(lift.truck.position.z < 9);
+}
+
 int main() {
+    boostTruck();
+    staffEntranceRun();
+    poolTrucks();
     auto trial = orbitalStart();
     trial.cabLook.y = -1.03;
     click(trial, Switch::Dock);

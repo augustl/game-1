@@ -1,10 +1,10 @@
 # Playable milestones
 
-**Try [the commute to Central](opening.md) as a new opening for Dispatch 17.** Start by testing whether a new driver can walk into the warehouse, find a free forklift and load the right ship using the work order. Then build the trip from home. Keep [save and resume](#3-complete-a-lunar-freight-job) as the next freight milestone.
+**Playtest [the staff entrance at Central](opening.md).** Watch whether a new driver can find a free forklift, collect the right pallet and load the assigned ship using the work order and depot signs. Keep [save and resume](#3-complete-a-lunar-freight-job) as the next freight milestone.
 
 ## Opening shift
 
-**[A scenario sets the starting conditions in an open world.](game-design.md)** Dispatch 17 starts on the forklift with one pallet left to load. You can change vehicles, leave freight behind or fly elsewhere. A crash before landing the pump on Pad 02 costs the pilot [Class C](freight.md#driver-licence) and returns them to Bay 04. The work order stays open until the receiver signs.
+**[A scenario sets the starting conditions in an open world.](game-design.md)** Dispatch 17 starts on foot with the work order open. Pick either forklift from the charging area and collect the pump from the shelf. You can change vehicles, leave freight behind or fly elsewhere. A crash before landing the pump on Pad 02 costs the pilot [Class C](freight.md#driver-licence) and returns them to Bay 04. The work order stays open until the receiver signs.
 
 Let the player report events to dispatch. Pickup confirmation is optional today. Later, a contract may ask the pilot to report departure by phone. A missing report can affect the paperwork or the fee. The ship still works.
 
@@ -33,7 +33,7 @@ The first MF-10 is a local day cab. Keep the service controls within reach and l
 
 **[Off Duty](../README.md#off-duty-demo) is a separate experiment.** Walk or ride the shuttle from Flat 3C to Market. The concourse has a meal dispenser, a sample freight board and a ship showroom. Residents walk between the stops. The residential district has no entrance in either warehouse.
 
-The [proposed opening](opening.md) reuses the flat and shuttle in a different layout. A commuter line would connect the residential station to a staff entrance at Central Freight.
+The [commute proposal](opening.md) is on hold. A commuter line would connect the residential station to a staff entrance at Central Freight.
 
 For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) between warehouses. Keep the first walk short enough to test on foot.
 

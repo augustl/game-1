@@ -6,7 +6,7 @@
 
 The [Creative Commons license](https://creativecommons.org/licenses/by-nc-nd/4.0/) covers the original code, shaders, game data, artwork and documentation in this repository. Third-party materials keep their own licenses, including the [MIT license for tomlc99](third_party/tomlc99/toml.h).
 
-**Run `./run` and choose New Game to start Dispatch 17 in Bay 04.** Load the MF-10 at Central, fly 2 km across the moon to North Ridge, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
+**Run `./run` and choose New Game to start at the staff entrance to Central Freight.** Read Dispatch 17 on your phone, take a free forklift and collect the pump. Load the MF-10 in Bay 04, fly 2 km across the moon to North Ridge, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
 
 Choose **Demo / Test** in the bottom-left corner for experimental starts. Choose **Back** or press **Esc** to return. Click a button or use **Up**, **Down** and **Enter**. Each start creates a fresh session. Scenario flags such as `./run --forklift` and `./run --pad` skip the menu.
 
@@ -40,7 +40,7 @@ Turn around to use the PC under the window. To explore Hab 03, walk up to the do
 
 ## Try the work phone
 
-**Press T and click the HOME key below the screen.** Freight runs open in WMS Mobile. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Press **T** again to lower the phone. Your current app stays open.
+**New Game opens with WMS Mobile in your hand.** Press **T** to put the phone away or bring it back. Click the **HOME** key below the screen to see your apps. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Your current app stays open when you lower the phone.
 
 **Open LICENCE to check your ratings.** Press **T** to return the phone to the vehicle dock. Dispatch 17 starts with Class C for surface flight and Class F for forklifts. Class C includes Class T for ground handling. After an opening crash you lose C but [keep T and F](docs/freight.md#driver-licence). You can still taxi the ship and drive the forklift. To regain C, use [Vector School](docs/freight.md#vector-school) at the **Operator Training** terminal on the wall behind the forklift.
 
@@ -48,11 +48,12 @@ Turn around to use the PC under the window. To explore Hab 03, walk up to the do
 
 ## From Bay 04 to Pad 01
 
-1. Press **T** to check your work phone. The pump is at **A-12-2**. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. [Load the pump](docs/freight.md#bay-04), back the forks past the striped warehouse threshold, lower them and stop. Press **F** in the cab to get out.
-2. Walk with **WASD**. Right-drag to look, then release and click the buttons beside the cargo opening. With the hatch open, step close to the pallet and click the striped yellow lever on its left. The handle folds down and exposes a green flag. Press **SHUT** under **HATCH**. When the shutter stops, click the yellow handle on its outside face to turn it to **LOCK**.
-3. Stand clear and press **OPEN** under **AIRSTAIR**. Walk two metres past the top step. Look left and press **SHUT** under **AIRSTAIR**. Turn around and click the white handle on the door to lock it. Check for four green lamps on the aisle wall and press **DOCK**. Watch the bridge retract on the [BAY camera](docs/ship-systems.md#cargo-monitors).
-4. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Check the bridge on the left monitor, then release **PARK** overhead. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
-5. Stop near the centre of Pad 01 and set **PARK**. Select **RCS** ahead of the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#disconnect-and-taxi) for the bridge controls and how to back in at North Ridge.
+1. Read the pick bin, ship and bay on your phone. Press **T** to lower it. Walk alongside either forklift with **WASD** and press **F** to sit. F07 is ready. To take F08, first click the plug on its rear grille.
+2. Look for **A-12-2** on the right. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. Set the forks near **62 cm**, pick up the pump and back out. [Load Fleet 17](docs/freight.md#bay-04) through the bridge at the far end. Back the forks past the striped warehouse threshold, lower them and stop. Press **F** to get out.
+3. Right-drag to look, then release and click the buttons beside the cargo opening. With the hatch open, step close to the pallet and click the striped yellow lever on its left. The handle folds down and exposes a green flag. Press **SHUT** under **HATCH**. When the shutter stops, click the yellow handle on its outside face to turn it to **LOCK**.
+4. Stand clear and press **OPEN** under **AIRSTAIR**. Walk two metres past the top step. Look left and press **SHUT** under **AIRSTAIR**. Turn around and click the white handle on the door to lock it. Check for four green lamps on the aisle wall and press **DOCK**. Watch the bridge retract on the [BAY camera](docs/ship-systems.md#cargo-monitors).
+5. Follow the left aisle to the front and turn right. Press **F** beside the pilot seat. The stick starts in **TAXI**. Check the bridge on the left monitor, then release **PARK** overhead. Hold the left mouse button and push the stick forward. Steer left or right to follow the yellow line. **WASD** and the arrows also move the stick. Brake with **Space**.
+6. Stop near the centre of Pad 01 and set **PARK**. Select **RCS** ahead of the stick and arm **THRUST** overhead. See the [departure guide](docs/freight.md#disconnect-and-taxi) for the bridge controls and how to back in at North Ridge.
 
 ## First flight
 
@@ -80,7 +81,7 @@ Right-drag down to see your boots on foot or your hands at the controls. **F** m
 
 Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
-`./run --forklift` starts the same delivery in Bay 04. You can board the ship and fly. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
+`./run --forklift` skips the staff entrance and truck pool. You start in a forklift with the pump on the floor straight ahead. You can board the ship and fly. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
 
 **Every warehouse pallet is fair game.** Run `./run --forklift` and look left of the pump for the [compressed gas rack](docs/freight.md#side-lane-stock). Scan it, load it or see what happens when you hit it with raised forks. The phone keeps Dispatch open while you take other jobs.
 

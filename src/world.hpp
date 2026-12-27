@@ -59,6 +59,8 @@ inline Vec terminalPoint(Vec p, Depot site) {
 // Bay coordinates have their origin on the loading lane, 78 m aft of the pad.
 constexpr std::string_view loadingBay = "central.bay04", loadingBayLabel = "CENTRAL / BAY 04";
 constexpr Vec forkliftParking{0, 0, 9}, palletStand{0, 0, 3.5};
+constexpr Vec staffEntrance{-2.1, 0, 19.6}, liftStand{-3.5, 0, 15.7};
+constexpr Vec pumpRack{7.55, .50, 7.0};
 constexpr double padOffset = 78;
 
 // Clear opening shared by the crew steps and pallet lane. Distances in metres.

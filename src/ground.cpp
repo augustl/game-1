@@ -2,16 +2,22 @@
 #include "ground.hpp"
 #include "freight.hpp"
 #include <algorithm>
+#include <utility>
 
 bool forksClear(const Lift &w) {
     Vec tip = w.truck.position + turn(up * -w.truck.heading).apply(forward * (forkReach + 1.1));
     return tip.z > hatch + .45;
 }
 
+static bool allForksClear(const Warehouse &w, Depot site) {
+    auto *other = w.parked(site);
+    return forksClear(w.lifts[site]) && (!other || forksClear(*other));
+}
+
 bool hatchClear(const Warehouse &w, Depot site) {
     for (const auto &p : w.pallets)
         if (p.site == site && p.support != Support::Ship && !palletOutside(p)) return false;
-    return forksClear(w.lifts[site]);
+    return allForksClear(w, site);
 }
 
 bool onFlightPad(const State &s) {
@@ -66,17 +72,26 @@ static bool canStand(const State &s, Vec p) {
     const Depot site = nearestDepot(s.position);
     const auto &w = s.bay.lifts[site];
     if (g.feet.z < hatch && p.z >= hatch && !atBerth(s)) return false;
-    if (hitsCounter(p, .26)) return false;
+    if (hitsCounter(p, .26) || overlapsRack(s.bay.pickup(site),p,walkerRadius,walkerRadius)) return false;
     if (std::abs(p.x) > 9.1 || p.z > warehouseEnd - walkerRadius || p.z < -19.9) return false;
-    Vec truck = turn(up * w.truck.heading).apply(p - w.truck.position);
-    if (truck.z > -3.33 && truck.z < 1.65) {
-        double reach = (truck.z < -.7 ? w.lift + 2.92 : 2.8) * std::sin(w.tip.angle);
-        if (std::abs(truck.x) < 1.14 || (truck.x * w.tip.side > 0 && truck.x * w.tip.side < 1.14 + reach))
+    if (s.bay.parked(site)) {
+        for (int i : {0,1}) {
+            Vec d = p - chargingPost(i);
+            if (std::abs(d.x)<.61 && std::abs(d.z)<.67) return false;
+        }
+        if (p.x > 5.32 && p.z > 19.12) return false; // Service bench.
+    }
+    for (auto *lift : {&w, s.bay.parked(site)}) {
+        if (!lift) continue;
+        Vec truck = turn(up * lift->truck.heading).apply(p - lift->truck.position);
+        if (truck.z <= -3.33 || truck.z >= 1.65) continue;
+        double reach = (truck.z < -.7 ? lift->lift + 2.92 : 2.8) * std::sin(lift->tip.angle);
+        if (std::abs(truck.x) < 1.14 || (truck.x * lift->tip.side > 0 && truck.x * lift->tip.side < 1.14 + reach))
             return false;
     }
     for (const auto &load : s.bay.pallets) {
         if (!present(load, site)) continue;
-        Vec centre = load.support == Support::Forks ? liftPose(w).apply(load.position + up * .8) : load.position;
+        Vec centre = load.support == Support::Forks ? liftPose(s.bay.carrier(load)).apply(load.position + up * .8) : load.position;
         Vec box = turn(up * load.angle).apply(p - centre);
         if (std::abs(box.x) < 1.26 && std::abs(box.z) < .98) return false;
     }
@@ -125,12 +140,16 @@ static void changeSeat(State &s, Place place, Vec feet, double heading) {
 void walk(State &s, const Controls &c) {
     if (s.phone.held && !scanning(s.phone) && !c.seat) return;
     auto &g = s.ground;
-    const auto &w = s.bay.lifts[nearestDepot(s.position)];
+    const Depot site = nearestDepot(s.position);
+    auto &w = s.bay.lifts[site];
     if (driving(s)) {
         if (s.phone.held || !c.seat || std::abs(w.truck.speed) > .02 || std::abs(w.liftSpeed) > .02) return;
         for (double side : {-1., 1.}) {
             Vec feet = beside(w, side);
             if (canStand(s, feet)) {
+                // The seat switch applies the brake. Clear any residual creep
+                // before the unoccupied truck stops receiving driving ticks.
+                w.truck.speed = w.truck.torque = w.liftSpeed = 0;
                 changeSeat(s, Place::Foot, feet, w.truck.heading);
                 return;
             }
@@ -140,11 +159,24 @@ void walk(State &s, const Controls &c) {
             changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, -2.34);
     } else {
         if (c.seat && !s.district.active) {
-            for (double side : {-1., 1.})
-                if (!s.phone.held && length(g.feet - beside(w, side)) < 1.1) {
+            if (!s.phone.held) {
+                const Lift *nearest = nullptr;
+                double reach = 1.1;
+                for (const Lift *lift : {&std::as_const(w), s.bay.parked(site)}) {
+                    if (!lift) continue;
+                    for (double side : {-1., 1.}) {
+                        double distance = length(g.feet - beside(*lift, side));
+                        if (distance >= reach) continue;
+                        nearest = lift;
+                        reach = distance;
+                    }
+                }
+                if (nearest) {
+                    if (nearest != &w) std::swap(w, *s.bay.spare);
                     changeSeat(s, Place::Forklift, {}, 0);
                     return;
                 }
+            }
             if (length(g.feet - pilotSeat) < 1.36) {
                 changeSeat(s, Place::Pilot, {}, 0);
                 return;
@@ -161,7 +193,7 @@ void walk(State &s, const Controls &c) {
             // The parcel travels with its carrier across the sill, even
             // when they leave the seat during flight.
             if ((p.z <= hatch) != (g.feet.z <= hatch)) {
-                double kg = s.bay.carried >= 0 ? 2. : s.bay.carriedCell.value_or(0.);
+                double kg = s.bay.carriedPack ? 8. : s.bay.carried >= 0 ? 2. : s.bay.carriedCell.value_or(0.);
                 s.ship.massKg += p.z <= hatch ? kg : -kg;
             }
             g.feet = p;
@@ -220,7 +252,7 @@ void groundControls(State &s, const Controls &c) {
                 bridge.connecting = false;
         }
         if (g.place == Place::Foot && hit(Switch::PalletLever) && g.shutter.travel == doorTime &&
-            onDeck(s.bay) && forksClear(s.bay.lifts[site]))
+            onDeck(s.bay) && allForksClear(s.bay, site))
             g.secured = !g.secured;
         // The pressure shutter must be clear and the seal held. A release
         // in this tick drops the interlock before either door can open.

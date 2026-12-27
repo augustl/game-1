@@ -995,16 +995,18 @@ void liftCab(Canvas &p, const Scene &s) {
 
     // Lift encoder and a depot sticker with the standard deck height.
     bool docked = s.ground.place == Place::Forklift && s.phoneDocked;
-    bool enabled = docked && s.phone.licence.forklift;
+    bool enabled = docked && s.phone.licence.forklift && !s.bay.connected() && s.bay.charge > 0;
     bool tilt = s.bay.tip.angle > 3 * rad;
     p.box(1085,483,88,27,enabled && !tilt ? metal : amber);
-    p.text(1129,491,!docked ? "DOCK ID" : !enabled ? "F DENIED" : tilt ? "TILT" :
-           s.depot == Central ? "F / 07" : "F / 12",10,enabled && !tilt ? mint : rubber,.5);
+    p.text(1129,491,s.bay.connected() ? "ON PLUG" : !s.bay.charge ? "EMPTY" : !docked ? "DOCK ID" : !enabled ? "F DENIED" : tilt ? "TILT" :
+           s.depot == Central ? (s.bay.number==7 ? "F / 07" : "F / 08") : "F / 12",10,enabled && !tilt ? mint : rubber,.5);
     p.box(1092, 517, 74, 54, metal);
     p.box(1095, 520, 68, 48, {.62, .68, .49, 1});
     p.text(1129, 526, fmt("%03.0f", s.bay.lift * 100), 18, rubber, .5);
     p.text(1129, 552, "FORK CM", 8, rubber, .5);
     p.box(1094, 588, 70, 39, paint);
+    for (int i=0; i<10; ++i)
+        p.box(1094+7*i,577,5,5,i < s.bay.charge*10 ? (i<2 ? amber : mint) : metal);
     p.text(1129, 594, "DECK", 9, rubber, .5);
     p.text(1129, 609, fmt("%.0f CM", deck * 100), 10, rubber, .5);
     p.ox = p.oy = 0;
@@ -1412,7 +1414,7 @@ void handset(Canvas &p, const Phone &phone) {
     } else if (bill) {
         row(0, "CARGO", job->cargo);
         row(1, "PACK", job->item == Item::Samples ? "1 CARTON" : "1 PALLET");
-        row(2, "PICK", pickBin(*job));
+        row(2, "PICK BIN", pickBin(*job));
         row(3, "DROP", dropBin(*job));
         p.box(30, 385, 280, 147, white);
         barcode(p, 46, 398, 248, 58, job->waybill, ink);
@@ -1451,12 +1453,12 @@ void handset(Canvas &p, const Phone &phone) {
             stroke({{105,506},{266,495}});
         }
     } else {
-        row(0, "DUTY", "PILOT / MF-10 17");
-        row(1, "FROM", job->origin);
-        row(2, "PICK", pickBin(*job));
+        row(0, "SHIP", "MF-10 / FLEET 17");
+        row(1, "LOAD AT", job->origin);
+        row(2, "PICK BIN", pickBin(*job));
         row(3, "CARGO", job->cargo);
         row(4, "TO", job->destination);
-        row(5, "DROP", dropBin(*job));
+        row(5, "DROP BIN", dropBin(*job));
         row(6, "SIGN", clerk(job->target));
         p.box(30, 465, 280, 67, white);
         p.text(41, 477, phone.bonus ? "PICKUP BONUS" : job->owner, 10, navy);
@@ -1496,19 +1498,30 @@ void stationery(Canvas &p, const Scene &s) {
     form(4,otherCartons[1],"EXPRESS");
     form(5,clerk(s.depot),"STAFF ID");
     for (int i=0; i<int(stock.size()); ++i) form(6+i,stock[i].code,stock[i].description);
+    // The final sleeve slot above the computer holds the two fleet plates.
+    p.ox = 1522;
+    p.oy = 286;
+    for (int i=0; i<2; ++i) {
+        p.box(0,i*35,106,33,ink);
+        p.text(53,i*35+5,i ? "F 08" : "F 07",22,paper,.5);
+    }
     p.ox = 1284;
     p.oy = 620;
     auto sign = [&](int row, std::string_view name, Color ground, Color type) {
-        p.box(0,row*52,348,48,ground);
-        p.text(174,row*52+14,name,20,type,.5);
+        p.box(0,row*33,348,31,ground);
+        p.text(174,row*33+6,name,18,type,.5);
     };
-    sign(0,s.depot == Central ? "CENTRAL / 04" : "NORTH RIDGE / 02",ink,paper);
+    sign(0,s.depot == Central ? "CENTRAL / BAY 04" : "NORTH RIDGE / 02",ink,paper);
     sign(1,"RECEIVING",yellow,ink);
     sign(2,"C / EXPRESS",ink,paper);
     sign(3,"A-12-1   IN",ink,paper);
-    sign(4,s.depot == Central ? "A-12-2   OUT" : "B-24-3   OUT",yellow,ink);
+    sign(4,s.pickupBin.y > 0 ? "A-12-2  FORK 62CM" : s.depot == Central ? "A-12-2   OUT" : "B-24-3   OUT",yellow,ink);
     sign(5,"FC-12 / CELL",ink,yellow);
     sign(6,"PARCEL TRAY",ink,paper);
+    sign(7,"STAFF ENTRY",ink,paper);
+    sign(8,"LIFT POOL / CHARGE",ink,yellow);
+    sign(9,"LIFT SERVICE",yellow,ink);
+    sign(10,"MF-10 / FLEET 17",ink,yellow);
     p.oy = 986;
     for (int i=0;i<3;++i) {
         p.box(i*116,0,112,37,yellow);
@@ -1975,7 +1988,8 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.line(-24, 506, 0, 438, metal, 27);
         p.plate(-16, 410, 31, 58, 11, rubber);
         for (int i=0; i<3; ++i) p.line(-11, 434 + i*6, 9, 437 + i*6, metal, 3);
-    } else if (!s.wash.active && ui.screen == Screen::Play) {
+    }
+    if (!s.wash.active && ui.screen == Screen::Play) {
         p.ox = 0;
         p.oy = h - 53;
         p.plate(16, 0, 62, 37, 6, glass);
@@ -1985,7 +1999,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.box(56, 27, 3, 2, black);
     }
     if (ui.screen == Screen::Play) {
-        p.ox = s.wash.active || s.player.phoneRaise > 0 ? 16 : 84;
+        p.ox = s.wash.active ? 16 : 84;
         p.oy = h - 53;
         p.plate(0, 0, 98, 37, 6, glass);
         p.text(12, 13, "F1", 11, paper);

@@ -39,7 +39,7 @@ The [loader](../src/content.cpp) reads the file once at startup. It resolves nam
 
 Edit the file and relaunch the native executable. It reads the file from the checkout. Rebuild the browser demo to package the new shift.
 
-- The opening shift starts at `central.bay04`. Set `destination` to `north-ridge.pad02` or `central.pad01`. The second option lets you test a local transfer. The MF-10 keeps fleet number 17. The document on the loose pallet uses the order’s waybill.
+- The opening shift starts at `central.bay04`. Set `destination` to `north-ridge.pad02` or `central.pad01`. The second option lets you test a local transfer. The MF-10 keeps fleet number 17. The document on the pump pallet uses the order’s waybill.
 - Set `credits` from 1 to 9999 for each job. Add up to one `[[gigs]]` table per exchange item, `ridge.pallet` or `ridge.parcel`. Each table also needs `cargo`, `waybill` and `flight_order`. Both first pickups are at North Ridge for delivery to Central. Set `return_cargo` to change the contents for the trip from Central. Otherwise both directions use `cargo`. Removing a listing leaves its stock in place.
 - Give each order a distinct waybill. The other cartons use `NR-120658` and `NR-120659`. The side lanes use `CT-441` through `CT-444` and `NR-381` through `NR-384`. Reserve these codes and `STOCK` for inventory.
 - Use up to 15 characters for each phone label. The phone accepts uppercase English letters, digits, spaces, hyphens, full stops and slashes.
@@ -68,7 +68,9 @@ The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the 
 
 The [departure replay](../tests/departure.cpp) clicks the same projections as the player and checks the journey from forklift to takeoff.
 
-**Both depots keep their own truck, shelves, tray and cell rack.** Each movable pallet has one position, angle and support. On the floor or forks it belongs to a depot. On the ship it moves with the deck. The aligned bridge puts both in a common frame at the berth. The difference in deck mass before and after a forklift movement determines how much weight transfers to the ship.
+**Each depot owns its trucks, shelves, tray and cell rack.** In New Game, Central keeps two trucks. Boarding the spare swaps the trucks in storage. Each truck keeps its number, pose and battery. A pallet on the forks records the truck number so it stays with the right vehicle.
+
+Each movable pallet has one position, angle and support. On the floor, shelf or forks it belongs to a depot. On the ship it moves with the deck. The aligned bridge puts both in a common frame at the berth. The difference in deck mass before and after a forklift movement determines how much weight transfers to the ship.
 
 The gas rack uses a simple impact model. A sudden stop above 1.25 m/s ruptures the disc. The landing model passes 32% of the impact speed to a secured rack and the full change in velocity to a loose one. A damaged rack loses 100 kg over five seconds. The model assumes the gas escapes even in a closed hold. It does not model cabin pressure or fire.
 

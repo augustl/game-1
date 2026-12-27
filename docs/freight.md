@@ -6,7 +6,7 @@ Landing on Pad 02 with the pump aboard ends the opening challenge. The order sta
 
 ## Driver licence
 
-**Press T, tap HOME and open LICENCE.** The dock reads the card regardless of which app is open. Sitting down puts a stowed phone in the dock. Press T to take it out or return it. The phone goes with you when you leave.
+**Tap HOME on the phone and open LICENCE.** The dock reads the card regardless of which app is open. Sitting down puts a stowed phone in the dock. Press T to take it out or return it. The phone goes with you when you leave.
 
 | Class | Equipment |
 | --- | --- |
@@ -115,7 +115,15 @@ A fallen truck stays where it lands. Press **F** to climb out once it stops. In 
 
 ## Bay 04
 
-**Collect the pump at A-12-2.** The yellow paint marks outbound stock. The teal bin farther back in the lane is for deliveries. Choose **New Game** or run `./run --forklift` to start here.
+**New Game starts on foot at the staff door.** The work order lists the pick bin, ship and loading bay. Lower the phone with **T**. Walk alongside either truck and press **F**. The seat dock reads your Class F card. Both trucks are for general use. If you switch trucks, a pallet on the first truck stays on its forks.
+
+**Check the battery bars on the back.** F07 starts unplugged. F08 starts on charge. Click the yellow grip on its rear plug to disconnect it. To recharge either truck, reverse into a marked stall, stop, get out and click the plug on the post. The cable reaches 2.65 m. The motor and hydraulics stay off while connected.
+
+**If you run flat away from a post, take the orange booster from the Lift Service bench.** Click the pack, then click the rear socket on the truck. A full pack supplies 3% of the truck battery in 30 seconds. Click it again to disconnect. Return it to the bench cradle to recharge.
+
+**Find A-12-2 on the right as you face the loading bridge.** Check the pump’s sleeve against the waybill with the [scanner](#the-work-phone). Approach squarely with the fork display near **62 cm**. Drive into the pockets, lift clear of the shelf and reverse before turning into the centre lane. Look for **MF-10 / FLEET 17** above **CENTRAL / BAY 04**. The teal floor bin is for incoming deliveries.
+
+For a quick loading test, `./run --forklift` starts you in the seat with the pump at floor level directly ahead. Leave the forks down to enter its pockets.
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
@@ -143,7 +151,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 
 Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Back up until both fork tips clear the striped threshold at the warehouse end of the bridge. Lower the forks and brake to a stop.
 
-**Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats. Both cameras and gauges keep working while you stand beside the empty seat.
+**Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats. The last truck you drove keeps its cameras and gauges awake while you stand beside it.
 
 **Secure the pallet with the striped yellow lever just inside the hatch.** Face the left edge of the pallet from about a metre away. Click the raised grip. The handle folds down and exposes a green flag. If it stays up, check that the pallet rests on the deck and the forks are clear. Click the lowered grip to release the pallet. The LOCKS window beside CAB only shows the position.
 
@@ -236,7 +244,7 @@ The MF-10 uses four dual-wheel assemblies. The electric wheel motors taper off a
 
 The forklift uses a four-wheel model with rear steering. The drive and suspension functions also accept a front-steering layout. Each tyre follows its own path. A spring and damper at each wheel model the small amount of give in the solid tyres. The cab pitches as the truck accelerates, brakes or crosses a 4 mm floor joint. Raising the load increases weight transfer during braking and turns.
 
-The current tuning assumes a 3,200 kg truck on a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. Local gravity limits tyre grip. The combined centre of mass, braking and cornering determine whether the truck pivots about its front axle or the outside tyres. The model follows one pivot at a time. The pallet stays on the forks during a rollover. Loose loads and battery charge cycles are future work.
+The current tuning assumes a 3,200 kg truck on a dry concrete floor. The speed governor targets 2.8 m/s empty and 1.8 m/s loaded. Local gravity limits tyre grip. The combined centre of mass, braking and cornering determine whether the truck pivots about its front axle or the outside tyres. The model follows one pivot at a time. The pallet stays on the forks during a rollover. Driving and raising the carriage draw battery power. A post takes 15 minutes to charge an empty truck. Loose loads during a rollover are future work.
 
 **Later, try a moon buggy between warehouses too far apart to walk and too close for a flight.** Start with front steering, longer suspension travel and a lower grip setting for loose dust. Test the same trip with a load and check the stopping distance before setting a speed limit.
 

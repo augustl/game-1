@@ -66,7 +66,10 @@ layout(set=2,binding=2) uniform sampler2D aisleCam;
 #include "receiving.glsl"
 #include "central.glsl"
 
+#include "motor-pool.glsl"
+
 void room(vec3 d) {
+    if(liftPool.w>0.) motorPool();
     // The training terminal is mounted on the rear wall at both depots.
     if(d.z>0. && inRay(vec3(0,1.77,20.94),vec3(1.25,.75,.08))) {
         block(vec3(0,1.52,20.96),vec3(.46,.30,.04),dark);
@@ -102,10 +105,18 @@ void room(vec3 d) {
             if(fract(p.z)>.62 && p.z<1.) c=mix(c,white,stripe(x-1.72,.04));
         }
         c=binMark(c,q-inbound.xz,3);
-        c=binMark(c,q-outbound.xz,4);
+        if(outbound.y==0.) c=binMark(c,q-outbound.xz,4);
+        if(liftPool.w>0.) {
+            vec2 space=abs(vec2(x-3.5,p.z-14.89))-vec2(1.38,2.64);
+            if(abs(max(space.x,space.y))<.048) c=white;
+            if(x>5.9 && x<6.9 && p.z>9. && p.z<15.9 && fract(p.z*1.6)>.53) c=gold;
+            if(p.z>17.77 && p.z<20.35 && abs(p.x+2.1)<1.06 && fract(p.z*2.4)>.34) c=white;
+            if(p.z>18.8 && p.z<20. && p.x>4.6) c=caution(p.x*2.+p.z);
+            c*=.32+.68*smoothstep(.8,1.7,length((yaw(parkedBase.w)*(q-parkedBase.xz))*vec2(1.,.68)));
+        }
         if(p.z< -2.3 && x>3.4 && x<7.35) c*=.55;
         if(x>8.8 && x<9.4) c=caution(p.z*1.2+x);
-        if(abs(p.z-14.8)<.12) c=gold;
+        if(abs(p.z-(liftPool.w>0.?17.65:14.8))<.08) c=gold;
         c*=.72+.28*smoothstep(-10.,-6.,p.z);
         c*=.68+.32*(1.-smoothstep(7.,9.6,x));
         vec2 v=yaw(truck.w)*(q-truck.xz);
@@ -208,7 +219,10 @@ void hangar() {
         loadingBridge();
     plate(vec3(0,4.58,equipment.z+portSize.z+.31),vec2(1.48,.20),legend(0));
     aisleSign(inbound.xyz,3);
-    aisleSign(outbound.xyz,4);
+    if(outbound.y>0.) {
+        pickingStand();
+        plate(vec3(0,5.08,equipment.z+portSize.z+.34),vec2(2.15,.24),legend(10));
+    } else aisleSign(outbound.xyz,4);
     receiving();
     cellBay(socket.xyz,2,socket.w>.5);
     plate(socket.xyz+vec3(0,.56,.055),vec2(.47,.081),legend(5));
@@ -435,22 +449,40 @@ void chassis(bool cab) {
     }
 }
 
-void vehicle(bool cab) {
+void vehicle(bool cab,bool parked) {
     vec3 origin=ro, ray=dir;
     float previous=scene.t;
-    frame(sprungOrigin(origin),tilt(ray,-1.));
+    if(!parked) frame(sprungOrigin(origin),tilt(ray,-1.));
     chassis(cab);
-    if(scene.t<previous) scene.n=tilt(scene.n,1.);
+    if(!parked && scene.t<previous) scene.n=tilt(scene.n,1.);
     frame(origin,ray);
     if(!cab) {
-        for(int i=0;i<4;++i) wheel(hubs[i],spins[i]);
+        for(int i=0;i<4;++i) wheel(parked?vec4(hubs[i].x,.38,hubs[i].z,0):hubs[i],parked?0.:spins[i]);
+        if(parked) {
+            // An unattended truck keeps the cab hardware with its screens asleep.
+            box(monitorFront.xyz,vec3(.165,.20,.065),dark,6);
+            box(vec3(.515,1.64,-.34),vec3(.175,.13,.084),gold,6);
+            box(vec3(.515,1.64,-.25),vec3(.14,.095,.012),dark,0);
+            box(vec3(.55,1.945,-.43),vec3(.09,.13,.02),steel,0);
+        }
+        box(vec3(0,.87,1.46),vec3(.138,.119,.035),steel,0);
+        box(vec3(0,.87,1.502),vec3(.093,.078,.012),dark,0);
+        float clip=parked?boost.w:boost.z;
+        if(clip>=0.) booster(vec3(0,.87,1.59),clip);
+        if(liftPool.w>0.) {
+            float unit=parked?liftPool.w:post[0].w;
+            plate(vec3(.426,.565,1.417),vec2(.178,.064),vec4(1522,286+35*(unit-7.),106,33));
+        }
+        float pack=parked?liftPool.y:liftPool.z;
+        for(int j=0;j<8;j++)
+            box(vec3((float(j)-3.5)*.066,1.13,1.42),vec3(.025,.022,.012),float(j)<8.*pack?green:dark,0);
         for(int i=0;i<2;++i) {
             vec3 mid=.5*(hubs[2*i].xyz+hubs[2*i+1].xyz);
             box(mid,vec3(.81,.08,.08),steel,0);
         }
     }
     // The mast follows the axles and carries the upper camera.
-    float lift=equipment.x;
+    float lift=parked?liftPool.x:equipment.x;
     box(vec3(0,lift+2.85,-.96),vec3(.74,.05,.045),steel,0);
     box(vec3(0,lift+2.85,-.96),vec3(.095,.065,.08),dark,0);
     box(vec3(0,lift+.24,-1.1),vec3(.75,.065,.08),gold,0);
@@ -520,6 +552,7 @@ vec3 gasMist(vec3 c,vec3 eye,vec3 ray,float depth) {
         vec4 pose=skids[index*2],info=skids[index*2+1];
         vec3 o=eye-pose.xyz,r=ray;
         if(index+1==int(truckBase.w)) { o=tip(o,-1.); r=tip(r,-1.); }
+        if(index+1==int(post[1].w)) { o=parkedTilt(o,-1.); r=parkedTilt(r,-1.); }
         o.y-=1.599;
         vec3 centre=o-vec3(0,1.1,0);
         float mid=-dot(centre,r),span=1.85-dot(centre,centre)+mid*mid;
@@ -568,10 +601,16 @@ float shadow(vec3 p,vec3 ray) {
     vec3 vehiclePos=local(tip(p-truckBase.xyz,-1.),truck.w),v=local(tip(ray,-1.),truck.w);
     float amount=visibility(vehiclePos-vec3(0,.66,0),v,vec3(.84,.5,1.1));
     amount*=visibility(vehiclePos-vec3(0,2.6,0),v,vec3(.85,.1,.99));
+    if(liftPool.w>0.) {
+        vec3 q=local(parkedTilt(p-parkedBase.xyz,-1.),parkedBase.w),r=local(parkedTilt(ray,-1.),parkedBase.w);
+        amount*=visibility(q-vec3(0,.66,0),r,vec3(.84,.5,1.1));
+        amount*=visibility(q-vec3(0,2.6,0),r,vec3(.85,.1,.99));
+    }
     for(int i=0;i<int(cargoCount.x);++i) {
         vec4 pose=skids[2*i];
         vec3 q=p-pose.xyz,r=ray;
         if(i+1==int(truckBase.w)) { q=tip(q,-1.); r=tip(r,-1.); }
+        if(i+1==int(post[1].w)) { q=parkedTilt(q,-1.); r=parkedTilt(r,-1.); }
         q.y-=.85;
         if(q.y>1. || dot(q.xz,q.xz)>16.) continue;
         float sn=skids[2*i+1].x;
@@ -609,11 +648,11 @@ vec3 illuminate(vec3 origin,vec3 d) {
         }
         return c;
     }
-    if(n.z<-.99 && abs(p.z-20.90)<.001) {
+    if(n.z<-.99 && abs(p.x)<.41 && abs(p.z-20.90)<.001) {
         vec2 uv=.5-(p.xy-vec2(0,1.52))/vec2(.8,.45);
         return printAt(uv,tools.w<0.?vec4(0,0,1120,630):vec4(0,720,480,270));
     }
-    if(n.z<-.99 && abs(p.z-20.92)<.001 && p.y>2.)
+    if(n.z<-.99 && abs(p.x)<1.25 && abs(p.z-20.92)<.001 && p.y>2.)
         return printAt(.5-(p.xy-vec2(0,2.26))/vec2(2.48,.34),vec4(0,996,600,82));
     bool floorHit=p.y<.001;
     bool emissive=max(paint.r,max(paint.g,paint.b))>1.;
@@ -625,6 +664,12 @@ vec3 illuminate(vec3 origin,vec3 d) {
     }
     vec3 c=paint*vec3(.22,.29,.38)*(.87+.28*n.y);
     vec3 cool=vec3(.73,.89,1.),warm=vec3(1.,.44,.14);
+    if(liftPool.w>0. && p.z>14.) {
+        vec3 task=vec3(clamp(p.x,5.7,9.),2.42,19.72)-p;
+        vec3 rail=vec3(clamp(p.x,-2.,2.),4.65,16.34)-p;
+        c+=smoothstep(14.,17.,p.z)*cool*pool(task,n,-d,paint,polish)*2.3/(1.+dot(task,task)*.77);
+        c+=smoothstep(14.,17.,p.z)*cool*pool(rail,n,-d,paint,polish)*2.1/(1.+dot(rail,rail)*.16);
+    }
     // Only the closest rows contribute. The beam fades before the next
     // row enters range, so there is no change of brightness at a boundary.
     float row=round(p.z/8.);
@@ -683,10 +728,14 @@ vec3 illuminate(vec3 origin,vec3 d) {
     c=c/(.94+.53*c);
     if(p.z< -2.45 && p.z> -4.35 && abs(p.x)>3.4 && abs(p.x)<7.4)
         c+=paint*.51;
-    if((p.y>4.36 && p.y<5.1 && abs(n.z)>.98 && abs(p.x)<7. &&
+    if((p.y>4.36 && p.y<5.1 && abs(n.z)>.98 && abs(p.x)<8.31 &&
         (abs(p.z-inbound.z)<.05 || abs(p.z-outbound.z)<.05 || abs(p.z-equipment.z-portSize.z-.31)<.02)) ||
         all(lessThan(abs(p-socket.xyz),vec3(.49,.66,.36))))
         c+=paint*.56;
+    if(liftPool.w>0. && abs(n.z)>.98 &&
+       ((abs(p.z-equipment.z-portSize.z-.34)<.02 && abs(p.y-5.08)<.25) ||
+        (abs(p.z-16.3)<.05 && abs(p.y-4.49)<.22) ||
+        (abs(p.z-20.38)<.02 && abs(p.y-2.73)<.2))) c+=paint*.72;
     if(emissive) c=paint;
     if(abs(p.y-equipment.y)<.02 && n.y>.95)
         c*=drinkShadow(p-vec3(0,equipment.y+1.49,equipment.z-9.));
@@ -725,23 +774,30 @@ void hold(vec3 d) {
 
 void loadingFloor(vec3 origin,vec3 d,bool cab,bool outside) {
     // The mast and a carried pallet can hide the loads beyond them.
-    vec3 offset=local(tip(origin-truckBase.xyz,-1.),truck.w);
-    frame(offset,local(tip(d,-1.),truck.w));
-    float previous=scene.t;
-    // Omit the hidden undercarriage only once the eye is inside the guard.
-    if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54))) vehicle(cab && abs(offset.x)<.5);
-    if(scene.t<previous) {
-        scene.n=tip(local(scene.n,-truck.w),1.);
-        vehicleDepth=scene.t;
+    for(int index=0;index<(liftPool.w>0.?2:1);index++) {
+        bool parked=index==1;
+        vec4 base=parked?parkedBase:vec4(truckBase.xyz,truck.w);
+        vec3 offset=local(parked?parkedTilt(origin-base.xyz,-1.):tip(origin-base.xyz,-1.),base.w);
+        frame(offset,local(parked?parkedTilt(d,-1.):tip(d,-1.),base.w));
+        float previous=scene.t;
+        if(inRay(vec3(0,2.6,-.81),vec3(1.3,2.64,2.54)))
+            vehicle(!parked && cab && abs(offset.x)<.5,parked);
+        if(scene.t<previous) {
+            vec3 n=local(scene.n,-base.w);
+            scene.n=parked?parkedTilt(n,1.):tip(n,1.);
+            vehicleDepth=scene.t;
+        }
+        frame(origin,d);
     }
-    frame(origin,d);
     for(int i=0;i<int(cargoCount.x);++i) {
         vec4 pose=skids[2*i],info=skids[2*i+1];
         bool carried=i+1==int(truckBase.w);
-        if(!carried && !inRay(pose.xyz+vec3(0,.8,0),vec3(1.27,.8,1.27))) continue;
+        bool other=i+1==int(post[1].w);
+        if(!carried && !other && !inRay(pose.xyz+vec3(0,.8,0),vec3(1.27,.8,1.27))) continue;
         mat2 m=mat2(pose.w,-info.x,info.x,pose.w);
         vec3 q=origin-pose.xyz,r=d;
         if(carried) { q=tip(q,-1.); r=tip(r,-1.); }
+        if(other) { q=parkedTilt(q,-1.); r=parkedTilt(r,-1.); }
         q.xz=m*q.xz;
         r.xz=m*r.xz;
         frame(q,r);
@@ -750,6 +806,7 @@ void loadingFloor(vec3 origin,vec3 d,bool cab,bool outside) {
         if(scene.t<before) {
             scene.n.xz=scene.n.xz*m;
             if(carried) scene.n=tip(scene.n,1.);
+            if(other) scene.n=parkedTilt(scene.n,1.);
         }
         frame(origin,d);
     }
@@ -929,7 +986,7 @@ void main() {
         }
     }
     // Carry a parcel at waist height, just inside the operator's field of view.
-    if(tools.w>=0. && handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5)) {
+    if(tools.w>=0. && handling.y>.5 && handling.w<.5 && (carton.w>=0. || handling.z>.5 || boost.y>=0.)) {
         mat3 basis=mat3(viewX.xyz,viewY.xyz,-viewZ.xyz);
         vec3 a=vec3(.305,-.42,-.69);
         if(carton.w>=0.) {
@@ -940,6 +997,7 @@ void main() {
         frame(-a,transpose(basis)*d);
         float last=scene.t;
         if(carton.w>=0.) packageBox(vec3(0),int(carton.w));
+        else if(boost.y>=0.) booster(vec3(0),boost.y);
         else {
             box(vec3(0,-.135,0),vec3(.17,.327,.11),orange,6);
             box(vec3(0,.13,0),vec3(.19,.048,.12),dark,6);

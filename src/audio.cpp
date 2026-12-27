@@ -112,7 +112,7 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     for (size_t i=0; i<b.bay.pallets.size(); ++i) {
         const auto &p = b.bay.pallets[i];
         if (p.leaking && !a.bay.pallets[i].leaking) {
-            auto pose = p.support == Support::Forks ? liftPose(b.bay.lifts[p.site]) : LiftPose{};
+            auto pose = p.support == Support::Forks ? liftPose(b.bay.carrier(p)) : LiftPose{};
             at(Cue::Rupture,pose.apply(p.position + up*1.57));
         }
     }
@@ -124,6 +124,20 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             Vec contact = old.side ? Vec{old.side * .85,2.6,0} : Vec{0,lift.lift-.08,-forkReach-1};
             Vec point = lift.truck.position + turn(up * -lift.truck.heading).apply(contact);
             at(Cue::Bump, liftPose(lift).apply(point), float(std::min(1., old.rate * 1.5)));
+        }
+    }
+    if (a.bay.carriedPack.has_value() != b.bay.carriedPack.has_value()) {
+        auto site = nearestDepot(b.position);
+        if (a.bay.benchPack.has_value() != b.bay.benchPack.has_value()) at(Cue::Cell,boostCradle);
+        else if (a.bay.spare && b.bay.spare && a.bay.spare->booster.has_value() != b.bay.spare->booster.has_value())
+            at(Cue::Cell,chargePort(*b.bay.spare));
+        else at(Cue::Cell,chargePort(b.bay.lifts[site]));
+    }
+    if (a.bay.spare && b.bay.spare && !driving(a) && !driving(b)) {
+        for (int i : {0,1}) {
+            Vec before = plugPosition(i,a.bay.lifts[Central],*a.bay.spare);
+            Vec after = plugPosition(i,b.bay.lifts[Central],*b.bay.spare);
+            if (before != after) at(Cue::Bolt,before);
         }
     }
     if (driving(a) && driving(b)) {
@@ -250,7 +264,7 @@ static void warehouseLoops(AudioScene &out, const State &s, const Scene &scene, 
         bool crossesDoor = hall == (p.support == Support::Ship);
         float path = crossesDoor ? float(scene.dock.door)*aperture : 1.f;
         float pressure = float(1 - p.lostGasKg/gasKg);
-        auto pose = p.support == Support::Forks ? liftPose(s.bay.lifts[p.site]) : LiftPose{};
+        auto pose = p.support == Support::Forks ? liftPose(s.bay.carrier(p)) : LiftPose{};
         source(Sound::Leak,pose.apply(p.position+up*1.57),1.2f*std::sqrt(pressure),.7f+.45f*pressure,12000,path);
     }
     if (!through) return;
