@@ -18,13 +18,7 @@ vec2 shell(float height) {
     return vec2(-b-root,-b+root);
 }
 
-float field(vec3 p) {
-    vec3 i=floor(p),f=fract(p);
-    f=f*f*(3.-2.*f);
-    vec2 uv=mod(i.xz+vec2(37,17)*i.y+f.xz,256.);
-    vec2 pair=textureLod(slices,(uv+1.5)/258.,0.).rg;
-    return mix(pair.x,pair.y,f.y);
-}
+#include "cloud-banks.glsl"
 
 // Approximate the slant column through exponential air. The planet's
 // shadow falls across the lower air before it reaches the high clouds.
@@ -76,8 +70,6 @@ void air(vec2 span,out vec3 scatter,out vec3 transmission) {
     scatter+=vec3(.46,.10,.055)*amber*(.42+.58*max(0.,mu));
 }
 
-#include "regions.glsl"
-
 // Rounded lobes on the edges of towers. Bound each feature point's jitter
 // so cells beyond the eight adjacent lattice points cannot reach the lobe.
 float billows(vec3 p) {
@@ -94,35 +86,10 @@ float billows(vec3 p) {
     return 1.-smoothstep(.16,.70,sqrt(nearest));
 }
 
-// A shadow probe only travels a few kilometres. Share the weather
-// region with its starting point, then sample the actual folds in 3D.
-struct Bank {
-    float strength, moisture, cover;
-};
-
-float belt(vec3 p) {
-    vec2 q=projectMap(p)/mapWidth;
-    if(max(abs(q.x),abs(q.y))>.499 || dot(p,mapNormal)<0.) return mountainBelt(p);
-    return textureLod(heights,q+.5,0.).b;
-}
-
+// Shadow probes share the starting region and sample the folds in 3D.
 Bank sampleBank(vec3 p,float h) {
     if(forceFog || h<.25) return Bank(0.,0.,0.);
-    vec3 surface=normalize(p)*radius;
-    vec3 low=windPosition(surface,weather.x);
-    float strength=forceRain?.79:convection(low,weather.x);
-    if(h>=layer.y*.001) return Bank(strength,0.,0.);
-    float moisture=field(windPosition(surface,weather.x*.67)*.02+vec3(0,10,0));
-    // Moist air rises on the windward side of mountain belts. Sample
-    // the same broad relief as the ground, skipping individual crags.
-    if(moisture>.28) {
-        float a=weather.x*spinZ;
-        vec3 wind=cross(vec3(spinX*cos(a),spinX*sin(a),spinZ),surface);
-        float rise=belt(surface)-belt(surface-wind*330.);
-        moisture+=.46*rise*smoothstep(.28,.48,moisture);
-    }
-    float cover=moisture>.37?field(low*.18+vec3(.38,0,0)):0.;
-    return Bank(strength,moisture,cover);
+    return cloudBank(normalize(p)*radius,h);
 }
 
 // Extinction per kilometre in coordinates moving with the low banks.
@@ -137,7 +104,7 @@ float cloud(vec3 pos,float h,Bank region,float detail) {
         if(h<1.5 && moisture>.56) {
             float bank=field(normalize(pos)*(radius*.104)+7.);
             float q=(h-.28-.28*bank)/(.48+.45*bank);
-            density=5.*smoothstep(.64,.81,moisture+.21*(bank-.5))
+            density=5.*stratus(moisture,bank)
                     *smoothstep(0.,.18,q)*(1.-smoothstep(.58,1.,q+.24*(field(pos*2.)-.5)));
         }
         if(h>layer.x*.001 && humid>0.) {
@@ -145,7 +112,7 @@ float cloud(vec3 pos,float h,Bank region,float detail) {
             float cover=region.cover;
             float q=(h-layer.x*.001)/((layer.y-layer.x)*.001);
             float shape=.58*field(cell)+.29*field(cell*2.09)+.13*field(cell*4.25)
-                       +.56*(cover-.5)+.57*(humid-.78)-.50-.45*q*q-.19*(1.-smoothstep(0.,.17,q));
+                       +cumulusBias(cover,humid)-.50-.45*q*q-.19*(1.-smoothstep(0.,.17,q));
             if(detail>0. && shape>-.08) shape+=detail*(.18*(field(cell*8.51)-.56)+.09*(field(cell*17.26)-.5));
             density+=6.5*smoothstep(0.,.3,shape)*smoothstep(0.,.08,q)*(1.-smoothstep(.88,1.,q));
         }
@@ -156,7 +123,7 @@ float cloud(vec3 pos,float h,Bank region,float detail) {
     if(h>.78 && h<12.5 && strength>.52) {
         float anvil=smoothstep(8.7,10.8,h)*(1.-smoothstep(11.,12.5,h));
         pos+=vec3(1.6,0,-3.2)*anvil;
-        float mass=field(pos*.38)+.46*field(pos*.81);
+        float mass=towerMass(pos);
         float shape=(strength-.64)*3.4+.46*(mass-.73)-.047*h
                    +anvil*.39-.64*smoothstep(10.9,12.5,h);
         if(detail>0. && shape>-.24 && shape<.56)
@@ -167,25 +134,10 @@ float cloud(vec3 pos,float h,Bank region,float detail) {
     return density;
 }
 
-// Independent upper winds carry short rows of altocumulus and longer
-// translucent ice streaks. Use a different scale along the wind direction.
 float highCloud(vec3 p,float h) {
     bool middle=h>4.5 && h<5.65;
     if(!middle && (h<11.7 || h>13.)) return 0.;
-    vec3 q=windPosition(normalize(p)*radius,weather.x*(middle?1.41:2.24));
-    float bank=field(q*.023+(middle?vec3(8,1,3):vec3(4,7,11)));
-    if(bank<.53) return 0.;
-    float warp=field(q*.26);
-    vec3 axis=normalize(middle?vec3(.45,.25,1):vec3(-.7,.3,1));
-    vec3 cell=q-axis*dot(q,axis)*(middle?.57:.915)+warp*2.;
-    if(middle) {
-        float row=field(cell*1.75)+.36*field(cell*4.8);
-        float profile=1.-smoothstep(.03,.55,abs(h-5.-.21*(warp-.5)));
-        return 1.85*profile*smoothstep(.56,.84,bank)*smoothstep(.55,.90,row);
-    }
-    float ice=.68*field(cell*.92)+.32*field(cell*3.7);
-    return .51*smoothstep(.54,.84,bank)*smoothstep(.35,.77,ice)
-            *(1.-smoothstep(.05,.65,abs(h-12.35)));
+    return upperCloud(normalize(p)*radius,h,middle,1.);
 }
 
 // Surface fog and rain occupy real volumes. The long streaks in a shaft

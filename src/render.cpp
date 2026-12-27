@@ -68,8 +68,8 @@ void loadGraphics(Display &d, LoadStage stage) {
         load(d, d.bake, HEIGHT_SHADER);
         load(d, d.dust, DUST_SHADER);
         load(d, d.weather, WEATHER_SHADER, {heights, detail});
-        load(d, d.world, PLANET_SHADER, {sky, heights, detail, {"faces", d.faces}});
-        load(d, d.terrain, TERRAIN_SHADER, {sky, heights, detail});
+        load(d, d.world, PLANET_SHADER, {sky, heights, detail, {"faces", d.faces}, {"slices", d.noise}});
+        load(d, d.terrain, TERRAIN_SHADER, {sky, heights, detail, {"slices", d.noise}});
     } else if (stage == LoadStage::Vehicles) {
         TextureBinding sky{"atmosphere", d.atmosphere}, film{"film", d.film};
         load(d, d.cabin, CABIN_SHADER, {sky, {"freightCam", d.freightCam}});
@@ -79,7 +79,8 @@ void loadGraphics(Display &d, LoadStage stage) {
         TextureBinding feeds{"feeds", d.feeds}, aisle{"aisleCam", d.aisleCam};
         load(d, d.cameras, FEEDS_SHADER);
         load(d, d.warehouse, WAREHOUSE_SHADER, {feeds, aisle});
-        load(d, d.deckView, DECK_SHADER, {{"heights", d.heights}, {"detailHeights", d.detail}, {"freightCam", d.freightCam}});
+        load(d, d.deckView, DECK_SHADER, {{"heights", d.heights}, {"detailHeights", d.detail},
+                                         {"freightCam", d.freightCam}, {"slices", d.noise}});
         load(d, d.interior, INTERIOR_SHADER, {feeds, aisle, {"faces", d.faces}});
     }
 }

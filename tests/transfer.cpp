@@ -12,6 +12,8 @@ static void checkCrossing(const State &a, const State &b) {
     CHECK(length(before.velocity - after.velocity) < .01);
     auto first = prepare(a), last = prepare(b);
     CHECK(first.system.detail == 0 && last.system.detail == 0);
+    CHECK(first.weather == last.weather && first.weatherSeconds == a.tick*dt);
+    CHECK(std::abs(last.weatherSeconds - first.weatherSeconds - dt) < 1e-9);
     CHECK(length(first.system.home - last.system.home - delta) < 1e-6);
     CHECK(length(first.system.satellite - last.system.satellite) < 50);
     CHECK(length(first.viewForward - last.viewForward) < 1e-8);
@@ -116,7 +118,9 @@ static void localEnvironment() {
     CHECK(prepare(s).rain == 1 && length(localWind(s))>0 && s.cockpit.glass.wet>0);
     s.body = moon;
     s.position = up*(moon.radius+100);
-    CHECK(prepare(s).rain == 0 && localWind(s) == Vec{});
+    auto lunar = prepare(s);
+    CHECK(lunar.weather == Weather::Rain && lunar.weatherSeconds == s.tick*dt);
+    CHECK(lunar.rain == 0 && localWind(s) == Vec{});
     CHECK(!directSun(s,unit((moonAt(s.tick).position+s.position)*-1)));
 }
 

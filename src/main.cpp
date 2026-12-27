@@ -1403,7 +1403,22 @@ static void transferViews(Display &d) {
         render(d, scene, {}, (stem + ".png").c_str());
         render(d, prepare(s, View::Chase), {}, (stem + "-ship.png").c_str());
     };
+    // Hold the camera and light fixed so only Home's weather changes.
+    auto lookAtHome = [&] {
+        auto shot = s;
+        shot.orbit = {158.5 * rad, -chaseElevation(false)};
+        auto view = prepare(shot, View::Chase);
+        view.viewForward = unit(view.system.home);
+        view.viewRight = unit(cross(view.viewForward, up));
+        view.viewUp = cross(view.viewRight, view.viewForward);
+        return view;
+    };
     capture("outbound");
+    auto disc = lookAtHome();
+    disc.zoom = 3;
+    render(d, disc, {.hideHud=true}, "transfer-clouds.png");
+    disc.weatherSeconds += 600;
+    render(d, disc, {.hideHud=true}, "transfer-clouds-later.png");
     s.orbit = {132*rad,-14*rad};
     render(d,prepare(s,View::Chase),{},"transfer-lunar.png");
     s.orbit = {};
@@ -1422,6 +1437,14 @@ static void transferViews(Display &d) {
         while (s.tick<1100/dt && altitude(s.position,s.body)>height) s = update(s,{});
         if (s.tick>=1100/dt || s.phase!=Phase::Flying) throw std::runtime_error("Missed flyby");
         capture(name);
+        if (height == 110000) {
+            // Compare both sides of the blend at the same position and instant.
+            auto view = lookAtHome();
+            view.system.detail = 0;
+            render(d, view, {.hideHud=true}, "transfer-clouds-globe.png");
+            view.system.detail = 1;
+            render(d, view, {.hideHud=true}, "transfer-clouds-local.png");
+        }
     }
 }
 
