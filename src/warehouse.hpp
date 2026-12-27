@@ -81,6 +81,9 @@ inline constexpr std::array stock{
 };
 constexpr double blowdownSeconds = 5, gasKg = 100;
 
+// The standard crate includes its fork pockets and lower locking flange.
+constexpr Vec crateSeat{0, deck, hatch-.90};
+constexpr double matHalfWidth = 1.29, matHalfDepth = .90;
 struct Pallet {
     Vec position;
     double angle{};
@@ -89,6 +92,7 @@ struct Pallet {
     const Stock *tag{};
     double lostGasKg{};
     bool leaking{}; // The burst disc stays broken after the gas runs out.
+    Vec rollVelocity{}; // Free travel on the aft ball mat, in ship axes.
     int truckNumber{7}; // Only meaningful on the forks.
     bool operator==(const Pallet &) const = default;
 };
@@ -124,6 +128,12 @@ inline Pallets initialPallets() {
     }
     return pallets;
 }
+struct ChargingLeads {
+    int hand{-1};
+    std::array<std::optional<Vec>,2> loose{}; // Outside both sockets, carried or dropped.
+    std::array<double,2> fallSpeed{};
+    bool operator==(const ChargingLeads &) const = default;
+};
 struct Warehouse {
     std::array<Counter, depots.size()> counters{{{}, {.shelf = {0, 1, 2}}}};
     int carried{-1};
@@ -136,9 +146,10 @@ struct Warehouse {
     // The most recently occupied truck stays in lifts[Central].
     std::optional<Lift> spare{};
     std::optional<double> benchPack{}, carriedPack{};
+    ChargingLeads leads{};
     bool operator==(const Warehouse &) const = default;
 };
-inline bool fullHands(const Warehouse &w) { return w.carried >= 0 || w.carriedCell || w.carriedPack; }
+inline bool fullHands(const Warehouse &w) { return w.carried >= 0 || w.carriedCell || w.carriedPack || w.leads.hand >= 0; }
 inline const Lift *parkedLift(const Warehouse &w, Depot site) {
     return site == Depot::Central && w.spare ? &*w.spare : nullptr;
 }
@@ -158,9 +169,12 @@ inline Vec chargePort(const Lift &lift) {
 inline const Lift *connectedTruck(int i, const Lift &a, const Lift &b) {
     return a.charger == i ? &a : b.charger == i ? &b : nullptr;
 }
-inline Vec plugPosition(int i, const Lift &a, const Lift &b) {
+constexpr double cableReach = 2.65, plugFloor = .108;
+constexpr Vec plugGrip{.34,-.24,-.54};
+inline Vec holster(int i) { return vec_sub(chargingPost(i),vec_scale(forward,.33)); }
+inline Vec plugPosition(int i, const ChargingLeads &leads, const Lift &a, const Lift &b) {
     auto *lift = connectedTruck(i,a,b);
-    return lift ? chargePort(*lift) : vec_sub(chargingPost(i), vec_scale(forward, .33));
+    return lift ? chargePort(*lift) : leads.loose[i].value_or(holster(i));
 }
 inline Vec rearward(const Lift &lift) {
     return rotate(turn(vec_scale(up, -lift.truck.heading)), vec_scale(forward, -1.));
@@ -176,6 +190,7 @@ inline bool present(const Pallet &p, Depot site) {
     return p.support == Support::Ship || p.site == site;
 }
 bool onDeck(const Warehouse &w);
+void rollCargo(Warehouse *w, double stroke, Vec acceleration, double seconds);
 double deckKg(const Warehouse &w);
 void shock(Pallet *p, double speed);
 bool carrying(const Warehouse &w, Depot site);
@@ -183,5 +198,5 @@ enum class LoadStatus { Waiting, Aligned, Carrying, AtHatch, OnDeck, Secured };
 LoadStatus loadStatus(const Warehouse &w, Depot site);
 bool bridgeClear(const Warehouse &w, Depot site);
 bool palletOutside(const Pallet &p);
-Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double steer, double lever,
+Warehouse drive(Warehouse w, Depot site, bool jawsOut, double pedal, double steer, double lever,
                 bool brake, double gravity, double seconds);

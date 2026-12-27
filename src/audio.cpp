@@ -96,7 +96,11 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     if (stops(a.ground.airstair,b.ground.airstair)) cueAt(&cues, Cue::StairStop, stairMotor);
     boltCues(&cues, a.ground.shutter,b.ground.shutter,hatchSpindle);
     boltCues(&cues, a.ground.airstair,b.ground.airstair,stairSpindle);
-    if (a.ground.secured != b.ground.secured) cueAt(&cues, Cue::Switch,palletGrip(b.ground.secured));
+    if (a.ground.clamp.down != b.ground.clamp.down)
+        cueAt(&cues, Cue::Switch,palletGrip(b.ground.clamp.down));
+    if (a.ground.clamp.travel != b.ground.clamp.travel &&
+        (!b.ground.clamp.travel || clampedCargo(b.ground)))
+        cueAt(&cues, Cue::Bolt, {0,deck+.2,hatch-.9});
     if (!b.phone.held && !a.pilot.unconsciousTicks && !a.wash.active) {
         for (int i = 0; i <= int(Switch::DockCamera); ++i)
             if (c.clicks[i] || (Switch(i) == Switch::WipeMode && c.wiperSteps))
@@ -139,9 +143,12 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
     }
     if (a.bay.spare && b.bay.spare && !driving(a) && !driving(b)) {
         for (int i : {0,1}) {
-            Vec before = plugPosition(i,a.bay.lifts[size_t(Depot::Central)],*a.bay.spare);
-            Vec after = plugPosition(i,b.bay.lifts[size_t(Depot::Central)],*b.bay.spare);
-            if (before != after) cueAt(&cues, Cue::Bolt,before);
+            const auto &old = a.bay.leads.loose[i], &now = b.bay.leads.loose[i];
+            if (old.has_value() != now.has_value()) {
+                const auto &bay = now ? a.bay : b.bay;
+                cueAt(&cues, Cue::Bolt,plugPosition(i,bay.leads,bay.lifts[size_t(Depot::Central)],*bay.spare));
+            } else if (old && now && old->y>plugFloor && now->y==plugFloor)
+                cueAt(&cues, Cue::Bump,*now,.32f);
         }
     }
     if (driving(a) && driving(b)) {

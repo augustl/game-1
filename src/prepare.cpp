@@ -60,6 +60,7 @@ std::optional<Wind> windHit(double x, double y) {
 }
 
 PhoneAction phoneHit(double x, double y, const Phone &phone) {
+    if (phone.startup < bootTicks) return PhoneAction::None;
     if (contains(homeKey, x,y)) return PhoneAction::Home;
     if (phone.app == App::Home) {
         for (int i = 0; i < int(launch.size()); ++i)
@@ -89,14 +90,16 @@ PhoneAction phoneHit(double x, double y, const Phone &phone) {
             if (contains(gigRow(i), x,y)) return list.rows[i].open;
         return PhoneAction::None;
     }
-    if (contains(gigsBack, x,y)) return PhoneAction::Gigs;
-    if (contains(jobTab, x, y)) return PhoneAction::Job;
-    if (contains(billTab, x, y)) return PhoneAction::Waybill;
+    if (contains(phoneBack, x,y)) return page == PhonePage::Scanner ? PhoneAction::Job : PhoneAction::Gigs;
     if (page == PhonePage::Scanner) {
+        if (matchedLabel(phone) && contains(confirmScan,x,y)) return PhoneAction::Pickup;
         if (contains(readButton, x,y) || contains(viewfinder, x,y)) return PhoneAction::Read;
-    } else if (contains(scanTab, x,y)) return PhoneAction::Scanner;
-    if (page == PhonePage::Job && phone.verified && !paid(phone) && !phone.pickedUp && contains(pickupButton, x,y))
-        return PhoneAction::Pickup;
+    } else if (paid(phone)) {
+        if (contains(receiptScan, x,y)) return PhoneAction::Scanner;
+    } else {
+        if (phone.verified && !phone.pickedUp && contains(pickupButton, x,y)) return PhoneAction::Pickup;
+        if ((!phone.pickedUp && contains(loadTask, x,y)) || contains(deliverTask, x,y)) return PhoneAction::Scanner;
+    }
     return PhoneAction::None;
 }
 
@@ -108,6 +111,7 @@ static double visionLoss(Pilot pilot) {
 
 static EnginePanel enginePanel(const State &s) {
     EnginePanel panel{};
+    panel.parkingWarning = s.ground.parking && std::abs(s.ground.taxiStick.y) > .01;
     panel.zeroThrottle = s.primaryThrustRequested && s.throttle == 0;
     const auto &r = s.reverser;
     panel.caution = r.reverseSelected || r.ticksLeft;
@@ -182,8 +186,8 @@ static bool aimed(Vec eye, Vec ray, Vec pos, double radius) {
     return t > 0 && length(delta) <= 2.23 && length(vec_sub(delta, vec_scale(ray, t))) < radius;
 }
 
-static bool portHit(Vec eye, Vec ray, const Lift &lift, bool carriedPack) {
-    if (lift.charger >= 0 || lift.tip.angle || (!lift.booster && !carriedPack)) return false;
+static bool portHit(Vec eye, Vec ray, const Lift &lift, bool carryingConnector) {
+    if (lift.charger >= 0 || lift.tip.angle || (!lift.booster && !carryingConnector)) return false;
     Vec port = chargePort(lift);
     return dot(vec_sub(eye, port),rearward(lift)) > 0 && aimed(eye, ray, port,.22);
 }
@@ -238,13 +242,22 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         Switch facility = facilityHit(s.district, eye, ray);
         if (s.district.active || facility != Switch::None) return facility;
         if (s.parkedLift) {
-            if (aimed(eye, ray, boostCradle,.25)) return Switch::BoostCradle;
+            const int held = s.leads.hand;
+            if (held < 0 && aimed(eye, ray, boostCradle,.25)) return Switch::BoostCradle;
             for (int i : {0,1}) {
-                Vec plug = plugPosition(i,s.bay,*s.parkedLift);
+                if (held >= 0 && held != i) continue;
+                Vec plug = held == i ? holster(i) : plugPosition(i,s.leads,s.bay,*s.parkedLift);
                 auto *lift = connectedTruck(i,s.bay,*s.parkedLift);
                 Vec normal = lift ? rearward(*lift) : vec_scale(forward, -1.);
-                if (dot(vec_sub(eye, plug),normal) > 0 && aimed(eye, ray, vec_add(plug, vec_scale(normal, .1)),.18))
+                bool dropped = held < 0 && s.leads.loose[i].has_value();
+                if ((dropped || dot(vec_sub(eye,plug),normal)>0) &&
+                    aimed(eye,ray,vec_add(plug,vec_scale(normal,.08)),.19))
                     return i ? Switch::ChargeRight : Switch::ChargeLeft;
+            }
+            if (held >= 0) {
+                if (!s.bay.booster && portHit(eye,ray,s.bay,true)) return Switch::TruckPort;
+                if (!s.parkedLift->booster && portHit(eye,ray,*s.parkedLift,true)) return Switch::SparePort;
+                return Switch::None;
             }
         }
         if (portHit(eye, ray, s.bay, s.carriedPack.has_value())) return Switch::TruckPort;
@@ -280,7 +293,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         }
         if (ray.z >= 0 || eye.z <= hatch) return Switch::None;
         if (s.ground.shutter.travel == doorTime) {
-            Vec grip = palletGrip(s.ground.secured);
+            Vec grip = palletGrip(s.ground.clamp.down);
             double reach = (grip.z - eye.z) / ray.z;
             Vec delta = vec_sub(vec_add(eye, vec_scale(ray, reach)), grip);
             // The outside switch housing can hide the grip from the stair side.
@@ -827,6 +840,7 @@ static void prepareBay(Scene *scene, const State &s, Depot site, const PlayerVie
     scene->pickupBin = pickupPoint(s.bay, site);
     scene->benchPack = s.bay.benchPack;
     scene->carriedPack = s.bay.carriedPack;
+    scene->leads = s.bay.leads;
     for (auto &p : scene->pallets)
         if (p.site == site && p.support == Support::Forks)
             p.position = transformPoint(liftPose(palletCarrier(s.bay, p)), p.position);
@@ -929,7 +943,7 @@ static Scene prepareVehicle(const State &s, View camera) {
         bay.zoom = player.zoom;
         bay.baySeconds = s.tick * dt;
         bay.loadStatus = loadStatus(s.bay, site);
-        if (bay.loadStatus == LoadStatus::OnDeck && s.ground.secured)
+        if (bay.loadStatus == LoadStatus::OnDeck && clampedCargo(s.ground))
             bay.loadStatus = LoadStatus::Secured;
         Rotation yaw = turn(vec_scale(up, (-lift.truck.heading)));
         if (camera == View::Chase) {
@@ -1167,7 +1181,7 @@ static Scene prepareVehicle(const State &s, View camera) {
         scene.viewRight = rotate(gaze, right);
         scene.viewUp = rotate(gaze, up);
         scene.viewForward = rotate(gaze, forward);
-        scene.loadStatus = s.ground.secured ? LoadStatus::Secured : loadStatus(s.bay, site);
+        scene.loadStatus = clampedCargo(s.ground) && onDeck(s.bay) ? LoadStatus::Secured : loadStatus(s.bay, site);
     }
     // Keep the aisle in view while crossing the backrest.
     scene.lookingIntoBay = !walking && camera == View::Cab &&

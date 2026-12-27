@@ -48,6 +48,7 @@ static void alternateShift() {
     CHECK(scene.phone.order->cargo == "SPARE PARTS");
     CHECK(scene.phone.order->flightOrder == "FL-0100");
     CHECK(scene.phone.order->waybill == "RIDGE-000017");
+    CHECK(scene.phone.order->customer == "RIDGE HAULAGE");
     CHECK(scene.ship.owner == "RIDGE HAULAGE");
     CHECK(s.fuelKg == 80 && s.ship.massKg == 10026);
     CHECK(scene.hud.onPad && scene.hud.targetPad == Fix::Central);
@@ -115,6 +116,9 @@ int main() {
     const auto &shift = openingShift();
     CHECK(shift.destination == Depot::NorthRidge && shift.fuelKg == 54);
     CHECK(shift.order->cargo == "PUMP ASSEMBLY" && shift.order->owner == "CENTRAL FREIGHT");
+    CHECK(shift.order->customer == "RIDGE WATER" && shift.offers[0]->customer == "LUNA HYDRAULICS");
+    CHECK(shift.offers[1]->customer == "GEO SURVEY");
+    invalid("credits = 230", "credits = 230\ncustomer = \"INVALID!\"", "customer");
     CHECK(shift.order->destination == "NORTH RIDGE 02" && shift.order->pad == "PAD 02");
     CHECK(shift.dispatcherOffsets[size_t(Depot::Central)] == 0 && shift.dispatcherOffsets[size_t(Depot::NorthRidge)] == 635);
     CHECK(shift.order->credits == 360 && shift.offers[0]->item == Item::Valve);

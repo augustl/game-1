@@ -77,8 +77,8 @@ HelpPage helpPage(const Scene &s) {
                     {"STORE", "INSTALL GIG APPS"}, {"START / STOP", "TIME A RUN"},
                     {"LICENCE", "CHECK RATINGS"}}},
                 {"WMS MOBILE", {
-                    {"TASKS", "LOAD AND DELIVERY"}, {"WAYBILL", "SHIPPING DOCUMENT"},
-                    {"GIGS", "TAKE OR RESUME JOB"}, {"SCAN", "CAMERA ON FOOT"},
+                    {"GIGS", "OPEN CUSTOMER JOB"}, {"TAP TASK", "OPEN SCANNER"},
+                    {"SCAN", "CAMERA ON FOOT"}, {"< GIG", "BACK TO JOB"},
                     {"RIGHT DRAG", "LOOK / AIM ON FOOT"}, {"READ CODE", "CARGO OR STAFF ID"},
                     {"PICKUP", "REPORT COLLECTION"}}},
                 {"T", s.ground.place == Place::Foot ? "PUT AWAY" : "DOCK PHONE"}, s.ground.place == Place::Foot ?
@@ -103,10 +103,10 @@ HelpPage helpPage(const Scene &s) {
                     {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "FACE FORWARD"},
                     {"LEFT CLICK", "USE / PICK / PLACE"}, {"F", "SIT IN NEARBY SEAT"}}},
                 {"CARGO AND ACCESS", {
-                    {"LEVER DOWN", "SECURE PALLET"}, {"LEVER UP", "RELEASE PALLET"},
+                    {"LEVER DOWN", "CENTRE AND LOCK"}, {"LEVER UP", "RELEASE CRATE"},
                     {"HATCH LOCK", "OUTSIDE HANDLE"}, {"STAIR LOCK", "INSIDE HANDLE"},
                     {"AIRSTAIR", "OPEN / SHUT STEPS"}, {"DOCK", "CONNECT / RELEASE"}, {"BAY", "DEPOT CAMERA"}}},
-                {"T", "PHONE"}, s.parkedLift ? "CLICK REAR PLUG TO UNPLUG    LIFT SERVICE HAS A BOOSTER PACK" : ""};
+                {"T", "PHONE"}, s.parkedLift ? "CLICK PLUG TO TAKE    CLICK TRUCK SOCKET OR POST TO CONNECT    CLICK AWAY TO DROP" : ""};
     if (s.ground.place == Place::Forklift)
         return {"WAREHOUSE / FORKLIFT",
                 {"DRIVING", {

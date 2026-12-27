@@ -83,6 +83,8 @@ void postExchange(State *s, const WorkOrder &received) {
 void sign(State *s, Depot site) {
     auto &p = s->phone;
     auto &job = *p.order;
+    // The desk shares its listings on contact, even without a delivery.
+    if (site == Depot::NorthRidge) p.offers = s->consignments;
     p.scanCode = clerk(site);
     if (paid(p)) p.notice = "ALREADY PAID";
     else if (job.target != site) p.notice = "WRONG DEPOT";
@@ -212,12 +214,91 @@ Switch freightHit(Vec eye, Vec ray) {
     return Switch::None;
 }
 
+// The reel pays out to its stop. If the operator walks off or climbs
+// into the cab, the plug falls from its last reachable point.
+void moveLeads(State *s) {
+    auto &leads = s->bay.leads;
+    for (int i : {0,1}) {
+        if (!leads.loose[i]) continue;
+        auto &end = *leads.loose[i];
+        if (leads.hand == i) {
+            Rotation gaze = compose(turn(vec_scale(up,-s->cabLook.x)),turn(vec_scale(right,-s->cabLook.y)));
+            Vec grip = vec_add(vec_add(s->ground.feet,vec_scale(up,1.65)),rotate(gaze,plugGrip));
+            if (s->ground.place == Place::Foot && length(vec_sub(grip,chargingPost(i))) <= cableReach) {
+                end = grip;
+                continue;
+            }
+            leads.hand = -1;
+        }
+        if (end.y <= plugFloor) continue;
+        // Keep a dropped handle outside the pedestal foot and service
+        // bench, including when the operator is leaning over the return socket.
+        Vec offset = vec_sub(end,chargingPost(i));
+        if (std::abs(offset.x)<.53 && std::abs(offset.z)<.55) {
+            if (std::abs(offset.x)>std::abs(offset.z)) end.x = chargingPost(i).x + std::copysign(.53,offset.x);
+            else end.z = chargingPost(i).z + std::copysign(.55,offset.z);
+        }
+        if (end.x > 5.4) end.z = std::min(end.z,19.26);
+        leads.fallSpeed[i] += moon.surfaceG*dt;
+        end.y = std::max(plugFloor,end.y-leads.fallSpeed[i]*dt);
+        if (end.y == plugFloor) leads.fallSpeed[i] = 0;
+        Vec cable = vec_sub(end,chargingPost(i));
+        if (length(cable)>cableReach) {
+            double scale = std::sqrt((cableReach*cableReach-cable.y*cable.y)/(cable.x*cable.x+cable.z*cable.z));
+            end = vec_add(chargingPost(i),{cable.x*scale,cable.y,cable.z*scale});
+        }
+    }
+}
+
+static void useLead(Warehouse *w, Vec eye, const Clicks &clicks) {
+    auto &leads = w->leads;
+    auto &a = w->lifts[size_t(Depot::Central)], &b = *w->spare;
+    const int held = leads.hand;
+    if (held >= 0) {
+        if (clicks[size_t(Switch::DropPlug)]) {
+            leads.hand = -1;
+            return;
+        }
+        if (clicks[size_t(held ? Switch::ChargeRight : Switch::ChargeLeft)]) {
+            if (length(vec_sub(eye,holster(held)))>2.25) return;
+        } else {
+            bool spare = clicks[size_t(Switch::SparePort)];
+            if (!spare && !clicks[size_t(Switch::TruckPort)]) return;
+            auto &lift = spare ? b : a;
+            Vec port = chargePort(lift);
+            Vec cable = vec_sub(chargingPost(held),port);
+            if (connected(lift) || lift.truck.speed || lift.tip.angle || length(cable)>cableReach ||
+                dot(cable,rearward(lift))<=0 || length(vec_sub(eye,port))>2.25 ||
+                !clearView(*w,Depot::Central,eye,port)) return;
+            lift.charger = held;
+        }
+        leads.hand = -1;
+        leads.loose[held].reset();
+        return;
+    }
+    if (fullHands(*w)) return;
+    for (int i : {0,1}) {
+        if (!clicks[size_t(i ? Switch::ChargeRight : Switch::ChargeLeft)]) continue;
+        Vec plug = plugPosition(i,leads,a,b);
+        if (length(vec_sub(eye,plug))>2.25 || !clearView(*w,Depot::Central,eye,plug)) return;
+        if (a.charger == i) a.charger = -1;
+        if (b.charger == i) b.charger = -1;
+        leads.loose[i] = plug;
+        leads.hand = i;
+        leads.fallSpeed[i] = 0;
+        return;
+    }
+}
+
 void handleFreight(State *s, const Controls &c) {
     if (s->ground.place != Place::Foot || s->phone.held || !c.clicks.any() ||
         s->district.carried != Lunch::None) return;
     auto &w = s->bay;
     Depot site = nearestDepot(s->position);
     Vec eye = vec_add(s->ground.feet, vec_scale(up, 1.65));
+    if (parkedLift(w,site) && (w.leads.hand >= 0 || c.clicks[size_t(Switch::ChargeLeft)] ||
+                                c.clicks[size_t(Switch::ChargeRight)]))
+        return useLead(&w,eye,c.clicks);
     if (parkedLift(w, site) && c.clicks[size_t(Switch::BoostCradle)]) {
         if (length(vec_sub(eye, boostCradle)) <= 2.25 && (w.carriedPack || !fullHands(w)))
             std::swap(w.benchPack, w.carriedPack);
@@ -232,29 +313,6 @@ void handleFreight(State *s, const Controls &c) {
             (w.carriedPack || !fullHands(w)))
             std::swap(lift.booster, w.carriedPack);
         return;
-    }
-    if (parkedLift(w, site)) {
-        for (int i : {0,1}) {
-            if (!c.clicks[size_t(i ? Switch::ChargeRight : Switch::ChargeLeft)]) continue;
-            auto &a = w.lifts[size_t(Depot::Central)], &b = *w.spare;
-            Vec plug = plugPosition(i,a,b);
-            if (length(vec_sub(eye, plug)) > 2.25 || !clearView(w,site,eye,plug)) return;
-            if (a.charger == i) a.charger = -1;
-            else if (b.charger == i) b.charger = -1;
-            else {
-                Lift *nearest = nullptr;
-                double reach = 2.65;
-                for (Lift *lift : {&a,&b}) {
-                    Vec cable = vec_sub(chargingPost(i), chargePort(*lift));
-                    if (connected(*lift) || lift->truck.speed || lift->tip.angle ||
-                        dot(cable,rearward(*lift)) < 0 || length(cable) > reach) continue;
-                    nearest = lift;
-                    reach = length(cable);
-                }
-                if (nearest) nearest->charger = i;
-            }
-            return;
-        }
     }
     if (w.carriedPack) return;
     auto &counter = w.counters[size_t(site)];
@@ -289,7 +347,7 @@ static void selectOrder(Phone *p, const std::optional<WorkOrder> &next, int bonu
     if (!next) return;
     // Each exchange replaces its listing on signature. A fresh waybill
     // must never inherit a matched document from the previous run.
-    if (p->order && !paid(*p)) p->parked[int(p->order->item)] = {true, p->verified, p->pickedUp, p->bonus};
+    if (p->order && !paid(*p)) p->parked[int(p->order->item)] = {p->verified, p->pickedUp, p->bonus};
     auto &progress = p->parked[int(next->item)];
     p->order = next;
     p->signedReceipt = false;
@@ -305,6 +363,10 @@ static void selectOrder(Phone *p, const std::optional<WorkOrder> &next, int bonu
 
 void usePhone(State *s, PhoneAction action) {
     auto &p = s->phone;
+    if (p.startup < startupTicks) {
+        if (action != PhoneAction::None || !p.held) p.startup = startupTicks;
+        else if (++p.startup == wmsTapTick) action = PhoneAction::Wms;
+    }
     // Installs, the clock and the network keep running with the phone put away.
     for (auto &account : p.accounts)
         if (account.downloaded && account.downloaded < installTicks) ++account.downloaded;
@@ -361,7 +423,6 @@ void usePhone(State *s, PhoneAction action) {
         return;
     }
     if (action == PhoneAction::Job) p.page = PhonePage::Job;
-    if (action == PhoneAction::Waybill) p.page = PhonePage::Waybill;
     if (!p.order) return;
     if (action == PhoneAction::Scanner) {
         p.page = PhonePage::Scanner;
@@ -369,6 +430,9 @@ void usePhone(State *s, PhoneAction action) {
         p.scanCode.clear();
     }
     if (action == PhoneAction::Read && p.page == PhonePage::Scanner) scan(s);
-    if (action == PhoneAction::Pickup && p.page == PhonePage::Job && p.verified && !paid(p))
+    if (action == PhoneAction::Pickup && p.verified && !paid(p) &&
+        (p.page == PhonePage::Job || matchedLabel(p))) {
         p.pickedUp = true;
+        p.page = PhonePage::Job;
+    }
 }

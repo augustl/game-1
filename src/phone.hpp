@@ -6,7 +6,7 @@ enum class PhoneAction {
     None, Toggle, Home, Wms, Dialler, Wallet, Store, Rush, Axle, Licence,
     DownloadRush, DownloadAxle, Register, Book,
     CentralLine, RidgeLine, HomeLine, HangUp, Stopwatch, ClearTime,
-    Job, Waybill, Scanner, Gigs, Read, Pickup, AcceptPallet, AcceptParcel, ResumeDispatch
+    Job, Scanner, Gigs, Read, Pickup, AcceptPallet, AcceptParcel, ResumeDispatch
 };
 enum class App { Wms, Dialler, Store, Wallet, Rush, Axle, Licence, Home };
 constexpr std::array launch{PhoneAction::Wms, PhoneAction::Dialler, PhoneAction::Store,
@@ -20,7 +20,7 @@ struct Broker {
 };
 constexpr std::array brokers{
     Broker{"RUSH", "EXPRESS PARCELS", App::Rush, PhoneAction::DownloadRush, 1, 1, 60},
-    Broker{"AXLE", "PALLET FREIGHT", App::Axle, PhoneAction::DownloadAxle, 0, 3, 120}
+    Broker{"AXLE", "CRATE FREIGHT", App::Axle, PhoneAction::DownloadAxle, 0, 3, 120}
 };
 constexpr int installTicks = 300;
 struct Account {
@@ -37,7 +37,7 @@ struct Contact {
 };
 constexpr std::array contacts{
     Contact{"CENTRAL", "01 440 104", "LUNAR", PhoneAction::CentralLine, 180,
-            {"RECEIVING / S. ITO", "PALLETS TO IN-01", "CARTONS TO DESK TRAY", "SCAN STAFF ID FOR PAY"}},
+            {"RECEIVING / S. ITO", "CRATES TO IN-01", "CARTONS TO DESK TRAY", "SCAN STAFF ID FOR PAY"}},
     Contact{"NORTH RIDGE", "02 440 118", "LUNAR", PhoneAction::RidgeLine, 180,
             {"RECEIVING / M. DAHL", "PUMPS TO IN-01", "VALVES TO OUT-01", "SAMPLES TO C-1-02"}},
     Contact{"HOME FREIGHT", "+90 011 880", "ORBITAL RELAY", PhoneAction::HomeLine, 420,
@@ -55,11 +55,11 @@ struct Payment {
     bool operator==(const Payment &) const = default;
 };
 
-enum class PhonePage { Job, Waybill, Scanner, Gigs };
+enum class PhonePage { Job, Scanner, Gigs };
 // Dispatch issues a work order at the start of a shift. The handset has no telemetry link.
 enum class Assignment { Practice, DockTrial, Transfer, Delivery };
 struct JobProgress {
-    bool accepted{}, verified{}, pickedUp{};
+    bool verified{}, pickedUp{};
     int bonus{};
     bool operator==(const JobProgress &) const = default;
 };
@@ -71,6 +71,10 @@ struct Licence {
     bool flightRevoked{};
     bool operator==(const Licence &) const = default;
 };
+
+// New Game starts the CT-4 once. The player can take over during the launch.
+constexpr int bootTicks = 156, revealTicks = 96, wmsTapTick = bootTicks + revealTicks + 36;
+constexpr int startupTicks = wmsTapTick + 36;
 
 struct Phone {
     Assignment assignment{Assignment::Practice};
@@ -93,6 +97,7 @@ struct Phone {
     std::optional<Call> call{};
     bool timing{};
     int elapsed{};
+    int startup{startupTicks};
     bool operator==(const Phone &) const = default;
 };
 

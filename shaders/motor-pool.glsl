@@ -61,24 +61,33 @@ void motorPool() {
         vec3 status=plug[i].w>.5?green:gold;
         box(p+vec3(0,.42,.31),vec3(.17,.039,.01),status,0);
         box(p+vec3(0,.81,0),vec3(.18,.055,.16),status,6);
+        // Rubber-lined return socket, still visible when the lead is out.
+        box(p+vec3(0,0,.294),vec3(.16,.13,.028),gold,6);
+        box(p+vec3(0,0,.322),vec3(.118,.094,.01),dark,0);
         vec3 end=plug[i].xyz;
 
         float heading=plug[i].w>1.5?parkedBase.w:plug[i].w>.5?truck.w:0.;
-        vec3 origin=ro,ray=dir,offset=ro-end,axis=dir;
-        offset.xz=yaw(heading)*offset.xz;
-        axis.xz=yaw(heading)*axis.xz;
-        frame(offset,axis);
+        bool held=plug[i].w== -1.;
+        mat3 basis=held?mat3(viewX.xyz,viewY.xyz,-viewZ.xyz):
+                        mat3(cos(heading),0,sin(heading),0,1,0,-sin(heading),0,cos(heading));
+        vec3 origin=ro,ray=dir;
+        // In hand the grip touches the glove. The nose points away.
+        if(held) end-=basis[2]*.155;
+        frame((ro-end)*basis,dir*basis);
         float previous=scene.t;
         box(vec3(0),vec3(.128,.106,.083),orange,6);
         box(vec3(0,0,.095),vec3(.063,.073,.094),dark,6);
         box(vec3(0,0,.18),vec3(.113,.052,.044),gold,6);
-        if(scene.t<previous) scene.n.xz=yaw(-heading)*scene.n.xz;
+        if(plug[i].w<0.) box(vec3(0,0,-.11),vec3(.075,.06,.04),steel,0);
+        if(scene.t<previous) scene.n=basis*scene.n;
         frame(origin,ray);
-        vec3 a=p+vec3(-sign(p.x)*.34,-.19,.09),b=end+vec3(-sin(heading),0,cos(heading))*.13;
+        vec3 a=p+vec3(-sign(p.x)*.34,-.19,.09),b=end+basis[2]*.13;
         vec3 last=a;
+        float slack=clamp(1.-length(b-a)/2.9,0.,1.);
         for(int k=1;k<=6;k++) {
             float f=float(k)/6.;
-            vec3 q=mix(a,b,f)+vec3(.20,-.65,.26)*(4.*f*(1.-f));
+            vec3 q=mix(a,b,f)+vec3(.20,-.84,.26)*(4.*f*(1.-f)*sqrt(slack));
+            q.y=max(.029,q.y);
             cable(last,q);
             last=q;
         }

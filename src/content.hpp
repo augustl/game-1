@@ -16,7 +16,7 @@ struct WorkOrder {
     int credits;
     std::string returnCargo{};
     // One packed shipment per gig. A repacked return receives a fresh identity.
-    std::string shipment;
+    std::string shipment, customer;
     bool operator==(const WorkOrder &) const = default;
 };
 using Offers = std::array<std::optional<WorkOrder>, 2>;

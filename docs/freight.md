@@ -65,15 +65,15 @@ Press **T** to raise or lower the phone with your left hand. In either seat, low
 - **Store** installs the [premium gig apps](#premium-gig-apps). A download takes about 2.5 seconds and continues while you use another app.
 - **Stopwatch** on the home screen times up to 100 minutes before rolling over. Start it, dock the phone and time a burn. The game clock stops during pause and help.
 
-**Open WMS Mobile from Home to see Gigs.** Each row shows the route, cargo, weight, equipment classes, pickup bin and pay. Tap a row to take or resume a job. **Tasks** lists the pickup and delivery in order. **Waybill** identifies the shipment and its contents. Tap **< GIGS** to return to the list. Finished jobs leave the list. Wallet keeps recent payments.
+**Open WMS Mobile from Home to see Gigs.** Each row shows the customer, shipment, route, weight, equipment classes, pickup bin and pay. Tap a customer to see the pickup and delivery tasks. Tap **< GIGS** to return to the list. Finished jobs leave the list. Wallet keeps recent payments.
 
-**New Game opens directly on Dispatch 17.** Walk with **WASD** while the phone is up. Hold the right mouse button to look around and move the phone aside. Release it to tap the screen. The scanner stays centred while you aim. Lowering the phone keeps your place except in the scanner, which returns to Tasks.
+**New Game opens WMS with one gig from Ridge Water.** Scan the North Ridge receiving badge to get the return offers. You can do that with an empty ship. Walk with **WASD** while the phone is up. Hold the right mouse button to look around and move the phone aside. Release it to tap the screen. The scanner stays centred while you aim. Lowering the phone keeps your place except in the scanner, which returns to Tasks.
 
 The phone remembers each job’s scan and pickup report separately. You can leave Dispatch open, haul another load and come back for the pump. Switching orders leaves the flight computer alone.
 
-**To check a shipment, stand within 3 m of the document.** Tap **SCAN DOCUMENT**, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
+**To check a shipment, stand within 3 m of the document.** Tap the pickup task, right-drag to aim and tap the viewfinder or **READ CODE**. You can walk with WASD while aiming. Look for a match against the current order. A pallet has a sleeve at each end. A carton has a slip on the front. The number 17 on the MF-10 identifies the vehicle.
 
-A successful scan records the document for that job. You can do it at either depot. To report collection, return to **TASKS** and tap **CONFIRM PICKUP**. This optional report records your word. Some brokers pay extra for it. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
+A successful scan records the document for that job. You can do it at either depot. To report collection, tap **CONFIRM PICKUP** on the match screen or return to the gig to report it later. The pickup task turns grey and stops taking taps. The delivery task still opens the scanner. This optional report records your word. Some brokers pay extra for it. The app cannot check whether the load has moved. The receiver still checks the item you actually hand over. Putting away the scanner returns the phone to the order. F1 opens the control reference. All job information is available without sound.
 
 ## Premium gig apps
 
@@ -86,7 +86,7 @@ A successful scan records the document for that job. You can do it at either dep
 
 1. On the phone, press **HOME**, open **STORE** and select **DOWNLOAD**. Open the installed app and tap **SIGN UP** once you qualify.
 2. Check the route, bins and pay. Tap **BOOK IN WMS**. The broker uses the same exchange shipment and waybill as the WMS listing. You can switch orders and resume through **GIGS** without losing the bonus terms.
-3. Scan the freight. Open **TASKS** and tap **CONFIRM PICKUP** before the receiver signs. If you skip this report, the receiver can still accept the shipment and pay the base rate.
+3. Scan the freight. Tap **< GIG** and then **CONFIRM PICKUP** before the receiver signs. If you skip this report, the receiver can still accept the shipment and pay the base rate.
 4. Deliver the item and [scan the receiver’s badge](#unload-and-get-paid). Check **WALLET** for the payment. A new waybill needs a new booking.
 
 The network and store run inside the game. The handset keeps its apps, accounts and receipts for the current session. A fresh start clears them.
@@ -119,7 +119,9 @@ A fallen truck stays where it lands. Press **F** to climb out once it stops. In 
 
 **New Game starts on foot at the staff door.** The work order lists the pick bin, ship and loading bay. Lower the phone with **T**. Walk alongside either truck and press **F**. The seat dock reads your Class F card. Both trucks are for general use. If you switch trucks, a pallet on the first truck stays on its forks.
 
-**Check the battery bars on the back.** F07 starts unplugged. F08 starts on charge. Click the yellow grip on its rear plug to disconnect it. To recharge either truck, reverse into a marked stall, stop, get out and click the plug on the post. The cable reaches 2.65 m. The motor and hydraulics stay off while connected.
+**Check the battery bars on the back.** F07 starts unplugged. F08 starts on charge. Click the yellow grip on its rear plug to disconnect it. Carry the plug to its post and click the empty socket, or click empty space to drop it. Click the dropped plug to pick it up again. If you pull the lead beyond its 2.65 m reach or sit down, the plug falls from your hand.
+
+To recharge either truck, reverse into a marked stall, stop and get out. Take the plug from the post and click the truck’s rear socket. The motor and hydraulics stay off while connected.
 
 **If you run flat away from a post, take the orange booster from the Lift Service bench.** Click the pack, then click the rear socket on the truck. A full pack supplies 3% of the truck battery in 30 seconds. Click it again to disconnect. Return it to the bench cradle to recharge.
 
@@ -159,11 +161,11 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | F1 / Esc | Show controls / pause menu |
 | F3 / F5 | Open the developer menu for Reset Scenario / start a new run |
 
-Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Back up until both fork tips clear the striped threshold at the warehouse end of the bridge. Lower the forks and brake to a stop.
+Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Line up the centre runner with the yellow mark on the sill. Drive straight into the hold and lower the crate onto the ball mat. If a corner catches the frame, back up and straighten the truck. Back out with the forks low enough to clear the pockets. Back up until both fork tips clear the striped threshold at the warehouse end of the bridge. Lower the forks and brake to a stop.
 
 **Press F in the cab to stand beside the forklift.** Use WASD to walk, hold Shift to slow down and right-drag to look. Press F beside the seat to get back in. The forklift, pallet and phone keep their state when you change seats. The last truck you drove keeps its cameras and gauges awake while you stand beside it.
 
-**Secure the pallet with the striped yellow lever just inside the hatch.** Face the left edge of the pallet from about a metre away. Click the raised grip. The handle folds down and exposes a green flag. If it stays up, check that the pallet rests on the deck and the forks are clear. Click the lowered grip to release the pallet. The LOCKS window beside CAB only shows the position.
+**Secure the pallet with the striped yellow lever just inside the hatch.** Face the left edge of the pallet from about a metre away. Click the raised grip. The opposing jaws square the crate and the end stops position it fore and aft. The last part of the stroke hooks the jaws over the base flanges. Check both green flags. The lever reverses the stroke at any point. If it stays up, check that the hatch is fully open and the forks are clear. Raise the lever and wait for the jaws to retract before unloading.
 
 **Lock the cargo hatch from outside before boarding.** Either panel can close it. The yellow panels on the outside pillar and the left aisle wall match. The top row operates **HATCH** and the bottom row operates **AIRSTAIR**. Each row has separate **OPEN** and **SHUT** buttons.
 
@@ -270,7 +272,9 @@ For the first compatibility test, unload one marked pallet from the smallest shi
 
 ## Pallet restraint proposal
 
-**Try two independent floor catches on the last pallet, one on each side.** The current lever operates both shoes together. It prevents forklift removal. Pallets cannot slide in flight yet.
+**The standard crate has a built-in pallet base.** The fork pockets, runners and locking flanges travel with the box. One lever operates the linked jaws in the aft position. An unclamped crate rolls in two directions on the ball mat when the ship accelerates or brakes. The model keeps it on the deck, including in free fall. Vertical motion, tipping and loads on the ship from moving freight remain future work.
+
+Try independent catches later if separate inspection and release add useful work.
 
 Use the [loose drinks](flight.md#loose-drinks) as the first test of motion inside the ship. Reuse the ship acceleration and contact forces for unsecured freight. A pallet needs its own contact points at the skid corners, roller tracks and catches. A shifting load must also push back on the ship.
 
@@ -285,7 +289,7 @@ For irregular loads, try [trailer restraints](https://www.law.cornell.edu/cfr/te
 
 ### Move a pallet through the hold
 
-**Try a short ball mat at the hatch, two roller tracks and a powered drive in each pallet position.** This is a proposal. The current forklift still sets the last skid directly on the deck. The [FAA cargo guide](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_120-85B.pdf) describes powered cargo loading systems in section 2.3.2. The following controls are for the MF-10.
+**Try extending the aft ball mat with two roller tracks and a powered drive in each pallet position.** The forklift currently serves just the last position. The [FAA cargo guide](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_120-85B.pdf) describes powered cargo loading systems in section 2.3.2. The following controls are for the MF-10.
 
 1. Set the pallet on the free-running balls at the sill. Nudge it sideways and turn it square with the guides. Withdraw the forks. Keep the side aisles clear.
 2. Hold **IN** on the local panel. A powered friction wheel rises between the passive rollers and pulls the skid forward. Release the button to drop the wheel and apply the roller brake. The pallet can coast or skew. A slip clutch limits the force against a raised stop.

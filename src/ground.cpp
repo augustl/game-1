@@ -252,8 +252,8 @@ void groundControls(State *s, const Controls &c) {
                 bridge.connecting = false;
         }
         if (g.place == Place::Foot && clicks[size_t(Switch::PalletLever)] && g.shutter.travel == doorTime &&
-            onDeck(s->bay) && allForksClear(s->bay, site))
-            g.secured = !g.secured;
+            allForksClear(s->bay, site))
+            g.clamp.down = !g.clamp.down;
         // The pressure shutter must be clear and the seal held. A release
         // in this tick drops the interlock before either door can open.
         const bool sealed = connected && bridge.connecting;
@@ -268,6 +268,7 @@ void groundControls(State *s, const Controls &c) {
             if (clicks[size_t(Switch::CloseStair)]) g.airstair.open = false;
         }
     }
+    g.clamp.travel = std::clamp(g.clamp.travel + (g.clamp.down ? 1 : -1), 0, clampTicks);
     for (auto a : {&g.shutter, &g.airstair})
         a->travel = std::clamp(a->travel + (a->open ? 1 : -1), 0, doorTime);
     if (!inBay(*s)) {

@@ -43,7 +43,7 @@ enum class Switch {
     HoldCamera, RearCamera, DockCamera, BridgeRequest,
     PalletLever, OpenHatch, CloseHatch, OpenStair, CloseStair,
     HatchLock, StairLock, ShelfLeft, ShelfMiddle, ShelfRight, Tray, Socket, RackLeft, RackRight,
-    ChargeLeft, ChargeRight, BoostCradle, TruckPort, SparePort,
+    ChargeLeft, ChargeRight, DropPlug, BoostCradle, TruckPort, SparePort,
     TrainingPC, SchoolForks, SchoolTaxi, SchoolHover, SchoolTurn, SchoolDock, SchoolBurn, SchoolLand,
     SchoolRetry, SchoolMenu, SchoolExit, SchoolPause,
     FlatDoor, FlatLight, NextShip, NextPosting, Soup, Stew, Meal, Placemat, Eat,
@@ -226,12 +226,19 @@ struct Stick {
     bool operator==(const Stick &) const = default;
 };
 enum class BerthStart { None, Forklift, StaffEntrance };
+struct CargoClamp {
+    bool down{};
+    int travel{};
+    bool operator==(const CargoClamp &) const = default;
+};
+constexpr int clampTicks = 180;
+constexpr CargoClamp closedClamp{true,clampTicks};
 struct Ground {
     Place place{Place::Pilot};
     BerthStart start{}; // Retain the launch point across boarding, flight and delivery.
     Vec feet{};
     FreightCamera aisleCamera{FreightCamera::Dock};
-    bool secured{true};
+    CargoClamp clamp{closedClamp};
     Actuator shutter{latchedDoor}, airstair{latchedDoor};
     std::array<int,9> rearButtons{}; // Travel ticks left on four outside caps, four inside and DOCK.
     double stairDragMetres{};
@@ -241,6 +248,7 @@ struct Ground {
     Bridge bridges[depots.size()]{};
     bool operator==(const Ground &) const = default;
 };
+inline bool clampedCargo(const Ground &g) { return g.clamp.travel == clampTicks; }
 
 // Pool the grains ejected by each bell over a quarter second. Keep the
 // impact positions fixed on the moon while the vehicle moves away.

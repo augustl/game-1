@@ -288,7 +288,14 @@ void pallet(vec4 info) {
     }
     for(int i=-1;i<=1;i++) {
         float x=float(i);
-        box(vec3(x*.9,.09,0),vec3(.1,.09,.7),gold,0);
+        // Hollow fork pockets are part of the frame. The feet carry a
+        // continuous locking flange down each side of the crate.
+        box(vec3(x*.9,.09,0),vec3(.09,.09,.70),steel,0);
+        box(vec3(x*.9,.023,0),vec3(.12,.02,.72),dark,0);
+        for(int j=-1;j<=1;j+=2) {
+            box(vec3(x*.9,.104,.704*j),vec3(.089,.071,.011),gold,0);
+            box(vec3(x*.9,.11,.717*j),vec3(.054,.036,.004),dark,0);
+        }
         if(i==0) continue;
         box(vec3(x*.72,.9,0),vec3(.06,.69,.73),gold,0);
         if(kind==1) {

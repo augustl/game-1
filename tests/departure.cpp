@@ -27,7 +27,7 @@ static void click(State *s, Switch sw) {
     Vec point{};
     double focal = scene.warehouseView ? 360 / .62 : focalLength * cockpitScale;
     if (scene.warehouseView) {
-        Vec cap = sw == Switch::PalletLever ? palletGrip(s->ground.secured)
+        Vec cap = sw == Switch::PalletLever ? palletGrip(s->ground.clamp.down)
                 : serviceButton(int(sw) - int(Switch::OpenHatch), scene.berthEye.z < hatch);
         if (sw == Switch::HatchLock || sw == Switch::StairLock) {
             bool stair = sw == Switch::StairLock;
@@ -227,7 +227,7 @@ static void emptyHatch() {
         s.ground.feet = {-1.45, 0, hatch + 1.4};
         click(&s, Switch::CloseHatch);
         run(&s, doorTime);
-        CHECK(!s.ground.shutter.travel && !s.ground.secured);
+        CHECK(!s.ground.shutter.travel && !clampedCargo(s.ground));
         CHECK(!prepare(s).orderClosed);
         click(&s, Switch::OpenHatch);
         run(&s, doorTime);
@@ -308,7 +308,7 @@ static void emptyHatch() {
     }
     run(&s, 300, forward);
     CHECK(!atBerth(s) && s.ground.gear.speed > 0 && s.fuelKg == openingShift().fuelKg);
-    CHECK(!s.ground.shutter.open && !s.ground.secured && !s.ground.stairDragMetres);
+    CHECK(!s.ground.shutter.open && !clampedCargo(s.ground) && !s.ground.stairDragMetres);
     click(&s, Switch::Parking);
     run(&s, 400, forward);
     CHECK(s.ground.parking && !s.ground.gear.speed);
@@ -321,7 +321,7 @@ static State board() {
     CHECK(helpPage(prepare(update(s,{.phone = PhoneAction::Toggle}))).title == "CT-4 / WORK PHONE");
     CHECK(!prepare(s).orderClosed && s.ship.massKg == freighter.referenceKg - palletKg);
     s = update(s,{.phone=PhoneAction::Toggle});
-    s = update(s,{.phone=PhoneAction::Waybill});
+    s = update(s,{.phone=PhoneAction::Gigs});
     s = update(s,{.phone=PhoneAction::Toggle});
     run(&s,400,forward);
     CHECK(prepare(s).loadStatus == LoadStatus::Aligned);
@@ -331,9 +331,9 @@ static State board() {
     run(&s,350,forward);
     run(&s,300,{},1);
     CHECK(s.bay.pallets[0].support == Support::Ship && s.ship.massKg == freighter.referenceKg);
-    CHECK(!s.ground.secured && !prepare(s).orderClosed);
+    CHECK(!clampedCargo(s.ground) && !prepare(s).orderClosed);
     press(&s,Switch::PalletLever);
-    CHECK(!s.ground.secured);
+    CHECK(!clampedCargo(s.ground));
     run(&s,300,vec_scale(forward, -1));
     CHECK(driving(update(s,{.seat=true})));
     run(&s,360,up);
@@ -342,15 +342,15 @@ static State board() {
     CHECK(forksClear(s.bay.lifts[size_t(Depot::Central)]));
     auto truck = s.bay.lifts[size_t(Depot::Central)].truck;
     s = update(s,{.seat=true});
-    CHECK(s.ground.place == Place::Foot && s.phone.page == PhonePage::Waybill);
+    CHECK(s.ground.place == Place::Foot && s.phone.page == PhonePage::Gigs);
     CHECK(helpPage(prepare(s)).title == "ON FOOT");
     CHECK(driving(update(s,{.seat=true})));
     for(int i=0;i<1000 && s.ground.feet.z > -5.64;++i) run(&s,1,forward);
     click(&s,Switch::CloseHatch);
     run(&s,doorTime);
-    CHECK(!s.ground.shutter.travel && !s.ground.secured);
+    CHECK(!s.ground.shutter.travel && !clampedCargo(s.ground));
     press(&s,Switch::PalletLever);
-    CHECK(!s.ground.secured);
+    CHECK(!clampedCargo(s.ground));
     click(&s,Switch::OpenHatch);
     run(&s,doorTime);
     // Approach from the bridge. The lever is beyond reach at the outside controls.
@@ -359,9 +359,10 @@ static State board() {
     run(&s, 18, right);
     run(&s, 67, forward);
     click(&s,Switch::PalletLever);
-    CHECK(s.ground.secured);
+    run(&s,clampTicks);
+    CHECK(clampedCargo(s.ground));
     click(&s,Switch::PalletLever);
-    CHECK(!s.ground.secured);
+    CHECK(!clampedCargo(s.ground));
     click(&s,Switch::PalletLever);
     click(&s,Switch::CloseHatch);
     run(&s,doorTime);
@@ -369,7 +370,7 @@ static State board() {
     CHECK(isLocked(s.ground.shutter));
     run(&s, 67, vec_scale(forward, -1));
     run(&s, 18, vec_scale(right, -1));
-    CHECK(isLocked(s.ground.shutter) && s.ground.secured);
+    CHECK(isLocked(s.ground.shutter) && clampedCargo(s.ground));
     click(&s,Switch::OpenStair);
     run(&s,doorTime/2);
     click(&s,Switch::CloseStair);
@@ -423,7 +424,7 @@ static State board() {
     run(&s,62,right);
     run(&s,43,forward);
     s = update(s,{.seat=true});
-    CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.page == PhonePage::Waybill && s.bay.lifts[size_t(Depot::Central)].truck == truck);
+    CHECK(!inBay(s) && s.job == Job::Dispatch && s.phone.page == PhonePage::Gigs && s.bay.lifts[size_t(Depot::Central)].truck == truck);
     CHECK(s.fuelKg == openingShift().fuelKg && s.ground.parking);
     CHECK(s.computer.active == directRoute(Depot::NorthRidge) && prepare(s).hud.taxiDisplay);
     run(&s,seatTicks);
@@ -481,11 +482,11 @@ static void depart() {
     }
     auto loose = s;
     loose.ground.airstair = {true, doorTime};
-    loose.ground.secured = false;
+    loose.ground.clamp = {};
     atPanel(&loose);
     click(&loose, Switch::BridgeRequest);
     atSeat(&loose);
-    CHECK(atBerth(loose) && !loose.ground.secured);
+    CHECK(atBerth(loose) && !clampedCargo(loose.ground));
     click(&loose, Switch::Parking);
     auto start = loose.position;
     run(&loose, 300, forward);
@@ -502,10 +503,10 @@ static void depart() {
     CHECK(prepare(aft).lookingIntoBay);
     CHECK(helpPage(prepare(aft)).title == "MF-10 / GROUND OPERATIONS");
     auto unsecured = s;
-    unsecured.ground.secured = false;
+    unsecured.ground.clamp = {};
     atPanel(&unsecured);
     click(&unsecured, Switch::BridgeRequest);
-    CHECK(!unsecured.ground.secured && prepare(unsecured).dock.status == "CLOSING");
+    CHECK(!clampedCargo(unsecured.ground) && prepare(unsecured).dock.status == "CLOSING");
     CHECK(bridgeClear(s.bay, Depot::Central));
     atPanel(&s);
     click(&s,Switch::BridgeRequest);
@@ -629,6 +630,17 @@ static void surfaceInstruments() {
 }
 
 static void taxiLighting() {
+    auto parked = receiving();
+    CHECK(!prepare(parked).hud.engines.parkingWarning);
+    for (auto direction : {forward,vec_scale(forward,-1.)}) {
+        auto trying = update(parked,{.thrustAxes=direction});
+        CHECK(prepare(trying).hud.engines.parkingWarning && !trying.ground.gear.speed);
+        CHECK(!prepare(update(trying,{})).hud.engines.parkingWarning);
+    }
+    CHECK(!prepare(update(parked,{.thrustAxes=right})).hud.engines.parkingWarning);
+    CHECK(prepare(update(parked,{.mouseY=-80})).hud.engines.parkingWarning);
+    parked.ground.parking = false;
+    CHECK(!prepare(update(parked,{.thrustAxes=forward})).hud.engines.parkingWarning);
     for (auto site : {Depot::Central,Depot::NorthRidge}) {
         auto frame = terminalFrame(site);
         CHECK(!hitsDepot(approachPosition(frame, 0, 65), approachPosition(frame, 0, 25), moon));
@@ -939,7 +951,24 @@ static void staffEntranceRun() {
     auto view = prepare(s);
     CHECK(s.ground.place == Place::Foot && s.ground.feet == staffEntrance);
     CHECK(s.phone.held && view.player.phoneRaise == 1 && !view.phoneDocked);
-    CHECK(s.phone.app == App::Wms && s.phone.page == PhonePage::Job);
+    CHECK(s.phone.app == App::Home && s.phone.startup == 0);
+    CHECK(phoneHit(75,272,s.phone)==PhoneAction::None);
+    auto skip = update(s,{.phone=PhoneAction::Toggle});
+    run(&skip,startupTicks);
+    CHECK(!skip.phone.held && skip.phone.app == App::Home);
+    run(&s,bootTicks);
+    CHECK(phoneHit(75,272,s.phone)==PhoneAction::Wms);
+    auto manual = update(s,{.phone=PhoneAction::Wallet});
+    run(&manual,startupTicks);
+    CHECK(manual.phone.app == App::Wallet);
+    run(&s,wmsTapTick-bootTicks-1);
+    CHECK(s.phone.app == App::Home);
+    run(&s,1);
+    CHECK(s.phone.app == App::Wms && s.phone.page == PhonePage::Gigs);
+    CHECK(gigList(s.phone).count == 1 && phoneHit(100,310,s.phone) == PhoneAction::None);
+    run(&s,startupTicks-wmsTapTick);
+    CHECK(s.phone==newGame().phone && opening().phone.startup==startupTicks);
+    s = newGame();
     CHECK(s.phone.order == s.content.order && view.pickupBin == pumpRack);
     CHECK(view.parkedLift && s.bay.pallets[0].support == Support::Rack);
     CHECK(driving(scenarios[0].start()) && liftEnabled(scenarios[0].start()));
@@ -962,7 +991,7 @@ static void staffEntranceRun() {
         }
     }
     auto order = s.phone.order;
-    auto scan = s;
+    auto scan = update(s,{.phone=PhoneAction::ResumeDispatch});
     scan.ground.feet = {5.6,0,pumpRack.z};
     scan.cabLook = {90*rad,-.83};
     scan = update(scan,{.phone=PhoneAction::Scanner});
@@ -1001,7 +1030,7 @@ static void staffEntranceRun() {
     CHECK(replace.bay.pallets[0].position.y==pumpRack.y);
 
     // Back clear of the upper beam and lower the load before the tight turn.
-    run(&s,438,vec_scale(forward, -1));
+    run(&s,478,vec_scale(forward, -1));
     run(&s,180,up);
     run(&s,272,right,1);
     for (int i=0; i<5; ++i) {
@@ -1015,7 +1044,7 @@ static void staffEntranceRun() {
     run(&s,400,forward);
     run(&s,220,{},1);
     CHECK(s.bay.pallets[0].support==Support::Ship && s.ship.massKg==freighter.referenceKg);
-    CHECK(s.phone.order==order && !s.phone.verified && !s.ground.secured);
+    CHECK(s.phone.order==order && !s.phone.verified && !clampedCargo(s.ground));
     CHECK(s.bay.spare->charge>.42 && s.bay.lifts[size_t(Depot::Central)].charge<.86);
 }
 
@@ -1026,9 +1055,40 @@ static void useCharger(State *s, Switch control, Vec point, double offset) {
     press(s, control);
 }
 
-static void togglePlug(State *s) {
-    Vec point = plugPosition(1, s->bay.lifts[size_t(Depot::Central)], *s->bay.spare);
-    useCharger(s, Switch::ChargeRight, point, 1.);
+static void crateLock() {
+    // The 59 cm miss in the old entrance drive would cut through a jamb.
+    auto miss = opening();
+    auto &truck = miss.bay.lifts[size_t(Depot::Central)];
+    truck.truck.position = {.59,0,hatch+3.9};
+    truck.lift = deck+slot+.15;
+    miss.bay.pallets[0] = {{.59,deck+.15,hatch+1.8},0,Support::Forks};
+    run(&miss,440,forward);
+    CHECK(miss.bay.pallets[0].position.z >= hatch+.73 && !onDeck(miss.bay));
+    CHECK(!truck.truck.speed);
+    State s = opening();
+    s.ground.place = Place::Foot;
+    s.ground.feet = {-.96,0,hatch+1.05};
+    auto &load = s.bay.pallets[0];
+    load = {{-.19,deck,hatch-.815},.06,Support::Ship};
+    auto start = load;
+    press(&s,Switch::PalletLever);
+    CHECK(s.ground.clamp.down && !clampedCargo(s.ground) && load == start);
+    run(&s,clampTicks/2);
+    CHECK(load.position.x > start.position.x && load.position.x < 0);
+    press(&s,Switch::PalletLever);
+    auto midway = load;
+    run(&s,clampTicks);
+    CHECK(!s.ground.clamp.travel && load == midway);
+    press(&s,Switch::PalletLever);
+    run(&s,clampTicks);
+    CHECK(clampedCargo(s.ground) && load.position == crateSeat && !load.angle);
+    CHECK(prepare(s).loadStatus == LoadStatus::Secured);
+    press(&s,Switch::PalletLever);
+    run(&s,clampTicks);
+    rollCargo(&s.bay,0,{3,0,-3},dt);
+    CHECK(load.position.x < 0 && load.position.z > crateSeat.z);
+    for (int i=0; i<240; ++i) rollCargo(&s.bay,0,{3,0,-3},dt);
+    CHECK(load.position.x >= -.271 && load.position.z <= hatch-.73);
 }
 
 static void poolTrucks() {
@@ -1043,11 +1103,23 @@ static void poolTrucks() {
     CHECK(plugged.bay.lifts[size_t(Depot::Central)].truck.position==other.truck.position);
     CHECK(plugged.bay.lifts[size_t(Depot::Central)].lift==.09);
 
-    togglePlug(&s);
-    CHECK(s.bay.spare->charger<0);
-    togglePlug(&s);
-    CHECK(s.bay.spare->charger==1);
-    togglePlug(&s);
+    auto &leads = s.bay.leads;
+    useCharger(&s,Switch::ChargeRight,chargePort(other),1.);
+    CHECK(other.charger<0 && leads.hand==1 && fullHands(s.bay));
+    useCharger(&s,Switch::SparePort,chargePort(other),1.);
+    CHECK(other.charger==1 && !leads.loose[1] && leads.hand<0);
+    useCharger(&s,Switch::ChargeRight,chargePort(other),1.);
+    useCharger(&s,Switch::ChargeRight,holster(1),1.);
+    CHECK(!leads.loose[1] && leads.hand<0 && !connected(other));
+    useCharger(&s,Switch::ChargeRight,holster(1),1.);
+    press(&s,Switch::DropPlug);
+    CHECK(leads.hand<0 && leads.loose[1]->y>plugFloor);
+    run(&s,210);
+    CHECK(leads.loose[1]->y==plugFloor);
+    useCharger(&s,Switch::ChargeRight,*leads.loose[1],.8);
+    CHECK(leads.hand==1);
+    run(&s,250,vec_scale(right,-1));
+    CHECK(leads.hand<0 && length(vec_sub(*leads.loose[1],chargingPost(1)))<=cableReach+.001);
 
     // The aisle between two trucks can be within reach of both seats.
     auto close = s;
@@ -1103,6 +1175,7 @@ static void boostTruck() {
 }
 
 int main() {
+    crateLock();
     boostTruck();
     staffEntranceRun();
     poolTrucks();

@@ -22,6 +22,11 @@ constexpr std::string_view dropBin(const WorkOrder &job) {
 inline bool paid(const Phone &p) { return p.order && p.signedReceipt; }
 inline bool scanning(const Phone &p) { return p.held && p.app == App::Wms && p.page == PhonePage::Scanner; }
 
+inline bool matchedLabel(const Phone &p) {
+    return p.order && p.verified && !p.pickedUp && !paid(p) && p.scanCode == p.order->waybill;
+}
+
 Switch freightHit(Vec eye, Vec ray);
+void moveLeads(State *s);
 void handleFreight(State *s, const Controls &c);
 void usePhone(State *s, PhoneAction action);

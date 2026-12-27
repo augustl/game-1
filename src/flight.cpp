@@ -424,6 +424,12 @@ static double gripAxis(double keyboard, const Clicks &pressed, Switch positive, 
     return std::clamp(keyboard + pressed[size_t(positive)] - pressed[size_t(negative)], -1., 1.);
 }
 
+static void moveLooseLoads(State *s, Vec acceleration, Vec previousRate, double previousChair) {
+    if (!clampedCargo(s->ground))
+        rollCargo(&s->bay, double(s->ground.clamp.travel)/clampTicks, acceleration, dt);
+    moveDrinks(s,acceleration,previousRate,previousChair);
+}
+
 State update(State s, Controls c) {
     if (s.training.session != Session::Off) {
         train(&s, c);
@@ -493,6 +499,7 @@ State update(State s, Controls c) {
         Place before = s.ground.place;
         Vec feet = s.ground.feet;
         walk(&s, c);
+        if (s.bay.spare) moveLeads(&s);
         if (before != s.ground.place) {
             player.step = {};
             if (before == Place::Forklift || s.ground.place == Place::Forklift) return s;
@@ -511,14 +518,14 @@ State update(State s, Controls c) {
     chargeTrucks(&s.bay, dt);
     if (s.bay.spare && s.bay.spare->tip.angle && !onSide(*s.bay.spare)) {
         std::swap(s.bay.lifts[size_t(Depot::Central)], *s.bay.spare);
-        s.bay = drive(s.bay, Depot::Central, s.ground.secured, 0, 0, 0, true, moon.surfaceG, dt);
+        s.bay = drive(s.bay, Depot::Central, s.ground.clamp.travel > 0, 0, 0, 0, true, moon.surfaceG, dt);
         std::swap(s.bay.lifts[size_t(Depot::Central)], *s.bay.spare);
     }
     // An empty seat cannot stop a truck halfway through a fall.
     for (Depot site : {Depot::Central, Depot::NorthRidge}) {
         const auto &lift = s.bay.lifts[size_t(site)];
         if (!lift.tip.angle || onSide(lift) || (driving(s) && site == nearestDepot(s.position))) continue;
-        s.bay = drive(s.bay, site, s.ground.secured, 0, 0, 0, true, moon.surfaceG, dt);
+        s.bay = drive(s.bay, site, s.ground.clamp.travel > 0, 0, 0, 0, true, moon.surfaceG, dt);
     }
     // Walking consumes the player's input, never the ship's simulation tick.
     if (s.ground.place == Place::Foot && s.ground.feet.z <= hatch) {
@@ -536,7 +543,7 @@ State update(State s, Controls c) {
             const double liftSpeed = lift.liftSpeed;
             const double movingMass = carrying(s.bay, site) ? .25 : .08;
             const bool enabled = liftEnabled(s);
-            auto moved = drive(s.bay, site, s.ground.secured, enabled ? -c.thrustAxes.z : 0,
+            auto moved = drive(s.bay, site, s.ground.clamp.travel > 0, enabled ? -c.thrustAxes.z : 0,
                                c.thrustAxes.x, enabled ? -c.rotation.y : 0,
                                c.thrustAxes.y > 0, moon.surfaceG, dt);
             auto &truck = moved.lifts[size_t(site)].truck;
@@ -556,7 +563,7 @@ State update(State s, Controls c) {
                          vec_scale(up, (movingMass * (lift.liftSpeed - liftSpeed))));
             s.rider = sway(s.rider, s.tick, deltaV);
         }
-        moveDrinks(&s,vec_scale(up, s.body.surfaceG),{},previousChair);
+        moveLooseLoads(&s,vec_scale(up, s.body.surfaceG),{},previousChair);
         return s;
     }
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
@@ -647,7 +654,7 @@ State update(State s, Controls c) {
         s.rider = sway(s.rider, s.tick);
         s.pilot = feelLoad(s.pilot, {});
         Vec forceAccel = vec_sub(vec_scale(vec_sub(s.velocity, startVelocity), (1/dt)), flightGravity(s.position,s.body,s.tick));
-        moveDrinks(&s,rotate(Rotation{s.attitude.w,vec_scale(s.attitude.v, -1)}, forceAccel),startRate,previousChair);
+        moveLooseLoads(&s,rotate(Rotation{s.attitude.w,vec_scale(s.attitude.v, -1)}, forceAccel),startRate,previousChair);
         return s;
     }
     fireEngines(&s, c);
@@ -689,7 +696,7 @@ State update(State s, Controls c) {
         if (rolling && !s.ground.gear.speed) sequenceRoute(&s);
         Vec deltaV = rotate(Rotation{s.attitude.w,vec_scale(s.attitude.v, -1)}, vec_sub(s.velocity, startVelocity));
         s.rider = sway(s.rider, s.tick, deltaV);
-        moveDrinks(&s,vec_add(vec_scale(up, s.body.surfaceG), vec_scale(deltaV, (1/dt))),startRate,previousChair);
+        moveLooseLoads(&s,vec_add(vec_scale(up, s.body.surfaceG), vec_scale(deltaV, (1/dt))),startRate,previousChair);
         s.pilot = feelLoad(s.pilot, vec_scale(up, s.load));
         return s;
     }
@@ -719,7 +726,7 @@ State update(State s, Controls c) {
     if (!obstacle && (altitude(next, s.body)>5000 || clearance(next, s.body) + retraction > 0)) {
         // Gravity accelerates the ship and pilot together.
         s.rider = sway(s.rider, s.tick, vec_scale(seatAccel, dt), true);
-        moveDrinks(&s,seatAccel,startRate,previousChair);
+        moveLooseLoads(&s,seatAccel,startRate,previousChair);
         s.velocity = vec_add(s.velocity, vec_scale((vec_add(vec_add(a, applied), flightGravity(next, s.body, s.tick))), (.5 * dt)));
         Vec previous = s.position;
         s.position = next;
@@ -776,7 +783,7 @@ State update(State s, Controls c) {
     s.rider = sway(s.rider, s.tick, impactDelta);
     // A free rack slams into its stops. Tied down, it rides the oleos.
     for (auto &p : s.bay.pallets)
-        if (p.support == Support::Ship) shock(&p, length(impactDelta) * (s.ground.secured ? .32 : 1.));
+        if (p.support == Support::Ship) shock(&p, length(impactDelta) * (clampedCargo(s.ground) ? .32 : 1.));
     const bool locked = startRetraction == 0 && retraction == 0;
     bool safe = !obstacle && locked && s.impactSink <= safeSink && s.impactDrift <= safeDrift &&
                 s.impactTilt <= safeTilt;
@@ -791,7 +798,7 @@ State update(State s, Controls c) {
     }
     s.rate = {};
     s.velocity = safe ? rolling : Vec{};
-    if (safe) moveDrinks(&s,vec_scale(impactDelta, (1/dt)),startRate,previousChair);
+    if (safe) moveLooseLoads(&s,vec_scale(impactDelta, (1/dt)),startRate,previousChair);
     s.ground.gear.speed = length(s.velocity);
     if (safe)
         for (auto &wheel : s.ground.gear.wheels) wheel.rate = -s.impactSink;

@@ -107,6 +107,55 @@ void sealPanel() {
     }
 }
 
+// Ball transfers sit just proud of the deck plate. Shade the single
+// socket under this ray rather than intersecting the entire grid.
+void ballMat(float h,float y) {
+    float last=scene.t;
+    box(vec3(0,y-.009,h-.9),vec3(1.29,.012,.895),steel,0);
+    if(scene.t>=last || scene.n.y<.99) return;
+    vec2 q=(ro+dir*scene.t).xz-vec2(0,h-.9);
+    vec2 pitch=vec2(.16,.15);
+    vec2 cell=mod(q,pitch)-.5*pitch;
+    float r=length(cell);
+    scene.c=vec3(.22,.26,.29);
+    if(abs(cell.x)>.076) scene.c=dark;
+    if(r<.053) scene.c=steel;
+    if(r<.043) scene.c=dark;
+    if(r<.035) {
+        vec2 n=cell/.038;
+        scene.n=vec3(n.x,sqrt(1.-dot(n,n)),n.y);
+        scene.c=vec3(.52,.59,.63)+vec3(.5)*pow(max(0.,dot(scene.n,normalize(vec3(.4,.8,.2)))),12.);
+    }
+    if(abs(q.x)<.025 || abs(abs(q.x)-1.02)<.016) scene.c=gold;
+}
+
+void crateClamps(float h,float y,vec3 flag) {
+    if(!inRay(vec3(0,y+.18,h-.90),vec3(1.56,.21,.93))) return;
+    ballMat(h,y);
+    float slide=min(1.,accessState.z/.85);
+    float seat=clamp((accessState.z-.35)/.5,0.,1.);
+    float bite=clamp((accessState.z-.85)/.15,0.,1.);
+    float jaw=mix(1.29,1.02,slide);
+    for(int i=-1;i<=1;i+=2) {
+        float side=float(i);
+        if(!inRay(vec3(side*1.18,y+.16,h-.90),vec3(.4,.21,.93))) continue;
+        // Two piston rods drive each long shoe. An upper lip slides over
+        // the flange only in the last part of the stroke.
+        for(int j=-1;j<=1;j+=2) {
+            float z=h-.9+.48*float(j);
+            box(vec3(side*1.415,y+.13,z),vec3(.106,.108,.135),dark,6);
+            box(vec3(side*(1.35+jaw)*.5,y+.13,z),vec3((1.35-jaw)*.5,.052,.067),white,0);
+            float stop=h-.9+float(j)*mix(.88,.745,seat);
+            float rise=clamp(accessState.z/.3,0.,1.);
+            if(rise>0.) box(vec3(side*(jaw-.096),y+.17*rise-.085,stop),vec3(.106,.085,.025),gold,6);
+        }
+        box(vec3(side*(jaw+.044),y+.103,h-.90),vec3(.044,.10,.75),steel,6);
+        box(vec3(side*(jaw-.046*bite),y+.065,h-.90),vec3(.012+.045*bite,.017,.63),gold,0);
+        box(vec3(side*(jaw+.045),y+.111,h-.135),vec3(.042,.07,.018),dark,0);
+        box(vec3(side*(jaw+.045),y+.111,h-.114),vec3(.028,.052,.006),flag,0);
+    }
+}
+
 void cargoHold(float h,float y) {
     float x=boarding.x;
     float gate=accessState.x;
@@ -145,10 +194,11 @@ void cargoHold(float h,float y) {
         if(scene.t<before) scene.n=wall*scene.n;
         frame(origin,ray);
     }
-    // One folding handle drives the linked shoes at the last pallet.
+    crateClamps(h,y,ok);
+    // One folding handle drives the linked shoes at the last crate.
     vec3 hub=lever.xyz;
     if(inRay(hub-vec3(0,0,.27),vec3(.14,.3,.29))) {
-        float lift=accessState.w>.5?-lever.w:lever.w;
+        float lift=lever.w;
         box(hub-vec3(0,0,.31),vec3(.068,.076,.27),steel,3);
         box(hub-vec3(0,0,.095),vec3(.113,.267,.033),dark,3);
         box(hub+vec3(0,-lift,-.055),vec3(.084,.036,.01),ok,0);
@@ -195,7 +245,8 @@ void cargoHold(float h,float y) {
             box(vec3(2.15*side,1.055,z),vec3(.4,.005,.62),dark,3);
             box(vec3(2.60*side,1.86,z),vec3(.042,.038,.79),gold,0);
             box(vec3(1.61*side,1.26,z),vec3(.032,.031,.23),light,0);
-            // Each pallet has a steel shoe with a coloured restraint flag.
+            // Moving shoes replace the fixed pair in the aft position.
+            if(j==0) continue;
             box(vec3(1.28*side,1.48,z),vec3(.21,.27,.132),steel,3);
             box(vec3(1.48*side,1.62,z),vec3(.027,.071,.11),j==0?ok:green,0);
         }

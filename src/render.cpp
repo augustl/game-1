@@ -202,9 +202,11 @@ bool loading(Display *d, LoadStage stage, const char *capture) {
 
 constexpr int flightSlots = 165, baySlots = 52;
 
-static Float4 plugUniform(int i, const Lift &lift, const Lift &other) {
+static Float4 plugUniform(int i, const ChargingLeads &leads, const Lift &lift, const Lift &other) {
     const Lift *connected = connectedTruck(i, lift, other);
-    return float4(plugPosition(i, lift, other), connected == &lift ? 1. : connected ? 2. : 0.);
+    double mount = connected == &lift ? 1. : connected ? 2. : 0.;
+    if (leads.loose[i]) mount = leads.hand == i ? -1. : -2.;
+    return float4(plugPosition(i, leads, lift, other), mount);
 }
 
 static double detailCoordinate(Vec axis, Vec centre, double radius, double spacing) {
@@ -245,7 +247,8 @@ void render(Display *d, const Scene &s, Overlay ui, const char *capture) {
     const double scannerHeight = scanner ? .5 * viewfinder.h * scale + 1 : 0;
     auto lift = s.liftCameras.value_or(LiftCameras{});
     auto access = float4({double(s.ground.shutter.travel)/doorTime,
-                          double(s.ground.airstair.travel)/doorTime, 0}, double(s.ground.secured));
+                          double(s.ground.airstair.travel)/doorTime, double(s.ground.clamp.travel)/clampTicks},
+                         double(clampedCargo(s.ground)));
     const auto &person = s.player;
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[size_t(s.depot)];
@@ -363,7 +366,7 @@ void render(Display *d, const Scene &s, Overlay ui, const char *capture) {
         float4({stairX, stepRun, buttonOffset}, capRadius),
         float4(s.berthEye, double(s.lookingIntoBay)),
         float4(stairPanel, s.buttonDepth[dockButton]),
-        float4(leverPivot, leverThrow),
+        float4(leverPivot, s.ground.clamp.down ? -leverThrow : leverThrow),
         float4({s.zoom, double(s.bay.truck.braking), double(s.district.active)}, 360. / s.bayFocal),
         float4(inbound, double(s.counter.shelf[0])), float4(s.pickupBin, double(s.counter.shelf[1])),
         float4(shelf(1), double(s.counter.shelf[2])), float4(tray, double(s.counter.tray)),
@@ -391,7 +394,7 @@ void render(Display *d, const Scene &s, Overlay ui, const char *capture) {
         float4(parkedPose.turn.v,parkedPose.turn.w),
         float4({other.lift, other.charge, s.bay.charge},s.parkedLift ? double(other.number) : 0.),
         float4(chargingPost(0), double(s.bay.number)), float4(chargingPost(1),0),
-        plugUniform(0, s.bay, other), plugUniform(1, s.bay, other),
+        plugUniform(0, s.leads, s.bay, other), plugUniform(1, s.leads, s.bay, other),
         float4(pose.turn.v,pose.turn.w), float4(s.showWarehouse ? transformPoint(pose, s.bay.truck.position) : Vec{0,-100,0},0)
     });
     static_assert(std::size(prefix) == flightSlots + baySlots);

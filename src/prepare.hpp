@@ -7,7 +7,7 @@
 enum class Warning { None, TooLow, NoBraking };
 struct EnginePanel {
     std::string_view mode, jetLabel, parkLock{}, thrustLock{};
-    bool caution{}, zeroThrottle{};
+    bool caution{}, zeroThrottle{}, parkingWarning{};
     EngineOutput output{};
     double jetLevel{};
     bool operator==(const EnginePanel &) const = default;
@@ -88,9 +88,12 @@ constexpr TouchArea storeButton(int i) { return {42,293. + 201*i,256,43}; }
 constexpr TouchArea brokerButton{42,514,256,53};
 constexpr TouchArea callButton(int i) { return {34,174. + 112*i,272,95}; }
 constexpr TouchArea hangUp{42,519,256,52};
-constexpr TouchArea jobTab{21, 117, 149, 42}, billTab{170, 117, 149, 42};
-constexpr TouchArea scanTab{30, 546, 280, 46}, gigsBack{21, 75, 110, 42};
-constexpr TouchArea pickupButton{30, 496, 280, 42};
+constexpr TouchArea phoneBack{21, 75, 100, 42};
+constexpr TouchArea loadTask{30, 126, 280, 240}, deliverTask{30, 375, 280, 184};
+constexpr TouchArea loadScan{40, 314, 260, 42}, deliveryScan{40, 507, 260, 42};
+constexpr TouchArea pickupButton{128, 314, 172, 42}, rescanButton{40, 314, 80, 42};
+constexpr TouchArea confirmScan{30, 546, 280, 46};
+constexpr TouchArea receiptScan{30, 546, 280, 46};
 constexpr TouchArea viewfinder{36, 224, 268, 208}, readButton{30, 487, 280, 46};
 constexpr TouchArea gigRow(int i) { return {21, 163. + i * 144, 298, 144}; }
 
@@ -386,6 +389,7 @@ struct Scene {
     Pallets pallets{};
     Vec pickupBin{};
     std::optional<double> benchPack{}, carriedPack{};
+    ChargingLeads leads{};
     Counter counter{};
     int carried{-1};
     bool socket{true};

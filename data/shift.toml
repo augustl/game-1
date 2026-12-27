@@ -3,6 +3,7 @@
 origin = "central.bay04"
 destination = "north-ridge.pad02"
 owner = "CENTRAL FREIGHT"
+customer = "RIDGE WATER"
 cargo = "PUMP ASSEMBLY"
 waybill = "CENTRAL-000017"
 flight_order = "FL-0017"
@@ -21,6 +22,7 @@ offset_ticks = 635
 # Exchanges start at North Ridge. Central sends return_cargo in the same case.
 [[gigs]]
 item = "ridge.pallet"
+customer = "LUNA HYDRAULICS"
 cargo = "VALVE BLOCK"
 return_cargo = "REBUILT VALVE"
 waybill = "NR-583904"
@@ -29,6 +31,7 @@ credits = 420
 
 [[gigs]]
 item = "ridge.parcel"
+customer = "GEO SURVEY"
 cargo = "CORE SAMPLES"
 return_cargo = "SAMPLE KITS"
 waybill = "NR-120657"

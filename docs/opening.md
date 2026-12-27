@@ -1,6 +1,6 @@
 # Starting Dispatch 17
 
-**New Game starts inside the staff door at Central Freight.** The player holds a phone open to [WMS Mobile](freight.md#the-work-phone). It identifies the cargo, shelf, ship and loading bay. The player can put it away immediately. The game leaves the journey to work unspecified.
+**New Game starts inside the staff door at Central Freight.** Only the CT-4 screen is lit while the phone boots. The warehouse fades in behind the home screen. The operator taps [WMS Mobile](freight.md#the-work-phone) and leaves the first gig for the player to open. The player can put the phone away immediately or choose another app on the home screen. Resets skip the boot sequence. The game leaves the journey to work unspecified.
 
 ## Shared forklifts
 

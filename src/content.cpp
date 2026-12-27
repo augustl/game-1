@@ -64,7 +64,7 @@ Shift parseShift(std::string text) {
     auto *job = toml_table_in(root.get(), "delivery");
     if (!job) throw std::runtime_error("Missing [delivery]");
     // Accept the retired loading_order key in existing shift files.
-    checkKeys(job, {"origin", "destination", "owner", "cargo", "waybill",
+    checkKeys(job, {"origin", "destination", "owner", "customer", "cargo", "waybill",
                     "flight_order", "loading_order", "fuel_kg", "credits"});
     auto origin = field(job, "origin");
     if (origin != loadingBay) throw std::runtime_error("Unknown loading bay " + origin);
@@ -80,14 +80,15 @@ Shift parseShift(std::string text) {
         label(job, "owner"), label(job, "cargo"), waybill(job),
         label(job, "flight_order"),
         loadingBayLabel, depots[size_t(target)].waybillName, depots[size_t(target)].padLabel,
-        target, Item::Pump, credits(job), {}, "SH-41001"};
+        target, Item::Pump, credits(job), {}, "SH-41001",
+        toml_key_exists(job, "customer") ? label(job, "customer") : label(job, "owner")};
 
     auto *gigs = toml_array_in(root.get(), "gigs");
     if (!gigs && toml_key_exists(root.get(), "gigs")) throw std::runtime_error("Expected [[gigs]]");
     for (int i = 0; gigs && i < toml_array_nelem(gigs); ++i) {
         auto *gig = toml_table_at(gigs, i);
         if (!gig) throw std::runtime_error("Expected a gig table");
-        checkKeys(gig, {"item", "cargo", "return_cargo", "waybill", "flight_order", "credits"});
+        checkKeys(gig, {"item", "customer", "cargo", "return_cargo", "waybill", "flight_order", "credits"});
         auto id = field(gig, "item");
         if (id != "ridge.pallet" && id != "ridge.parcel") throw std::runtime_error("Unknown item " + id);
         bool parcel = id == "ridge.parcel";
@@ -102,7 +103,8 @@ Shift parseShift(std::string text) {
             depots[size_t(Depot::NorthRidge)].waybillName, depots[size_t(Depot::Central)].waybillName, depots[size_t(Depot::Central)].padLabel,
             Depot::Central, parcel ? Item::Samples : Item::Valve, credits(gig),
             toml_key_exists(gig, "return_cargo") ? label(gig, "return_cargo") : "",
-            parcel ? "SH-41003" : "SH-41002"};
+            parcel ? "SH-41003" : "SH-41002",
+            toml_key_exists(gig, "customer") ? label(gig, "customer") : shift.order->owner};
     }
 
     auto *crew = toml_array_in(root.get(), "dispatchers");

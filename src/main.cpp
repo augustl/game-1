@@ -245,6 +245,7 @@ static bool poll(Display *d, Exchange *e, Overlay *ui, const State &outer) {
                         break;
                     }
                     auto hit = target.control;
+                    if (hit == Switch::None && shown.bay.leads.hand >= 0) hit = Switch::DropPlug;
                     if (hit == Switch::None && inBay(shown)) break;
                     if (hit == Switch::None || hit == Switch::Throttle || hit == Switch::Tint ||
                         hit == Switch::WipeMode || hit == Switch::Gear || hit == Switch::Reverse) {
@@ -1059,8 +1060,8 @@ static void departureViews(Display *d) {
     s.cabLook.y = .07;
     s.bay.lifts[size_t(Depot::Central)].truck.position.z = 1;
     s.bay.pallets[0].support = Support::Ship;
-    s.bay.pallets[0].position = {0,deck,hatch-1};
-    s.ground.secured = true;
+    s.bay.pallets[0].position = crateSeat;
+    s.ground.clamp = closedClamp;
     render(d,prepare(s),{},"bay-controls.png");
     s.ground.feet = {0,0,bridgeThreshold+1.35};
     s.cabLook = {0,.64};
@@ -1837,7 +1838,7 @@ static void renderSmoke(Display *d) {
     Controls shut{};
     shut.clicks.set(size_t(Switch::CloseHatch));
     captureScene(d, dir, prepare(settle(update(ramp,shut),buttonStroke)), "hatch-press.png");
-    ramp.ground.secured = false;
+    ramp.ground.clamp = {};
     captureScene(d, dir, prepare(ramp), "pallet-free.png");
     ramp.ground.airstair = {true,doorTime};
     ramp.ground.feet = {stairX,deck,hatch-1.32};
@@ -1874,13 +1875,44 @@ static State tapPhone(const State &s, PhoneAction a) {
     return next;
 }
 
+static void loadingViews(Display *d) {
+    auto stall = tapPhone(newGame(),PhoneAction::Toggle);
+    faceTarget(&stall,{3.45,0,18.8},chargePort(*stall.bay.spare));
+    Controls take{};
+    take.clicks.set(size_t(Switch::ChargeRight));
+    stall = update(stall,take);
+    if (stall.bay.leads.hand != 1) throw std::runtime_error("Failed to take charge lead");
+    render(d,prepare(stall),{},"lead-held.png");
+    Controls drop{};
+    drop.clicks.set(size_t(Switch::DropPlug));
+    stall = settle(update(stall,drop),210);
+    faceTarget(&stall,{3.42,0,19.32},*stall.bay.leads.loose[1]);
+    render(d,prepare(stall),{},"lead-floor.png");
+
+    auto hold = opening();
+    hold.ground.place = Place::Foot;
+    faceTarget(&hold,{-.54,0,hatch+1.42},crateSeat);
+    render(d,prepare(hold),{},"ball-mat.png");
+    hold.bay.pallets[0] = {{.18,deck,hatch-.99},-.06,Support::Ship};
+    render(d,prepare(hold),{},"crate-offset.png");
+    Controls clamp{};
+    clamp.clicks.set(size_t(Switch::PalletLever));
+    hold = settle(update(hold,clamp),clampTicks/2);
+    render(d,prepare(hold),{},"crate-centering.png");
+    hold = settle(hold,clampTicks);
+    render(d,prepare(hold),{},"crate-seated.png");
+    render(d,prepare(update(receiving(),{.thrustAxes=forward})),{},"park-set.png");
+}
+
 static void freightViews(Display *d) {
+    loadingViews(d);
     State s = receiving();
     s.ground.place = Place::Foot;
     s.ground.shutter = {true, doorTime};
     auto start = newGame();
+    render(d,prepare(start),{},"phone-gigs.png");
+    start = tapPhone(start,PhoneAction::ResumeDispatch);
     render(d,prepare(start),{},"phone-tasks.png");
-    render(d,prepare(update(start,{.phone=PhoneAction::Gigs})),{},"phone-gigs.png");
     auto rows = settle(update(start,{.phone=PhoneAction::Toggle}),phoneTicks);
     render(d,prepare(rows),{},"storage-rows.png");
     rows.ground.feet = {1.6,0,7};
@@ -1889,7 +1921,16 @@ static void freightViews(Display *d) {
     rows.ground.feet = {5.7,0,7};
     rows.cabLook = {90*rad,-.87};
     render(d,prepare(rows),{},"shipment-slip.png");
-    render(d,prepare(update(start,{.phone=PhoneAction::Waybill})),{},"pump-waybill.png");
+    auto pump = start;
+    pump.ground.feet = {5.6,0,pumpRack.z};
+    pump.cabLook = {90*rad,-.83};
+    pump = tapPhone(pump,PhoneAction::Scanner);
+    pump = tapPhone(pump,PhoneAction::Read);
+    if (!pump.phone.verified) throw std::runtime_error("Missed the pump label");
+    render(d,prepare(pump),{},"phone-match.png");
+    pump = tapPhone(pump,PhoneAction::Job);
+    render(d,prepare(pump),{},"phone-confirm.png");
+    render(d,prepare(tapPhone(pump,PhoneAction::Pickup)),{},"phone-completed.png");
     for (int i=0; i<glanceTicks; ++i)
         start = update(start,{.thrustAxes=forward,.look=true,.panX=3});
     render(d,prepare(start),{},"phone-look.png");
@@ -2176,10 +2217,9 @@ static void smoke(Display *d) {
     event.button.button = SDL_BUTTON_LEFT;
     event.button.x = w * .5f + 75 * panelScale(w, h);
     event.button.y = h * .5f - 190 * panelScale(w, h);
-    phoneInput(d, &s, event, PhoneAction::Waybill);
-    render(d, prepare(s), {}, "bill.png");
-    event.button.y = h * .5f + 185 * panelScale(w, h);
-    phoneInput(d, &s, event, PhoneAction::None);
+    phoneInput(d, &s, event, PhoneAction::Scanner);
+    touchPhone(&phoneTest, phoneBack,PhoneAction::Job);
+    touchPhone(&phoneTest, deliveryScan,PhoneAction::Scanner);
     touchPhone(&phoneTest, homeKey,PhoneAction::Home);
     touchPhone(&phoneTest, appTile(int(App::Store)),PhoneAction::Store);
     touchPhone(&phoneTest, storeButton(0),PhoneAction::DownloadRush);
@@ -2187,7 +2227,7 @@ static void smoke(Display *d) {
     touchPhone(&phoneTest, appTile(int(App::Wms)),PhoneAction::Wms);
     if (s.phone.page != PhonePage::Gigs) throw std::runtime_error("WMS missed the gig list");
     touchPhone(&phoneTest, gigRow(0),PhoneAction::ResumeDispatch);
-    touchPhone(&phoneTest, billTab,PhoneAction::Waybill);
+    touchPhone(&phoneTest, loadScan,PhoneAction::Scanner);
     phoneInput(d, &s, toggle, PhoneAction::Toggle);
     if (!prepare(s).phoneDocked) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
@@ -2573,7 +2613,7 @@ static void menuSmoke(Display *d) {
                               scenarios[i].flag == "--transfer" ? "menu-loading-demo.png" : nullptr;
         if (mainMenu(d, false, capture) != i || scenarioIndex(scenarios[i].flag) != i)
             throw std::runtime_error("Wrong scenario");
-        render(d, prepare(menuStart(i)), {}, i == 0 ? "menu-work-order.png" : nullptr);
+        render(d, prepare(menuStart(i)), {}, i == 0 ? "menu-boot.png" : nullptr);
     }
     clickMenu(w, h, Screen::Title, demoButton);
     clickMenu(w, h, Screen::Demos, backButton);
@@ -2592,6 +2632,19 @@ static void menuSmoke(Display *d) {
     if (mainMenu(d, false) != scenarioIndex("--pad")) throw std::runtime_error("Demo selection failed");
 
     auto arrival = menuStart(0);
+    render(d,prepare(settle(arrival,bootTicks/2)),{},"menu-boot-progress.png");
+    render(d,prepare(settle(arrival,bootTicks+revealTicks/2)),{},"menu-reveal.png");
+    render(d,prepare(settle(arrival,wmsTapTick-5)),{},"menu-tap.png");
+    arrival = settle(arrival,startupTicks);
+    render(d,prepare(arrival),{},"menu-gigs.png");
+    Exchange pending{};
+    Overlay active{};
+    pumpMenu(d,&pending,&active,arrival);
+    auto phoneTest = windowTest(d,&arrival);
+    touchPhone(&phoneTest,gigRow(0),PhoneAction::ResumeDispatch);
+    render(d,prepare(arrival),{},"menu-work-order.png");
+    touchPhone(&phoneTest,loadTask,PhoneAction::Scanner);
+    touchPhone(&phoneTest,phoneBack,PhoneAction::Job);
     arrival = settle(update(arrival,{.phone=PhoneAction::Toggle}),phoneTicks);
     render(d,prepare(arrival),{},"menu-entrance.png");
     arrival.ground.feet = {0.,0.,8.};

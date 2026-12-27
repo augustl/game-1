@@ -6,7 +6,7 @@ State dispatch(const Shift &content) {
                       .dispatch = content.order},
             .computer = {.active = directRoute(content.destination), .page = Page::Route},
             .attitude = terminalFrame(Depot::Central)};
-    s.bay.pallets[0] = {{0, deck, hatch - .88}, 0, Support::Ship};
+    s.bay.pallets[0] = {crateSeat, 0, Support::Ship};
     s.ship.massKg = s.ship.type.loadedWithoutFuelKg + s.fuelKg;
     return s;
 }
@@ -38,7 +38,7 @@ State opening(const Shift &content) {
     s.ground.start = BerthStart::Forklift;
     s.phone.floorPickup = true;
     s.ground.place = Place::Forklift;
-    s.ground.secured = false;
+    s.ground.clamp = {};
     s.ground.shutter = {true, doorTime};
     s.ground.airstair = {};
     return s;
@@ -49,6 +49,8 @@ State newGame(const Shift &content) {
     s.ground.place = Place::Foot;
     s.ground.start = BerthStart::StaffEntrance;
     s.phone.floorPickup = false;
+    s.phone.page = PhonePage::Gigs;
+    s.phone.offers = {}; // North Ridge advertises its loads at the receiving desk.
     s.ground.feet = staffEntrance;
     s.phone.held = true;
     s.player.phoneLift = phoneTicks;

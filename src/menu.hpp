@@ -23,7 +23,11 @@ inline constexpr Scenario scenarios[] = {
     {"--quarters", "OFF DUTY", "HAB 03 / FLAT 3C", quarters},
 };
 inline State menuStart(int choice) {
-    return choice == 0 ? newGame() : scenarios[choice].start();
+    if (choice != 0) return scenarios[choice].start();
+    auto s = newGame();
+    s.phone.app = App::Home;
+    s.phone.startup = 0;
+    return s;
 }
 // Demo / Test lists the remaining starts in order.
 constexpr int scenarioCount = int(std::size(scenarios));

@@ -51,9 +51,47 @@ bool bridgeClear(const Warehouse &w, Depot site) {
     return clear(w.lifts[size_t(site)]) && (!other || clear(*other));
 }
 
+static double halfWidth(const Pallet &p) {
+    return 1.02 * std::abs(std::cos(p.angle)) + .73 * std::abs(std::sin(p.angle));
+}
+
 static bool inHold(const Pallet &p) {
-    return p.position.z + halfDepth(p) < hatch && std::abs(p.position.x) < .8 &&
-           std::abs(std::sin(p.angle)) < .23;
+    return std::abs(p.position.z-crateSeat.z) + halfDepth(p) <= matHalfDepth &&
+           std::abs(p.position.x) + halfWidth(p) <= matHalfWidth;
+}
+
+// Opposed shoes narrow the available rectangle. First the sides contact
+// the corners, then tapered end dogs register the flange fore and aft.
+static void rollAxis(double *position, double *speed, double centre, double gap, double acceleration, double seconds) {
+    *speed = (*speed - acceleration*seconds) / (1 + .65*seconds);
+    double next = *position + *speed*seconds;
+    *position = std::clamp(next, centre-gap, centre+gap);
+    if (next != *position) *speed *= -.12;
+}
+
+void rollCargo(Warehouse *w, double stroke, Vec acceleration, double seconds) {
+    const double slide = std::min(1.,stroke/.85);
+    const double dogs = std::clamp((stroke-.35)/.5,0.,1.);
+    const double width = std::lerp(matHalfWidth,1.02,slide);
+    const double depth = std::lerp(matHalfDepth,.73,dogs);
+    for (auto &p : w->pallets) {
+        if (p.support != Support::Ship) continue;
+        // A crate can enter either end first. Rotate only as far as the
+        // corners touching the jaws require, without turning the label round.
+        const double yaw = std::remainder(p.angle,180*rad);
+        if (halfDepth(p) > depth || halfWidth(p) > width) {
+            const double corner = std::hypot(1.02,.73);
+            const double room = std::asin(depth/corner) - std::asin(.73/corner);
+            const double side = width >= corner ? room : std::asin(width/corner) - std::asin(1.02/corner);
+            const double limit = std::min(side,room);
+            p.angle += std::clamp(yaw,-limit,limit)-yaw;
+        }
+        const double x = std::max(0.,width-halfWidth(p));
+        const double z = std::max(0.,depth-halfDepth(p));
+        rollAxis(&p.position.x,&p.rollVelocity.x,0,x,acceleration.x,seconds);
+        rollAxis(&p.position.z,&p.rollVelocity.z,crateSeat.z,z,acceleration.z,seconds);
+        if (slide == 1) p.rollVelocity = {};
+    }
 }
 
 static bool overPallet(const Lift &lift, const Pallet &p) {
@@ -129,7 +167,7 @@ static bool hitsTruck(const Lift &other, Vec point, double margin) {
            q.z > -3.11-margin && q.z < 1.45+margin;
 }
 
-static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int *hit) {
+static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int *hit, bool jawsOut) {
     const auto &lift = w.lifts[size_t(site)];
     Vec fork = tines(lift), tip = vec_add(fork, facing(lift.truck.heading));
     if (auto *other = parkedLift(w, site)) {
@@ -158,8 +196,8 @@ static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int *
         if (onForks(p, lift)) {
             if (entersWall(p.position, 1.2, end)) return true;
             if (p.position.z - halfDepth(p) < hatch) {
-                double width = 1.02 * std::abs(std::cos(p.angle)) + .73 * std::abs(std::sin(p.angle));
-                if (p.position.y < deck || std::abs(p.position.x) + width > 1.94) return true;
+                if (jawsOut || p.position.y < deck || std::abs(p.position.x) + halfWidth(p) > matHalfWidth ||
+                    p.position.z - halfDepth(p) < crateSeat.z - matHalfDepth) return true;
             }
         } else {
             Vec delta = vec_sub(p.position, lift.truck.position);
@@ -309,7 +347,7 @@ static void balance(Lift *lift, const Vehicle &before, Payload load, double offs
     }
 }
 
-Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double steer, double lever,
+Warehouse drive(Warehouse w, Depot site, bool jawsOut, double pedal, double steer, double lever,
                 bool brake, double gravity, double seconds) {
     auto &lift = w.lifts[size_t(site)];
     if (onSide(lift)) return w;
@@ -339,7 +377,7 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
         carried = &p;
     }
     int hit = -1;
-    if (!blocked(next, site, carried, &hit))
+    if (!blocked(next, site, carried, &hit, jawsOut))
         w = next;
     else {
         const double speed = std::abs(previousTruck.speed);
@@ -375,7 +413,8 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
             const double pocket = p.position.y + slot;
             if (lift.lift >= p.position.y + palletHeight) height = std::max(height, p.position.y + palletHeight);
             if (height > pocket && lift.lift <= pocket) {
-                if (aligned(lift, p) && !(p.support == Support::Ship && secured)) {
+                if (aligned(lift, p) && !(p.support == Support::Ship && jawsOut)) {
+                    p.rollVelocity = {};
                     p.support = Support::Forks;
                     p.truckNumber = lift.number;
                     p.site = site;
