@@ -59,7 +59,18 @@ struct TouchArea {
 };
 // Anchor the developer panel at the right to leave the tower in view.
 constexpr double devLeft(double width) { return width - 356; }
-constexpr TouchArea devPanel(Body body) { return {16, 16, 324, body == practice ? 330. : 228.}; }
+// The flight controls only work from the pilot seat with the phone docked.
+// Pick and draw the same panel from either the simulation or its scene.
+inline bool compactDevMenu(const auto &s) {
+    return s.wash.active || s.ground.place != Place::Pilot || s.phone.held || s.phase == Phase::Crashed;
+}
+constexpr TouchArea devReset(Body body, bool compact = false) {
+    return {32, compact ? 60. : body == practice ? 342. : 251., 292, 36};
+}
+constexpr TouchArea devPanel(Body body, bool compact = false) {
+    auto reset = devReset(body, compact);
+    return {16, 16, 324, reset.y + reset.h};
+}
 constexpr TouchArea solarTrack{36, 79, 284, 28};
 constexpr TouchArea weatherPreset(int i) { return {32. + 74 * i, 229, 70, 33}; }
 constexpr TouchArea windPreset(int i) { return {32. + 74 * i, 297, 70, 33}; }

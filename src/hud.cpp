@@ -1608,26 +1608,32 @@ void tunnelVision(Canvas &p, double w, double h, double loss) {
 
 void developerMenu(Canvas &p, const Scene &s, double width) {
     const auto clock = s.solar;
-    const auto panel = devPanel(s.body);
+    const bool compact = compactDevMenu(s);
+    const auto panel = devPanel(s.body,compact);
     p.ox = devLeft(width);
     p.oy = 0;
     p.plate(panel.x, panel.y, panel.w, panel.h, 6, black);
-    p.text(32, 32, "DEV / FLIGHT", 12, mint);
+    auto button = [&](TouchArea area, std::string_view label, bool active = false) {
+        p.plate(area.x, area.y, area.w, area.h, 3, active ? mint : Color{.10, .18, .23, 1});
+        p.text(area.x + area.w / 2, area.y + area.h / 2 - 5, label, 10, active ? black : paper, .5);
+    };
+    p.text(32, 32, "DEV / SESSION", 12, mint);
+    button(devReset(s.body,compact), s.wash.active ? "RESET WASH BAY" : "RESET SCENARIO");
+    if (compact) {
+        p.text(322,33,"F3 TO CLOSE",10,dim,1);
+        return;
+    }
     int minute = int(clock.hour * 60 + 1e-7) % 1440;
     char time[8];
     std::snprintf(time, sizeof time, "%02d:%02d", minute / 60, minute % 60);
     p.text(322, 30, time, 18, paper, 1);
-    p.text(32, 60, "FLIGHT AT 1X   /   F3 TO CLOSE", 9, dim);
+    p.text(32, 60, "RUNNING AT 1X   /   F3 TO CLOSE", 9, dim);
     p.box(solarTrack.x, 90, solarTrack.w, 6, {.12, .24, .45, 1});
     p.box(solarTrack.x + solarTrack.w / 4, 90, solarTrack.w / 2, 6, amber);
     for (int i = 0; i <= 4; ++i)
         p.box(solarTrack.x + i * solarTrack.w / 4 - .5, 86, 1, 14, dim);
     double x = solarTrack.x + solarTrack.w * clock.hour / 24;
     p.plate(x - 4, 81, 8, 24, 2, paper);
-    auto button = [&](TouchArea area, std::string_view label, bool active = false) {
-        p.plate(area.x, area.y, area.w, area.h, 3, active ? mint : Color{.10, .18, .23, 1});
-        p.text(area.x + area.w / 2, area.y + area.h / 2 - 5, label, 10, active ? black : paper, .5);
-    };
     constexpr const char *labels[] = {"DAWN", "NOON", "DUSK", "NIGHT"};
     for (int i = 0; i < 4; ++i)
         button(solarPreset(i), labels[i], !clock.cycling && clock.hour == presetHours[i]);
@@ -1825,7 +1831,7 @@ void help(Canvas &p, const HelpPage &page) {
     if (!page.detail.empty()) p.text(174, 527, page.detail, 11, dim);
     p.box(134, 554, 1012, 75, rubber);
     int x = 174;
-    for (Binding item : {page.utility, {"ESC", "PAUSE"}, {"R", "RESET"}, {"F5", "NEW RUN"}}) {
+    for (Binding item : {page.utility, {"ESC", "PAUSE"}, {"F3", "DEV MENU"}, {"F5", "NEW RUN"}}) {
         p.text(x, 585, item.control, 13, mint);
         p.text(x + 54, 585, item.action, 13, paper);
         x += 248;
@@ -2010,7 +2016,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         p.ox = p.oy = 0;
         p.box(0, 0, w, h, {0, 0, 0, float(s.crashFade)});
     }
-    if (ui.dev && ui.screen == Screen::Play && !s.phone.held) developerMenu(p, s, w);
+    if (ui.dev && ui.screen == Screen::Play) developerMenu(p, s, w);
     p.ox = w * .5 - 640;
     p.oy = h * .5 - 360;
     if (ui.screen == Screen::Help) help(p, helpPage(s));

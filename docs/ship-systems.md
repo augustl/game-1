@@ -8,7 +8,7 @@
 4. Switch on **AVION** for the flight displays and computer. Set the work lights and signals for departure.
 5. With the ship stopped on the pad, dock a phone with the [required flight rating](freight.md#driver-licence) and arm **THRUST**. Press **1** to look forward. Check the oil pressure for both engines. Set 15% throttle and hold **Space** for a [lunar takeoff](flight.md#controls).
 
-Press **F1** for the electrical reference while the ship is on battery power or the displays are dark. **R** resets to the powered flight shortcut. To repeat the cold start, shut down or choose Cold and Dark again.
+Press **F1** for the electrical reference while the ship is on battery power or the displays are dark. **Reset Scenario** in F3 returns you to the powered flight shortcut. To repeat the cold start, shut down or choose Cold and Dark again.
 
 ## Recover a failed start
 

@@ -428,9 +428,17 @@ State update(State s, Controls c) {
     const double previousChair = chairAngle(s);
     if (!s.district.active) actuateCovers(s.maintenance);
     ++s.tick;
-    if (c.restart) {
+    if (c.restart || (c.reset && s.district.active)) {
         auto fresh = s.district.active ? quarters() : newGame(s.content);
         fresh.tick = s.tick;
+        return fresh;
+    }
+    if (c.reset && s.ground.start != BerthStart::None) {
+        auto fresh = s.ground.start == BerthStart::StaffEntrance ? newGame(s.content) : opening(s.content);
+        fresh.tick = s.tick;
+        fresh.solar = s.solar;
+        fresh.phone.licence = s.phone.licence;
+        fresh.training.passed = s.training.passed;
         return fresh;
     }
     if (c.setWeather && s.body == practice) s.weather = *c.setWeather;
@@ -460,14 +468,6 @@ State update(State s, Controls c) {
     }
     if (s.phase != Phase::Crashed) {
         updateLook(s, c);
-        if (c.reset && s.ground.startedAtBerth && s.job == Job::Dispatch && !s.ground.engines) {
-            State fresh = s.bay.spare ? newGame(s.content) : opening(s.content);
-            fresh.tick = s.tick;
-            fresh.solar = s.solar;
-            fresh.phone.licence = s.phone.licence;
-            fresh.training.passed = s.training.passed;
-            return fresh;
-        }
         useTrainingPC(s, c);
         if (s.district.active) {
             runDistrict(s, c);
@@ -546,7 +546,7 @@ State update(State s, Controls c) {
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
     if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
         if (c.reset || s.tick - s.impactTick >= 360) {
-            auto retry = opening(s.content);
+            auto retry = s.ground.start == BerthStart::StaffEntrance ? newGame(s.content) : opening(s.content);
             retry.phone.licence = s.phone.licence;
             if (retry.phone.licence.ship >= ShipRating::C) {
                 retry.phone.licence.ship = ShipRating::T;

@@ -70,15 +70,17 @@ static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
                      int w, int h, double x, double y) {
     if (ui.screen == Screen::Pause) return windowMenuHit(ui.screen, w, h, x, y) >= 0;
     if (ui.screen == Screen::Help || ui.drag || ui.scrubbing || !w || !h) return false;
-    if (s.wash.active)
-        return s.wash.hands && ui.camera == View::Cab && serviceHit(s,(2*x-w)/h,(h-2*y)/h).tool != Tool::None;
     if (ui.dev) {
         const double k = panelScale(w,h);
         double u = x/k-devLeft(w/k), v = y/k;
-        if (devPanel(s.body).contains(u,v))
-            return solarHit(s.solar,u,v,false) || (s.body == moon && glassesKey.contains(u,v)) ||
-                   weatherHit(u,v) || windHit(u,v);
+        const bool compact = compactDevMenu(s);
+        if (devPanel(s.body,compact).contains(u,v))
+            return devReset(s.body,compact).contains(u,v) || (!compact &&
+                   (solarHit(s.solar,u,v,false) || (s.body == moon ? glassesKey.contains(u,v) :
+                    weatherHit(u,v) || windHit(u,v))));
     }
+    if (s.wash.active)
+        return !ui.dev && s.wash.hands && ui.camera == View::Cab && serviceHit(s,(2*x-w)/h,(h-2*y)/h).tool != Tool::None;
     if (!s.phone.held && (driving(s) || s.phase == Phase::Crashed || s.pilot.unconsciousTicks)) return false;
     return windowHit(scene,w,h,x,y).interactive();
 }
@@ -86,6 +88,7 @@ static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
 static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
     const State &shown = controlledVehicle(outer);
     const bool school = outer.training.session != Session::Off;
+    const bool compact = compactDevMenu(shown);
     const bool desktop = school && &shown == &outer;
     Controls c;
     c.orbit = ui.camera == View::Chase;
@@ -171,11 +174,10 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             continue;
         }
         if (school && (key == SDL_SCANCODE_T || key == SDL_SCANCODE_F || key == SDL_SCANCODE_F3 ||
-                       key == SDL_SCANCODE_GRAVE || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F5 ||
-                       key == SDL_SCANCODE_R)) continue;
+                       key == SDL_SCANCODE_GRAVE || key == SDL_SCANCODE_F6 || key == SDL_SCANCODE_F5)) continue;
         switch (event.type) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
-            if (shown.wash.active) {
+            if (shown.wash.active && !ui.dev) {
                 if (shown.wash.hands && event.button.button == SDL_BUTTON_LEFT &&
                     ui.camera == View::Cab && !ui.drag) {
                     int w, h;
@@ -190,8 +192,16 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             if (ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
                 auto p = menuPoint(event.button.x, event.button.y);
-                if (devPanel(shown.body).contains(p.x, p.y)) {
+                if (devPanel(shown.body,compact).contains(p.x, p.y)) {
                     if (event.button.button == SDL_BUTTON_LEFT) {
+                        if (devReset(shown.body,compact).contains(p.x,p.y)) {
+                            release();
+                            ui = {};
+                            c = {.center = true, .reset = true};
+                            changed = true;
+                            break;
+                        }
+                        if (compact) break;
                         ui.scrubbing = solarTrack.contains(p.x, p.y);
                         auto hit = solarHit(c.setSun.value_or(shown.solar), p.x, p.y, false);
                         if (hit) {
@@ -200,6 +210,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                         } else if (shown.body == moon && glassesKey.contains(p.x, p.y)) {
                             c.taps.push_back({NavKey::Glasses});
                             changed = true;
+                        } else if (shown.body != practice) {
+                            break;
                         } else if (auto weather = weatherHit(p.x, p.y)) {
                             c.setWeather = weather;
                             changed = true;
@@ -211,6 +223,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                     break;
                 }
             }
+            if (shown.wash.active) break;
             if (shown.phone.held && !(scanning(shown.phone) && shown.ground.place == Place::Foot &&
                                       event.button.button == SDL_BUTTON_RIGHT)) {
                 if (event.button.button != SDL_BUTTON_LEFT) break;
@@ -265,7 +278,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:
-            if (shown.wash.active) {
+            if (shown.wash.active && !ui.dev) {
                 if (shown.wash.hands && ui.drag != SDL_BUTTON_RIGHT) break;
                 c.panX += event.motion.xrel;
                 c.panY += event.motion.yrel;
@@ -310,7 +323,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             if (ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
                 auto p = menuPoint(event.wheel.mouse_x, event.wheel.mouse_y);
-                if (devPanel(shown.body).contains(p.x, p.y)) break;
+                if (devPanel(shown.body,compact).contains(p.x, p.y)) break;
             }
             // One detent can arrive as several lines. Preserve fractional trackpad motion.
             double steps = std::clamp(event.wheel.y, -1.f, 1.f);
@@ -342,10 +355,8 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                 break;
             case SDL_SCANCODE_F3:
             case SDL_SCANCODE_GRAVE:
-                if (!shown.wash.active && !inBay(shown) && !shown.phone.held) {
-                    ui.dev = !ui.dev;
-                    release();
-                }
+                ui.dev = !ui.dev;
+                release();
                 break;
             case SDL_SCANCODE_T:
                 ui.dev = false;
@@ -375,11 +386,6 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                 break;
             case SDL_SCANCODE_F5:
                 c.restart = true;
-                release();
-                ui = {};
-                break;
-            case SDL_SCANCODE_R:
-                c.reset = true;
                 release();
                 ui = {};
                 break;
@@ -430,7 +436,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
     if ((shown.phone.held && !scanning(shown.phone)) || shown.pilot.unconsciousTicks ||
         shown.phase == Phase::Crashed || c.phone == PhoneAction::Toggle)
         release();
-    if (shown.wash.active) {
+    if (shown.wash.active && !ui.dev && !c.reset) {
         auto buttons = SDL_GetMouseState(nullptr, nullptr);
         c.foam = buttons & SDL_BUTTON_RMASK;
         c.rinse = buttons & SDL_BUTTON_LMASK;
@@ -599,7 +605,7 @@ static void run(std::string_view option) {
 }
 #else
 static void capturePointer(Display &d, const Overlay &ui, bool wash = false) {
-    bool relative = !ui.unfocused && (ui.drag || (wash && ui.screen == Screen::Play));
+    bool relative = !ui.unfocused && (ui.drag || (wash && !ui.dev && ui.screen == Screen::Play));
     if (SDL_GetWindowRelativeMouseMode(d.window) != relative)
         check(SDL_SetWindowRelativeMouseMode(d.window, relative));
 }
@@ -770,13 +776,13 @@ static void checkSunMenu(Display &d, State s) {
     Overlay ui;
     int w, h;
     check(SDL_GetWindowSize(d.window, &w, &h));
-    auto input = [&](Uint32 type, double x = 0, double y = 0) {
+    auto input = [&](Uint32 type, double x = 0, double y = 0, SDL_Scancode key = SDL_SCANCODE_F3) {
         SDL_Event event{};
         event.type = type;
         double scale = panelScale(w, h);
         x += devLeft(w / scale);
         if (type == SDL_EVENT_KEY_DOWN)
-            event.key.scancode = SDL_SCANCODE_F3;
+            event.key.scancode = key;
         else if (type == SDL_EVENT_MOUSE_MOTION) {
             event.motion.x = x * scale;
             event.motion.y = y * scale;
@@ -790,6 +796,30 @@ static void checkSunMenu(Display &d, State s) {
         if (!poll(d, e, ui, s) || ui.drag) throw std::runtime_error("Solar control captured the stick");
         s = update(s, e.pending);
     };
+    const auto flight = s;
+    s = newGame();
+    s.ground.feet.z -= 1;
+    input(SDL_EVENT_KEY_DOWN,0,0,SDL_SCANCODE_R);
+    if (s.ground.feet == staffEntrance) throw std::runtime_error("R reset the warehouse");
+    input(SDL_EVENT_KEY_DOWN);
+    render(d,prepare(s),ui,"dev-warehouse.png");
+    auto reset = devReset(moon,true);
+    input(SDL_EVENT_MOUSE_BUTTON_DOWN,reset.x+50,reset.y+12);
+    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    if (ui.dev || s.ground.feet != staffEntrance || !s.phone.held)
+        throw std::runtime_error("Developer reset missed the staff entrance");
+    for (Place place : {Place::Forklift, Place::Pilot}) {
+        s.ground.place = place;
+        s.phone.held = false;
+        s.ground.engines = true;
+        input(SDL_EVENT_KEY_DOWN);
+        reset = devReset(moon,place == Place::Forklift);
+        input(SDL_EVENT_MOUSE_BUTTON_DOWN,reset.x+50,reset.y+12);
+        input(SDL_EVENT_MOUSE_BUTTON_UP);
+        if (ui.dev || s.ground.place != Place::Foot || !s.phone.held)
+            throw std::runtime_error("Vehicle reset lost the warehouse start");
+    }
+    s = flight;
     input(SDL_EVENT_KEY_DOWN);
     input(SDL_EVENT_MOUSE_BUTTON_DOWN, 80, 93);
     input(SDL_EVENT_MOUSE_MOTION, 178, 95);

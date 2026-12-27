@@ -943,7 +943,24 @@ static void staffEntranceRun() {
     CHECK(s.phone.order == s.content.order && view.pickupBin == pumpRack);
     CHECK(view.parkedLift && s.bay.pallets[0].support == Support::Rack);
     CHECK(driving(scenarios[0].start()) && liftEnabled(scenarios[0].start()));
-    CHECK(update(s,{.reset=true}).ground.place==Place::Foot);
+    for (auto phase : {Phase::Parked, Phase::Flying, Phase::Crashed}) {
+        auto later = s;
+        later.ground.place = Place::Pilot;
+        later.ground.engines = true;
+        later.phone.held = false;
+        later.phase = phase;
+        later.job = phase == Phase::Parked ? Job::Arrived : Job::Dispatch;
+        later.phone.balance = 123;
+        later.bay.spare.reset();
+        auto reset = update(later,{.reset=true});
+        CHECK(reset.ground == s.ground && reset.bay == s.bay && reset.phone == s.phone);
+        if (phase == Phase::Crashed) {
+            later.tick = later.impactTick + 360;
+            auto rescue = update(later,{});
+            CHECK(rescue.ground == s.ground && rescue.phone.licence.flightRevoked);
+            CHECK(update(rescue,{.reset=true}).phone.licence.flightRevoked);
+        }
+    }
     auto order = s.phone.order;
     auto scan = s;
     scan.ground.feet = {5.6,0,pumpRack.z};

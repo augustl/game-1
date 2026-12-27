@@ -77,9 +77,11 @@ Turn around to use the PC under the window. To explore Hab 03, walk up to the do
 
 Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. In flight, drag the small wheel above **WIPE 1X** up or down to move the landing gear. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector ahead of the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
-Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. The ship keeps moving if you stand up during taxi or flight. **T** raises or lowers the phone. Press **F1** for the current controls. **V** switches between the cab and chase views in both vehicles. **Esc** pauses or resumes. **R** resets to the bay during departure and to the pad after arming for the flight. After a crash before the first successful landing with the pump, **R** skips the impact log and takes you straight to the forklift. **F5** starts Dispatch 17 again or restarts Off Duty in the residential demo. Resets discard the current shift and its earnings.
+Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. The ship keeps moving if you stand up during taxi or flight. **T** raises or lowers the phone. Press **F1** for the current controls. **V** switches between the cab and chase views in both vehicles. **Esc** pauses or resumes.
 
-Press **F3** or the backtick key in either ship view to open the [developer lighting menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
+**Open F3 and click RESET SCENARIO to repeat the start.** In New Game this puts you back at the staff entrance with the phone raised, both trucks parked and the pump on the shelf. You keep your licence and training results. **F5** starts Dispatch 17 again or restarts Off Duty in the residential demo. Resets discard the current shift and its earnings.
+
+Press **F3** or the backtick key to open the [developer menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
 `./run --forklift` skips the staff entrance and truck pool. You start in a forklift with the pump on the floor straight ahead. You can board the ship and fly. For an Earth-like world with unlimited fuel, run `./run --practice`. Press **F3** to switch between **Dynamic** weather, **Clear**, **Rain** and **Fog**. Choose a wind strength from Calm to Gale. Fly past the snow-covered ridge, test the wipers in a shower or [climb through the clouds](docs/flight.md#practice-weather) into space.
 
@@ -106,7 +108,7 @@ Press **F3** or the backtick key in either ship view to open the [developer ligh
 
 ## Edit the opening shift
 
-Edit [the shift file](data/shift.toml) and relaunch the game to change the freight order, return listings, pay, starting fuel or tower staffing. The game reads the file once at startup. R and F5 reuse the loaded shift. See [world and content](docs/architecture.md#world-and-content) for the available locations and limits.
+Edit [the shift file](data/shift.toml) and relaunch the game to change the freight order, return listings, pay, starting fuel or tower staffing. The game reads the file once at startup. Reset and F5 reuse the loaded shift. See [world and content](docs/architecture.md#world-and-content) for the available locations and limits.
 
 ## Build and test
 

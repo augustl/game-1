@@ -69,7 +69,7 @@ Next, plan a departure from the surface, brake into home orbit and deliver freig
 
 A [blackout](flight.md#pilot-blackout) is temporary. The ship can still be in flight when the pilot wakes up. Test resuming a save during a burn and check that velocity, rotation, fuel, pilot strain and any remaining blackout time survive the load. Preserve the shipment, work order and whether the opening job has ended. Loading a later save must never enable the opening rescue again.
 
-The prototype has no save files yet. R and F5 are playtest controls. The test planet and flights after a successful delivery do not trigger the warehouse rescue.
+The prototype has no save files yet. Reset Scenario in F3 and New Run on F5 are playtest controls. The test planet and flights after a successful delivery do not trigger the warehouse rescue.
 
 ## From company pilot to ship owner
 

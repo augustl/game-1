@@ -24,7 +24,7 @@ Landing on Pad 02 with the pump aboard ends the opening challenge. The order sta
 
 The forklift needs a docked Class F card to drive or move the carriage. Taking the phone out releases motor torque and the lift lever. You can still steer and brake.
 
-**After the opening rescue, check the red REVOKED entry.** You keep T and F. You can still move the ship on its wheels. The overhead panel shows **C REQ** under **THRUST**. To regain Class C, leave the forklift and turn around. Walk to **Operator Training** on the back wall of Bay 04 and pass both surface flight exercises. R resets equipment but keeps your course records and licence. F5 starts a fresh Dispatch 17 with the original ratings.
+**After the opening rescue, check the red REVOKED entry.** You keep T and F. You can still move the ship on its wheels. The overhead panel shows **C REQ** under **THRUST**. To regain Class C, turn toward the staff entrance. Walk to **Operator Training** on the back wall of Bay 04 and pass both surface flight exercises. **Reset Scenario** in F3 resets equipment but keeps your course records and licence. F5 starts a fresh Dispatch 17 with the original ratings.
 
 ## Vector School
 
@@ -111,7 +111,7 @@ Try lifting the filters and then the ballast. The heavier load slows the carriag
 - **Try a shallow pickup.** Approach the iron ballast at Central. Stop about 30 cm short of a full pickup, with the forks still in the pockets. Hold **E**. The rear wheels lift and steering stops working. The load can catch against the wall or the floor. Hold **Q** to put the load down, drive farther into the pockets and try again.
 - **Try a tight turn.** Carry the pump just above the floor and turn in open space. Try the same turn at full speed with the pump raised all the way. A sustained turn can roll the truck onto its side. A hard impact can also rupture a gas rack.
 
-A fallen truck stays where it lands. Press **F** to climb out once it stops. In the opening bay **R** resets the whole departure, including the freight. The depot has no recovery vehicle yet.
+A fallen truck stays where it lands. Press **F** to climb out once it stops. In the opening bay **Reset Scenario** in F3 resets the whole departure, including the freight. The depot has no recovery vehicle yet.
 
 ## Bay 04
 
@@ -147,7 +147,7 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | V | Switch between the cab and chase views |
 | T | Take the phone out or dock it above the speedometer |
 | F1 / Esc | Show controls / pause menu |
-| R / F5 | Reset the bay / restart the lunar flight |
+| F3 / F5 | Open the developer menu for Reset Scenario / start a new run |
 
 Slide the forks into the pallet pockets. Lift until the bottom of the skid clears the 105 cm sill. A fork reading of about 140 cm gives some margin. Drive straight into the hold and lower the load until it rests on the deck. Back out with the forks low enough to clear the pockets. Back up until both fork tips clear the striped threshold at the warehouse end of the bridge. Lower the forks and brake to a stop.
 
@@ -313,7 +313,7 @@ The rack carries two spare filters and two spare pumps. You can move parts betwe
 1. Aim with the mouse. Hold the right button to cover a panel with foam. Try leaving a strip of bare dirt beside it.
 2. Give the foam a couple of seconds to soften the dirt. Hold the left button to rinse. Dirty water from the upper panels can leave streaks on paint you already cleaned. Finish with a rinse from the top down to the sill.
 3. Drive with **WASD** relative to where you look. Hold **Shift** to creep. Use **E** to raise the platform and **Q** to lower it. The lift slows as it rises. Drive around the engine pods to reach the nose. Raise the lift at either end to spray over the crown.
-4. Press **V** for an outside view or **F1** for controls. **R** puts a fresh coat of dust on the ship and resets the lift. **F6** returns you to the pilot seat with the same freight and fuel. The shortcut skips drying. Grit still in the water settles back onto the paint.
+4. Press **V** for an outside view or **F1** for controls. **Reset Wash Bay** in F3 puts a fresh coat of dust on the ship and resets the lift. **F6** returns you to the pilot seat with the same freight and fuel. The shortcut skips drying. Grit still in the water settles back onto the paint.
 
 The lift can approach the hatches between the reversers. Back out past both reversers before moving around the ship. **F** switches between the lance and handling parts. **F1** shows the controls for the tool in your hands. The spray reaches ten metres. Small fittings share the surface behind them, so a bolt or rail can look wet along with the panel. Cleaning is optional. No customer checks the paint yet.
 

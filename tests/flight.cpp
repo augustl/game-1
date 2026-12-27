@@ -1015,7 +1015,11 @@ void practiceWeather() {
     CHECK(weatherHit(215, 247) == Weather::Rain);
     CHECK(weatherHit(280, 247) == Weather::Fog);
     CHECK(!weatherHit(1, 247));
-    CHECK(!devPanel(moon).contains(280, 247));
+    for (auto body : {moon,practice}) for (bool compact : {false,true}) {
+        auto reset = devReset(body,compact);
+        CHECK(devPanel(body,compact).contains(reset.x+reset.w,reset.y+reset.h));
+        CHECK(compact || reset.y >= (body == moon ? glassesKey.y+glassesKey.h : windPreset(0).y+windPreset(0).h));
+    }
     CHECK(devPanel(practice).contains(280, 247));
     auto moonFlight = update(dispatch(), {.setWeather = Weather::Rain});
     CHECK(moonFlight == update(dispatch(), {}));

@@ -225,9 +225,10 @@ struct Stick {
     double x{}, y{};
     bool operator==(const Stick &) const = default;
 };
+enum class BerthStart { None, Forklift, StaffEntrance };
 struct Ground {
     Place place{Place::Pilot};
-    bool startedAtBerth{}; // The current job started at the loading berth.
+    BerthStart start{}; // Retain the launch point across boarding, flight and delivery.
     Vec feet{};
     FreightCamera aisleCamera{FreightCamera::Dock};
     bool secured{true};

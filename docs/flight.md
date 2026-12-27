@@ -10,7 +10,7 @@ The pilot has to allow time to brake, and a hard landing can destroy the ship. I
 
 - Run `./run --transfer` for a 17½-minute coast. You start 35 km above the moon after the departure burn. Press **V** and right-drag around to the nose to watch the moon recede.
 - Run `./run --approach` for the same flight 180 km above Home. Leave the controls alone for about two minutes to pass 9.1 km above sea level. Keep coasting to leave the atmosphere again.
-- Both tests start at zero throttle with unlimited fuel. You can steer or change the trajectory at any time. Press **R** to repeat your chosen start.
+- Both tests start at zero throttle with unlimited fuel. You can steer or change the trajectory at any time. Choose **Reset Scenario** in F3 to repeat your chosen start.
 
 Above 24 km the top instrument shows **ALT** in kilometres above each reference sphere and **M/S IN** for closing speed. Positive means approaching. **PE KM** beside the horizon estimates the lowest altitude on the current orbit or flyby. It considers each body alone, so expect the estimate to change as the other body pulls on the ship. A negative value means the calculated path intersects the sphere. The closest point may already be behind you. Peaks can rise above zero.
 
@@ -36,7 +36,7 @@ The two bars in the pad point towards the loading lane. Turn until they point do
 2. Leave the throttle at zero. Hold **S** for about 0.6 seconds to back in. Aim for **CLOSE +0.55 m/s**. Release S and coast for about 29 seconds. Use **Shift+W** to slow down or **Shift+S** to speed up. **FINE STOP M** estimates the distance needed to stop with Shift+W while aligned.
 3. Watch **GAP** count down. **X** and **Y** give the offset in metres and drift in m/s. Positive means right and up. The first approach starts high because backing in also changes your orbit and brings the stern lower. If needed, pulse **Shift+A/D** sideways, **Left Ctrl** down or **Space** up at low throttle. Counter each correction to stop drifting.
 4. At contact, **DRAW** means the shoes have caught the flange. Press **V** to watch the 2.5 m slide centre the ship over five seconds. **LOCKED** holds the ship in the moving port. A contact interlock cuts thrust while the jaws hold the ship.
-5. From the cab, click **ORBIT** again to release. This also works partway through the draw. The slide pushes out and lets go at 0.32 m/s. You retain orbital velocity. **R** resets the approach at L01’s current position.
+5. From the cab, click **ORBIT** again to release. This also works partway through the draw. The slide pushes out and lets go at 0.32 m/s. You retain orbital velocity. **Reset Scenario** in F3 resets the approach at L01’s current position.
 
 The carriage fits the [same freight port](freight.md#standard-docking-ports) as the warehouses. The jaws can catch a radial offset of up to 1.25 m and an angular error of up to 6°. Approach at no more than 0.8 m/s with at most 0.24 m/s of transverse drift and 2°/s of relative rotation. A gentle unarmed or off-centre contact can bounce off the shoes. A hard strike can destroy the ship.
 
@@ -189,7 +189,7 @@ The five-point harness engages as you settle into the seat. A negative load take
 
 **Hard braking can throw coffee across the instruments even if the cup stays in its holder.** Try `./run --transfer`. Press **X** to deploy the reversers and scroll to 100% throttle. Wait for **REV DEPLOYED** and the actual throttle to catch up. Look down to the left, release the right mouse button and hold **W** for two seconds. Watch the water tip towards the nose and the lid spin off the cup.
 
-A sharp impact or sustained load towards the lip can break the seal. The cup empties in one splash. Coffee sticks where it lands, including on the inside of the windscreen. The instruments keep working. You cannot wipe the stains away or pick up the drinks yet. Press **R** to repeat the transfer with a fresh cup.
+A sharp impact or sustained load towards the lip can break the seal. The cup empties in one splash. Coffee sticks where it lands, including on the inside of the windscreen. The instruments keep working. You cannot wipe the stains away or pick up the drinks yet. Choose **Reset Scenario** in F3 to repeat the transfer with a fresh cup.
 
 **To shake the drinks loose**, start the transfer again and hold **Left Ctrl** for about a second. The rubber fingers hold through gentle manoeuvres, but the downward jet can pull the ship out from under both drinks. Tap **D** and watch them tumble after they hit the ceiling. Free fall alone leaves them in place.
 
@@ -249,7 +249,6 @@ Press F1 to pause and check the controls. F1 or Esc closes help. Press Esc durin
 | Tap right mouse button | Return to view 1 and normal zoom, even from chase view |
 | V | Switch between the cockpit and chase views |
 | Esc / F1 | Pause menu / show controls |
-| R | Reset the current flight or advance past the crash report |
 | F3 or backtick | Open or close the [developer lighting menu](#developer-lighting-menu) |
 | F5 | Start a new lunar dispatch |
 
@@ -267,9 +266,9 @@ For future controller support, map hardware to three translation axes and three 
 
 **Press F3 or the backtick key in either ship view to change the sunlight.** Drag the time slider or choose Dawn, Noon, Dusk or Night. The slider covers a 24-hour solar day at the starting pad. Default restores the morning light at 06:40.
 
-Select **Cycle** to run a full day in 60 seconds. The cycle continues when you close the menu. Select **Stop cycle** or choose a time to hold the sun still. R keeps the setting for the next attempt. F5 restores the default.
+Select **Cycle** to run a full day in 60 seconds. The cycle continues when you close the menu. Select **Stop cycle** or choose a time to hold the sun still. Reset Scenario keeps the setting for the next attempt. F5 restores the default.
 
-The sun moves across the sky while the moon and pads stay fixed. The new angle affects shadows, glare, sunlight in the cockpit and the temperature of the roof. Flight, fuel consumption and warning lights keep their normal timing. The menu is available during flight and on the pad with the phone docked.
+The sun moves across the sky while the moon and pads stay fixed. The new angle affects shadows, glare, sunlight in the cockpit and the temperature of the roof. Flight, fuel consumption and warning lights keep their normal timing. F3 shows just the reset control in the warehouse, with the phone raised or during a crash. Choose **Reset Scenario** to restart New Game at the staff entrance. The forklift shortcut returns you to the truck.
 
 At night, follow the blue approach lights to the pad. Warm lights mark hangar doors. The red lights at the corners of each tower flash every 1.5 seconds. The red lights along the top of the North Ridge blast wall stay on.
 
@@ -281,7 +280,7 @@ At night, follow the blue approach lights to the pad. Warm lights mark hangar do
 
 - Set 100% throttle and hold Space to climb. Low stratus and ground fog can hide the surface. Scattered cumulus occupies roughly 1,050–3,450 m. Cumulonimbus towers can reach 12 km.
 - Look for rippled altocumulus around 5 km and wispy cirrus around 12 km. Choose Dusk and look back to the left. High clouds can stay lit after the pad goes dark.
-- Press **F3** to switch from **Dynamic** to **Clear**, **Rain** or **Fog**. Clear keeps the atmosphere. Rain forces a shower. Fog puts a low bank on the pad. **R** keeps the selected weather and solar time. Changing the sunlight leaves weather on simulation time.
+- Press **F3** to switch from **Dynamic** to **Clear**, **Rain** or **Fog**. Clear keeps the atmosphere. Rain forces a shower. Fog puts a low bank on the pad. **Reset Scenario** keeps the selected weather and solar time. Changing the sunlight leaves weather on simulation time.
 - To test the blades, choose Rain on the pad and click **WIPE 1X**. Try the interval, medium and fast settings on the wiper knob. Rain fades out as you climb through the cloud base. The glass dries a few seconds after you leave a shower.
 
 **Choose a wind strength in F3 to practise crosswind approaches.** Calm is the default. Breeze, Windy and Gale push the ship after lift-off. The menu shows the current wind speed in metres per second. Watch the drift indicator and counter the push with manoeuvring jets. Gusts strengthen near storms and fade out by 18 km. The setting controls the wind on the ship. The cloud layers keep moving in Calm.
