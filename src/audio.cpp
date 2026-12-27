@@ -57,14 +57,15 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             if (y.session == Session::Failed) cueAt(&cues, Cue::PcCrash, speaker);
             else if (y.session == Session::Passed) cueAt(&cues, Cue::PcPass, speaker);
             else cueAt(&cues, Cue::PcKey, speaker);
-        } else if (!y.paused && x.machine && y.machine && y.session == Session::Running) {
-            const auto &old = x.machine->bay.lifts[size_t(Depot::Central)], &now = y.machine->bay.lifts[size_t(Depot::Central)];
+        } else if (!y.paused && !x.worlds.empty() && !y.worlds.empty() && y.session == Session::Running) {
+            const auto &before = x.worlds.front(), &after = y.worlds.front();
+            const auto &old = before.bay.lifts[size_t(Depot::Central)], &now = after.bay.lifts[size_t(Depot::Central)];
             if ((std::abs(old.truck.speed) > .25 && !now.truck.speed) ||
                 (std::abs(old.liftSpeed) > .04 && !now.liftSpeed) ||
-                x.machine->bay.pallets[0].support != y.machine->bay.pallets[0].support ||
-                x.machine->ground.parking != y.machine->ground.parking ||
-                x.machine->collar.mode != y.machine->collar.mode ||
-                x.machine->reverser.ticksLeft == 1 || x.machine->phase != y.machine->phase)
+                before.bay.pallets[0].support != after.bay.pallets[0].support ||
+                before.ground.parking != after.ground.parking ||
+                before.collar.mode != after.collar.mode ||
+                before.reverser.ticksLeft == 1 || before.phase != after.phase)
                 cueAt(&cues, Cue::PcClank, speaker);
             else if (c.clicks.any() || !c.taps.empty()) cueAt(&cues, Cue::PcKey, speaker);
         }
@@ -343,7 +344,7 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
         result.earRight = vec_scale(right, -1);
         result.gaze = vec_scale(forward, -1);
         if (!scene.school.paused && scene.school.session == Session::Running) {
-            const auto &m = *s.training.machine;
+            const auto &m = s.training.worlds.front();
             const auto &l = m.bay.lifts[size_t(Depot::Central)];
             float motor = float(std::min(1., std::abs(l.truck.speed)/2.8 + std::abs(l.liftSpeed) +
                                          std::abs(m.ground.gear.speed)/5.6));

@@ -76,7 +76,7 @@ void postExchange(State *s, const WorkOrder &received) {
         next.flightOrder = "FL-RT" + serial;
         next.shipment = "SH-R" + serial;
     } while (reserved(s->content, next.waybill));
-    s->consignments[slot] = std::make_shared<const WorkOrder>(std::move(next));
+    s->consignments[slot] = std::move(next);
     s->phone.offers[slot] = s->consignments[slot];
 }
 
@@ -285,7 +285,7 @@ void handleFreight(State *s, const Controls &c) {
     }
 }
 
-static void selectOrder(Phone *p, std::shared_ptr<const WorkOrder> next, int bonus = 0) {
+static void selectOrder(Phone *p, const std::optional<WorkOrder> &next, int bonus = 0) {
     if (!next) return;
     // Each exchange replaces its listing on signature. A fresh waybill
     // must never inherit a matched document from the previous run.

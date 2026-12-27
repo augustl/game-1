@@ -2,14 +2,7 @@
 #include "station.hpp"
 #include "transfer.hpp"
 #include <algorithm>
-
-bool Training::operator==(const Training &b) const {
-    return session == b.session && paused == b.paused && lesson == b.lesson && passed == b.passed &&
-           elapsed == b.elapsed && held == b.held && resultTicks == b.resultTicks &&
-           yaw == b.yaw && initialSpeed == b.initialSpeed &&
-           reached == b.reached && backedIn == b.backedIn && result == b.result &&
-           (machine == b.machine || (machine && b.machine && *machine == *b.machine));
-}
+#include <utility>
 
 static State exercise(Lesson lesson) {
     if (lesson == Lesson::Forks) return opening();
@@ -42,9 +35,9 @@ static State exercise(Lesson lesson) {
 }
 
 static void start(Training *t, Lesson lesson) {
-    *t = {.session = Session::Ready, .lesson = lesson, .passed = t->passed,
-         .machine = std::make_shared<const State>(exercise(lesson))};
-    if (lesson == Lesson::Burn) t->initialSpeed = length(inertialMotion(*t->machine).velocity);
+    *t = {.session = Session::Ready, .lesson = lesson, .passed = t->passed};
+    t->worlds.push_back(exercise(lesson));
+    if (lesson == Lesson::Burn) t->initialSpeed = length(inertialMotion(t->worlds.front()).velocity);
 }
 
 static void pass(Training *t, Licence *card) {
@@ -66,7 +59,7 @@ static void pass(Training *t, Licence *card) {
 }
 
 static double distanceFromPad(const State &s) { return std::hypot(s.position.x,s.position.z); }
-static double burn(const Training &t) { return t.initialSpeed - length(inertialMotion(*t.machine).velocity); }
+static double burn(const Training &t) { return t.initialSpeed - length(inertialMotion(t.worlds.front()).velocity); }
 
 static double taxiHeading(const State &m) {
     auto nose = rotate(m.attitude, forward);
@@ -94,15 +87,14 @@ void train(State *s, const Controls &c) {
     if (hit(c, Switch::SchoolPause)) {
         // Escape releases the mouse. Return the spring-loaded stick without
         // advancing the vehicle or cancelling its angular velocity.
-        if (!t.paused && inExercise(t.session) && (t.machine->stickX || t.machine->stickY)) {
-            auto m = std::make_shared<State>(*t.machine);
-            m->stickX = m->stickY = 0;
-            t.machine = m;
+        if (!t.paused && inExercise(t.session) && (t.worlds.front().stickX || t.worlds.front().stickY)) {
+            auto &m = t.worlds.front();
+            m.stickX = m.stickY = 0;
         }
         t.paused = !t.paused;
         return;
     }
-    if (hit(c, Switch::SchoolRetry) && t.machine) return start(&t,t.lesson);
+    if (hit(c, Switch::SchoolRetry) && !t.worlds.empty()) return start(&t,t.lesson);
     if (t.paused) return;
     auto &card = s->phone.licence;
     if (t.session == Session::Menu) {
@@ -113,7 +105,7 @@ void train(State *s, const Controls &c) {
             }
         return;
     }
-    if (!t.machine) return;
+    if (t.worlds.empty()) return;
     if (!inExercise(t.session)) {
         t.resultTicks = std::min(120,t.resultTicks+1);
         return;
@@ -129,19 +121,17 @@ void train(State *s, const Controls &c) {
         c.heldButton == Switch::None && !c.tintDelta && !c.wiperSteps && c.taps.empty() && !c.swapMode) {
         // Let the student find the overhead panel before starting the clock.
         if (c.pilotView || c.panX || c.panY || c.zoomWheel || c.recenterView ||
-            t.machine->cabLook.returning.ticks || t.machine->orbit.returning.ticks) {
-            auto m = std::make_shared<State>(*t.machine);
-            updateLook(&*m, input);
-            t.machine = m;
+            t.worlds.front().cabLook.returning.ticks || t.worlds.front().orbit.returning.ticks) {
+            updateLook(&t.worlds.front(), input);
         }
         return;
     }
     t.session = Session::Running;
     ++t.elapsed;
-    double previousZ = t.machine->position.z;
-    Vec nose = rotate(t.machine->attitude, forward);
-    t.machine = std::make_shared<const State>(update(*t.machine,input));
-    auto &m = *t.machine;
+    double previousZ = t.worlds.front().position.z;
+    Vec nose = rotate(t.worlds.front().attitude, forward);
+    auto &m = t.worlds.front();
+    m = update(std::move(m), input);
 
     if (m.phase == Phase::Crashed) return fail(&t, "IMPACT");
     if (m.pilot.unconsciousTicks) return fail(&t, "BLACKOUT");
@@ -201,8 +191,8 @@ void train(State *s, const Controls &c) {
 TrainingView trainingView(const Training &t) {
     TrainingView v{t.session, t.lesson, t.passed};
     v.paused = t.paused;
-    if (!t.machine) return v;
-    const auto &m = *t.machine;
+    if (t.worlds.empty()) return v;
+    const auto &m = t.worlds.front();
     v.time = t.elapsed*dt;
     v.resultTime = t.resultTicks*dt;
     v.result = t.result;

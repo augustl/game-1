@@ -1,5 +1,6 @@
 #include "flight.hpp"
 #include <algorithm>
+#include <utility>
 
 namespace {
 constexpr int width = Coating::width, rows = Coating::rows;
@@ -184,7 +185,7 @@ Lance lance(const Wash &w) {
 
 State washStart() {
     auto s = dispatch();
-    s.wash.dust = .93;
+    s.wash.finish.dust = .93;
     service(&s, {.serviceBay = true});
     return s;
 }
@@ -203,19 +204,18 @@ void service(State *s, const Controls &c) {
     if (c.serviceBay || c.reset) {
         bool reset = w.active && c.reset;
         for (auto &o : s->maintenance.loops) o.testTicks = 0;
-        auto film = w.film && !reset ? std::make_shared<Coating>(*w.film) : std::make_shared<Coating>();
+        Coating film = w.finish.film && !reset ? *w.finish.film : Coating{};
         // The shortcut skips the drying cycle. Only the mud that reached
         // the drain leaves the ship. Wet streaks settle back on the paint.
-        for (Film &t : film->cells) {
-            float soil = t.soil + t.mud + std::min(float(w.dust), std::max(0.f, 1.f - t.soil));
+        for (Film &t : film.cells) {
+            float soil = t.soil + t.mud + std::min(float(w.finish.dust), std::max(0.f, 1.f - t.soil));
             t = {.soil = reset ? .93f : soil};
         }
         if (reset) {
-            w = {.film = film, .active = true};
+            w = {.finish = hullFinish(std::move(film)), .active = true};
         } else {
-            w.film = film;
+            w.finish = hullFinish(std::move(film));
             w.active = !w.active;
-            w.dust = 0;
             w.flowing = w.spraying = false;
             w.velocity = {};
         }
@@ -230,8 +230,8 @@ void service(State *s, const Controls &c) {
     w.rinse = c.rinse;
     w.spraying = !w.hands && (c.rinse || c.foam);
     if (w.ticks % 4 || (!w.spraying && !w.flowing)) return;
-    auto film = std::make_shared<Coating>(*w.film);
-    if (w.spraying) spray(&*film, w);
-    w.flowing = runoff(&*film);
-    w.film = film;
+    Coating film = *w.finish.film;
+    if (w.spraying) spray(&film, w);
+    w.flowing = runoff(&film);
+    w.finish = hullFinish(std::move(film), w.finish.dust);
 }

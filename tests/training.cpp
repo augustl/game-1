@@ -32,7 +32,7 @@ static void isolation() {
     CHECK(pointerHit(prepare(s),-340,-32).control == Switch::SchoolHover);
     CHECK(pointerHit(prepare(s),-340,95).control == Switch::None); // B1 needs C
     click(&s,Switch::SchoolDock);
-    CHECK(!s.training.machine);
+    CHECK(s.training.worlds.empty());
     click(&s,Switch::SchoolHover);
     run(&s,5,{.reset=true,.restart=true,.serviceBay=true,.phone=PhoneAction::Toggle,.seat=true});
     CHECK(s.training.session == Session::Ready && !s.phone.held);
@@ -45,7 +45,7 @@ static void isolation() {
     run(&s,1,{up});
     CHECK(s.training.passed[size_t(Lesson::Hover)] && s.phone.licence.ship == ShipRating::None);
     click(&s,Switch::SchoolExit);
-    CHECK(s.training.session == Session::Off && !s.training.machine);
+    CHECK(s.training.session == Session::Off && s.training.worlds.empty());
     CHECK(before.phone == s.phone && before.ground == s.ground && s.bay == before.bay);
     CHECK(s.district.tramTick != before.district.tramTick);
     click(&s,Switch::TrainingPC);
@@ -56,41 +56,45 @@ static void cabControls() {
     auto s = desk();
     auto outside = s;
     click(&s,Switch::SchoolTaxi);
-    auto car = *s.training.machine;
+    auto car = s.training.worlds.front();
     s = update(s,{.pilotView=PilotView::Overhead});
-    CHECK(!s.training.elapsed && s.training.machine->tick==car.tick);
+    CHECK(!s.training.elapsed && s.training.worlds.front().tick==car.tick);
     auto view = prepare(s);
     Vec point = vec_add(vec_add(overheadCentre, vec_scale(right, ((overheadX(1)-480)*overheadScale))), vec_scale(unit({0,-1,1}), .030));
     double k = focalLength*cockpitScale*view.zoom/dot(point,view.viewForward);
     CHECK(pointerHit(view,k*dot(point,view.viewRight),-k*dot(point,view.viewUp)).control == Switch::Parking);
     click(&s,Switch::Parking);
-    CHECK(!s.training.machine->ground.parking);
+    CHECK(!s.training.worlds.front().ground.parking);
     CHECK(s.ground==outside.ground && s.phone==outside.phone);
-    auto saved = s.training.machine;
+    auto saved = s.training.worlds.front();
     click(&s,Switch::SchoolPause);
     CHECK(schoolDesktop(prepare(s).school));
     run(&s,300,{forward});
-    CHECK(s.training.machine==saved && s.training.elapsed==1);
+    CHECK(s.training.worlds.front()==saved && s.training.elapsed==1);
     CHECK(s.district.tramTick!=outside.district.tramTick);
     CHECK(pointerHit(prepare(s),0,-32).control==Switch::SchoolPause);
     click(&s,Switch::SchoolPause);
-    CHECK(s.training.machine==saved && liveExercise(prepare(s).school));
+    CHECK(s.training.worlds.front()==saved && liveExercise(prepare(s).school));
     for (Controls input : {Controls{.mouseX=37,.mouseY=55,.wheel=1},
                            Controls{.look=true,.panX=71,.panY=35,.zoomWheel=2},
                            Controls{.heldButton=Switch::LeftPedal,.tintDelta=.2},
                            Controls{.pilotView=PilotView::Computer}}) {
-        auto reference = update(*s.training.machine,input);
+        auto reference = update(s.training.worlds.front(),input);
         s = update(s,input);
-        CHECK(*s.training.machine==reference);
+        CHECK(s.training.worlds.front()==reference);
         CHECK(prepare(s).viewForward==prepare(reference).viewForward);
     }
     CHECK(prepare(s,View::Chase).camera==View::Chase);
     s = update(s,{.mouseX=35});
-    CHECK(s.training.machine->stickX);
+    CHECK(s.training.worlds.front().stickX);
+    const auto running = s;
+    CHECK(running == s);
     click(&s,Switch::SchoolPause);
-    CHECK(!s.training.machine->stickX);
+    CHECK(!s.training.worlds.front().stickX);
+    CHECK(running.training.worlds.front().stickX);
+    CHECK(running.training.worlds.front().training.worlds.empty());
     click(&s,Switch::SchoolExit);
-    CHECK(!s.training.machine && s.training.session==Session::Off);
+    CHECK(s.training.worlds.empty() && s.training.session==Session::Off);
     CHECK(s.cabLook==outside.cabLook && s.ground==outside.ground && s.phone==outside.phone);
 }
 
@@ -101,7 +105,7 @@ static void truck() {
     CHECK(liveExercise(view.school) && view.liftCameras && view.ground.place==Place::Forklift);
     run(&s,400,{forward});
     run(&s,70,{.rotation=vec_scale(up, -1)});
-    CHECK(s.training.reached && s.training.machine->bay.pallets[0].support == Support::Forks);
+    CHECK(s.training.reached && s.training.worlds.front().bay.pallets[0].support == Support::Forks);
     while (trainingView(s.training).gap > 1.05 && s.training.elapsed < 1200) run(&s,1,{vec_scale(forward, -1)});
     run(&s,200,{up});
     run(&s,120,{.rotation=up});
@@ -113,9 +117,9 @@ static void groundHandling() {
     auto s = desk();
     click(&s,Switch::SchoolTaxi);
     CHECK(liveExercise(prepare(s).school) && prepare(s).ground.place == Place::Pilot);
-    CHECK(s.training.machine->ground.parking);
+    CHECK(s.training.worlds.front().ground.parking);
     run(&s,120,{forward});
-    CHECK(!s.training.machine->ground.gear.speed);
+    CHECK(!s.training.worlds.front().ground.gear.speed);
     click(&s,Switch::Parking);
     run(&s,1600,{forward}); // Straight ahead misses the gate.
     CHECK(s.training.session==Session::Failed && !s.training.reached);
@@ -135,7 +139,7 @@ static void groundHandling() {
         run(&s,1,{vec_add(vec_scale(forward, std::clamp((speed-v.speed)*2.,-1.,1.)), vec_scale(right, steer))});
     }
     run(&s,180,{up});
-    CHECK(s.training.backedIn && !s.training.machine->ground.gear.speed);
+    CHECK(s.training.backedIn && !s.training.worlds.front().ground.gear.speed);
     CHECK(s.training.session==Session::Running && s.phone.licence.ship==ShipRating::None);
     click(&s,Switch::Parking);
     CHECK(s.training.session==Session::Passed && s.phone.licence.ship==ShipRating::T);

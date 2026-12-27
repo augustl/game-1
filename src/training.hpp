@@ -28,7 +28,7 @@ inline bool inExercise(Session session) {
 
 inline const State &controlledVehicle(const State &s) {
     const auto &t = s.training;
-    return inExercise(t.session) && !t.paused ? *t.machine : s;
+    return inExercise(t.session) && !t.paused ? t.worlds.front() : s;
 }
 
 struct TrainingView {

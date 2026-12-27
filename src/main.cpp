@@ -1423,14 +1423,14 @@ static void districtViews(Display *d) {
             if (s.training.elapsed) throw std::runtime_error("Looking around started exercise");
             auto sw = i==int(Lesson::Taxi) ? Switch::Parking : Switch::Dock;
             Vec local = vec_add(vec_add(overheadCentre, vec_scale(right, ((overheadX(sw==Switch::Parking?1:2)-480)*overheadScale))), vec_scale(unit({0,-1,1}), .030));
-            Vec point = rotate(s.training.machine->attitude, local);
+            Vec point = rotate(s.training.worlds.front().attitude, local);
             double k = focalLength*cockpitScale*scene.zoom/dot(point,scene.viewForward);
             render(d,scene,{},"school-overhead.png");
             pressSchoolControl(&test, k*dot(point,scene.viewRight),-k*dot(point,scene.viewUp),sw);
             schoolKey(&test, SDL_SCANCODE_1);
         }
         if (i==int(Lesson::Taxi)) {
-            if (s.training.machine->ground.parking) throw std::runtime_error("Taxi brake stayed set");
+            if (s.training.worlds.front().ground.parking) throw std::runtime_error("Taxi brake stayed set");
             for(int j=0; j<390; ++j) s=update(s,{forward});
             render(d,prepare(s),{},"school-taxi.png");
         }

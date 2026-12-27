@@ -122,16 +122,16 @@ static Uint8 filmByte(float value) {
 }
 
 static void uploadFilm(Display *d, const Wash &w) {
-    if (d->filmReady && w.film == d->uploaded) return;
+    if (d->filmReady && w.finish.film == d->uploaded) return;
     std::vector<SDL_Color> pixels(Coating::width * Coating::rows * Coating::panels);
-    if (w.film) {
+    if (w.finish.film) {
         for (size_t i = 0; i < pixels.size(); ++i) {
-            const Film &f = w.film->cells[i];
+            const Film &f = w.finish.film->cells[i];
             pixels[i] = {filmByte(f.soil), filmByte(f.water), filmByte(f.foam), filmByte(f.mud * 2)};
         }
     }
     upload(d->film, pixels.data());
-    d->uploaded = w.film;
+    d->uploaded = w.finish.film;
     d->filmReady = true;
 }
 
@@ -157,7 +157,7 @@ static void washView(Display *d, const Scene &s, int w, int h) {
         float4(wash.platform, double(wash.spraying)),
         float4(s.gun.tip, double(wash.rinse)),
         float4(s.gun.aim, s.gun.reach),
-        float4({freightPort.width*.5,freightPort.height,deck}, wash.film->drainedWater),
+        float4({freightPort.width*.5,freightPort.height,deck}, wash.finish.film->drainedWater),
         oilUniform(m.loops[0]), oilUniform(m.loops[1]),
         float4({wear(m.rack[0]), wear(m.rack[1]), wear(m.rack[2])}, wear(m.rack[3])),
         float4({double(wash.hands), wear(m.hand), double(m.carrying == Tool::Pump)}, trayZ),
@@ -292,7 +292,7 @@ void render(Display *d, const Scene &s, Overlay ui, const char *capture) {
         float4({double(s.headlights), double(s.floods), s.tint}, s.gearExtension),
         float4(s.worldToShip.v, s.worldToShip.w),
         float4(s.sunlight, double(s.cabinLight)),
-        float4({s.stickX, s.stickY, s.wash.dust}, double(s.maintenance.loops[0].cover)/coverTicks),
+        float4({s.stickX, s.stickY, s.wash.finish.dust}, double(s.maintenance.loops[0].cover)/coverTicks),
         float4({double(s.nav), double(s.amberFlash), double(s.redFlash)}, double(s.whiteFlash)),
         float4({s.ship.type.gearHalfWidth, s.ship.type.gearHalfLength, eyeHeight}, gearStroke),
         float4(rotate(s.worldToShip, unit(s.eye)), double(s.sunVisible)),

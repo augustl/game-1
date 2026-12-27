@@ -35,7 +35,7 @@ void strike(Ejecta *jet, State *s, Vec exit, Vec direction, double power, double
     double pressure = power * incidence / (1 + .075 * distance * distance);
     double amount = looseMaterial(p) * std::max(0., std::sqrt(pressure) - .05) / dustTicks;
     if (amount <= 0) return;
-    s->wash.dust = std::min(1., s->wash.dust + .18 * amount);
+    s->wash.finish.dust = std::min(1., s->wash.finish.dust + .18 * amount);
     jet->amount += amount;
     double weight = amount / jet->amount;
     jet->origin = vec_add(jet->origin, vec_scale(vec_sub(p, jet->origin), weight));

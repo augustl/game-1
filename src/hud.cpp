@@ -1422,7 +1422,7 @@ void handset(Canvas *p, const Phone &phone) {
             if (phone.app == brokers[i].app) return mobile::broker(p,phone,i);
     }
     box(p, 21, 75, 298, 42, navy);
-    const auto *job = phone.order.get();
+    const auto &job = phone.order;
     if (phone.page == PhonePage::Gigs || !job) {
         auto list = gigList(phone);
         text(p, 32,88,"WMS MOBILE",15,white);
@@ -1443,7 +1443,7 @@ void handset(Canvas *p, const Phone &phone) {
             double y = area.y;
             const auto &order = *list.rows[i].order;
             const auto &saved = phone.parked[int(order.item)];
-            bool current = job == &order;
+            const bool current = job && job->waybill == order.waybill;
             auto status = current ? "CURRENT" : saved.accepted ? "IN PROGRESS" : "AVAILABLE";
             box(p, area.x,y,area.w,area.h-2,i%2 ? lcdWhite : white);
             if (current) box(p, area.x,y,5,area.h-2,yellow);

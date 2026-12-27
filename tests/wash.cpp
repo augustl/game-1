@@ -1,6 +1,7 @@
 #include "prepare.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "Wash line %d: %s\n", __LINE__, #x); std::exit(1); } } while (false)
 
@@ -17,7 +18,7 @@ struct Amount {
 Amount amount(const State &s, int from = 0, int to = Coating::rows * Coating::panels) {
     Amount a{};
     for (int i = from * Coating::width; i < to * Coating::width; ++i) {
-        const Film &t = s.wash.film->cells[i];
+        const Film &t = s.wash.finish.film->cells[i];
         CHECK(t.soil >= 0 && t.mud >= 0 && t.foam >= 0 && t.water >= 0);
         a.soil += t.soil;
         a.suspended += t.mud;
@@ -48,8 +49,8 @@ void checkFlow() {
     CHECK(amount(trail, 0, 10).suspended > 0);
     auto dry = run(trail, 600);
     auto end = amount(dry);
-    CHECK(dry.wash.film->drainedMud > 0);
-    CHECK(std::abs(dirty.soil - end.soil - end.suspended - dry.wash.film->drainedMud) < .005);
+    CHECK(dry.wash.finish.film->drainedMud > 0);
+    CHECK(std::abs(dirty.soil - end.soil - end.suspended - dry.wash.finish.film->drainedMud) < .005);
     CHECK(prepare(start) == old && amount(start).foam == 0);
     auto wall = update(start, {.panX = 180*rad/.0026});
     CHECK(prepare(wall).gun.reach == 10);
@@ -60,9 +61,9 @@ void checkFlow() {
 void checkRedeposition() {
     // Start with the bottom two metres spotless. The lance points above them.
     auto start = washStart();
-    auto film = std::make_shared<Coating>(*start.wash.film);
-    for (int i = 0; i < 20 * Coating::width; ++i) film->cells[i] = {};
-    start.wash.film = film;
+    auto film = *start.wash.finish.film;
+    for (int i = 0; i < 20 * Coating::width; ++i) film.cells[i] = {};
+    start.wash.finish = hullFinish(std::move(film));
     auto soaked = run(run(start, 60, {.foam = true}), 240);
     auto rinse = run(soaked, 48, {.rinse = true});
     CHECK(amount(rinse, 0, 10).soil == 0);
@@ -72,11 +73,11 @@ void checkRedeposition() {
     auto dry = run(trail, 1200);
     CHECK(amount(dry, 10, 18).suspended == 0);
     CHECK(amount(dry, 10, 18).soil >= bottom.soil);
-    CHECK(dry.wash.film->cells[14 * Coating::width + 40].soil == 0);
+    CHECK(dry.wash.finish.film->cells[14 * Coating::width + 40].soil == 0);
     auto out = update(dry, {.serviceBay = true});
     CHECK(amount(out, 10, 18).soil == amount(dry, 10, 18).soil);
     CHECK(std::abs(amount(start).soil - amount(dry).soil - amount(dry).suspended -
-                   dry.wash.film->drainedMud) < .005);
+                   dry.wash.finish.film->drainedMud) < .005);
 
     // Point the jet at the streak. It should lift the deposited grit again.
     auto lower = update(dry, {.panY = 100});
@@ -108,17 +109,17 @@ void checkService() {
     auto s = dispatch();
     s.throttle = .1;
     s = run(s, 180, {.thrustAxes = {0,1,0}});
-    CHECK(s.phase == Phase::Parked && s.wash.dust > 0 && !s.wash.film);
+    CHECK(s.phase == Phase::Parked && s.wash.finish.dust > 0 && !s.wash.finish.film);
     s = run(s, 240);
     auto bay = update(s, {.serviceBay = true});
     CHECK(bay.wash.active && amount(bay).soil > 0);
-    CHECK(prepare(s, View::Chase).wash.dust == s.wash.dust);
+    CHECK(prepare(s, View::Chase).wash.finish.dust == s.wash.finish.dust);
     auto washed = run(bay, 120, {.rinse = true});
     auto out = update(run(washed, 540), {.serviceBay = true});
-    CHECK(!out.wash.active && out.wash.dust == 0 && amount(out).soil < amount(bay).soil);
+    CHECK(!out.wash.active && out.wash.finish.dust == 0 && amount(out).soil < amount(bay).soil);
     CHECK(out.phone == s.phone && out.bay == s.bay && out.ship == s.ship);
     CHECK(out.tick == s.tick && out.ground == s.ground);
-    CHECK(prepare(out, View::Chase).wash.film == out.wash.film);
+    CHECK(prepare(out, View::Chase).wash.finish.film == out.wash.finish.film);
     CHECK(amount(update(out, {.serviceBay = true})).soil == amount(out).soil);
     s.phase = Phase::Flying;
     CHECK(!update(s, {.serviceBay = true}).wash.active);

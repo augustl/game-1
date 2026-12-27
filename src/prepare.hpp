@@ -391,9 +391,9 @@ struct Scene {
     bool socket{true};
     double shipFuel{};
     std::optional<double> carriedCell{};
-    std::shared_ptr<const WorkOrder> dispatchOrder{};
+    std::optional<WorkOrder> dispatchOrder{};
     Offers consignments{};
-    std::shared_ptr<const WorkOrder> posting{};
+    std::optional<WorkOrder> posting{};
     double baySeconds{}, bayFocal{360. / .62};
     std::optional<LiftCameras> liftCameras{};
     PlayerPose player{};

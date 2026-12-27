@@ -8,7 +8,6 @@
 #include "navigation.hpp"
 #include <bitset>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -284,13 +283,14 @@ struct Training {
     bool paused{};
     Lesson lesson{};
     std::bitset<size_t(Lesson::Count)> passed{};
-    // Only a running exercise owns a second world. Its own PC is always off.
-    std::shared_ptr<const State> machine{};
+    // Only an active lesson owns a world. A vector permits the recursive
+    // State element type and keeps copies independent. The inner PC stays off.
+    std::vector<State> worlds{};
     int elapsed{}, held{}, resultTicks{};
     double yaw{}, initialSpeed{};
     bool reached{}, backedIn{};
     std::string_view result{};
-    bool operator==(const Training &) const;
+    bool operator==(const Training &) const = default;
 };
 
 struct State {
