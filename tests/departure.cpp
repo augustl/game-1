@@ -946,8 +946,87 @@ static void playerMotion() {
     CHECK(prepare(s).player.right.hand == rest.right.hand);
 }
 
+static void flightDeckRun() {
+    std::string name{};
+    appendName(&name,"  rae   chen-9!?");
+    CHECK(name=="RAE CHEN-9");
+    appendName(&name," 123456789");
+    CHECK(name.size()==nameLength);
+    OperatorId id{name,3};
+    auto s = menuStart(0,id);
+    auto view = prepare(s);
+    CHECK(s.phone.licence.holder == id && !s.phone.held && !view.phoneDocked);
+    CHECK(s.phone.verified && s.phone.pickedUp && !view.orderClosed);
+    CHECK(s.phone.page == PhonePage::Job && gigList(s.phone).count == 1);
+    CHECK(s.ground.place == Place::Foot && view.player.seatYaw == emptySeatYaw);
+    CHECK(view.actionHint.empty() && update(s,{.seat=true}).ground.place == Place::Foot);
+    CHECK(!view.hudActive && !view.showWarehouse && view.bayWithCockpit);
+    CHECK(onFlightPad(s) && !atBerth(s) && !s.ground.bridges[0].stroke);
+    CHECK(s.ground.parking && s.ground.engines && !s.throttle && !s.actualThrottle);
+    CHECK(isLocked(s.ground.airstair) && isLocked(s.ground.shutter));
+    CHECK(s.bay.pools[size_t(Depot::Central)].spare && onDeck(s.bay) && clampedCargo(s.ground));
+    CHECK(s.computer.active == directRoute(Depot::NorthRidge));
+    run(&s,57,forward);
+    CHECK(prepare(s).actionHint=="SIT IN PILOT SEAT");
+    s = update(s,{.seat=true});
+    run(&s,seatTicks+combinerTicks/2);
+    view = prepare(s);
+    CHECK(view.phoneDocked && view.hudActive && view.lensTravel>0 && view.lensTravel<1);
+    CHECK(view.actionHint=="LEAVE PILOT SEAT" && view.player.seatYaw == 0);
+    run(&s,combinerTicks);
+    view = prepare(s);
+    CHECK(view.lensTravel == 1 && view.corridor.count == 4);
+    CHECK(length(vec_sub(view.hudRight,right)) < 1e-9);
+    // The hinge stays on the chair. A shift in eye position moves the
+    // projected image on the glass but leaves each gate over the same ground.
+    auto leaning = s;
+    leaning.rider.lean.z = -2.4 * rad;
+    leaning.rider.compression = -.032;
+    auto shifted = prepare(leaning);
+    CHECK(shifted.hudHinge == view.hudHinge && shifted.hudRight == view.hudRight);
+    CHECK(length(vec_sub(shifted.cabinEye,view.cabinEye)) > .03);
+    CHECK(length(vec_sub(vec_add(shifted.eye,shifted.corridor.gates[0]),
+                         vec_add(view.eye,view.corridor.gates[0]))) < 1e-7);
+    auto leaving = update(s,{.seat=true});
+    run(&leaving,combinerTicks/2);
+    CHECK(prepare(leaving).lensTravel > 0 && prepare(leaving).lensTravel < 1);
+    run(&leaving,seatTicks);
+    auto empty = prepare(leaving);
+    CHECK(!empty.hudActive && !empty.lensTravel && empty.player.seatYaw == emptySeatYaw);
+    CHECK(length(vec_sub(empty.hudHinge,view.hudHinge)) > .3);
+    CHECK(length(vec_sub(empty.hudRight,rotate(turn(vec_scale(up,emptySeatYaw)),Vec{0,0,1}))) < 1e-9);
+    CHECK(!prepare(s,View::Chase).hudActive && !prepare(s,View::Chase).corridor.count);
+    auto off = update(s,{.taps={{NavKey::Combiner}}});
+    CHECK(!prepare(off).hudActive && !prepare(off).corridor.count);
+    auto reset = update(off,{.reset=true});
+    CHECK(reset.ground == newGame().ground && reset.cabLook == newGame().cabLook);
+    CHECK(reset.phone.licence.holder == id && reset.cockpit.hudSelected && !reset.phone.held);
+    CHECK(update(off,{.restart=true}).phone.licence.holder == id);
+    auto taxi = s;
+    press(&taxi,Switch::Engines);
+    press(&taxi,Switch::Taxi);
+    CHECK(prepare(taxi).corridor.taxi == TaxiGuide::ToPad && !prepare(taxi).corridor.count);
+    CHECK(prepare(taxi,View::Chase).corridor.taxi == TaxiGuide::None);
+    s.phase = Phase::Crashed;
+    CHECK(prepare(s).actionHint.empty());
+    run(&s,360);
+    CHECK(s.ground.feet == staffEntrance && s.phone.licence.flightRevoked);
+    CHECK(s.phone.licence.holder == id && !s.phone.verified && !s.ground.engines);
+
+    auto lift = opening();
+    CHECK(prepare(lift).actionHint == "EXIT FORKLIFT");
+    auto foot = update(lift,{.seat=true});
+    CHECK(prepare(foot).actionHint == "ENTER FORKLIFT");
+    CHECK(prepare(update(foot,{.phone=PhoneAction::Toggle})).actionHint.empty());
+    lift.bay.lifts[0].truck.speed = .3;
+    CHECK(prepare(lift).actionHint.empty() && driving(update(lift,{.seat=true})));
+    auto wash = washStart();
+    CHECK(prepare(wash).actionHint == "STOW LANCE");
+    CHECK(prepare(update(wash,{.seat=true})).actionHint == "TAKE LANCE");
+}
+
 static void staffEntranceRun() {
-    State s = menuStart(0);
+    State s = menuStart(1);
     auto view = prepare(s);
     CHECK(s.ground.place == Place::Foot && s.ground.feet == staffEntrance);
     CHECK(s.phone.held && view.player.phoneRaise == 1 && !view.phoneDocked);
@@ -967,11 +1046,11 @@ static void staffEntranceRun() {
     CHECK(s.phone.app == App::Wms && s.phone.page == PhonePage::Gigs);
     CHECK(gigList(s.phone).count == 1 && phoneHit(100,310,s.phone) == PhoneAction::None);
     run(&s,startupTicks-wmsTapTick);
-    CHECK(s.phone==newGame().phone && opening().phone.startup==startupTicks);
-    s = newGame();
+    CHECK(s.phone==warehouseStart().phone && opening().phone.startup==startupTicks);
+    s = warehouseStart();
     CHECK(s.phone.order == s.content.order && view.pickupBin == pumpRack);
     CHECK(view.parkedLift && s.bay.pallets[0].support == Support::Rack);
-    CHECK(driving(scenarios[0].start()) && liftEnabled(scenarios[0].start()));
+    CHECK(driving(scenarios[2].start()) && liftEnabled(scenarios[2].start()));
     for (auto phase : {Phase::Parked, Phase::Flying, Phase::Crashed}) {
         auto later = s;
         later.ground.place = Place::Pilot;
@@ -980,7 +1059,7 @@ static void staffEntranceRun() {
         later.phase = phase;
         later.job = phase == Phase::Parked ? Job::Arrived : Job::Dispatch;
         later.phone.balance = 123;
-        later.bay.spare.reset();
+        later.bay.pools[size_t(Depot::Central)].spare.reset();
         auto reset = update(later,{.reset=true});
         CHECK(reset.ground == s.ground && reset.bay == s.bay && reset.phone == s.phone);
         if (phase == Phase::Crashed) {
@@ -1045,7 +1124,7 @@ static void staffEntranceRun() {
     run(&s,220,{},1);
     CHECK(s.bay.pallets[0].support==Support::Ship && s.ship.massKg==freighter.referenceKg);
     CHECK(s.phone.order==order && !s.phone.verified && !clampedCargo(s.ground));
-    CHECK(s.bay.spare->charge>.42 && s.bay.lifts[size_t(Depot::Central)].charge<.86);
+    CHECK(s.bay.pools[size_t(Depot::Central)].spare->charge>.42 && s.bay.lifts[size_t(Depot::Central)].charge<.86);
 }
 
 static void useCharger(State *s, Switch control, Vec point, double offset) {
@@ -1092,10 +1171,10 @@ static void crateLock() {
 }
 
 static void poolTrucks() {
-    State s = newGame();
+    State s = warehouseStart();
     s = update(s,{.phone=PhoneAction::Toggle});
     run(&s,phoneTicks);
-    auto &other = *s.bay.spare;
+    auto &other = *s.bay.pools[size_t(Depot::Central)].spare;
     s.ground.feet = {2.1,0,16.};
     auto plugged = update(s,{.seat=true});
     CHECK(driving(plugged) && !liftEnabled(plugged));
@@ -1103,7 +1182,7 @@ static void poolTrucks() {
     CHECK(plugged.bay.lifts[size_t(Depot::Central)].truck.position==other.truck.position);
     CHECK(plugged.bay.lifts[size_t(Depot::Central)].lift==.09);
 
-    auto &leads = s.bay.leads;
+    auto &leads = s.bay.pools[size_t(Depot::Central)].leads;
     useCharger(&s,Switch::ChargeRight,chargePort(other),1.);
     CHECK(other.charger<0 && leads.hand==1 && fullHands(s.bay));
     useCharger(&s,Switch::SparePort,chargePort(other),1.);
@@ -1124,7 +1203,7 @@ static void poolTrucks() {
     // The aisle between two trucks can be within reach of both seats.
     auto close = s;
     close.bay.lifts[size_t(Depot::Central)].truck.position.x = -1.8;
-    close.bay.spare->truck.position.x = 1.8;
+    close.bay.pools[size_t(Depot::Central)].spare->truck.position.x = 1.8;
     close.ground.feet = {.42,0,16.};
     close = update(close,{.seat=true});
     CHECK(driving(close) && close.bay.lifts[size_t(Depot::Central)].number==8);
@@ -1146,14 +1225,37 @@ static void poolTrucks() {
     CHECK(!carrying(s.bay,Depot::Central) && palletCarrier(s.bay, load).number==7);
 }
 
+static void ridgeService() {
+    auto s = receiving();
+    s.ground.place = Place::Foot;
+    auto &north = s.bay.pools[size_t(Depot::NorthRidge)];
+    const auto central = s.bay.pools[size_t(Depot::Central)];
+    auto &lift = s.bay.lifts[size_t(Depot::NorthRidge)];
+    CHECK(lift.number==12 && north.spare && north.spare->number==13);
+    north.spare->charge = .42;
+    useCharger(&s,Switch::BoostCradle,boostCradle,-1.45);
+    CHECK(s.bay.carriedPack && !north.benchPack);
+    useCharger(&s,Switch::BoostCradle,boostCradle,-1.45);
+    CHECK(!s.bay.carriedPack && north.benchPack && north.spare->charge>.42);
+    useCharger(&s,Switch::ChargeRight,chargePort(*north.spare),1.);
+    CHECK(north.leads.hand==1 && !connected(*north.spare));
+    press(&s,Switch::DropPlug);
+    run(&s,210);
+    CHECK(north.leads.loose[1]->y==plugFloor && !fullHands(s.bay));
+    s.ground.feet = {2.1,0,16.};
+    s = update(s,{.seat=true});
+    CHECK(driving(s) && liftEnabled(s) && lift.number==13 && prepare(s).parkedLift->number==12);
+    CHECK(s.bay.pools[size_t(Depot::Central)]==central);
+}
+
 static void boostTruck() {
-    auto s = update(newGame(), {.phone=PhoneAction::Toggle});
+    auto s = update(warehouseStart(), {.phone=PhoneAction::Toggle});
     run(&s,phoneTicks);
     auto &lift = s.bay.lifts[size_t(Depot::Central)];
     lift.charge = 0;
     lift.truck.position = {0,0,10};
     useCharger(&s, Switch::BoostCradle, boostCradle, -1.45);
-    CHECK(s.bay.carriedPack == 1. && !s.bay.benchPack);
+    CHECK(s.bay.carriedPack == 1. && !s.bay.pools[size_t(Depot::Central)].benchPack);
     useCharger(&s, Switch::TruckPort, chargePort(lift), 1.45);
     CHECK(!s.bay.carriedPack && lift.booster);
     run(&s,1200);
@@ -1166,7 +1268,7 @@ static void boostTruck() {
     CHECK(!connected(lift) && s.bay.carriedPack);
     double remaining = *s.bay.carriedPack;
     useCharger(&s, Switch::BoostCradle, boostCradle, -1.45);
-    CHECK(!s.bay.carriedPack && *s.bay.benchPack > remaining);
+    CHECK(!s.bay.carriedPack && *s.bay.pools[size_t(Depot::Central)].benchPack > remaining);
     s.ground.feet = vec_add(lift.truck.position, vec_scale(right, 1.38));
     s = update(s,{.seat=true});
     CHECK(liftEnabled(s));
@@ -1177,8 +1279,10 @@ static void boostTruck() {
 int main() {
     crateLock();
     boostTruck();
+    flightDeckRun();
     staffEntranceRun();
     poolTrucks();
+    ridgeService();
     auto trial = orbitalStart();
     trial.cabLook.y = -1.03;
     click(&trial, Switch::Dock);

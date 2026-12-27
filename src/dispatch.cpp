@@ -6,6 +6,16 @@ State dispatch(const Shift &content) {
                       .dispatch = content.order},
             .computer = {.active = directRoute(content.destination), .page = Page::Route},
             .attitude = terminalFrame(Depot::Central)};
+    for (Depot site : {Depot::Central, Depot::NorthRidge}) {
+        auto &pool = s.bay.pools[size_t(site)];
+        auto &lift = s.bay.lifts[size_t(site)];
+        lift.number = site == Depot::Central ? 7 : 12;
+        auto &spare = pool.spare.emplace();
+        spare.number = lift.number + 1;
+        spare.truck.position = {-liftStand.x,0,liftStand.z};
+        spare.charger = 1;
+        pool.benchPack = 1.;
+    }
     s.bay.pallets[0] = {crateSeat, 0, Support::Ship};
     s.ship.massKg = s.ship.type.loadedWithoutFuelKg + s.fuelKg;
     return s;
@@ -35,7 +45,7 @@ State opening(const Shift &content) {
     atDock(&s, Depot::Central);
     s.bay.pallets[0] = {palletStand};
     s.ship.massKg -= palletKg;
-    s.ground.start = BerthStart::Forklift;
+    s.ground.start = DispatchStart::Forklift;
     s.phone.floorPickup = true;
     s.ground.place = Place::Forklift;
     s.ground.clamp = {};
@@ -44,25 +54,37 @@ State opening(const Shift &content) {
     return s;
 }
 
-State newGame(const Shift &content) {
-    State s = opening(content);
+static State centralShift(State s) {
     s.ground.place = Place::Foot;
-    s.ground.start = BerthStart::StaffEntrance;
+    s.phone.offers = {}; // North Ridge advertises its loads at the receiving desk.
+    // North Ridge keeps its first truck in the unloading lane.
+    s.bay.lifts[size_t(Depot::Central)].truck.position = liftStand;
+    for (auto &lift : s.bay.lifts) lift.charge = .86;
+    for (auto &pool : s.bay.pools) pool.spare->charge = .42;
+    s.bay.centralPickup = pumpRack;
+    return s;
+}
+
+State newGame(const Shift &content) {
+    auto s = centralShift(dispatch(content));
+    s.ground.start = DispatchStart::FlightDeck;
+    s.ground.parking = true;
+    s.ground.feet = {-1.05, deck, pilotSeat.z + 1.88};
+    s.cabLook = {27 * rad, 17 * rad};
+    s.cockpit.hudSelected = true;
+    // The outbound crew has already scanned and reported this pickup.
+    s.phone.verified = s.phone.pickedUp = true;
+    return s;
+}
+
+State warehouseStart(const Shift &content) {
+    auto s = centralShift(opening(content));
+    s.ground.start = DispatchStart::StaffEntrance;
     s.phone.floorPickup = false;
     s.phone.page = PhonePage::Gigs;
-    s.phone.offers = {}; // North Ridge advertises its loads at the receiving desk.
     s.ground.feet = staffEntrance;
     s.phone.held = true;
     s.player.phoneLift = phoneTicks;
-    s.bay.lifts[size_t(Depot::Central)].truck.position = liftStand;
-    s.bay.lifts[size_t(Depot::Central)].charge = .86;
-    auto &spare = s.bay.spare.emplace();
-    spare.number = 8;
-    spare.truck.position = {-liftStand.x,0,liftStand.z};
-    spare.charge = .42;
-    spare.charger = 1;
-    s.bay.benchPack = 1.;
-    s.bay.centralPickup = pumpRack;
     s.bay.pallets[0] = {pumpRack, 90 * rad, Support::Rack};
     return s;
 }

@@ -37,6 +37,9 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 collarTarget; // gap, lateral offset and yaw at DOCK, then terminal rear wall
     vec4 overhead, tyres, axleSpin;
     vec4 powerGrip; // lever and slot midpoint
+    vec4 skinTone, hairTone, shirtTone, vestTone; // skinTone.w carries haircut
+    vec4 hudMount; // hinge xz and pane right axis xz in ship coordinates
+    vec4 combiner; // lens travel, taxi direction in terminal Z, sill offset, gap
     vec4 hips, chest, operatorHead, facing; // w carries phone travel, seat swivel, harness engagement and pivot z
     vec4 joints[12]; // Shoulder, elbow, glove, knee, ankle and toe on each side
     vec4 drinks[4]; // pairs of centre and orientation in ship axes from the resting eye
@@ -79,7 +82,7 @@ layout(set=3, binding=0, std140) uniform Camera {
     vec4 lunch; // centre relative to the walking eye, meal in hand
     vec4 boost; // bench, carried, active truck and spare pack charge (-1 if absent)
     vec4 parkedBase, parkedTip, liftPool; // parked lift height, pack levels, second truck number (0 if absent)
-    vec4 post[2], plug[2]; // post w holds truck number and parked skid index, plug w selects cradle, current truck or spare
+    vec4 post[2], plug[2]; // post[1].w holds parked skid index, plug w selects cradle, current truck or spare
     vec4 truckTip, truckBase; // rigid rotation, tipped origin and one-based carried skid index
     vec4 skids[20]; // centre and cos yaw, then sin yaw, document, kind and remaining gas (-1 intact)
 #elif defined(VIEW_PLANET) || defined(VIEW_TERRAIN) || defined(VIEW_CABIN) || defined(VIEW_CHASE) || defined(VIEW_DUST)

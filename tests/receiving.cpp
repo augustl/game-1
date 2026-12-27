@@ -74,7 +74,8 @@ static State unload(State s, Depot site, int index) {
     run(&s, 430, {}, 1);
     CHECK(p.support == Support::Floor && p.site == site);
     CHECK(std::abs(p.position.z - inbound.z) < .85);
-    run(&s, 240, vec_scale(forward, -1));
+    // Brake before the charging stalls, leaving room to swing around IN-01.
+    run(&s, 228, vec_scale(forward, -1));
     run(&s, 360, up);
     s = update(s, {.seat = true});
     CHECK(s.ground.place == Place::Foot && s.bay.lifts[size_t(other)] == parked);
@@ -190,7 +191,7 @@ static void handset() {
 }
 
 static void walkingPhone() {
-    auto s = newGame();
+    auto s = warehouseStart();
     auto job = s.phone.order;
     const auto route = s.computer;
     for (int i=0; i<glanceTicks; ++i)
@@ -301,7 +302,7 @@ static void checkScanner() {
 }
 
 static void binAddresses() {
-    auto s = newGame();
+    auto s = warehouseStart();
     tap(&s,gigRow(0));
     const auto &job = *s.phone.order;
     CHECK(pickBin(job) == "A-2-03" && dropBin(job) == "IN-01");
@@ -805,7 +806,23 @@ static void valve(State s) {
     CHECK(paid(s.phone) && s.phone.balance == 1385 && s.phone.offers[0]->target == Depot::Central);
 }
 
+static void firstDelivery() {
+    auto s = newGame();
+    run(&s,57,forward);
+    s = update(s,{.seat=true});
+    run(&s,seatTicks+combinerTicks);
+    CHECK(s.ground.place == Place::Pilot && prepare(s).phoneDocked);
+    flyLeg(&s,true);
+    CHECK(prepare(s).corridor.taxi == TaxiGuide::ToDock);
+    dock(&s);
+    CHECK(prepare(s).corridor.taxi == TaxiGuide::None);
+    s = unload(s,Depot::NorthRidge,0);
+    sign(&s);
+    CHECK(paid(s.phone) && s.phone.balance == 360);
+}
+
 int main() {
+    firstDelivery();
     walkingPhone();
     handset();
     checkScanner();

@@ -77,6 +77,7 @@ constexpr VehicleSpec undercarriage{
     .motorResponse = .22, .grip = .68, .spring = 300000, .damping = 45000, .travel = .26};
 
 State newGame(const Shift &content = openingShift());
+State warehouseStart(const Shift &content = openingShift());
 State opening(const Shift &content = openingShift());
 State receiving(const Shift &content = openingShift());
 void recordLanding(State *s, Vec normal);
@@ -87,5 +88,12 @@ bool hatchClear(const Warehouse &w, Depot site);
 bool hitsDepot(Vec start, Vec end, Body body);
 bool blockedByTerminal(const State &s, Vec position);
 void groundControls(State *s, const Controls &c);
+struct SeatChange {
+    Place destination{};
+    Vec feet{};
+    double heading{};
+    bool spare{};
+};
+std::optional<SeatChange> seatChange(const State &s);
 void walk(State *s, const Controls &c);
 void taxi(State *s, Vec applied);

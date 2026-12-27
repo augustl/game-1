@@ -200,7 +200,7 @@ bool loading(Display *d, LoadStage stage, const char *capture) {
     return true;
 }
 
-constexpr int flightSlots = 165, baySlots = 52;
+constexpr int flightSlots = 171, baySlots = 52;
 
 static Float4 plugUniform(int i, const ChargingLeads &leads, const Lift &lift, const Lift &other) {
     const Lift *connected = connectedTruck(i, lift, other);
@@ -250,6 +250,8 @@ void render(Display *d, const Scene &s, Overlay ui, const char *capture) {
                           double(s.ground.airstair.travel)/doorTime, double(s.ground.clamp.travel)/clampTicks},
                          double(clampedCargo(s.ground)));
     const auto &person = s.player;
+    const auto &outfit = operatorLooks[s.phone.licence.holder.look];
+    const auto guide = s.corridor.taxi;
     const auto &l = person.left, &rHand = person.right;
     const auto &bridge = s.ground.bridges[size_t(s.depot)];
     const auto pose = liftPose(s.bay);
@@ -331,6 +333,11 @@ void render(Display *d, const Scene &s, Overlay ui, const char *capture) {
         float4({s.ground.gear.wheels[0].spin,s.ground.gear.wheels[1].spin,
                 s.ground.gear.wheels[2].spin}, s.ground.gear.wheels[3].spin),
         float4(throttleGrip(s.throttle),throttleGrip(.5).z),
+        float4(outfit.skin,s.phone.licence.holder.look), float4(outfit.hair,0),
+        float4(outfit.shirt,0), float4(outfit.vest,0),
+        float4({s.hudHinge.x,s.hudHinge.z,s.hudRight.x},s.hudRight.z),
+        float4({s.lensTravel, guide == TaxiGuide::None ? 0. : guide == TaxiGuide::ToDock ? 1. : -1.,
+                s.dock.approach.offset},s.dock.approach.gap),
         float4(person.hips,person.phoneRaise), float4(person.chest,person.seatYaw),
         float4(person.head,person.harness), float4(person.facing,seatPivot.z),
         float4(l.shoulder,0), float4(l.elbow,0), float4(l.hand,0),
@@ -393,7 +400,7 @@ void render(Display *d, const Scene &s, Overlay ui, const char *capture) {
         float4(transformPoint(parkedPose, other.truck.position),other.truck.heading),
         float4(parkedPose.turn.v,parkedPose.turn.w),
         float4({other.lift, other.charge, s.bay.charge},s.parkedLift ? double(other.number) : 0.),
-        float4(chargingPost(0), double(s.bay.number)), float4(chargingPost(1),0),
+        float4(chargingPost(0),0), float4(chargingPost(1),0),
         plugUniform(0, s.leads, s.bay, other), plugUniform(1, s.leads, s.bay, other),
         float4(pose.turn.v,pose.turn.w), float4(s.showWarehouse ? transformPoint(pose, s.bay.truck.position) : Vec{0,-100,0},0)
     });

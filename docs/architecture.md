@@ -69,7 +69,7 @@ The [airstair](../shaders/airstair.glsl) uses one actuator. Its travel sets the 
 
 The [departure replay](../tests/departure.cpp) clicks the same projections as the player and checks the journey from forklift to takeoff.
 
-**Each depot owns its trucks, shelves, tray and cell rack.** In New Game, Central keeps two trucks. Boarding the spare swaps the trucks in storage. Each truck keeps its number, pose and battery. A pallet on the forks records the truck number so it stays with the right vehicle.
+**Each depot owns its trucks, shelves, tray and cell rack.** Central and North Ridge each keep two trucks, two leads and a portable booster. Boarding the spare swaps the trucks at that depot. Plugged trucks and boosters on their cradles recharge even when the operator is away. Each truck keeps its number, pose and battery. A pallet on the forks records the truck number so it stays with the right vehicle.
 
 Each movable pallet has one position, angle and support. On the floor, shelf or forks it belongs to a depot. On the ship the integral base can roll on the aft ball mat until the two jaws close. The clamp stroke narrows the available space for the corners of the base. The display uses that same stroke for the rods, end stops and locking lips. The aligned bridge puts both in a common frame at the berth. The difference in deck mass before and after a forklift movement determines how much weight transfers to the ship.
 
@@ -77,7 +77,7 @@ The gas rack uses a simple impact model. A sudden stop above 1.25 m/s ruptures t
 
 The scanner tests the centre ray against a document within three metres, with the racks, pallets and trucks as obstructions. It reads the identity of the document in the simulation. The renderer copies a crop of the current frame to the phone. No image decoding or GPU readback is needed to verify a shipment.
 
-A scan records a match against the current waybill. Switching orders preserves the scan and pickup report for each unfinished item. A new exchange starts with a blank record. The receiving clerk checks the physical item, destination and support when the pilot scans the staff ID. Each order pays once. For exchanges, receiving issues a new shipment ID and waybill in the opposite direction and replaces the slip on the case in place. The phone keeps the signed receipt until the pilot opens another job. Switching leaves the flight computer alone. The [receiving replay](../tests/receiving.cpp) checks both kinds of freight, repeat trips and payment.
+A scan records a match against the current waybill. Switching orders preserves the scan and pickup report for each unfinished item. A new exchange starts with a blank record. The receiving clerk checks the physical item, destination and support when the pilot scans the desk badge. Each order pays once. For exchanges, receiving issues a new shipment ID and waybill in the opposite direction and replaces the slip on the case in place. The phone keeps the signed receipt until the pilot opens another job. Switching leaves the flight computer alone. The [receiving replay](../tests/receiving.cpp) checks both kinds of freight, repeat trips and payment.
 
 Keep flight in double precision relative to the current body. A local floor can be flat while the route between depots follows the sphere. Use each depot's local vertical to place its floor. Try the same loading operation at both pads to catch accidental assumptions about which way is up.
 
@@ -266,6 +266,8 @@ Use the latest sampled value for a held axis. Preserve button presses and accumu
 Keep one-time effects such as sounds separate from replaceable visual snapshots when every occurrence matters.
 
 **Keep a switch click at the switch.** The [audio mixer](../src/audio.cpp) receives the source in ship or loading lane coordinates with the cue. It uses the latest ear position and head direction to set the level, stereo balance and high-frequency loss as the listener moves. The rear buttons click even when an interlock prevents motor travel. Each door motor runs only while its door moves. The stop sounds when the door reaches the end of its travel.
+
+**The dashboard speaker follows the instruments.** The mixer compares the current amber warning lamps with the previous set and plays four tones when a new one lights. It times the lower proximity tone in audio samples. Pad clearance during descent and sill gap in reverse set the interval. A warning takes priority over proximity tones.
 
 **The forklift sounds follow the machine.** Wheel speed sets the motor pitch. Torque changes its level. Carriage speed drives the hydraulic pump on the way up and the return valve on the way down. A change in pallet support triggers a single impact at the pallet. The last lift speed sets its strength. Scraping uses the estimated overlap of moving tines with the deck or pallet runners. It does not apply friction to the truck.
 

@@ -432,6 +432,117 @@ static void warehouse() {
     }
 }
 
+// Count separate impulses in the mixed signal, ignoring the quiet reverb tail.
+static int bursts(std::span<const Stereo> audio) {
+    int count = 0, quiet = sampleRate;
+    for (auto frame : audio) {
+        if (std::abs(frame.left) < .025f) {
+            ++quiet;
+            continue;
+        }
+        if (quiet > sampleRate/50) ++count;
+        quiet = 0;
+    }
+    return count;
+}
+
+static void instruments() {
+    Samples clips{};
+    warehouseSamples(&clips);
+    Mixer mixer{};
+    std::vector<Stereo> audio(sampleRate);
+    auto idle = listen(receiving());
+    CHECK(idle.cautions.none() && !idle.proximityPeriod);
+    auto brake = listen(update(receiving(),{forward}));
+    CHECK(brake.cautions.count()==1);
+    auto throttle = listen(update(dispatch(),{up}));
+    CHECK(throttle.cautions.count()==1 && throttle.cautions != brake.cautions);
+    CHECK(listen(update(dispatch(),{forward})).cautions==throttle.cautions);
+    CHECK(listen(update(dispatch(),{right})).cautions.none());
+    auto dark = update(dispatch(),{up});
+    dark.power.avionics = false;
+    CHECK(listen(dark).cautions.none());
+    auto service = dispatch();
+    service.maintenance.loops[0].cover = coverTicks;
+    service.maintenance.loops[1].filter->wear = .8;
+    CHECK(listen(service).cautions.count()==2);
+    service.maintenance.loops[1].temperature = 121;
+    CHECK(listen(service).cautions.count()==1); // HOT replaces FILT.
+    State home{};
+    home.position.y += 10;
+    home.phase = Phase::Flying;
+    home.velocity.y = -.2;
+    CHECK(listen(home).proximityPeriod>0);
+    mix(&mixer,clips,listen(home,View::Chase),{},audio);
+    CHECK(bursts(audio)==0);
+    mixer = {};
+    mix(&mixer,clips,brake,{},audio);
+    CHECK(bursts(audio)==4);
+    mix(&mixer,clips,brake,{},audio);
+    CHECK(bursts(audio)==0);
+    mix(&mixer,clips,idle,{},audio);
+    mix(&mixer,clips,brake,{},audio);
+    CHECK(bursts(audio)==4);
+
+    for (auto site : {Depot::Central,Depot::NorthRidge}) {
+        auto s = dispatch();
+        s.phase = Phase::Flying;
+        s.computer = {};
+        Vec normal = padNormal(site);
+        s.attitude = terminalFrame(site);
+        s.velocity = vec_scale(normal,-.3);
+        s.throttle = s.actualThrottle = .9;
+        s.position = vec_scale(normal,moon.radius+eyeHeight+21);
+        CHECK(!listen(s).proximityPeriod);
+        s.position = vec_scale(normal,moon.radius+eyeHeight+16);
+        auto high = listen(s);
+        s.position = vec_scale(normal,moon.radius+eyeHeight+1);
+        auto low = listen(s);
+        CHECK(high.proximityPeriod > low.proximityPeriod && low.proximityPeriod > 0);
+        CHECK(low.cautions.none());
+        s.throttle = s.actualThrottle = 0;
+        CHECK(listen(s).cautions.count()==1); // SINK RATE
+        s.velocity = normal;
+        CHECK(!listen(s).proximityPeriod);
+        s.velocity = vec_scale(normal,-.3);
+        s.position = vec_add(s.position,vec_scale(right,30));
+        CHECK(!listen(s).proximityPeriod);
+
+        s.phase = Phase::Parked;
+        s.ground.engines = false;
+        s.ground.parking = false;
+        s.ground.gear.speed = -.4;
+        s.velocity = rotate(s.attitude,{0,0,.4});
+        s.position = rotate(s.attitude,{0,moon.radius+eyeHeight,dockStop-tailArm-13});
+        CHECK(!listen(s).proximityPeriod);
+        s.position = rotate(s.attitude,{0,moon.radius+eyeHeight,dockStop-tailArm-10});
+        auto far = listen(s);
+        s.position = rotate(s.attitude,{0,moon.radius+eyeHeight,dockStop-tailArm-.5});
+        auto near = listen(s);
+        CHECK(far.proximityPeriod > near.proximityPeriod && near.proximityPeriod > 0);
+        CHECK(!listen(s,View::Chase).volume);
+        auto wide = s;
+        wide.position = rotate(s.attitude,{6,moon.radius+eyeHeight,dockStop-tailArm-.5});
+        CHECK(!listen(wide).proximityPeriod);
+        s.ground.gear.speed = 0;
+        CHECK(!listen(s).proximityPeriod);
+        s.ground.gear.speed = .4;
+        CHECK(!listen(s).proximityPeriod);
+        s.ground.gear.speed = -.4;
+        s.power.avionics = false;
+        CHECK(!listen(s).proximityPeriod);
+
+        mixer = {};
+        mix(&mixer,clips,far,{},audio);
+        CHECK(bursts(audio)==2);
+        mixer = {};
+        // SDL pulls many small buffers per second. The ping clock spans them.
+        for (size_t i=0; i<audio.size(); i+=400)
+            mix(&mixer,clips,near,{},std::span(audio).subspan(i,400));
+        CHECK(bursts(audio)==7);
+    }
+}
+
 static void playback() {
     Samples samples{};
     Mixer mixer{};
@@ -472,6 +583,7 @@ static void thrustButtons() {
 }
 
 int main() {
+    instruments();
     thrustButtons();
     starter();
     ringback();

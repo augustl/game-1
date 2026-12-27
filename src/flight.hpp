@@ -96,7 +96,6 @@ struct Controls {
 };
 
 struct Pilot {
-    bool glasses{};
     double strain{}; // 0 rested, 1 loss of consciousness
     int unconsciousTicks{};
     bool operator==(const Pilot &) const = default;
@@ -168,13 +167,15 @@ struct Cockpit {
     FreightCamera freightCamera{FreightCamera::Rear};
     Steering steering{Steering::Rcs};
     bool fineLatched{};
+    bool hudSelected{};
+    int hudTravel{}; // Swing the combiner out from the right side of the chair.
     bool gearUp{};
     int retractionTicks{}; // Zero when down and locked.
     int coverTicks{}, wipeTicks{}, sweptTicks{};
     Windscreen glass{};
     bool operator==(const Cockpit &) const = default;
 };
-constexpr int coverTravel = 48, wipeStroke = 90, gearTravel = 240;
+constexpr int combinerTicks = 60, coverTravel = 48, wipeStroke = 90, gearTravel = 240;
 constexpr double gearStroke = 1.1; // metres from full extension to the belly
 inline double gearRetraction(const Cockpit &cab) {
     return gearStroke * cab.retractionTicks / gearTravel;
@@ -225,7 +226,7 @@ struct Stick {
     double x{}, y{};
     bool operator==(const Stick &) const = default;
 };
-enum class BerthStart { None, Forklift, StaffEntrance };
+enum class DispatchStart { None, Forklift, StaffEntrance, FlightDeck };
 struct CargoClamp {
     bool down{};
     int travel{};
@@ -235,7 +236,7 @@ constexpr int clampTicks = 180;
 constexpr CargoClamp closedClamp{true,clampTicks};
 struct Ground {
     Place place{Place::Pilot};
-    BerthStart start{}; // Retain the launch point across boarding, flight and delivery.
+    DispatchStart start{}; // Retain the launch point across boarding, flight and delivery.
     Vec feet{};
     FreightCamera aisleCamera{FreightCamera::Dock};
     CargoClamp clamp{closedClamp};

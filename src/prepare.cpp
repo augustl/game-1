@@ -585,7 +585,7 @@ static void guidance(Scene *scene, const State &s, Vec across, Vec ahead) {
                    std::clamp((d.targetHeight - h.clearance) * .35, -4., 6.);
     d.verticalCue = (climb - h.climb) / 4;
     h.director = d;
-    if (!scene->glasses || h.taxiDisplay || scene->camera != View::Cab || inBay(s)) return;
+    if (!scene->hudActive || h.taxiDisplay) return;
     auto &ar = scene->corridor;
     ar.along = along;
     ar.vertical = target;
@@ -835,12 +835,13 @@ static void prepareBay(Scene *scene, const State &s, Depot site, const PlayerVie
     scene->depot = site;
     scene->bay = lift;
     scene->truckLimitKmh = speedLimit(lift, carrying(s.bay,site)) * 3.6;
-    if (scene->showWarehouse && parkedLift(s.bay, site)) scene->parkedLift = s.bay.spare;
+    const auto &pool = s.bay.pools[size_t(site)];
+    if (scene->showWarehouse) scene->parkedLift = pool.spare;
     scene->pallets = s.bay.pallets;
     scene->pickupBin = pickupPoint(s.bay, site);
-    scene->benchPack = s.bay.benchPack;
+    scene->benchPack = pool.benchPack;
     scene->carriedPack = s.bay.carriedPack;
-    scene->leads = s.bay.leads;
+    scene->leads = pool.leads;
     for (auto &p : scene->pallets)
         if (p.site == site && p.support == Support::Forks)
             p.position = transformPoint(liftPose(palletCarrier(s.bay, p)), p.position);
@@ -1027,6 +1028,12 @@ static Scene prepareVehicle(const State &s, View camera) {
     const Rotation view = compose(compose(s.attitude, gearRide.tilt), gaze);
     // The panel bank stays in the resting cockpit frame as the pilot looks around.
     const Rotation toView = compose(Rotation{gaze.w, vec_scale(gaze.v, (-1))}, rest);
+    // The projector rides on the seat back. The pane swings forward to
+    // stow beside the pilot, keeping its sweep clear of the head.
+    Rotation chair = turn(vec_scale(up, player.pose.seatYaw));
+    Vec hinge = vec_add(seatPivot, rotate(chair, vec_sub(Vec{.302,.067,-.245}, seatPivot)));
+    double extension = double(cab.hudTravel) / combinerTicks;
+    double fold = (extension * extension * (3 - 2 * extension) - 1) * 90 * rad;
     const bool lost = s.phase == Phase::Crashed && s.job == Job::Dispatch;
     const Vec sunlight = sunDirection(s.solar);
     Scene scene{.maintenance = s.maintenance,
@@ -1063,7 +1070,10 @@ static Scene prepareVehicle(const State &s, View camera) {
             .ship = s.ship,
             .phone = s.phone,
             .computer = s.computer,
-            .glasses = avionicsLive(s) && s.pilot.glasses,
+            .hudActive = avionicsLive(s) && s.cockpit.hudSelected && !walking && camera == View::Cab,
+            .lensTravel = extension,
+            .hudHinge = hinge,
+            .hudRight = rotate(compose(chair,turn(vec_scale(up,fold))),right),
             .phoneDocked = phoneDocked(s),
             .orderClosed = false,
             .zoom = player.zoom,
@@ -1123,6 +1133,13 @@ static Scene prepareVehicle(const State &s, View camera) {
             const auto &a = scene.dock.approach;
             panel.surface = std::abs(a.gap) < 12 && std::abs(a.offset) < 5
                             ? SurfacePage::Coupling : SurfacePage::Lane;
+            // Use the same depot survey as the dashboard. A remaining leg
+            // leads out to the pad. After landing, back in along the lane.
+            if (scene.hudActive) {
+                scene.corridor = {};
+                if (!s.ground.bridges[size_t(site)].stroke && (panel.director || !scene.dock.approach.contact))
+                    scene.corridor.taxi = panel.director ? TaxiGuide::ToPad : TaxiGuide::ToDock;
+            }
         } else if (s.body == moon && s.phase == Phase::Flying && panel.director &&
                    waypoint(panel.director->fix).pad && panel.director->range <= 160 && panel.clearance <= 90) {
             panel.surface = SurfacePage::Landing;
@@ -1204,7 +1221,16 @@ static Scene prepareVehicle(const State &s, View camera) {
 Scene prepare(const State &s, View camera) {
     const auto &vehicle = controlledVehicle(s);
     auto scene = prepareVehicle(vehicle, camera);
+    if (s.training.session == Session::Off) {
+        if (s.wash.active) scene.actionHint = s.wash.hands ? "TAKE LANCE" : "STOW LANCE";
+        else if (auto move = seatChange(s)) {
+            if (move->destination == Place::Pilot) scene.actionHint = "SIT IN PILOT SEAT";
+            else if (move->destination == Place::Forklift) scene.actionHint = "ENTER FORKLIFT";
+            else scene.actionHint = driving(s) ? "EXIT FORKLIFT" : "LEAVE PILOT SEAT";
+        }
+    }
     if (&vehicle != &s) {
+        scene.phone.licence.holder = s.phone.licence.holder;
         scene.school = trainingView(s.training);
         scene.dust = {};
         scene.rain = 0;

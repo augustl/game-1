@@ -24,11 +24,13 @@ void main() {
     bool fitted=cabinFittings(v,panelLight,panelDistance);
     Panel worker=playerHit(toShip(v));
     if(fitted && panelDistance<worker.t) {
-        color=vec4(panelLight,1.);
+        color=vec4(hudGlass(panelLight,toShip(v),panelDistance),1.);
         return;
     }
     Panel shell=cabinShell(v,worker.t);
     if(worker.t<shell.t) shell=worker;
     // Clear glass leaves a hole for the second pass.
-    color=vec4(shadeCabin(shell,toShip(v)),dot(shell.normal,shell.normal)<.5?0.:1.);
+    bool opaque=dot(shell.normal,shell.normal)>.5;
+    vec3 lit=shadeCabin(shell,toShip(v));
+    color=opaque ? vec4(hudGlass(lit,toShip(v),shell.t),1.) : vec4(0.);
 }

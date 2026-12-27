@@ -1,4 +1,4 @@
-// Central's staff entrance, truck parking and workshop share the rear wall.
+// The staff entrance, truck parking and workshop share the rear wall.
 vec3 parkedTilt(vec3 v,float signW) {
     vec3 q=parkedTip.xyz;
     return v+2.*cross(q,cross(q,v)+signW*parkedTip.w*v);

@@ -134,6 +134,12 @@ struct ChargingLeads {
     std::array<double,2> fallSpeed{};
     bool operator==(const ChargingLeads &) const = default;
 };
+struct MotorPool {
+    std::optional<Lift> spare{};
+    std::optional<double> benchPack{};
+    ChargingLeads leads{};
+    bool operator==(const MotorPool &) const = default;
+};
 struct Warehouse {
     std::array<Counter, depots.size()> counters{{{}, {.shelf = {0, 1, 2}}}};
     int carried{-1};
@@ -143,15 +149,19 @@ struct Warehouse {
     Pallets pallets{initialPallets()};
     // The quick forklift start stages the shipment on the floor.
     Vec centralPickup{palletStand};
-    // The most recently occupied truck stays in lifts[Central].
-    std::optional<Lift> spare{};
-    std::optional<double> benchPack{}, carriedPack{};
-    ChargingLeads leads{};
+    // Each depot keeps its last driven truck in lifts and its other truck here.
+    std::array<MotorPool, depots.size()> pools{};
+    std::optional<double> carriedPack{};
     bool operator==(const Warehouse &) const = default;
 };
-inline bool fullHands(const Warehouse &w) { return w.carried >= 0 || w.carriedCell || w.carriedPack || w.leads.hand >= 0; }
+inline bool holdingPlug(const Warehouse &w) {
+    for (const auto &pool : w.pools) if (pool.leads.hand >= 0) return true;
+    return false;
+}
+inline bool fullHands(const Warehouse &w) { return w.carried >= 0 || w.carriedCell || w.carriedPack || holdingPlug(w); }
 inline const Lift *parkedLift(const Warehouse &w, Depot site) {
-    return site == Depot::Central && w.spare ? &*w.spare : nullptr;
+    const auto &other = w.pools[size_t(site)].spare;
+    return other ? &*other : nullptr;
 }
 inline const Lift &palletCarrier(const Warehouse &w, const Pallet &p) {
     const Lift *other = parkedLift(w, p.site);

@@ -1,3 +1,5 @@
+#include "combiner.glsl"
+
 // From camera space to the instrument bank, then to the level ship frame.
 // In ship space the origin is the resting eye. The nose points along -Z.
 vec3 toCabin(vec3 v) {
@@ -387,7 +389,7 @@ vec3 canopy(vec3 p,Skin h,vec3 ray,vec3 light,out bool glass) {
         c*=vec3(.72,.55,.5);
     }
 #ifndef VIEW_WAREHOUSE
-    if(alongLeg.w>0. || legUp.w>.5) c=guidance(c,d,t);
+    if(combiner.x==1. && hasGuidance()) c=guidance(c,d,t,ray);
 #endif
     return coffeeMarks(c,p);
 #endif
@@ -504,6 +506,47 @@ mat2 chairFrame(inout vec3 o,inout vec3 r) {
     r.xz=r.xz*swivel;
     return swivel;
 }
+
+// A steel boom runs from the seat back to the projector on the right.
+// The hinge is fixed to the boom. Only the glass and its clamp turn.
+#if defined(VIEW_CABIN) || defined(VIEW_DECK)
+void projector(inout Panel hit,vec3 o,vec3 r) {
+    mat3 axes=paneAxes();
+    vec3 a=(o-hudPivot())*axes,b=r*axes;
+    if(crosses(a,b,vec3(-.026,0,0),vec3(.03,.019,.012))) {
+        float t=hit.t;
+        housing(hit,a,b,vec3(-.027,0,.01),vec3(.054,.035,.020),vec2(0),vec4(0),alloy*.52);
+        if(hit.t<t) {
+            vec3 p=a+hit.t*b;
+            if(abs(p.z)>.009) {
+                hit.paint=screwHead(hit.paint,(p.xy+vec2(.044,0))*2.4);
+                if(abs(p.x+.032)<.0016) hit.paint=safety;
+            }
+            hit.normal=axes*hit.normal;
+        }
+    }
+    mat2 swivel=chairFrame(o,r);
+    if(!crosses(o,r,vec3(.286,-.06,.043),vec3(.055,.17,.33))) return;
+    float t=hit.t;
+    housing(hit,o,r,vec3(.267,-.075,.354),vec3(.066,.322,.072),vec2(0),vec4(0),alloy*.6);
+    housing(hit,o,r,vec3(.284,.067,.342),vec3(.071,.055,.058),vec2(0),vec4(0),gasket);
+    housing(hit,o,r,vec3(.302,.067,.307),vec3(.029,.022,.548),vec2(0),vec4(0),alloy);
+    housing(hit,o,r,vec3(.302,.067,-.187),vec3(.052,.064,.078),vec2(0),vec4(0),gasket);
+    if(hit.t<t) {
+        vec3 p=o+hit.t*r-vec3(.302,.067,-.245);
+        if(p.z<.058) {
+            if(abs(p.y)>.022) hit.paint=alloy*(.58+.2*step(.5,fract(p.z*260.)));
+            if(abs(p.x)>.025 && abs(p.y)<.012) {
+                if(p.z>.032) hit.paint=alloy*.65;
+                if(abs(p.z-.028)<.0018) hit.paint=safety;
+                if(abs(p.y)<.003 && abs(p.z-.009)<.012 && fract(p.z*125.+.4)<.66)
+                    hit.paint=combiner.x==1. && hasGuidance() ? vec3(1.5,.65,.11) : vec3(.14,.08,.03);
+            }
+        }
+        hit.normal.xz=swivel*hit.normal.xz;
+    }
+}
+#endif
 
 void seat(inout Panel seatHit,vec3 o,vec3 r) {
     if(crosses(o,r,vec3(0,-1.12,.02),vec3(.17,.37,.185)))
@@ -1055,6 +1098,7 @@ bool cabinFittings(vec3 v,out vec3 colour,out float distance) {
     bool bank=crosses(o,r,vec3(0,.52,-.35),vec3(.62,.24,.42)) && switchBank(o,r,upper,t);
     Panel hit=noPanel();
     flightDeck(v,hit);
+    projector(hit,o,r);
     freightMonitor(hit,o,r);
     vec3 centre=tabletCentre.xyz;
     if(crosses(o,r,centre-vec3(0,.46,0),vec3(.24,.69,.24))) {

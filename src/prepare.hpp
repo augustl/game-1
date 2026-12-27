@@ -22,11 +22,13 @@ struct Director {
     bool brake{}, landing{}, reverseAvailable{};
     bool operator==(const Director &) const = default;
 };
+enum class TaxiGuide { None, ToPad, ToDock };
 struct Corridor {
     Vec along{}, vertical{}, pad{}; // Positions relative to the pilot's eye.
     std::array<Vec, 4> gates{};
     int count{};
     bool ring{};
+    TaxiGuide taxi{};
     bool operator==(const Corridor &) const = default;
 };
 enum class SurfacePage { Navigation, Landing, Lane, Coupling };
@@ -311,6 +313,7 @@ constexpr TouchArea schoolExit{936, 553, 154, 51}, schoolRetry{30,553,165,51},
                     schoolMenu{211,553,182,51}, schoolResume{378,255,364,56};
 
 struct Scene {
+    std::string_view actionHint{};
     TrainingView school{};
     District district{};
     Tram tram{};
@@ -342,7 +345,9 @@ struct Scene {
     Ship ship{};
     Phone phone{};
     Computer computer{};
-    bool glasses{};
+    bool hudActive{};
+    double lensTravel{};
+    Vec hudHinge{}, hudRight{}; // Ship axes relative to the resting eye.
     Corridor corridor{};
     bool phoneDocked{}, orderClosed{};
     double zoom{1};
@@ -443,5 +448,5 @@ constexpr TouchArea tablet{1280, 360, 360, 248};
 constexpr TouchArea navTab(int i) { return {17. + 66 * i, 38, 62, 29}; }
 constexpr TouchArea routeRow(int i) { return {17, 73. + 30 * i, 326, 27}; }
 constexpr TouchArea editKey(int i) { return {17. + 66 * i, 197, 62, 34}; }
-constexpr TouchArea glassesKey{32, 208, 290, 31};
+constexpr TouchArea combinerKey{32, 208, 290, 31};
 std::optional<NavTap> tabletHit(const Scene &s, double x, double y);

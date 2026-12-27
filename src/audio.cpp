@@ -134,19 +134,21 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             cueAt(&cues, Cue::Bump, transformPoint(liftPose(lift), point), float(std::min(1., old.rate * 1.5)));
         }
     }
+    const size_t depot = size_t(nearestDepot(b.position));
+    const auto &from = a.bay.pools[depot], &to = b.bay.pools[depot];
     if (a.bay.carriedPack.has_value() != b.bay.carriedPack.has_value()) {
-        auto site = nearestDepot(b.position);
-        if (a.bay.benchPack.has_value() != b.bay.benchPack.has_value()) cueAt(&cues, Cue::Cell,boostCradle);
-        else if (a.bay.spare && b.bay.spare && a.bay.spare->booster.has_value() != b.bay.spare->booster.has_value())
-            cueAt(&cues, Cue::Cell,chargePort(*b.bay.spare));
-        else cueAt(&cues, Cue::Cell,chargePort(b.bay.lifts[size_t(site)]));
+        if (from.benchPack.has_value() != to.benchPack.has_value()) cueAt(&cues, Cue::Cell,boostCradle);
+        else if (from.spare && to.spare && from.spare->booster.has_value() != to.spare->booster.has_value())
+            cueAt(&cues, Cue::Cell,chargePort(*to.spare));
+        else cueAt(&cues, Cue::Cell,chargePort(b.bay.lifts[depot]));
     }
-    if (a.bay.spare && b.bay.spare && !driving(a) && !driving(b)) {
+    if (from.spare && to.spare && !driving(a) && !driving(b)) {
         for (int i : {0,1}) {
-            const auto &old = a.bay.leads.loose[i], &now = b.bay.leads.loose[i];
+            const auto &old = from.leads.loose[i], &now = to.leads.loose[i];
             if (old.has_value() != now.has_value()) {
                 const auto &bay = now ? a.bay : b.bay;
-                cueAt(&cues, Cue::Bolt,plugPosition(i,bay.leads,bay.lifts[size_t(Depot::Central)],*bay.spare));
+                const auto &pool = bay.pools[depot];
+                cueAt(&cues, Cue::Bolt,plugPosition(i,pool.leads,bay.lifts[depot],*pool.spare));
             } else if (old && now && old->y>plugFloor && now->y==plugFloor)
                 cueAt(&cues, Cue::Bump,*now,.32f);
         }
@@ -320,6 +322,33 @@ static void doorMotor(AudioScene *out, size_t channel, Actuator door, Vec source
     out->loops[channel] = {level, speed, 4900, panAt(*out,delta)};
 }
 
+static void panelSounds(AudioScene *out, const State &s, const Scene &scene) {
+    const auto &h = scene.hud;
+    if (scene.bus) {
+        for (size_t i=0; i<scene.oil.size(); ++i) {
+            const auto &v = scene.oil[i];
+            out->cautions[2*i] = v.open;
+            out->cautions[2*i+1] = v.restriction && !v.hot;
+        }
+    }
+    if (!scene.displays) return;
+    out->cautions[4] = h.engines.parkingWarning;
+    out->cautions[5] = h.engines.zeroThrottle && h.fuelFraction != 0;
+    out->cautions[6] = scene.phase == Phase::Flying && scene.gear == Gear::Down && h.warning != Warning::None;
+
+    // The sensors see the local pad and the rear buffers even with no route set.
+    double fraction = 1;
+    if (scene.phase == Phase::Flying && h.climb < -.03 && h.clearance < 20 &&
+        (s.body == moon ? onFlightPad(s) : h.onPad))
+        fraction = h.clearance / 20.;
+    if (scene.phase == Phase::Parked && scene.body == moon && scene.ground.gear.speed < -.01) {
+        const auto &a = scene.dock.approach;
+        if (a.gap >= 0 && std::abs(a.offset) < 5 && std::abs(a.yaw) < 45*rad)
+            fraction = a.gap / 12.;
+    }
+    if (fraction < 1) out->proximityPeriod = int(sampleRate * (.12 + .70*fraction));
+}
+
 AudioScene prepareAudio(const State &s, const Scene &scene) {
     if (s.wash.active) return {};
     const bool warehouse = driving(s) || (inBay(s) && s.ground.feet.z > hatch);
@@ -373,6 +402,7 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
         return result;
     }
 
+    if (!warehouse) panelSounds(&result,s,scene);
     const float drive = std::sqrt(std::abs(float(s.output.main)));
     const float lift = std::sqrt(float(s.output.lift));
     const float jet = float(std::min(1., scene.hud.engines.jetLevel + length(s.output.steering)));
@@ -500,6 +530,37 @@ static void trigger(Mixer *m, const Cues &events, bool local) {
     }
 }
 
+static void panelSpeaker(Mixer *m, const AudioScene &scene, int frames) {
+    const Vec speaker = vec_add(pilotEye,{0,-.26,-.72});
+    bool rising = (scene.cautions & ~m->cautions).any();
+    m->cautions = scene.cautions;
+    if (scene.room != Room::Cabin || !scene.volume) {
+        m->sincePing = 0;
+        return;
+    }
+    // A caution owns the speaker for the whole four-tone sequence.
+    for (const auto &effect : m->effects)
+        if (effect.sound == Sound::Caution && effect.gain) return;
+    if (rising) {
+        m->effects[m->next++ % m->effects.size()] = {Sound::Caution,0,.36f,1,speaker};
+        m->sincePing = 0;
+        return;
+    }
+    const int period = scene.proximityPeriod;
+    if (!period) {
+        m->sincePing = 0;
+        return;
+    }
+    // Schedule against the sample clock so a changing frame rate cannot
+    // speed up the pings. Shorten the current gap as the ship closes in.
+    int delay = m->sincePing ? std::max(0,period-m->sincePing) : 0;
+    m->sincePing += frames;
+    for (; delay < frames; delay += period) {
+        m->effects[m->next++ % m->effects.size()] = {Sound::Proximity,-double(delay),.26f,1,speaker};
+        m->sincePing = frames-delay;
+    }
+}
+
 static Stereo sample(const std::vector<Stereo> &clip, double position) {
     const size_t i = size_t(position);
     const float t = float(position - i);
@@ -515,6 +576,7 @@ void mix(Mixer *m, const Samples &samples, const AudioScene &scene, Cues cues, s
     if (cues.flags[size_t(Cue::Reset)]) *m = {};
     const bool local = scene.room != Room::Outside;
     if (scene.volume > 0) trigger(m, cues, local);
+    panelSpeaker(m,scene,int(output.size()));
     std::fill(output.begin(), output.end(), Stereo{});
     for (size_t i = 0; i < loopCount; ++i) {
         const auto &clip = samples[i >= hatchLoop ? size_t(Sound::Servo) : i];

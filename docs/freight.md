@@ -1,6 +1,6 @@
 # Freight operations
 
-**Dispatch 17 pays for a pump at North Ridge. You choose what goes aboard.** In Central’s Bay 04, you can load the pump, take [other stock](#side-lane-stock) or leave empty. Three pallets stay aboard the MF-10. The forklift can reach the fourth position.
+**Dispatch 17 pays for a pump at North Ridge.** New Game starts on Pad 01 with the pump secured aboard. Choose the Warehouse demo to start in Central’s Bay 04, where you can load the pump, take [other stock](#side-lane-stock) or leave empty. Three pallets stay aboard the MF-10. The forklift can reach the fourth position.
 
 Landing on Pad 02 with the pump aboard ends the opening challenge. The order stays open until the receiver signs. If you crash before that landing, a crew rescues you. You return to Bay 04 with the original order and lose your Class C rating. This [rescue](roadmap.md#death-and-saved-games) is unique to the opening flight.
 
@@ -67,7 +67,7 @@ Press **T** to raise or lower the phone with your left hand. In either seat, low
 
 **Open WMS Mobile from Home to see Gigs.** Each row shows the customer, shipment, route, weight, equipment classes, pickup bin and pay. Tap a customer to see the pickup and delivery tasks. Tap **< GIGS** to return to the list. Finished jobs leave the list. Wallet keeps recent payments.
 
-**New Game opens WMS with one gig from Ridge Water.** Scan the North Ridge receiving badge to get the return offers. You can do that with an empty ship. Walk with **WASD** while the phone is up. Hold the right mouse button to look around and move the phone aside. Release it to tap the screen. The scanner stays centred while you aim. Lowering the phone keeps your place except in the scanner, which returns to Tasks.
+**Press T in New Game to see the Ridge Water gig.** The pickup is complete. Scan the North Ridge receiving badge to get the return offers. You can do that with an empty ship. Walk with **WASD** while the phone is up. Hold the right mouse button to look around and move the phone aside. Release it to tap the screen. The scanner stays centred while you aim. Lowering the phone keeps your place except in the scanner, which returns to Tasks.
 
 The phone remembers each job’s scan and pickup report separately. You can leave Dispatch open, haul another load and come back for the pump. Switching orders leaves the flight computer alone.
 
@@ -117,9 +117,11 @@ A fallen truck stays where it lands. Press **F** to climb out once it stops. In 
 
 ## Bay 04
 
-**New Game starts on foot at the staff door.** The work order lists the pick bin, ship and loading bay. Lower the phone with **T**. Walk alongside either truck and press **F**. The seat dock reads your Class F card. Both trucks are for general use. If you switch trucks, a pallet on the first truck stays on its forks.
+**The Warehouse demo starts on foot at the staff door.** The work order lists the pick bin, ship and loading bay. Lower the phone with **T**. Walk alongside either truck and press **F**. The seat dock reads your Class F card. Both trucks are for general use. If you switch trucks, a pallet on the first truck stays on its forks.
 
-**Check the battery bars on the back.** F07 starts unplugged. F08 starts on charge. Click the yellow grip on its rear plug to disconnect it. Carry the plug to its post and click the empty socket, or click empty space to drop it. Click the dropped plug to pick it up again. If you pull the lead beyond its 2.65 m reach or sit down, the plug falls from your hand.
+**Both warehouses have two trucks, two charging posts and a Lift Service bench.** At Central, F07 starts unplugged and F08 starts on charge. At North Ridge, F12 waits in the unloading lane and F13 starts on charge.
+
+**Check the battery bars on the back.** To take a truck on charge, walk behind it. Click the yellow grip on its rear plug to disconnect it. Carry the plug to its post and click the empty socket, or click empty space to drop it. Click the dropped plug to pick it up again. If you pull the lead beyond its 2.65 m reach or sit down, the plug falls from your hand.
 
 To recharge either truck, reverse into a marked stall, stop and get out. Take the plug from the post and click the truck’s rear socket. The motor and hydraulics stay off while connected.
 
@@ -205,6 +207,8 @@ Stand beside the pilot seat and press **F**. Right-drag down to see the stick. Y
 
 Within 12 m of the buffers and 5 m of the lane centre, **DOCK** expands the view around the rear sill. The triangle now marks the sill. The display magnifies each axis separately. Use the numbers for distances. Positive **SILL** means the sill is right of centre as you face the pad. Positive yaw means the nose points right of the lane heading. Negative speed means reverse.
 
+**Listen for the reverse sensor.** With avionics on, the beeps speed up over the last 12 m as the rear sill approaches the buffers. They stop when the ship stops or moves forward. Check the offset and yaw on the display before coupling.
+
 **The dashboard lights DOCK RDY and the BAY camera comes online together.** The sprung connector makes contact automatically. It reaches as far as the bridge can follow the rear sill, up to 75 cm short of the buffers, 60 cm either side of centre, 6 degrees of yaw and 12 cm in height. Aim for the centre of the green box. If **BAY** still reads **NO LINK**, check the gap, sill offset and yaw. Pull forward to straighten up if needed.
 
 Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear panel](ship-systems.md#cargo-monitors), now on your right. Press **DOCK**. Watch the bridge extend on **BAY**. The clamps engage and the depot brings the gap up to 101 kPa before opening the pressure shutter. Wait for **DOCKED** before opening the hatch or the airstair. If you press OPEN early, the pressure interlock holds the door shut. Press again after the bridge opens.
@@ -214,10 +218,10 @@ Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear p
 **Run `./run --receiving` to try the second half of Dispatch 17.** Start in the pilot seat at North Ridge with the bridge open. Leave PARK set and THRUST isolated.
 
 1. Press **F** and walk aft down the left aisle. Click the white handle on the crew door to unlock it. Press **OPEN** under **AIRSTAIR** and go down. Turn the yellow grip on the cargo hatch to **UNLOCK** and press **OPEN** under **HATCH**. Step close to the left edge of the pallet and click the striped handle to raise it. Scan the exposed shipping document if you have yet to verify the pump.
-2. Get into Lift 12. With the truck stopped, raise the empty forks to **117 cm**. The pockets sit above a 105 cm deck. The forks clear the deck at 113 cm and reach the underside of the load at 123 cm.
+2. Get into F12 in the unloading lane. With the truck stopped, raise the empty forks to **117 cm**. The pockets sit above a 105 cm deck. The forks clear the deck at 113 cm and reach the underside of the load at 123 cm.
 3. Drive straight into the pockets and lift a little. Reverse until the pallet clears the sill. Keep the truck straight and lower the load for travel. Use V and right-drag to check the floor behind you.
 4. Centre the pallet in **IN-01** under the suspended sign. Lower the forks fully and back clear. Stop and get out.
-5. Find **RECEIVING** to the right as you face the ship. Scan **M. Dahl’s staff ID**. If the receiver reports a missing scan or a misplaced load, correct it and scan the ID again. The signed receipt credits **360** once.
+5. Find **RECEIVING** to the right as you face the ship. On foot, open the delivery task and tap **SCAN DESK BADGE**. Aim at the barcode marked **M. DAHL** on the counter and tap **READ CODE**. If the receiver reports a missing scan or a misplaced load, correct it and scan the badge again. The signed receipt credits **360** once.
 
 ## Choose a return load
 
@@ -228,7 +232,7 @@ Stop, set **PARK** and press **F**. Walk aft along the left aisle to the [rear p
 | Valve block | OUT-01 | IN-01 | 420 credits |
 | Core samples | C-1-02 | Yellow desk tray | 185 credits |
 
-**Take both jobs on one flight for 605 credits.** Open each order before scanning its freight. Load the valve block and carry the samples aboard by hand. At Central, deliver both items and scan the receiver’s ID once with each order open. Either order can go first.
+**Take both jobs on one flight for 605 credits.** Open each order before scanning its freight. Load the valve block and carry the samples aboard by hand. At Central, deliver both items and scan the receiver’s desk badge once with each order open. Either order can go first.
 
 Check the fuel remaining at the rear socket before picking up a carton. You can [change the cartridge](fuel-cells.md#exchange-a-cartridge) while docked.
 
@@ -238,7 +242,7 @@ Check the fuel remaining at the rear socket before picking up a carton. You can 
 
 Shut and lock the hatch outside. Board, shut and lock the airstair inside, then release the bridge at the rear panel. On the [flight computer](flight.md#flight-computer), open **ROUTE**, tap **+ ADD WAYPOINT**, choose **CENTRAL** on **DATA** and tap **EXEC**. Taxi to Pad 02. Central is south of North Ridge. Check throttle, reversers and the hover mark before taking off. The ship is lighter with just the samples.
 
-At Central, face along the yellow line away from the warehouse and reverse to the buffers. Connect and unload with Lift 07 or put the carton on the receiving tray. Scan **S. Ito’s staff ID** for payment. The prototype keeps credits for the current run only.
+At Central, face along the yellow line away from the warehouse and reverse to the buffers. Connect and unload with F07 or put the carton on the receiving tray. Scan **S. Ito’s desk badge** for payment. The prototype keeps credits for the current run only.
 
 **Open GIGS again to keep hauling.** Receiving immediately repacks the case and puts a fresh waybill on it. Scan the new slip after accepting the job. Take a rebuilt valve from **IN-01** to **OUT-01** at North Ridge, or sample kits from the desk tray to **C-1-02**. Each pays the same as the trip to Central. Set **N RIDGE 02** on the flight computer. When M. Dahl signs, the next load for Central appears at that same drop point.
 

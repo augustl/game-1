@@ -128,7 +128,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         }
         a.hand = blend(hand,vec_sub(rotate(body, grip), lean),ease((t - .24) / .76));
         if (side > 0 && walking && fullHands(s.bay))
-            a.hand = rotate(gaze, s.bay.leads.hand >= 0 ? plugGrip : Vec{.442,-.343,-.542});
+            a.hand = rotate(gaze, holdingPlug(s.bay) ? plugGrip : Vec{.442,-.343,-.542});
         if (side > 0 && walking && s.district.carried!=Lunch::None)
             a.hand = rotate(gaze, vec_add(lunchPosition, Vec{.076,-.049,.076}));
         if (side < 0 && p.phoneRaise > 0) {

@@ -419,7 +419,7 @@ void display(Canvas *p, const Scene &s) {
                    15,v.passed[i]?acid:live?green:gold,1);
         }
         plate(p, 725,124,365,392,8,tile);
-        text(p, 750,151,"M. VALE / 041-803",17,white);
+        text(p, 750,151,s.phone.licence.holder.name + " / 041-803",12,white);
         text(p, 750,198,"LICENCE REGISTER",14,faint);
         auto card=s.phone.licence;
         for (int i=0;i<5;i++) {

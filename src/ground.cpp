@@ -137,67 +137,71 @@ static void changeSeat(State *s, Place place, Vec feet, double heading) {
     s->stickX = s->stickY = 0;
 }
 
+// Both the F prompt and the seat transition use this physical reach test.
+std::optional<SeatChange> seatChange(const State &s) {
+    if (s.district.active || s.phase == Phase::Crashed || s.pilot.unconsciousTicks) return {};
+    if (s.ground.place == Place::Pilot)
+        return SeatChange{Place::Foot, {-1, deck, pilotSeat.z}, -2.34};
+    const Depot site = nearestDepot(s.position);
+    const auto &w = s.bay.lifts[size_t(site)];
+    if (driving(s)) {
+        if (s.phone.held || std::abs(w.truck.speed) > .02 || std::abs(w.liftSpeed) > .02) return {};
+        for (double side : {-1., 1.}) {
+            Vec feet = beside(w,side);
+            if (canStand(s,feet)) return SeatChange{Place::Foot, feet, w.truck.heading};
+        }
+        return {};
+    }
+    if (!s.phone.held) {
+        const Lift *nearest = nullptr;
+        double reach = 1.1;
+        for (const Lift *lift : {&w, parkedLift(s.bay,site)}) {
+            if (!lift) continue;
+            for (double side : {-1., 1.}) {
+                double distance = length(vec_sub(s.ground.feet, beside(*lift,side)));
+                if (distance >= reach) continue;
+                nearest = lift;
+                reach = distance;
+            }
+        }
+        if (nearest) return SeatChange{Place::Forklift, {}, 0, nearest != &w};
+    }
+    if (length(vec_sub(s.ground.feet, pilotSeat)) < 1.36) return SeatChange{Place::Pilot};
+    return {};
+}
+
 void walk(State *s, const Controls &c) {
     auto &g = s->ground;
-    const Depot site = nearestDepot(s->position);
-    auto &w = s->bay.lifts[size_t(site)];
-    if (driving(*s)) {
-        if (s->phone.held || !c.seat || std::abs(w.truck.speed) > .02 || std::abs(w.liftSpeed) > .02) return;
-        for (double side : {-1., 1.}) {
-            Vec feet = beside(w, side);
-            if (canStand(*s, feet)) {
-                // The seat switch applies the brake. Clear any residual creep
-                // before the unoccupied truck stops receiving driving ticks.
+    if (c.seat) {
+        if (auto move = seatChange(*s)) {
+            const auto index = size_t(nearestDepot(s->position));
+            auto &w = s->bay.lifts[index];
+            if (driving(*s)) {
+                // The seat switch brakes the unoccupied truck.
                 w.truck.speed = w.truck.torque = w.liftSpeed = 0;
                 w.creep = false;
-                changeSeat(s, Place::Foot, feet, w.truck.heading);
-                return;
             }
+            if (move->spare) std::swap(w, *s->bay.pools[index].spare);
+            changeSeat(s,move->destination,move->feet,move->heading);
+            return;
         }
-    } else if (g.place == Place::Pilot) {
-        if (c.seat)
-            changeSeat(s, Place::Foot, {-1, deck, pilotSeat.z}, -2.34);
-    } else {
-        if (c.seat && !s->district.active) {
-            if (!s->phone.held) {
-                const Lift *nearest = nullptr;
-                double reach = 1.1;
-                for (const Lift *lift : {&std::as_const(w), parkedLift(s->bay, site)}) {
-                    if (!lift) continue;
-                    for (double side : {-1., 1.}) {
-                        double distance = length(vec_sub(g.feet, beside(*lift, side)));
-                        if (distance >= reach) continue;
-                        nearest = lift;
-                        reach = distance;
-                    }
-                }
-                if (nearest) {
-                    if (nearest != &w) std::swap(w, *s->bay.spare);
-                    changeSeat(s, Place::Forklift, {}, 0);
-                    return;
-                }
-            }
-            if (length(vec_sub(g.feet, pilotSeat)) < 1.36) {
-                changeSeat(s, Place::Pilot, {}, 0);
-                return;
-            }
+    }
+    if (g.place != Place::Foot) return;
+    Vec motion{c.thrustAxes.x, 0, c.thrustAxes.z};
+    Vec d = vec_scale(rotate(turn(vec_scale(up, -s->cabLook.x)), motion), (dt * (c.fine ? 1.1 : 2.25) / std::max(1.,length(motion))));
+    // Slide along obstacles and follow the treads. No automatic boarding.
+    for (Vec step : {vec_scale(right, d.x), vec_scale(forward, -d.z)}) {
+        Vec p = vec_add(g.feet, step);
+        if (!canStand(*s, p)) continue;
+        if ((std::abs(p.x - stairX) < .4 && p.z > hatch && g.airstair.travel == doorTime) || g.feet.y > 0)
+            p.y = deck * std::clamp(std::ceil((hatch + stepRun - p.z) * 6 / stepRun), 0., 6.) / 6.;
+        // The parcel travels with its carrier across the sill, even
+        // when they leave the seat during flight.
+        if ((p.z <= hatch) != (g.feet.z <= hatch)) {
+            double kg = s->bay.carriedPack ? 8. : s->bay.carried >= 0 ? cartonKg : s->bay.carriedCell.value_or(0.);
+            s->ship.massKg += p.z <= hatch ? kg : -kg;
         }
-        Vec motion{c.thrustAxes.x, 0, c.thrustAxes.z};
-        Vec d = vec_scale(rotate(turn(vec_scale(up, -s->cabLook.x)), motion), (dt * (c.fine ? 1.1 : 2.25) / std::max(1.,length(motion))));
-        // Slide along obstacles and follow the treads. No automatic boarding.
-        for (Vec step : {vec_scale(right, d.x), vec_scale(forward, -d.z)}) {
-            Vec p = vec_add(g.feet, step);
-            if (!canStand(*s, p)) continue;
-            if ((std::abs(p.x - stairX) < .4 && p.z > hatch && g.airstair.travel == doorTime) || g.feet.y > 0)
-                p.y = deck * std::clamp(std::ceil((hatch + stepRun - p.z) * 6 / stepRun), 0., 6.) / 6.;
-            // The parcel travels with its carrier across the sill, even
-            // when they leave the seat during flight.
-            if ((p.z <= hatch) != (g.feet.z <= hatch)) {
-                double kg = s->bay.carriedPack ? 8. : s->bay.carried >= 0 ? cartonKg : s->bay.carriedCell.value_or(0.);
-                s->ship.massKg += p.z <= hatch ? kg : -kg;
-            }
-            g.feet = p;
-        }
+        g.feet = p;
     }
 }
 

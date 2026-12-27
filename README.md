@@ -6,7 +6,9 @@
 
 The [Creative Commons license](https://creativecommons.org/licenses/by-nc-nd/4.0/) covers the original code, shaders, game data, artwork and documentation in this repository. Third-party materials keep their own licenses, including the [MIT license for tomlc99](third_party/tomlc99/toml.h).
 
-**Run `./run` and choose New Game to start at the staff entrance to Central Freight.** Open **RIDGE WATER** on your phone, take a free forklift and collect the pump. Load the MF-10 in Bay 04, fly 2 km across the moon to North Ridge, back into the receiving dock and unload. Scan the freight and the receiver’s staff ID on your phone. Then pick a return job.
+**Choose New Game, pick one of four looks, type a name and select Start Shift.** You start aboard a loaded MF-10 on Pad 01 at Central Freight. Walk forward with **W** until **F · SIT IN PILOT SEAT** appears. Press **F** to sit. The phone docks and the seat-mounted HUD swings into view.
+
+**Scroll up three steps to 15% and hold Space to lift off.** Follow the [flight guidance](#first-flight) to North Ridge, 2 km away. Land on Pad 02, back into the receiving dock and [unload the pump](#unload-and-take-a-return-job). Scan the badge on the receiving desk to get paid. Run `./run --new-game` to skip character creation and use the default operator.
 
 Choose **Demo / Test** in the bottom-left corner for experimental starts. Choose **Back** or press **Esc** to return. Click a button or use **Up**, **Down** and **Enter**. Each start creates a fresh session. Scenario flags such as `./run --forklift` and `./run --pad` skip the menu.
 
@@ -40,7 +42,7 @@ Turn around to use the PC under the window. To explore Hab 03, walk up to the do
 
 ## Try the work phone
 
-**New Game starts with the CT-4 booting in your hand.** The warehouse fades in as the phone starts WMS Mobile. Tap **RIDGE WATER** to see the two tasks. The first gives the pickup bin, ship, shipment ID and weight. The second gives the delivery bin and receiver. Tap either task to open the scanner.
+**Press T to see the Ridge Water delivery in WMS Mobile.** The crew has already scanned the pump and confirmed pickup. The second task lists the delivery bin and receiver. Tap it to open the scanner.
 
 You can walk with **WASD** and hold the right mouse button to look around while reading. Press **T** to put the phone away or bring it back. Click the **HOME** key below the screen to see your apps. Other flights start on the launcher. Try the stopwatch, call a depot or Home Freight, or open Wallet for your last four payments. Your current app stays open when you lower the phone.
 
@@ -49,6 +51,8 @@ You can walk with **WASD** and hold the right mouse button to look around while 
 **Open Store to download [Rush or Axle](docs/freight.md#premium-gig-apps).** Rush takes drivers with one signed delivery. Axle requires three. Book through the app and confirm pickup in WMS for extra pay. Downloads, accounts and receipts last until you reset or leave the session.
 
 ## From Bay 04 to Pad 01
+
+**Choose Demo / Test → Warehouse or run `./run --warehouse` to load the pump yourself.** Start at the staff entrance and watch the phone boot into WMS Mobile.
 
 1. Open the gig on your phone. Press **T** to lower it. Walk alongside either forklift with **WASD** and press **F** to sit. F07 is ready. To take F08, click the plug on its rear grille. Click its post to hang it up or click empty space to drop it.
 2. Look for **A-2-03** on the right. On foot, tap **SCAN CRATE LABEL**, right-drag to aim at **SH-41001** and tap **READ CODE**. You can also scan at the ship. Use **W/S** to drive, **A/D** to steer and **E/Q** to raise and lower the forks. The address means row A, level 2, third position from the left as you face the row. Set the forks near **209 cm**, lift the pump clear, reverse out and lower it before turning. [Load Fleet 17](docs/freight.md#bay-04) through the bridge at the far end. Back the forks past the striped warehouse threshold, lower them and stop. Press **F** to get out.
@@ -59,7 +63,9 @@ You can walk with **WASD** and hold the right mouse button to look around while 
 
 ## First flight
 
-**Run `./run --pad` to start at Pad 01 ready for flight.** You have 18% fuel and a blast wall behind Pad 02. The centre instrument switches to [landing guidance](docs/flight.md#landing-display) on final approach. The docked work phone shows the assigned job. Press **T** to pick it up. Read the two tasks and tap the one you want to scan. Press **T** again to return it. The simulation keeps running.
+**New Game starts on Pad 01 with RCS selected and THRUST armed.** Run `./run --pad` to start already seated. You have 18% fuel and a blast wall behind Pad 02. The centre instrument switches to [landing guidance](docs/flight.md#landing-display) on final approach. The docked work phone shows the assigned job. Press **T** to pick it up. Read the two tasks and tap the one you want to scan. Press **T** again to return it. The simulation keeps running.
+
+**Listen for four short beeps when an amber warning appears.** Check the panel for **THROTTLE 0**, **PARK SET** or **SINK RATE**. Lower beeps speed up as you descend over a pad or reverse towards the dock.
 
 **Choose Demo / Test → Cold and Dark or run `./run --cold` to [start the ship yourself](docs/ship-systems.md).** Press **2**. Switch on **BATT**, **FEED** and **COOL**. Once both pump readings turn green, hold **START** until **RUN**. Switch on **AVION** and arm **THRUST**. Press **1** to look forward.
 
@@ -75,13 +81,13 @@ You can walk with **WASD** and hold the right mouse button to look around while 
 
 **Right-drag to look around either cab. Scroll while holding the right button to zoom.** Release to keep the view and free the pointer. The arrow changes to a pointing glove over controls you can click. In the forklift, tap the right button to ease back to the normal view. Look below the instrument bank to see the pad through the two lower windows.
 
-**Dispatch 17 already has a route to Pad 02.** The magenta bars on the horizon guide your flight path. White numbers show ground speed and altitude, with targets in magenta below them. You fly every manoeuvre. Press **3** to look down at the [flight computer](docs/flight.md#flight-computer). On the moon, press F3 to try AR glasses.
+**Dispatch 17 already has a route to Pad 02.** The magenta bars on the horizon guide your flight path. White numbers show ground speed and altitude, with targets in magenta below them. You fly every manoeuvre. Press **3** to look down at the [flight computer](docs/flight.md#flight-computer). New Game enables the [seat-mounted HUD](docs/flight.md#seat-mounted-hud). Press **F3** in the cockpit to fold it away.
 
 Click the [cockpit switches](docs/flight.md#cockpit-switches) and drag the knobs vertically. In flight, drag the small wheel above **WIPE 1X** up or down to move the landing gear. Hold the left mouse button elsewhere to pitch and roll in **RCS**. The [selector ahead of the stick](docs/flight.md#steering-modes) has three positions. **TAXI** drives and steers the wheels. **C** switches between the two flight settings. In **GIMBAL**, the stick controls pitch and yaw. Switch back to RCS to steer while coasting. The ship keeps moving and rotating when you release the controls. Sustained thrust can cause [pilot blackout](docs/flight.md#pilot-blackout). The [flight guide](docs/flight.md) explains the instruments, braking and landing limits.
 
 Right-drag down to see your boots on foot or your hands at the controls. **F** moves you into or out of a seat. The ship keeps moving if you stand up during taxi or flight. **T** raises or lowers the phone. Press **F1** for the current controls. **V** switches between the cab and chase views in both vehicles. **Esc** pauses or resumes.
 
-**Open F3 and click RESET SCENARIO to repeat the start.** In New Game this puts you back at the staff entrance with the phone raised, both trucks parked and the pump on the shelf. You keep your licence and training results. **F5** starts Dispatch 17 again or restarts Off Duty in the residential demo. Resets discard the current shift and its earnings.
+**Open F3 and click RESET SCENARIO to repeat the start.** New Game returns you to the cockpit doorway. Warehouse returns you to the staff entrance. You keep your licence and training results. **F5** keeps your character and starts Dispatch 17 with fresh ratings, or restarts Off Duty in the residential demo. Resets discard the current shift and its earnings.
 
 Press **F3** or the backtick key to open the [developer menu](docs/flight.md#developer-lighting-menu). Choose **Night** to try the approach in the dark or **Cycle** to preview a full day in 60 seconds. Flight continues at normal speed.
 
@@ -105,10 +111,10 @@ Press **F3** or the backtick key to open the [developer menu](docs/flight.md#dev
 
 1. Click the white handle on the airstair to unlock it. Press **OPEN** under **AIRSTAIR** and step down. Unlock the hatch with its yellow handle outside and press **OPEN** under **HATCH**. Click the striped lever beside the pallet to release the load.
 2. If you still need to scan the pump, face its label. Press **T**, tap **SCAN CRATE LABEL**, right-drag to aim and tap **READ CODE**. Check the match. You can also scan before loading or after unloading. After a match, **CONFIRM PICKUP** on the work order records your report.
-3. Put the phone away. Use **F** beside Lift 12. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **IN-01** bin.
-4. At **RECEIVING**, tap **SCAN STAFF ID** and read **M. Dahl’s badge**. Check the signed receipt for **360 credits**. Tap **GIGS** to take a valve block, a carton of core samples or both to Central.
+3. Put the phone away. Use **F** beside F12 in the lane. F13 is on charge by **LIFT SERVICE**. Raise the empty forks to about **117 cm**, drive into the pallet pockets, lift and reverse. [Set the pallet down](docs/freight.md#unload-and-get-paid) in the teal **IN-01** bin.
+4. Face the ship and find **RECEIVING** on your right. Tap **SCAN DESK BADGE**, aim at **M. Dahl’s barcode** on the counter and tap **READ CODE**. Check the signed receipt for **360 credits**. Tap **GIGS** to take a valve block, a carton of core samples or both to Central.
 5. [Exchange the fuel cell](docs/fuel-cells.md#exchange-a-cartridge) if needed. Pick and scan the return load. If you changed the cell, return to the pilot seat and hold **START** overhead until **RUN**. Set **CENTRAL 01** on the [flight computer](docs/flight.md#flight-computer) yourself. The dock reads your licence only.
-6. At Central, deliver the freight and scan **S. Ito’s staff ID** once per order. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.
+6. At Central, deliver the freight and scan **S. Ito’s desk badge** once per order. Open **GIGS** again for a [new shipment](docs/freight.md#choose-a-return-load) from the same bin or tray back to North Ridge. Each trip has its own waybill and pay.
 
 ## Edit the opening shift
 
@@ -156,7 +162,7 @@ Use `./run --smoke` to test mouse capture, cockpit switches and phone input in a
 
 ### Browser demo
 
-**Run [`./run-web`](run-web), open <http://127.0.0.1:8742/> and select Play to download the game.** Use a desktop browser with WebGL 2, floating-point colour buffers, a mouse, a keyboard and a landscape display. Choose **New Game** and press **F1** for controls. **Esc** pauses the game. Reloading returns to the title page and discards the current shift.
+**Run [`./run-web`](run-web), open <http://127.0.0.1:8742/> and select Play to download the game.** Use a desktop browser with WebGL 2, floating-point colour buffers, a mouse, a keyboard and a landscape display. Choose **New Game**, create a character and select **Start Shift**. Press **F1** for controls. **Esc** pauses the game. Reloading returns to the title page and discards the current shift.
 
 Install CMake, glslang and SPIRV-Cross on the build machine. Activate the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) in your shell. We tested SDK 7.0.5. The first build downloads SDL 3. The script also recognises an SDK installed and activated in `build-web/emsdk`.
 

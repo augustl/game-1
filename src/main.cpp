@@ -76,7 +76,7 @@ static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
         const bool compact = compactDevMenu(s.wash.active, s.ground.place, s.phone.held, s.phase);
         if (contains(devPanel(s.body,compact), u,v))
             return contains(devReset(s.body,compact), u,v) || (!compact &&
-                   (solarHit(s.solar,u,v,false) || (s.body == moon ? contains(glassesKey, u,v) :
+                   (solarHit(s.solar,u,v,false) || (s.body == moon ? contains(combinerKey, u,v) :
                     weatherHit(u,v) || windHit(u,v))));
     }
     if (s.wash.active)
@@ -211,8 +211,8 @@ static bool poll(Display *d, Exchange *e, Overlay *ui, const State &outer) {
                         if (hit) {
                             c.setSun = hit;
                             changed = true;
-                        } else if (shown.body == moon && contains(glassesKey, p.x, p.y)) {
-                            c.taps.push_back({NavKey::Glasses});
+                        } else if (shown.body == moon && contains(combinerKey, p.x, p.y)) {
+                            c.taps.push_back({NavKey::Combiner});
                             changed = true;
                         } else if (shown.body != practice) {
                             break;
@@ -245,7 +245,7 @@ static bool poll(Display *d, Exchange *e, Overlay *ui, const State &outer) {
                         break;
                     }
                     auto hit = target.control;
-                    if (hit == Switch::None && shown.bay.leads.hand >= 0) hit = Switch::DropPlug;
+                    if (hit == Switch::None && holdingPlug(shown.bay)) hit = Switch::DropPlug;
                     if (hit == Switch::None && inBay(shown)) break;
                     if (hit == Switch::None || hit == Switch::Throttle || hit == Switch::Tint ||
                         hit == Switch::WipeMode || hit == Switch::Gear || hit == Switch::Reverse) {
@@ -376,11 +376,9 @@ static bool poll(Display *d, Exchange *e, Overlay *ui, const State &outer) {
                 ui->screen = key == SDL_SCANCODE_F1 ? Screen::Help : Screen::Pause;
                 break;
             case SDL_SCANCODE_F:
-                if (!shown.wash.active) {
-                    ui->camera = View::Cab;
-                    c.seat = true;
-                    releaseControls(ui, &c);
-                }
+                if (!shown.wash.active) ui->camera = View::Cab;
+                c.seat = true;
+                releaseControls(ui, &c);
                 break;
             case SDL_SCANCODE_V:
                 if (shown.ground.place == Place::Foot) break;
@@ -467,13 +465,50 @@ static int pollTitle(Display *d, Overlay *ui) {
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) ui->pressed = -1;
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_F11)
             fullscreen(d);
+        if (ui->screen == Screen::Character) {
+            auto &id = ui->character;
+            if (event.type == SDL_EVENT_TEXT_INPUT) appendName(&id.name, event.text.text);
+            int hit = -1;
+            if (event.type == SDL_EVENT_KEY_DOWN) {
+                auto key = event.key.scancode;
+                if (key == SDL_SCANCODE_BACKSPACE && !id.name.empty()) id.name.pop_back();
+                if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_RIGHT) {
+                    int step = key == SDL_SCANCODE_LEFT ? -1 : 1;
+                    id.look = (id.look + step + startShift) % startShift;
+                    ui->selection = startShift;
+                }
+                if (key == SDL_SCANCODE_ESCAPE) hit = cancelCharacter;
+                if (!event.key.repeat && (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER))
+                    hit = startShift;
+            } else {
+                hit = menuInput(d, ui, event);
+            }
+            if (hit < 0) continue;
+            if (hit < startShift) {
+                id.look = hit;
+                continue;
+            }
+            check(SDL_StopTextInput(d->window));
+            if (hit == startShift) {
+                if (!id.name.empty() && id.name.back() == ' ') id.name.pop_back();
+                if (id.name.empty()) id.name = OperatorId{}.name;
+                return 0;
+            }
+            *ui = {.screen=Screen::Title};
+            continue;
+        }
         bool demos = ui->screen == Screen::Demos;
         bool back = demos && event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
                     event.key.scancode == SDL_SCANCODE_ESCAPE;
         int choice = back ? backButton : menuInput(d, ui, event);
         if (choice < 0) continue;
         if (demos && choice < backButton) return choice + 1;
-        if (!demos && choice != demoButton) return choice == exitButton ? exitGame : 0;
+        if (!demos && choice == exitButton) return exitGame;
+        if (!demos && choice == 0) {
+            *ui = {.screen=Screen::Character, .selection=startShift};
+            check(SDL_StartTextInput(d->window));
+            continue;
+        }
         ui->screen = demos ? Screen::Title : Screen::Demos;
         ui->selection = demos ? demoButton : 0;
         ui->pressed = -1;
@@ -512,7 +547,7 @@ struct Browser {
 };
 
 static void startBrowserSession(Browser *game, int choice) {
-    bool fromMenu = game->ui.screen == Screen::Starting;
+    const auto id = game->ui.character;
     game->ui = {};
     game->remainder = 0;
     if (choice < 0) {
@@ -523,7 +558,7 @@ static void startBrowserSession(Browser *game, int choice) {
         render(&game->display, titleView(0), game->ui);
     } else {
         auto &e = game->exchange.emplace();
-        e.latest = std::make_shared<const Snapshot>(Snapshot{fromMenu ? menuStart(choice) : scenarios[choice].start(), Clock::now()});
+        e.latest = std::make_shared<const Snapshot>(Snapshot{menuStart(choice, id.name.empty() ? OperatorId{} : id), Clock::now()});
         render(&game->display, prepare(e.latest->state), game->ui);
         game->ui.unfocused = SDL_GetKeyboardFocus() != game->display.window;
     }
@@ -721,7 +756,7 @@ static void checkMouse(Display *d) {
         if (ui.drag || ui.camera != View::Cab || s.cabLook != Look{} || s.rate != rate)
             throw std::runtime_error("Right tap failed to return to the forward cockpit view");
     }
-    s = newGame();
+    s = warehouseStart();
     mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
     mouseInput(&test, SDL_EVENT_MOUSE_MOTION);
     if (!s.cabLook.x || !ui.drag || !s.phone.held)
@@ -844,7 +879,7 @@ static void checkSunMenu(Display *d, State s) {
     auto test = windowTest(d, &s);
     auto &ui = test.ui;
     const auto flight = s;
-    s = newGame();
+    s = warehouseStart();
     s.ground.feet.z -= 1;
     sunMenuInput(&test, SDL_EVENT_KEY_DOWN,0,0,SDL_SCANCODE_R);
     if (s.ground.feet == staffEntrance) throw std::runtime_error("R reset the warehouse");
@@ -1876,17 +1911,18 @@ static State tapPhone(const State &s, PhoneAction a) {
 }
 
 static void loadingViews(Display *d) {
-    auto stall = tapPhone(newGame(),PhoneAction::Toggle);
-    faceTarget(&stall,{3.45,0,18.8},chargePort(*stall.bay.spare));
+    auto stall = tapPhone(warehouseStart(),PhoneAction::Toggle);
+    const auto &pool = stall.bay.pools[size_t(Depot::Central)];
+    faceTarget(&stall,{3.45,0,18.8},chargePort(*pool.spare));
     Controls take{};
     take.clicks.set(size_t(Switch::ChargeRight));
     stall = update(stall,take);
-    if (stall.bay.leads.hand != 1) throw std::runtime_error("Failed to take charge lead");
+    if (pool.leads.hand != 1) throw std::runtime_error("Failed to take charge lead");
     render(d,prepare(stall),{},"lead-held.png");
     Controls drop{};
     drop.clicks.set(size_t(Switch::DropPlug));
     stall = settle(update(stall,drop),210);
-    faceTarget(&stall,{3.42,0,19.32},*stall.bay.leads.loose[1]);
+    faceTarget(&stall,{3.42,0,19.32},*pool.leads.loose[1]);
     render(d,prepare(stall),{},"lead-floor.png");
 
     auto hold = opening();
@@ -1909,7 +1945,7 @@ static void freightViews(Display *d) {
     State s = receiving();
     s.ground.place = Place::Foot;
     s.ground.shutter = {true, doorTime};
-    auto start = newGame();
+    auto start = warehouseStart();
     render(d,prepare(start),{},"phone-gigs.png");
     start = tapPhone(start,PhoneAction::ResumeDispatch);
     render(d,prepare(start),{},"phone-tasks.png");
@@ -2246,7 +2282,8 @@ static void smoke(Display *d) {
     render(d, prepare(via), {}, "via-east.png");
     auto guided = s;
     guided.phase = Phase::Flying;
-    guided.pilot.glasses = true;
+    guided.cockpit.hudSelected = true;
+    guided.cockpit.hudTravel = combinerTicks;
     guided.attitude = turn(vec_scale(right, (-1550 / moon.radius)));
     guided.position = rotate(guided.attitude, {15, moon.radius + eyeHeight + 45, 0});
     guided.velocity = rotate(guided.attitude, {3, -1, -49});
@@ -2519,7 +2556,7 @@ static void firstFrame(Display *d) {
                 SDL_GetKeyboardFocus() == d->window ? "focused" : "background");
 }
 
-static int mainMenu(Display *d, bool startup, const char *loadingCapture = nullptr) {
+static int mainMenu(Display *d, bool startup, const char *loadingCapture = nullptr, OperatorId *id = nullptr) {
     Overlay ui{.screen = Screen::Title};
     capturePointer(d, ui);
     if (d->arrow) check(SDL_SetCursor(d->arrow));
@@ -2535,6 +2572,7 @@ static int mainMenu(Display *d, bool startup, const char *loadingCapture = nullp
         int choice = pollTitle(d, &ui);
         if (choice == exitGame) return exitGame;
         if (choice >= 0) {
+            if (choice == 0 && id) *id = ui.character;
             render(d, scene, {.screen=Screen::Starting, .selection=choice}, loadingCapture);
             return choice;
         }
@@ -2604,16 +2642,62 @@ static void menuSmoke(Display *d) {
     int w{}, h{};
     check(SDL_GetWindowSize(d->window, &w, &h));
     for (int i = 0; i < scenarioCount; ++i) {
-        if (i == 0) clickMenu(w, h, Screen::Title, 0);
-        else {
+        if (i == 0) {
+            clickMenu(w, h, Screen::Title, 0);
+            clickMenu(w, h, Screen::Character, 2);
+            SDL_Event typed{};
+            typed.type = SDL_EVENT_TEXT_INPUT;
+            typed.text.text = "ada luu";
+            check(SDL_PushEvent(&typed));
+            pushKey(SDL_SCANCODE_BACKSPACE);
+            clickMenu(w, h, Screen::Character, startShift);
+        } else {
             clickMenu(w, h, Screen::Title, demoButton);
             clickMenu(w, h, Screen::Demos, i - 1);
         }
         const char *capture = i == 0 ? "menu-loading.png" :
                               scenarios[i].flag == "--transfer" ? "menu-loading-demo.png" : nullptr;
-        if (mainMenu(d, false, capture) != i || scenarioIndex(scenarios[i].flag) != i)
+        OperatorId id{};
+        if (mainMenu(d, false, capture, &id) != i || scenarioIndex(scenarios[i].flag) != i)
             throw std::runtime_error("Wrong scenario");
-        render(d, prepare(menuStart(i)), {}, i == 0 ? "menu-boot.png" : nullptr);
+        if (i == 0 && (id.name != "ADA LU" || id.look != 2)) throw std::runtime_error("Character setup failed");
+        if (i == 0) render(d,titleView(0),{.screen=Screen::Character,.selection=startShift,.character=id},"menu-character.png");
+        auto start = menuStart(i, id);
+        render(d, prepare(start), {}, i == 0 ? "menu-chair.png" : nullptr);
+        if (i == 0) {
+            start = settle(start, 57, {.thrustAxes=forward});
+            render(d,prepare(start),{},"menu-sit.png");
+            start = settle(update(start, {.seat=true}),seatTicks);
+            if (start.ground.place != Place::Pilot) throw std::runtime_error("Missed pilot seat");
+            render(d,prepare(settle(start,combinerTicks/2)),{},"menu-hud.png");
+            auto seated = settle(start,combinerTicks);
+            render(d,prepare(seated),{},"menu-departure.png");
+            auto lean = seated;
+            lean.rider.lean.z = -2.4 * rad;
+            lean.rider.compression = -.032;
+            render(d,prepare(lean),{},"menu-hud-lean.png");
+            auto look = seated;
+            look.cabLook = {48 * rad,-10 * rad};
+            render(d,prepare(look),{},"menu-hud-right.png");
+            look.cabLook = {-65 * rad,0};
+            render(d,prepare(look),{},"menu-hud-left.png");
+            render(d,prepare(settle(update(seated,{.seat=true}),seatTicks)),{},"menu-hud-stowed.png");
+            auto taxi = receiving();
+            taxi.cockpit.hudSelected = true;
+            taxi.cockpit.hudTravel = combinerTicks;
+            taxi.ground.bridges[size_t(Depot::NorthRidge)] = {};
+            taxi.position = rotate(taxi.attitude, {.45,moon.radius+eyeHeight,40});
+            render(d,prepare(taxi),{},"menu-inbound.png");
+            auto sideways = taxi;
+            sideways.position = vec_scale(padNormal(Depot::NorthRidge),moon.radius+eyeHeight);
+            sideways.attitude = padFrame(Depot::NorthRidge);
+            render(d,prepare(sideways),{},"menu-align.png");
+            taxi.computer.active = directRoute(Depot::Central);
+            render(d,prepare(taxi),{},"menu-outbound.png");
+            auto card = tapPhone(start,PhoneAction::Toggle);
+            card = tapPhone(card,PhoneAction::Home);
+            render(d,prepare(tapPhone(card,PhoneAction::Licence)),{},"menu-licence.png");
+        }
     }
     clickMenu(w, h, Screen::Title, demoButton);
     clickMenu(w, h, Screen::Demos, backButton);
@@ -2624,14 +2708,20 @@ static void menuSmoke(Display *d) {
     pushKey(SDL_SCANCODE_ESCAPE);
     pushKey(SDL_SCANCODE_DOWN);
     pushKey(SDL_SCANCODE_RETURN);
-    if (mainMenu(d, false) != scenarioIndex("--forklift")) throw std::runtime_error("New game failed");
+    pushKey(SDL_SCANCODE_ESCAPE);
+    pushKey(SDL_SCANCODE_RETURN);
+    pushKey(SDL_SCANCODE_RIGHT);
+    pushKey(SDL_SCANCODE_RETURN);
+    OperatorId keyboardId{};
+    if (mainMenu(d, false, nullptr, &keyboardId) != 0 || keyboardId.look != 1 || keyboardId.name != OperatorId{}.name)
+        throw std::runtime_error("Keyboard character setup failed");
     pushKey(SDL_SCANCODE_DOWN);
     pushKey(SDL_SCANCODE_DOWN);
     pushKey(SDL_SCANCODE_RETURN);
     pushKey(SDL_SCANCODE_RETURN);
-    if (mainMenu(d, false) != scenarioIndex("--pad")) throw std::runtime_error("Demo selection failed");
+    if (mainMenu(d, false) != scenarioIndex("--warehouse")) throw std::runtime_error("Demo selection failed");
 
-    auto arrival = menuStart(0);
+    auto arrival = menuStart(scenarioIndex("--warehouse"));
     render(d,prepare(settle(arrival,bootTicks/2)),{},"menu-boot-progress.png");
     render(d,prepare(settle(arrival,bootTicks+revealTicks/2)),{},"menu-reveal.png");
     render(d,prepare(settle(arrival,wmsTapTick-5)),{},"menu-tap.png");
@@ -2659,6 +2749,17 @@ static void menuSmoke(Display *d) {
     arrival.ground.feet = {6.8,0.,16.45};
     arrival.cabLook = {180*rad,.02};
     render(d,prepare(arrival),{},"menu-workshop.png");
+    auto ridge = receiving();
+    ridge.ground.place = Place::Foot;
+    faceTarget(&ridge,{0.,0.,11.},{0.,2.3,19.});
+    render(d,prepare(ridge),{},"menu-ridge-pool.png");
+    faceTarget(&ridge,{6.8,0.,16.45},boostCradle);
+    render(d,prepare(ridge),{},"menu-ridge-service.png");
+    faceTarget(&ridge,{5.28,0,-1.1},badge);
+    ridge.phone = newGame().phone;
+    ridge = tapPhone(ridge,PhoneAction::Toggle);
+    render(d,prepare(ridge),{},"menu-receiving.png");
+    render(d,prepare(tapPhone(ridge,PhoneAction::Scanner)),{},"menu-badge.png");
     State s = opening();
     Exchange e{};
     Overlay ui{};
@@ -2667,7 +2768,13 @@ static void menuSmoke(Display *d) {
     render(d, prepare(dispatch()), {.screen = Screen::Help}, "menu-flight.png");
     render(d, prepare(receiving()), {.screen = Screen::Help}, "menu-taxi.png");
     render(d, prepare(update(s, {.seat=true})), {.screen = Screen::Help}, "menu-walking.png");
-    render(d, prepare(washStart()), {.screen = Screen::Help}, "menu-wash.png");
+    auto wash = washStart();
+    render(d, prepare(wash), {.screen = Screen::Help}, "menu-wash.png");
+    Exchange washInput{};
+    Overlay washUI{};
+    pushKey(SDL_SCANCODE_F);
+    pumpMenu(d,&washInput,&washUI,wash);
+    if (!update(wash,washInput.pending).wash.hands) throw std::runtime_error("F failed to stow lance");
     auto service = update(maintenanceStart(), {.serviceBay=true});
     render(d, prepare(service), {.screen = Screen::Help}, "menu-maintenance.png");
     pushKey(SDL_SCANCODE_H);
@@ -2760,12 +2867,13 @@ static void run(std::string_view option) {
     int choice = scenarioIndex(option);
     bool startup = true;
     for (;;) {
+        OperatorId id{};
         if (choice < 0) {
-            choice = mainMenu(&d, startup);
+            choice = mainMenu(&d, startup, nullptr, &id);
             if (choice == exitGame) return;
             startup = false;
         }
-        if (!playScenario(&d, &audio, startup ? scenarios[choice].start() : menuStart(choice), startup)) return;
+        if (!playScenario(&d, &audio, menuStart(choice, id), startup)) return;
         startup = false;
         choice = -1;
     }

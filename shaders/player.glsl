@@ -36,9 +36,6 @@ bool limbVisible(vec3 invRay,vec3 a,vec3 b,vec3 c,vec3 d,float radius) {
     return max(0.,max(lo.x,max(lo.y,lo.z)))<=min(hi.x,min(hi.y,hi.z));
 }
 
-const vec3 workerSkin=vec3(.74,.405,.246);
-const vec3 workShirt=vec3(.095,.154,.202);
-
 // The exterior camera sees the same driver through either cab. Keep
 // the features broad enough to read at a few dozen pixels across.
 void driverHead(inout Panel h,vec3 ray,vec3 centre) {
@@ -47,20 +44,25 @@ void driverHead(inout Panel h,vec3 ray,vec3 centre) {
     vec3 side=cross(front,vec3(0,1,0));
     side=dot(side,side)>.0001?normalize(side):vec3(1,0,0);
     vec3 top=cross(side,front);
-    vec3 hair=vec3(.111,.065,.043);
+    vec3 hair=hairTone.xyz,workerSkin=skinTone.xyz;
+    int style=int(skinTone.w);
     segment(h,ray,centre-top*.031,centre+top*.029,.093,workerSkin,0);
     if(h.t<1.e6) {
         vec3 q=(ray*h.t-centre)*mat3(side,top,front);
         float x=abs(q.x);
-        if(q.y>.047-.012*sin(q.x*37.) || (q.z<.037 && q.y>-.046+q.z*.84))
+        float fringe=style==3?.069:.047-.012*sin(q.x*37.);
+        if(style==2) fringe=.054-.43*q.x;
+        if(q.y>fringe || (q.z<.037 && q.y>(style==2?-.085:-.046+q.z*.84)))
             h.paint=hair;
         else if(q.z>.039) {
-            if(q.y<-.084+.52*x) h.paint=mix(workerSkin,hair,.51);
+            if((style==0 || style==3) && q.y<-.084+.52*x) h.paint=mix(workerSkin,hair,style==3?.9:.51);
             if(abs(x-.034)<.016 && abs(q.y-.032)<.005) h.paint=hair;
             if(length(vec2(x-.034,q.y-.014))<.009) h.paint=vec3(.038,.026,.02);
             if(x<.025 && abs(q.y+.052)<.004) h.paint=vec3(.27,.09,.045);
         }
     }
+    if(style==1) segment(h,ray,centre+top*.086-side*.033,centre+top*.086+side*.033,.069,hair,0);
+    if(style==2) segment(h,ray,centre-front*.055,centre-front*.067-top*.088,.087,hair,0);
     segment(h,ray,centre+front*.076+top*.012,centre+front*.099-top*.015,.017,workerSkin,0);
     for(int i=-1;i<=1;i+=2) {
         vec3 ear=centre+side*(.091*i);
@@ -126,7 +128,8 @@ Panel playerHit(vec3 ray) {
         return h;
     }
 
-    vec3 vest=vec3(.94,.295,.065),pants=vec3(.148,.219,.263),rubber=vec3(.065,.079,.094);
+    vec3 workShirt=shirtTone.xyz,workerSkin=skinTone.xyz;
+    vec3 vest=vestTone.xyz,pants=vec3(.148,.219,.263),rubber=vec3(.065,.079,.094);
     vec3 across=normalize(joints[6].xyz-joints[0].xyz);
     // A high-visibility vest across the shoulders. The zipper and belt
     // follow the torso even when the driver leans into a turn.

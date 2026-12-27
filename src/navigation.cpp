@@ -23,7 +23,7 @@ void operateComputer(State *s, NavTap tap) {
     int i = c.row;
     switch (tap.key) {
     case NavKey::None: return;
-    case NavKey::Glasses: s->pilot.glasses = !s->pilot.glasses; return;
+    case NavKey::Combiner: s->cockpit.hudSelected = !s->cockpit.hudSelected; return;
     case NavKey::Surface: c.inertial = false; return;
     case NavKey::Inertial: c.inertial = true; return;
     case NavKey::Tab: c.page = Page(tap.index); return;

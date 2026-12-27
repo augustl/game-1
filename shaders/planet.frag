@@ -118,10 +118,48 @@ float traceSurface(vec3 direction,bool edge,out float coverage) {
 }
 
 #ifdef VIEW_PLANET
-// Only draw the glasses through unobstructed panes, after window tint.
-vec3 guidance(vec3 c,vec3 d,float depth) {
+#include "combiner.glsl"
+
+// A projected lane extends across the pad, so the pilot can sight down
+// its centre through the front windows even while reversing to the dock.
+vec3 taxiGuide(vec3 c,vec3 d,float depth,float pixel,float light) {
+    vec3 r=vec3(dot(d,terminalX.xyz),dot(d,cross(terminalZ.xyz,terminalX.xyz)),dot(d,terminalZ.xyz));
+    float t=(.16-terminal.y)/min(-.0001,r.y);
+    vec3 p=terminal.xyz+t*r;
+    float ink=0.;
+    bool inbound=combiner.y>0.;
+    if(r.y<0. && t>0. && t<depth && p.z> -site.w && p.z<terminalX.w-portSize.w) {
+        float x=abs(p.x);
+        float aa=pixel*t*1.3;
+        float bar=abs(x-2.3)-.045;
+        float arrow=abs(mod(p.z*combiner.y+.72*x+3.,6.)-3.)-.17;
+        float line=min(bar,max(arrow,x-1.46));
+        ink=1.-smoothstep(0.,aa*2.,line);
+        if(!inbound) ink*=smoothstep(0.,8.,p.z);
+    }
+    // A pair of range marks on the far side of the pad brackets
+    // the extended centreline. The inner tick follows the rear sill.
+    if(inbound && r.z<-.001) {
+        float ahead=(-site.w-terminal.z)/r.z;
+        if(ahead>0. && ahead<depth) {
+            vec2 q=(terminal.xy+ahead*r.xy-vec2(0.,3.6))/ahead;
+            float tick=abs(q.x-clamp(combiner.z*.018,-.055,.055));
+            float posts=abs(abs(q.x)-.026);
+            float edge=min(max(tick-.0015,abs(q.y)-.011),max(posts-.0018,abs(q.y)-.017));
+            ink=max(ink,1.-smoothstep(0.,pixel*1.55,edge));
+        }
+    }
+    return mix(c,taxiColour(),ink*light*.9);
+}
+
+// The combiner only projects through clear panes, after window tint.
+
+vec3 guidance(vec3 c,vec3 d,float depth,vec3 ray) {
     vec3 along=alongLeg.xyz, vertical=legUp.xyz, across=cross(along,vertical);
     float ink=0., pixel=.68/(360.*console.x);
+    float light=smoothstep(2.,7.,paneEdgeMm(panePoint(ray,1.e6)));
+    if(light<=0.) return c;
+    if(combiner.y!=0.) return taxiGuide(c,d,depth,pixel,light);
     float slope=dot(d,along);
     if(abs(slope)>.001) {
         for(int i=0;i<int(alongLeg.w);i++) {
@@ -141,12 +179,12 @@ vec3 guidance(vec3 c,vec3 d,float depth) {
             ink=max(ink,1.-smoothstep(.12,.22+pixel*t*2.,delta));
         }
     }
-    return mix(c,vec3(1.,.37,.89),ink*.94);
+    return mix(c,vec3(1.,.37,.89),ink*.94*light);
 }
 #endif
 
 // In the cab, only clear glass needs the world behind it. Keep the
-// distance to the first outside surface for the pilot's AR glasses.
+// distance to the first outside surface for the seat HUD.
 vec3 flightView(vec3 offset,out vec3 d,out float t) {
     vec2 uv=viewPlane();
     vec3 direction=flightDirection(uv);
@@ -210,6 +248,6 @@ void main() {
     Skin h=hull(o,r);
     vec3 light=shipDirection(normalize(sun))*localUp.w*shipLight.x;
     bool glass;
-    color=vec4(canopy(o+h.t*r,h,r,light,glass),1.);
+    color=vec4(hudGlass(canopy(o+h.t*r,h,r,light,glass),r,h.t),1.);
 #endif
 }

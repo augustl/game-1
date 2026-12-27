@@ -11,9 +11,11 @@ static void chargeTruck(Lift *lift, double seconds) {
 }
 
 void chargeTrucks(Warehouse *w, double seconds) {
-    if (w->benchPack) *w->benchPack = std::min(1., *w->benchPack + seconds/60.);
     for (auto &lift : w->lifts) chargeTruck(&lift, seconds);
-    if (w->spare) chargeTruck(&*w->spare, seconds);
+    for (auto &pool : w->pools) {
+        if (pool.benchPack) *pool.benchPack = std::min(1., *pool.benchPack + seconds/60.);
+        if (pool.spare) chargeTruck(&*pool.spare, seconds);
+    }
 }
 
 static Vec facing(double angle) {

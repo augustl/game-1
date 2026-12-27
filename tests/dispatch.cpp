@@ -771,6 +771,8 @@ static void stability() {
         auto &iron = s.bay.pallets[3];
         // Test tipping beside the wall, clear of the overhead shelf beam.
         iron.position.z = 13.45;
+        // Leave room behind the counterweight for the recovery manoeuvre.
+        s.bay.pools[size_t(Depot::Central)].spare->truck.position = liftStand;
         s.bay.lifts[size_t(Depot::Central)].truck.position = vec_sub(iron.position, vec_scale(right, reach));
         s.bay.lifts[size_t(Depot::Central)].truck.heading = iron.angle;
         return fly(s, 720, {.rotation = vec_scale(up, -1)});
@@ -838,7 +840,7 @@ static void hydraulics() {
     auto bottom = fly(top, 600, lower);
     REQUIRE(bottom.bay.lifts[size_t(Depot::Central)].lift == .09 && bottom.bay.lifts[size_t(Depot::Central)].liftSpeed == 0);
     REQUIRE(bottom.bay.pallets[0].support == Support::Floor && bottom.bay.pallets[0].position.y == 0);
-    REQUIRE(update(free, {.reset = true}).bay == Warehouse{});
+    REQUIRE(update(free, {.reset = true}).bay == start.bay);
 }
 
 static void warehouse() {

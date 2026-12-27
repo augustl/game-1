@@ -216,15 +216,15 @@ Switch freightHit(Vec eye, Vec ray) {
 
 // The reel pays out to its stop. If the operator walks off or climbs
 // into the cab, the plug falls from its last reachable point.
-void moveLeads(State *s) {
-    auto &leads = s->bay.leads;
+static void moveLeadsAt(State *s, Depot site) {
+    auto &leads = s->bay.pools[size_t(site)].leads;
     for (int i : {0,1}) {
         if (!leads.loose[i]) continue;
         auto &end = *leads.loose[i];
         if (leads.hand == i) {
             Rotation gaze = compose(turn(vec_scale(up,-s->cabLook.x)),turn(vec_scale(right,-s->cabLook.y)));
             Vec grip = vec_add(vec_add(s->ground.feet,vec_scale(up,1.65)),rotate(gaze,plugGrip));
-            if (s->ground.place == Place::Foot && length(vec_sub(grip,chargingPost(i))) <= cableReach) {
+            if (s->ground.place == Place::Foot && site == nearestDepot(s->position) && length(vec_sub(grip,chargingPost(i))) <= cableReach) {
                 end = grip;
                 continue;
             }
@@ -250,9 +250,14 @@ void moveLeads(State *s) {
     }
 }
 
-static void useLead(Warehouse *w, Vec eye, const Clicks &clicks) {
-    auto &leads = w->leads;
-    auto &a = w->lifts[size_t(Depot::Central)], &b = *w->spare;
+void moveLeads(State *s) {
+    for (Depot site : {Depot::Central,Depot::NorthRidge}) moveLeadsAt(s,site);
+}
+
+static void useLead(Warehouse *w, Depot site, Vec eye, const Clicks &clicks) {
+    auto &pool = w->pools[size_t(site)];
+    auto &leads = pool.leads;
+    auto &a = w->lifts[size_t(site)], &b = *pool.spare;
     const int held = leads.hand;
     if (held >= 0) {
         if (clicks[size_t(Switch::DropPlug)]) {
@@ -269,7 +274,7 @@ static void useLead(Warehouse *w, Vec eye, const Clicks &clicks) {
             Vec cable = vec_sub(chargingPost(held),port);
             if (connected(lift) || lift.truck.speed || lift.tip.angle || length(cable)>cableReach ||
                 dot(cable,rearward(lift))<=0 || length(vec_sub(eye,port))>2.25 ||
-                !clearView(*w,Depot::Central,eye,port)) return;
+                !clearView(*w,site,eye,port)) return;
             lift.charger = held;
         }
         leads.hand = -1;
@@ -280,7 +285,7 @@ static void useLead(Warehouse *w, Vec eye, const Clicks &clicks) {
     for (int i : {0,1}) {
         if (!clicks[size_t(i ? Switch::ChargeRight : Switch::ChargeLeft)]) continue;
         Vec plug = plugPosition(i,leads,a,b);
-        if (length(vec_sub(eye,plug))>2.25 || !clearView(*w,Depot::Central,eye,plug)) return;
+        if (length(vec_sub(eye,plug))>2.25 || !clearView(*w,site,eye,plug)) return;
         if (a.charger == i) a.charger = -1;
         if (b.charger == i) b.charger = -1;
         leads.loose[i] = plug;
@@ -296,17 +301,18 @@ void handleFreight(State *s, const Controls &c) {
     auto &w = s->bay;
     Depot site = nearestDepot(s->position);
     Vec eye = vec_add(s->ground.feet, vec_scale(up, 1.65));
-    if (parkedLift(w,site) && (w.leads.hand >= 0 || c.clicks[size_t(Switch::ChargeLeft)] ||
+    auto &pool = w.pools[size_t(site)];
+    if (pool.spare && (pool.leads.hand >= 0 || c.clicks[size_t(Switch::ChargeLeft)] ||
                                 c.clicks[size_t(Switch::ChargeRight)]))
-        return useLead(&w,eye,c.clicks);
+        return useLead(&w,site,eye,c.clicks);
     if (parkedLift(w, site) && c.clicks[size_t(Switch::BoostCradle)]) {
         if (length(vec_sub(eye, boostCradle)) <= 2.25 && (w.carriedPack || !fullHands(w)))
-            std::swap(w.benchPack, w.carriedPack);
+            std::swap(pool.benchPack, w.carriedPack);
         return;
     }
     const bool spare = parkedLift(w, site) && c.clicks[size_t(Switch::SparePort)];
     if (spare || c.clicks[size_t(Switch::TruckPort)]) {
-        auto &lift = spare ? *w.spare : w.lifts[size_t(site)];
+        auto &lift = spare ? *pool.spare : w.lifts[size_t(site)];
         Vec port = chargePort(lift);
         if (!lift.truck.speed && !lift.tip.angle && lift.charger < 0 &&
             length(vec_sub(eye, port)) <= 2.25 && clearView(w,site,eye,port) &&

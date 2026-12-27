@@ -26,6 +26,8 @@ Try a small correction at the start of `--transfer`. Hold **Left Ctrl** for six 
 
 The white triangle is the ship, nose up. Bring the pad ring around it. The circle changes from amber to green over the pad. The magenta vector shows two seconds of horizontal drift at the current velocity, clipped at the edge. Shorten it before touchdown. Watch height above ground, vertical speed and drift on the right. Pitch and bank are in degrees along the bottom.
 
+**Listen for a low beep below 20 m while descending over a pad.** The closer the gear gets to the ground, the shorter the gap between beeps. They stop when you level off, climb, leave the pad or touch down. The sensor works over either lunar pad and the practice pad with avionics on, even without a route.
+
 The two bars in the pad point towards the loading lane. Turn until they point down and the yaw error **Y** reads zero to land facing away from the warehouse. The [ground display](freight.md#back-into-a-dock) uses the local survey after touchdown, even after the computer removes the pad from the route. These instruments give no steering or braking input.
 
 ## Orbital docking
@@ -44,7 +46,9 @@ L01 and L02 orbit 12 km above the lunar reference sphere, half an orbit apart. O
 
 ## The company freighter
 
-**The MF-10 starts at 0% throttle on both worlds.** On Dispatch 17, [taxi to the pad](freight.md#disconnect-and-taxi) and arm the engines first. Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.
+**The MF-10 starts at 0% throttle on both worlds.** New Game starts on Pad 01 with the engines armed. In the Warehouse demo, [taxi to the pad](freight.md#disconnect-and-taxi) and arm the engines first. Scroll up past the white hover mark and hold Space to lift off. If you command the main or lift engines at zero, the amber **THROTTLE 0** light stays on until you release the control or increase the setting. Landing preserves the throttle setting.
+
+**Four short, higher beeps announce an amber warning.** Check **THROTTLE 0** if you asked for thrust, **PARK SET** if you tried to taxi against the brake, and **SINK RATE** if you are descending with the gear down. The oil panel also sounds the warning for **FILT** and **DOOR**. A steady warning stays quiet after the first burst. Setting the parking brake alone is silent.
 
 Central Freight assigns the pilot the same 10 tonne multi-planet freighter for Dispatch 17 on the moon and the practice flight at Earth gravity. The work order on the phone identifies the model and owner.
 
@@ -144,7 +148,7 @@ For a night launch, turn on **HEAD** and **NAV**, then press **V** and orbit the
 
 **Look down to the right and click a label on the sloped panel just ahead of the stick.** The orange tab slides up for TAXI, to the middle for RCS or down for GIMBAL. The selector routes the mouse stick, arrow keys and Q/E. The readout below PARK repeats the selection. PARK holds the ship in place. THRUST arms the engines independently.
 
-Dispatch 17 starts in TAXI. The selector stays there through takeoff unless you move it. Lunar Departure and Cold and Dark start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press F1 to check the controls.
+New Game starts in RCS. The Warehouse and Forklift demos start in TAXI. The selector stays there through takeoff unless you move it. Lunar Departure and Cold and Dark start in RCS. Press C to go from TAXI to RCS or to switch between RCS and GIMBAL. Press F1 to check the controls.
 
 | Mode | Vertical stick or up / down | Horizontal stick or left / right | Q / E | When you can steer |
 | --- | --- | --- | --- | --- |
@@ -268,7 +272,7 @@ For future controller support, map hardware to three translation axes and three 
 
 Select **Cycle** to run a full day in 60 seconds. The cycle continues when you close the menu. Select **Stop cycle** or choose a time to hold the sun still. Reset Scenario keeps the setting for the next attempt. F5 restores the default.
 
-The sun moves across the sky while the moon and pads stay fixed. The new angle affects shadows, glare, sunlight in the cockpit and the temperature of the roof. Flight, fuel consumption and warning lights keep their normal timing. F3 shows just the reset control in the warehouse, with the phone raised or during a crash. Choose **Reset Scenario** to restart New Game at the staff entrance. The forklift shortcut returns you to the truck.
+The sun moves across the sky while the moon and pads stay fixed. The new angle affects shadows, glare, sunlight in the cockpit and the temperature of the roof. Flight, fuel consumption and warning lights keep their normal timing. F3 shows just the reset control in the warehouse, with the phone raised or during a crash. Choose **Reset Scenario** to restart New Game at the cockpit doorway or Warehouse at the staff entrance. The forklift shortcut returns you to the truck.
 
 At night, follow the blue approach lights to the pad. Warm lights mark hangar doors. The red lights at the corners of each tower flash every 1.5 seconds. The red lights along the top of the North Ridge blast wall stay on.
 
@@ -334,9 +338,15 @@ The computer holds four legs. Pass within 24 m horizontally of East or West to a
 
 **PERF** shows the active speed and height targets, time to the waypoint at the current closing speed and an estimate of the distance and fuel to stop horizontally. The estimate assumes the nose points along the track and full reverse thrust starts as soon as the reversers deploy. Allow extra distance for engine response and lower throttle. The fuel figure excludes lift and steering.
 
-### AR glasses
+### Seat-mounted HUD
 
-**On the moon, press F3 and select AR GLASSES to try them.** Close the menu with F3. Magenta gates mark the active leg through the cockpit windows. A ring marks the pad on approach. The gates disappear on arrival. Resetting the flight removes the glasses.
+**In New Game a transparent plate swings in from the right side of the chair when you sit down.** Look through it to see magenta gates along the route and a ring around the landing pad. A chevron inside the rim points towards a target beyond the edge.
+
+The plate stays with the seat as you lean. The projector uses your eye position to keep each gate lined up with the ground. If the line from your eye to the gate misses the glass, the gate disappears. Turn the ship to bring the route back onto the display. You can look past the glass to see the rest of the cockpit. The plate folds away when you stand up.
+
+In TAXI, amber arrows lead out to the pad. After touchdown, face away from the dock and reverse along the teal lane. Centre the moving tick between the two posts. The lane changes to amber for the last three metres. Check the dashboard for the gap to the buffers.
+
+On the moon, press **F3** in the cockpit and select **SEAT HUD** to stow or deploy the display. Close the menu with **F3**. Reset Scenario restores the starting setting.
 
 ## Cockpit guidance
 

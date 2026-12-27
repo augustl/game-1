@@ -50,6 +50,7 @@ struct Overlay {
     float lookMotion{};
     Uint8 drag{}; // The mouse button that owns the current drag, or zero.
     int selection{}, pressed{-1};
+    OperatorId character{""};
 };
 
 enum class LoadStage { Displays, Landscape, Vehicles, Depot, World, Audio, FirstFrame };

@@ -1031,7 +1031,7 @@ void liftCab(Canvas *p, const Scene &s) {
     bool tilt = s.bay.tip.angle > 3 * rad;
     box(p, 1085,483,88,27,enabled && !tilt ? metal : amber);
     text(p, 1129,491,connected(s.bay) ? "ON PLUG" : !s.bay.charge ? "EMPTY" : !docked ? "DOCK ID" : !enabled ? "F DENIED" : tilt ? "TILT" :
-           s.depot == Depot::Central ? (s.bay.number==7 ? "F / 07" : "F / 08") : "F / 12",10,enabled && !tilt ? mint : rubber,.5);
+           fmt("F / %02.0f",s.bay.number),10,enabled && !tilt ? mint : rubber,.5);
     box(p, 1092, 517, 74, 54, metal);
     box(p, 1095, 520, 68, 48, {.62, .68, .49, 1});
     text(p, 1129, 526, fmt("%03.0f", s.bay.lift * 100), 18, rubber, .5);
@@ -1194,10 +1194,10 @@ void licenceRow(Canvas *p, int i, const char *code, const char *vehicle, bool va
            valid ? green : revoked ? Color{.7,.15,.04,1} : ink,1);
 }
 
-void licence(Canvas *p, Licence card) {
+void licence(Canvas *p, const Licence &card) {
     plate(p, 33,134,274,128,7,blue);
     text(p, 48,150,"LUNA  /  TRANSPORT OFFICE",10,white);
-    text(p, 48,178,"M. VALE",22,white);
+    text(p, 48,178,card.holder.name,std::min(22.,244./card.holder.name.size()),white);
     text(p, 48,214,"OPERATOR  041-803",12,grey);
     box(p, 48,239,244,4,yellow);
     text(p, 40,282,"CLASS",10,ink);
@@ -1399,8 +1399,8 @@ void tasks(Canvas *p, const Phone &phone, const WorkOrder &job) {
     } else button(p,loadScan,carton ? "SCAN CARTON LABEL" : "SCAN CRATE LABEL",true);
 
     task(p,deliverTask,2,carton ? "DELIVER CARTON" : "DELIVER CRATE",job.destination,dropBin(job));
-    text(p, 42,480,"RECEIVER  "+std::string(clerk(job.target)),11,navy);
-    button(p,deliveryScan,"SCAN STAFF ID",true);
+    text(p, 42,480,"RECEIVING DESK / "+std::string(clerk(job.target)),10,navy);
+    button(p,deliveryScan,"SCAN DESK BADGE",true);
     text(p, 33,575,job.flightOrder,11,navy);
     text(p, 307,575,pay(job,phone.bonus),11,ink,1);
 }
@@ -1520,11 +1520,11 @@ void handsetScreen(Canvas *p, const Phone &phone) {
            phone.verified ? "VERIFIED" : "ISSUED",11,yellow,1);
     if (scan) {
         box(p, 30, 218, 280, 220, ink);
-        text(p, 170, 444, phone.scanCode.empty() ? "AIM AT LABEL OR STAFF ID" : phone.scanCode, 10, navy, .5);
+        text(p, 170, 444, phone.scanCode.empty() ? "AIM AT LABEL OR BADGE" : phone.scanCode, 10, navy, .5);
         text(p, 170, 465, phone.notice.empty() ? "RIGHT DRAG TO AIM" : phone.notice, 11, ink, .5);
         button(p, readButton, "READ CODE", true);
         if (matchedLabel(phone)) button(p,confirmScan,"CONFIRM PICKUP",true);
-        else text(p, 170,560,"CARGO OR STAFF ID",11,navy,.5);
+        else text(p, 170,560,phone.pickedUp ? "BADGE AT RECEIVING DESK" : "SCAN SHIPMENT LABEL",10,navy,.5);
     } else {
         button(p,receiptScan,"SCAN CODE",true);
         receiptRow(p, 0, "REF", job->waybill);
@@ -1611,14 +1611,14 @@ void stationery(Canvas *p, const Scene &s) {
     form(p, 2,otherCartons[0],"EXPRESS");
     form(p, 3,s.consignments[1] ? s.consignments[1]->waybill : "STOCK",s.consignments[1] ? s.consignments[1]->shipment : "EXPRESS");
     form(p, 4,otherCartons[1],"EXPRESS");
-    form(p, 5,clerk(s.depot),"STAFF ID");
+    form(p, 5,clerk(s.depot),"DESK BADGE");
     for (int i=0; i<int(stock.size()); ++i) form(p, 6+i,stock[i].code,stock[i].description);
     // The final sleeve slot above the computer holds the two fleet plates.
     p->ox = 1522;
     p->oy = 286;
     for (int i=0; i<2; ++i) {
         box(p, 0,i*35,106,33,ink);
-        text(p, 53,i*35+5,i ? "F 08" : "F 07",22,paper,.5);
+        text(p, 53,i*35+5,fmt("F %02.0f",i && s.parkedLift ? s.parkedLift->number : s.bay.number),22,paper,.5);
     }
     p->ox = 1284;
     p->oy = 620;
@@ -1771,7 +1771,7 @@ void developerMenu(Canvas *p, const Scene &s, double width) {
     devButton(p, cycleButton, clock.cycling ? "STOP CYCLE" : "CYCLE / 60 SEC", clock.cycling);
     devButton(p, defaultButton, "DEFAULT");
     if (s.body == moon) {
-        devButton(p, glassesKey, "AR GLASSES", s.glasses);
+        devButton(p, combinerKey, "SEAT HUD", s.hudActive);
     } else {
         text(p, 32, 209, "WEATHER", 10, mint);
         constexpr std::array weather{"CLEAR", "DYNAMIC", "RAIN", "FOG"};
@@ -1970,8 +1970,86 @@ void help(Canvas *p, const HelpPage &page) {
     }
 }
 
+Color swatch(Vec rgb, double gain = 1) {
+    return {float(rgb.x*gain),float(rgb.y*gain),float(rgb.z*gain),1};
+}
+
+// A small printed badge photo with the same hair and uniform as the 3D driver.
+void portrait(Canvas *p, TouchArea b, int i, bool chosen) {
+    auto u = operatorLooks[i];
+    auto skin = swatch(u.skin), shade = swatch(u.skin,.72), cut = swatch(u.hair);
+    auto x = b.x+56, y = b.y+55;
+    box(p,b.x,b.y,b.w,b.h,chosen ? amber : metal);
+    box(p,b.x+2,b.y+2,b.w-4,116,{.108,.182,.212,1});
+    for (int n = 0; n < 5; ++n) box(p,b.x+3,b.y+14+n*20,b.w-6,1,hair);
+    if (i == 2) plate(p,x-28,y-28,56,70,12,cut);
+    plate(p,x-45,y+35,90,28,13,swatch(u.shirt));
+    plate(p,x-12,y+18,24,26,6,shade);
+    for (int side : {-1,1}) {
+        double a = x+side*20;
+        line(p,a,y+38,a+side*3,y+58,swatch(u.vest),15);
+        box(p,a-8,y+51,16,5,paper);
+        plate(p,x+side*21-4,y-2,8,14,3,shade);
+    }
+    plate(p,x-22,y-29,44,61,13,skin);
+    if (i == 0 || i == 3) {
+        plate(p,x-20,y+13,40,20,9,i==3 ? cut : swatch(u.skin,.58));
+        plate(p,x-12,y+9,24,14,6,skin);
+    }
+    if (i == 1) {
+        for (int n=-2;n<=2;++n) plate(p,x+n*9-8,y-42+n*n*2,16,26,7,cut);
+        plate(p,x-24,y-27,48,14,5,cut);
+    } else {
+        plate(p,x-24,y-35,48,i==3 ? 14 : 21,7,cut);
+        if (i==2) line(p,x-5,y-24,x+21,y-8,cut,10);
+        if (i==0) line(p,x-19,y-11,x+11,y-24,cut,10);
+    }
+    for (int side : {-1,1}) {
+        double a = x+side*10;
+        line(p,a-5,y-5,a+5,y-5,black,2);
+        box(p,a-2,y,4,4,black);
+    }
+    line(p,x,y+3,x-2,y+10,shade,3);
+    line(p,x-5,y+17,x+5,y+17,rubber,2);
+    text(p,x,y+75,fmt("0%.0f",i+1),12,chosen ? black : paper,.5);
+    if (chosen) {
+        line(p,x+29,y+80,x+33,y+84,black,2);
+        line(p,x+33,y+84,x+41,y+75,black,2);
+    }
+}
+
+void characterMenu(Canvas *p, const Overlay &ui, double w, double h) {
+    auto first = menuButton(Screen::Character,0,w,h);
+    double x = first.x, y = first.y;
+    Color shade{.012,.028,.046,.97}, clear{.012,.028,.046,0};
+    box(p,0,0,x+512,h,shade);
+    quad(p,point(*p,x+512,0,shade),point(*p,x+752,0,clear),
+           point(*p,x+752,h,clear),point(*p,x+512,h,shade));
+    text(p,x,y-122,"CENTRAL FREIGHT   /   OPERATOR ID",12,amber);
+    text(p,x,y-85,"CREATE CHARACTER",29,paper);
+    text(p,x,y-30,"SELECT PORTRAIT",11,dim);
+    text(p,x+490,y-30,"<  >",12,dim,1);
+    for (int i=0;i<startShift;++i)
+        portrait(p,menuButton(Screen::Character,i,w,h),i,ui.character.look==i);
+    text(p,x,y+186,"NAME ON LICENCE",11,dim);
+    const auto &name = ui.character.name;
+    box(p,x,y+209,490,53,glass);
+    box(p,x,y+261,490,2,mint);
+    text(p,x+16,y+225,name.empty() ? "M. VALE" : name,20,name.empty() ? dim : paper);
+    box(p,x+12+19.6*name.size(),y+222,2,26,mint);
+    for (int i : {startShift,cancelCharacter}) {
+        auto a=menuButton(Screen::Character,i,w,h);
+        bool start=i==startShift;
+        box(p,a.x,a.y,a.w,a.h,start ? amber : rubber);
+        if (ui.selection==i) box(p,a.x,a.y+a.h-3,a.w,3,paper);
+        text(p,a.x+16,a.y+20,start ? "START SHIFT" : "BACK",14,start ? black : paper);
+        if (start) text(p,a.x+a.w-16,a.y+22,"ENTER  >",10,black,1);
+    }
+}
+
 void menus(Canvas *p, const Overlay &ui, double w, double h) {
     p->ox = p->oy = 0;
+    if (ui.screen == Screen::Character) return characterMenu(p,ui,w,h);
     const bool demos = ui.screen == Screen::Demos;
     const auto first = menuButton(ui.screen, 0, w, h);
     const double left = first.x;
@@ -2106,13 +2184,6 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
     const float scale = panelScale(width, height);
     const double w = width / scale, h = height / scale;
     Canvas p{{}, scale, w * .5 - 640, h * .5 - 360};
-    if (ui.screen == Screen::Starting && ui.selection == 0) {
-        box(&p,-p.ox,-p.oy,w,h,{0,0,0,1});
-        p.ox += 470;
-        p.oy += 32;
-        mobile::boot(&p,0);
-        return std::move(p.v);
-    }
     if (titleScreen(ui.screen)) {
         menus(&p, ui, w, h);
         return std::move(p.v);
@@ -2127,7 +2198,7 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         box(&p, -p.ox, -p.oy, w, h, {0, 0, 0, float((.18 - .15 * s.player.phoneAside) * s.player.phoneRaise)});
         p.ox += 470 + centre.x;
         p.oy += 32 + centre.y;
-        // Fade the hand, housing and warehouse together behind the lit LCD.
+        // Fade the hand, housing and surroundings together behind the lit LCD.
         handsetCase(&p);
         const int tick = s.phone.startup;
         const double reveal = smooth(double(tick-bootTicks)/revealTicks);
@@ -2161,6 +2232,13 @@ std::vector<SDL_Vertex> prepareHud(const Scene &s, Overlay ui, int width, int he
         plate(&p, 0, 0, 98, 37, 6, glass);
         text(&p, 12, 13, "F1", 11, paper);
         text(&p, 43, 13, "HELP", 11, dim);
+        if (!s.actionHint.empty()) {
+            p.ox += 105;
+            plate(&p,0,0,48+12*s.actionHint.size(),37,6,glass);
+            plate(&p,6,5,27,27,4,amber);
+            text(&p,19,12,"F",13,black,.5);
+            text(&p,41,13,s.actionHint,12,paper);
+        }
     }
     if (s.visionLoss > 0) tunnelVision(&p, w, h, s.visionLoss);
     if (s.crashFade > 0) {

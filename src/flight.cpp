@@ -446,11 +446,13 @@ State update(State s, Controls c) {
     ++s.tick;
     if (c.restart || (c.reset && s.district.active)) {
         auto fresh = s.district.active ? quarters() : newGame(s.content);
+        fresh.phone.licence.holder = s.phone.licence.holder;
         fresh.tick = s.tick;
         return fresh;
     }
-    if (c.reset && s.ground.start != BerthStart::None) {
-        auto fresh = s.ground.start == BerthStart::StaffEntrance ? newGame(s.content) : opening(s.content);
+    if (c.reset && s.ground.start != DispatchStart::None) {
+        auto fresh = s.ground.start == DispatchStart::FlightDeck ? newGame(s.content) :
+                     s.ground.start == DispatchStart::StaffEntrance ? warehouseStart(s.content) : opening(s.content);
         fresh.tick = s.tick;
         fresh.solar = s.solar;
         fresh.phone.licence = s.phone.licence;
@@ -499,7 +501,9 @@ State update(State s, Controls c) {
         Place before = s.ground.place;
         Vec feet = s.ground.feet;
         walk(&s, c);
-        if (s.bay.spare) moveLeads(&s);
+        bool deploy = s.cockpit.hudSelected && s.ground.place == Place::Pilot && !player.move.remaining;
+        s.cockpit.hudTravel = std::clamp(s.cockpit.hudTravel + (deploy ? 1 : -1), 0, combinerTicks);
+        moveLeads(&s);
         if (before != s.ground.place) {
             player.step = {};
             if (before == Place::Forklift || s.ground.place == Place::Forklift) return s;
@@ -516,14 +520,15 @@ State update(State s, Controls c) {
     }
     if (s.district.active) return s;
     chargeTrucks(&s.bay, dt);
-    if (s.bay.spare && s.bay.spare->tip.angle && !onSide(*s.bay.spare)) {
-        std::swap(s.bay.lifts[size_t(Depot::Central)], *s.bay.spare);
-        s.bay = drive(s.bay, Depot::Central, s.ground.clamp.travel > 0, 0, 0, 0, true, moon.surfaceG, dt);
-        std::swap(s.bay.lifts[size_t(Depot::Central)], *s.bay.spare);
-    }
     // An empty seat cannot stop a truck halfway through a fall.
     for (Depot site : {Depot::Central, Depot::NorthRidge}) {
-        const auto &lift = s.bay.lifts[size_t(site)];
+        auto &other = s.bay.pools[size_t(site)].spare;
+        auto &lift = s.bay.lifts[size_t(site)];
+        if (other && other->tip.angle && !onSide(*other)) {
+            std::swap(lift,*other);
+            s.bay = drive(s.bay, site, s.ground.clamp.travel > 0, 0, 0, 0, true, moon.surfaceG, dt);
+            std::swap(lift,*other);
+        }
         if (!lift.tip.angle || onSide(lift) || (driving(s) && site == nearestDepot(s.position))) continue;
         s.bay = drive(s.bay, site, s.ground.clamp.travel > 0, 0, 0, 0, true, moon.surfaceG, dt);
     }
@@ -569,7 +574,9 @@ State update(State s, Controls c) {
     if (s.phase == Phase::Crashed) s.rider = sway(s.rider, s.tick);
     if (s.job == Job::Dispatch && s.phase == Phase::Crashed) {
         if (c.reset || s.tick - s.impactTick >= 360) {
-            auto retry = s.ground.start == BerthStart::StaffEntrance ? newGame(s.content) : opening(s.content);
+            // The rescued pilot needs access to the training terminal at Central.
+            auto retry = s.ground.start == DispatchStart::StaffEntrance || s.ground.start == DispatchStart::FlightDeck
+                         ? warehouseStart(s.content) : opening(s.content);
             retry.phone.licence = s.phone.licence;
             if (retry.phone.licence.ship >= ShipRating::C) {
                 retry.phone.licence.ship = ShipRating::T;

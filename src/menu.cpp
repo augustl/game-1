@@ -1,5 +1,15 @@
 #include "menu.hpp"
 
+void appendName(std::string *name, std::string_view input) {
+    for (char ch : input) {
+        if (name->size() == nameLength) break;
+        if (ch >= 'a' && ch <= 'z') ch = char(ch - 'a' + 'A');
+        if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '-' ||
+            (ch == ' ' && !name->empty() && name->back() != ' '))
+            name->push_back(ch);
+    }
+}
+
 Scene titleView(double seconds) {
     // Animate a parked display ship independently of any playable shift.
     State s = dispatch();
@@ -79,7 +89,7 @@ HelpPage helpPage(const Scene &s) {
                 {"WMS MOBILE", {
                     {"GIGS", "OPEN CUSTOMER JOB"}, {"TAP TASK", "OPEN SCANNER"},
                     {"SCAN", "CAMERA ON FOOT"}, {"< GIG", "BACK TO JOB"},
-                    {"RIGHT DRAG", "LOOK / AIM ON FOOT"}, {"READ CODE", "CARGO OR STAFF ID"},
+                    {"RIGHT DRAG", "LOOK / AIM ON FOOT"}, {"READ CODE", "LABEL OR DESK BADGE"},
                     {"PICKUP", "REPORT COLLECTION"}}},
                 {"T", s.ground.place == Place::Foot ? "PUT AWAY" : "DOCK PHONE"}, s.ground.place == Place::Foot ?
                     "WASD   WALK WITH PHONE    RIGHT DRAG   LOOK AROUND    LEFT CLICK   TAP" :

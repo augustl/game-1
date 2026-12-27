@@ -48,6 +48,7 @@ void main() {
     Panel shell=cabinShell(v,distance);
     if(fitted && distance<shell.t) color=vec4(panel,max(entry,distance));
     else if(shell.t<1.e6) color=vec4(shadeCabin(shell,ray),max(entry,shell.t));
+    if(color.a>0.) color.rgb=hudGlass(color.rgb,ray,color.a);
 }
 
 #else
@@ -482,8 +483,7 @@ void vehicle(bool cab,bool parked) {
         float clip=parked?boost.w:boost.z;
         if(clip>=0.) booster(vec3(0,.87,1.59),clip);
         if(liftPool.w>0.) {
-            float unit=parked?liftPool.w:post[0].w;
-            plate(vec3(.426,.565,1.417),vec2(.178,.064),vec4(1522,286+35*(unit-7.),106,33));
+            plate(vec3(.426,.565,1.417),vec2(.178,.064),vec4(1522,parked?321.:286.,106,33));
         }
         float pack=parked?liftPool.y:liftPool.z;
         for(int j=0;j<8;j++)
@@ -1038,5 +1038,6 @@ void main() {
     c=gasMist(c,origin,d,min(scene.t,panel.t));
     color=vec4(c*(1.-.105*dot(uv,uv)),1.);
 }
+
 #endif
 #endif

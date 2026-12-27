@@ -22,7 +22,7 @@ struct Computer {
 };
 enum class NavKey {
     None, Tab, Row, Choose, Insert, Remove, Direct, Execute, Cancel,
-    Surface, Inertial, Glasses
+    Surface, Inertial, Combiner
 };
 struct NavTap {
     NavKey key{};

@@ -1,10 +1,10 @@
 # Playable milestones
 
-**Playtest [the staff entrance at Central](opening.md).** Watch whether a new driver can find a free forklift, collect the right pallet and load the assigned ship using the work order and depot signs. Keep [save and resume](#3-complete-a-lunar-freight-job) as the next freight milestone.
+**Playtest [the flight deck start](opening.md).** Watch whether a new pilot can find the seat, lift off and follow the seat-mounted HUD to North Ridge. Keep [save and resume](#3-complete-a-lunar-freight-job) as the next freight milestone.
 
 ## Opening shift
 
-**[A scenario sets the starting conditions in an open world.](game-design.md)** Dispatch 17 starts on foot with the work order open. Pick either forklift from the charging area and collect the pump from the shelf. You can change vehicles, leave freight behind or fly elsewhere. A crash before landing the pump on Pad 02 costs the pilot [Class C](freight.md#driver-licence) and returns them to Bay 04. The work order stays open until the receiver signs.
+**[A scenario sets the starting conditions in an open world.](game-design.md)** Dispatch 17 starts aboard the loaded freighter on Pad 01. In the Warehouse demo, pick either forklift from the charging area and collect the pump from the shelf. You can change vehicles, leave freight behind or fly elsewhere. A crash before landing the pump on Pad 02 costs the pilot [Class C](freight.md#driver-licence) and returns them to Bay 04. The work order stays open until the receiver signs.
 
 Let the player report events to dispatch. Pickup confirmation is optional today. Later, a contract may ask the pilot to report departure by phone. A missing report can affect the paperwork or the fee. The ship still works.
 
@@ -39,7 +39,7 @@ For longer trips around a base, try a [moon buggy](freight.md#ground-vehicles) b
 
 ## 3. Complete a lunar freight job
 
-**Playable on both legs.** Scan the pump’s paperwork, load it and fly to North Ridge. Dock, unload with the local forklift and scan the receiver’s ID for a signed receipt. Try the [return jobs](freight.md#choose-a-return-load) with a pallet, a hand-carried carton or both. Use `./run --receiving` to skip to the first unloading.
+**Playable on both legs.** Scan the pump’s paperwork, load it and fly to North Ridge. Dock, unload with either local forklift and scan the desk badge for a signed receipt. Try the [return jobs](freight.md#choose-a-return-load) with a pallet, a hand-carried carton or both. Use `./run --receiving` to skip to the first unloading.
 
 The phone keeps a separate scan, pickup report and [broker bonus](freight.md#premium-gig-apps) for each open job. Include installed apps, broker accounts and payment history in a saved shift. Drivers can also move [unassigned stock](freight.md#side-lane-stock) between depots. Each signed exchange posts a fresh waybill for the trip back. Depots replace spent cells left in the rack when the bridge stows. Stock, fuel and credits last until reset or exit.
 
@@ -89,7 +89,7 @@ Try company shifts with assigned routes, a fuel allowance and a rack of empty ce
 
 Buying a first ship could open up independent contracts on the work phone. The pilot chooses the load, pays for fuel and maintenance, and decides which trips are worth the risk. Keep the [cargo standard](freight.md#one-cargo-standard-across-the-fleet) familiar across the fleet. Check whether choosing the work makes ownership worthwhile on its own.
 
-Keep the [flight computer](flight.md#flight-computer) standard on the MF-10. Try AR glasses as personal equipment the pilot can take between vehicles. They are available for testing in the lunar developer menu. Keep every route flyable with the panel alone.
+Keep the [flight computer](flight.md#flight-computer) standard on the MF-10. The optional HUD mounts on the right side of the pilot seat. Test the approach with it folded away using the lunar developer menu. Keep every route flyable with the panel alone.
 
 ## Fuel and range
 

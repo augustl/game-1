@@ -1001,7 +1001,7 @@ void lunarTerrain() {
     CHECK(!seesSun(bottom, moon, sunDirection({})));
     CHECK(seesSun(bottom, moon, floor));
     auto s = dispatch();
-    s.pilot.glasses = true;
+    s.cockpit.hudSelected = true;
     auto scene = prepare(s);
     CHECK(scene.corridor.count == 4);
     for (auto gate : scene.corridor.gates)
@@ -1027,7 +1027,7 @@ void practiceWeather() {
     for (auto body : {moon,practice}) for (bool compact : {false,true}) {
         auto reset = devReset(body,compact);
         CHECK(contains(devPanel(body,compact), reset.x+reset.w,reset.y+reset.h));
-        CHECK(compact || reset.y >= (body == moon ? glassesKey.y+glassesKey.h : windPreset(0).y+windPreset(0).h));
+        CHECK(compact || reset.y >= (body == moon ? combinerKey.y+combinerKey.h : windPreset(0).y+windPreset(0).h));
     }
     CHECK(contains(devPanel(practice), 280, 247));
     auto moonFlight = update(dispatch(), {.setWeather = Weather::Rain});
@@ -1183,7 +1183,7 @@ void navigation() {
     CHECK(near(first.hud.director->range, routeLength));
     CHECK(near(first.hud.director->bearing, 7.2));
     CHECK(first.hud.director->lateralCue > 0 && first.hud.director->verticalCue > 0);
-    CHECK(first.corridor.count == 0 && !first.glasses);
+    CHECK(first.corridor.count == 0 && !first.hudActive);
     CHECK(!prepare({}).hud.director);
     s = tap(s, NavKey::Insert);
     s = tap(s, NavKey::Execute);
@@ -1210,7 +1210,7 @@ void navigation() {
     s.position = vec_scale(eastNormal, (moon.radius + groundHeight(eastNormal, moon) + 50));
     s.velocity = vec_scale(forward, 22);
     auto coast = update(s, {});
-    s = tap(s, NavKey::Glasses);
+    s = tap(s, NavKey::Combiner);
     CHECK(s.position == coast.position && s.velocity == coast.velocity && s.attitude == coast.attitude);
     CHECK(s.computer.active.count == 1 && s.computer.active.legs[0] == Fix::Ridge);
     auto ar = prepare(s);
@@ -1245,7 +1245,7 @@ void navigation() {
     s = tap(s, NavKey::Insert);
     CHECK(!s.computer.draft && s.phone.held);
     s = update(s, {.restart = true});
-    CHECK(!s.pilot.glasses && s.computer.active == directRoute(Depot::NorthRidge));
+    CHECK(s.cockpit.hudSelected && s.computer.active == directRoute(Depot::NorthRidge));
 
     s = dispatch();
     Exchange e{};

@@ -84,10 +84,25 @@ static void strike(Synth *synth, Sound sound, double seconds, double attack, dou
     }
 }
 
+static void beeps(Samples *samples, Sound sound, double hz, int count, int milliseconds) {
+    const int on = milliseconds * sampleRate / 1000;
+    const int spacing = on + 55 * sampleRate / 1000;
+    auto &clip = (*samples)[size_t(sound)];
+    clip.assign((count-1)*spacing+on, Stereo{});
+    for (int i=0; i<on; ++i) {
+        double t = double(i)/sampleRate;
+        double envelope = std::min({1., t/.004, (on-1-i)/(.008*sampleRate)});
+        float x = float(envelope*(.36*sinHz(hz,t) + .05*sinHz(2*hz,t)));
+        for (int n=0; n<count; ++n) clip[n*spacing+i] = {x,x};
+    }
+}
+
 // Build the depot sounds once, before SDL starts pulling samples. All machines
 // use the same mixer and room reflections as the optional flight recordings.
 void warehouseSamples(Samples *samples) {
     Synth synth{samples};
+    beeps(samples, Sound::Caution, 1040, 4, 85);
+    beeps(samples, Sound::Proximity, 640, 1, 55);
     loop(&synth, Sound::Fans, [](double t, double low, double mid, double) {
         return 1.36*low + .33*mid + .051*sinHz(97,t) + .032*sinHz(146.5,t);
     });

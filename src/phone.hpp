@@ -37,7 +37,7 @@ struct Contact {
 };
 constexpr std::array contacts{
     Contact{"CENTRAL", "01 440 104", "LUNAR", PhoneAction::CentralLine, 180,
-            {"RECEIVING / S. ITO", "CRATES TO IN-01", "CARTONS TO DESK TRAY", "SCAN STAFF ID FOR PAY"}},
+            {"RECEIVING / S. ITO", "CRATES TO IN-01", "CARTONS TO DESK TRAY", "SCAN DESK BADGE FOR PAY"}},
     Contact{"NORTH RIDGE", "02 440 118", "LUNAR", PhoneAction::RidgeLine, 180,
             {"RECEIVING / M. DAHL", "PUMPS TO IN-01", "VALVES TO OUT-01", "SAMPLES TO C-1-02"}},
     Contact{"HOME FREIGHT", "+90 011 880", "ORBITAL RELAY", PhoneAction::HomeLine, 420,
@@ -65,14 +65,20 @@ struct JobProgress {
 };
 // Every flight rating includes ground handling. Forklifts are independent.
 enum class ShipRating { None, T, C, B, A };
+struct OperatorId {
+    std::string name{"M. VALE"};
+    int look{};
+    bool operator==(const OperatorId &) const = default;
+};
 struct Licence {
     ShipRating ship{ShipRating::C};
     bool forklift{true};
     bool flightRevoked{};
+    OperatorId holder{};
     bool operator==(const Licence &) const = default;
 };
 
-// New Game starts the CT-4 once. The player can take over during the launch.
+// The warehouse demo starts the CT-4 once. The player can take over during the launch.
 constexpr int bootTicks = 156, revealTicks = 96, wmsTapTick = bootTicks + revealTicks + 36;
 constexpr int startupTicks = wmsTapTick + 36;
 
