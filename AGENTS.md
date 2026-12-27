@@ -30,6 +30,8 @@ For example, SHUT closes a clear cargo hatch whether the bay is empty or the pal
 
 ## Keep the game easy to follow
 
+Follow the [C++ subset](docs/cpp-subset.md) and run [`./lint`](lint) for C++ changes. Fix every diagnostic before handing off.
+
 Use plain data and functions. Keep one owner for game state. Test simulation rules in `update` and display decisions in `prepare` without a window. Keep platform calls and GPU resources outside both functions. See the [engine design](docs/architecture.md) for the snapshot contract.
 
 For rendering work, read the [renderer notes](docs/rendering.md) for the pass map, measured costs and checks for stale images.

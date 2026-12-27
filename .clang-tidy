@@ -1,0 +1,114 @@
+# Run through ./lint with LLVM 23 and --experimental-custom-checks.
+Checks: >
+  -*,
+  cppcoreguidelines-avoid-non-const-global-variables,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-no-malloc,
+  custom-*
+HeaderFilterRegex: '(^|/)(src|tests)/'
+UseColor: false
+CustomChecks:
+  - Name: explicit-mutation
+    Query: |
+      match parmVarDecl(
+        unless(isExpansionInSystemHeader()), unless(isImplicit()),
+        unless(hasParent(functionDecl(isImplicit()))),
+        hasType(lValueReferenceType(pointee(unless(isConstQualified()))))
+      ).bind("param")
+    Diagnostic:
+      - {BindName: param, Level: Warning, Message: 'Return the updated value or use a pointer to make mutation visible.'}
+
+  # Lambda call operators are compiler-generated. Check their captures separately.
+  - Name: free-functions
+    Query: |
+      match functionDecl(
+        unless(isExpansionInSystemHeader()), unless(isImplicit()),
+        unless(hasParent(cxxRecordDecl(isLambda()))),
+        anyOf(cxxMethodDecl(), matchesName("(^|::)operator[^a-zA-Z0-9_]")),
+        unless(allOf(hasOverloadedOperatorName("=="), isDefaulted())),
+        unless(allOf(isExpansionInFileMatching("(^|/)src/(render|playback)[.](cpp|hpp)$"),
+                     anyOf(cxxConstructorDecl(), cxxDestructorDecl(), isDeleted())))
+      ).bind("fn")
+    Diagnostic:
+      - {BindName: fn, Level: Warning, Message: 'Use a named free function. Only defaulted equality belongs on a data struct.'}
+
+  - Name: plain-data
+    Query: |
+      match cxxRecordDecl(
+        unless(isExpansionInSystemHeader()), unless(isImplicit()),
+        anyOf(isClass(), hasAnyBase(cxxBaseSpecifier()),
+              has(accessSpecDecl(unless(isPublic()))))
+      ).bind("record")
+    Diagnostic:
+      - {BindName: record, Level: Warning, Message: 'Use a struct with public fields and compose records by value.'}
+
+  - Name: concrete-types
+    Query: |
+      match decl(
+        unless(isExpansionInSystemHeader()), unless(isImplicit()),
+        anyOf(conceptDecl(), classTemplateDecl(), typeAliasTemplateDecl(),
+              functionTemplateDecl(unless(hasParent(cxxRecordDecl(isLambda())))))
+      ).bind("template")
+    Diagnostic:
+      - {BindName: template, Level: Warning, Message: 'Use concrete types and named functions instead of defining a template.'}
+
+  - Name: explicit-inputs
+    Query: |
+      match lambdaExpr(unless(isExpansionInSystemHeader()), hasAnyCapture(lambdaCapture())).bind("lambda")
+    Diagnostic:
+      - {BindName: lambda, Level: Warning, Message: 'Pass captured inputs to a named function.'}
+
+  - Name: no-raw-allocation
+    Query: |
+      match expr(unless(isExpansionInSystemHeader()), anyOf(cxxNewExpr(), cxxDeleteExpr())).bind("allocation")
+    Diagnostic:
+      - {BindName: allocation, Level: Warning, Message: 'Use value storage or put ownership in a resource manager.'}
+
+  - Name: no-exceptions
+    Query: |
+      match stmt(
+        unless(isExpansionInSystemHeader()),
+        unless(isExpansionInFileMatching("(^|/)src/(content|cursor|main|playback|render|sdl_gpu|webgl)[.]cpp$")),
+        anyOf(cxxThrowExpr(), cxxTryStmt())
+      ).bind("exception")
+    Diagnostic:
+      - {BindName: exception, Level: Warning, Message: 'Return an explicit result. Reserve exceptions for loading and platform code.'}
+
+  - Name: no-coroutines
+    Query: |
+      match coroutineBodyStmt(unless(isExpansionInSystemHeader())).bind("body")
+    Diagnostic:
+      - {BindName: body, Level: Warning, Message: 'Keep control flow explicit. Store progress in the state.'}
+
+  - Name: no-type-erasure
+    Query: |
+      match declaratorDecl(
+        unless(isExpansionInSystemHeader()), unless(isImplicit()),
+        hasType(hasCanonicalType(qualType(hasDeclaration(
+          cxxRecordDecl(matchesName("^::std::(.*::)?(function|move_only_function|any)$"))))))
+      ).bind("object")
+    Diagnostic:
+      - {BindName: object, Level: Warning, Message: 'Use a concrete value or a function pointer with explicit inputs.'}
+
+  - Name: resource-boundary
+    Query: |
+      match declaratorDecl(
+        unless(isExpansionInSystemHeader()), unless(isImplicit()),
+        unless(isExpansionInFileMatching("(^|/)(tests/[^/]+[.]cpp|src/(content|cursor|main|playback|render|sdl_gpu|simulation|webgl)[.](cpp|hpp))$")),
+        hasType(hasCanonicalType(qualType(hasDeclaration(
+          cxxRecordDecl(matchesName("^::std::(.*::)?(unique_ptr|shared_ptr|weak_ptr|thread|jthread|mutex|lock_guard|unique_lock)$"))))))
+      ).bind("resource")
+    Diagnostic:
+      - {BindName: resource, Level: Warning, Message: 'Keep resource ownership and threading outside game data. Pass a value or stable ID.'}
+
+  - Name: scoped-enums
+    Query: |
+      match enumDecl(unless(isExpansionInSystemHeader()), unless(isScoped())).bind("enum")
+    Diagnostic:
+      - {BindName: enum, Level: Warning, Message: 'Use enum class and qualify each enumerator.'}
+
+  - Name: no-rtti
+    Query: |
+      match cxxDynamicCastExpr(unless(isExpansionInSystemHeader())).bind("cast")
+    Diagnostic:
+      - {BindName: cast, Level: Warning, Message: 'Use an explicit tag instead of runtime type information.'}

@@ -122,6 +122,8 @@ brew install cmake sdl3 glslang spirv-cross
 ./run
 ```
 
+Run [`./lint`](lint) to check C++ changes against the [C++ subset](docs/cpp-subset.md). This separate check needs Python 3 and clang-tidy from LLVM 23 (`brew install llvm@23` on macOS).
+
 Flight audio is optional. The prototype FLAC files in `assets/audio/` stay out of Git. To hear them, install FFmpeg (`brew install ffmpeg` on macOS) and run `./run` in the checkout that holds the files. The build converts each changed clip to 48 kHz stereo PCM under `build/audio/`. The forklift and warehouse sounds work without FFmpeg or the local recordings.
 
 In T3 Code, import **Copy local assets** from [t3.json](t3.json) once per project. Before the agent starts in a new worktree, the script uses `rsync` to copy untracked files under `assets/` from the project root, including ignored files. Run it again in an existing worktree to fill in missing files. It leaves existing files alone.
