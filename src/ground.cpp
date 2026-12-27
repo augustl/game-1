@@ -149,6 +149,7 @@ void walk(State &s, const Controls &c) {
                 // The seat switch applies the brake. Clear any residual creep
                 // before the unoccupied truck stops receiving driving ticks.
                 w.truck.speed = w.truck.torque = w.liftSpeed = 0;
+                w.creep = false;
                 changeSeat(s, Place::Foot, feet, w.truck.heading);
                 return;
             }

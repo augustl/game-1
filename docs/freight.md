@@ -133,9 +133,11 @@ For a quick loading test, `./run --forklift` starts you in the seat with the pum
 
 The left monitor shows two live monochrome views. **MAST** looks over the crate. **L TIP** looks straight ahead from the tip of the left fork through a fisheye lens. Use it to line up with the left pallet pocket and check the sill as you approach the ship.
 
+**Hold Shift to crawl while lining up the forks.** With a load the lowest speed setting gives about 1.3 km/h. Release Shift to restore the previous setting. Scroll or use minus and plus to change the speed limit for the truck you’re driving. The five lights below the needle show the setting. The green mark shows the current limit in km/h and turns amber while you hold Shift. The truck needs room to slow down when you lower the limit.
+
 **Slow down before the turn.** The rear wheels take time to steer and the counterweight swings out. The tyres share their grip between steering and braking. A fast turn runs wide in lunar gravity.
 
-Tap W or S for a small movement. The electric motor builds torque over a fraction of a second. Release the key to brake through the motor or hold Space for a harder stop. Hold the opposite direction to stop and then reverse. The loaded truck accelerates more slowly.
+Tap W or S for a small movement. The electric motor builds torque over a fraction of a second. Release the key to brake through the motor or hold Space for a harder stop. Hold the opposite direction to stop and then reverse. The truck limits reverse torque and braking according to load and fork height. A raised load takes longer to stop when driving forward. At full travel speed with the pump raised all the way, allow about 3 m with the service brake on level ground.
 
 The speedometer reads km/h in either direction. The small display beside it shows fork height in centimetres. The sticker below it gives the deck height. Allow extra height for the pallet under the forks.
 
@@ -144,6 +146,8 @@ Release the lift lever a few centimetres before the target height. The hydraulic
 | Input | Action |
 | --- | --- |
 | W / S | Drive forward / reverse |
+| Wheel or minus / plus | Set travel speed limit |
+| Hold Shift | Crawl at the lowest setting |
 | A / D | Steer with the rear wheels |
 | Space | Apply the service brake |
 | E / Q | Raise / lower forks |

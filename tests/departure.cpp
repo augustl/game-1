@@ -1001,14 +1001,11 @@ static void staffEntranceRun() {
     CHECK(replace.bay.pallets[0].position.y==pumpRack.y);
 
     // Back clear of the upper beam and lower the load before the tight turn.
-    run(s,66,forward*-1);
-    run(s,120,up);
-    run(s,60,right);
-    run(s,145,right-forward);
-    run(s,310,right);
+    run(s,438,forward*-1);
+    run(s,180,up);
     run(s,272,right,1);
     for (int i=0; i<5; ++i) {
-        run(s,133,right-forward);
+        run(s,115,right-forward);
         run(s,310,right);
     }
     run(s,60);

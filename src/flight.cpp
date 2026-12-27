@@ -519,7 +519,9 @@ State update(State s, Controls c) {
         s.cockpit = operate(s, {});
         if (driving(s)) {
             const Depot site = nearestDepot(s.position);
-            const auto &lift = s.bay.lifts[site];
+            auto &lift = s.bay.lifts[site];
+            lift.travelSetting = std::clamp(lift.travelSetting + c.wheel, 1., 5.);
+            lift.creep = c.fine;
             double speed = lift.truck.speed, heading = lift.truck.heading;
             const double liftSpeed = lift.liftSpeed;
             const double movingMass = carrying(s.bay, site) ? .25 : .08;

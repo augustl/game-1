@@ -2257,6 +2257,10 @@ static void smoke(Display &d) {
     render(d, prepare(update(s, {.panX = -180, .panY = -270})), {}, "fixtures.png");
     render(d, prepare(update(s, {.panX = -210, .panY = 85})), {}, "monitor.png");
     render(d, prepare(update(s, {.panX = 180, .panY = 115})), {}, "speedometer.png");
+    auto slow = update(s,{.wheel = -3, .panX = 180, .panY = 115});
+    render(d, prepare(slow), {}, "fork-limit.png");
+    render(d, prepare(update(slow,{.fine=true})), {}, "fork-creep.png");
+    render(d, prepare(s), {.screen=Screen::Help}, "fork-controls.png");
     render(d, prepare(s, View::Chase), {}, "bay.png");
     render(d, prepare(update(s, {.panX = -850, .panY = -60, .orbit = true}), View::Chase),
            {}, "bay-orbit.png");

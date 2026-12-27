@@ -32,6 +32,12 @@ struct Lift {
     Tip tip{};
     int number{7};
     double charge{1};
+    double travelSetting{5}; // Five marks on the speed dial. Trackpads can stop between marks.
+    bool creep{};
+    double driveSetting() const { return creep ? 1 : travelSetting; }
+    double speedLimit(bool loaded) const {
+        return (loaded ? 1.8 : 2.8) * driveSetting() / 5;
+    }
     int charger{-1};
     std::optional<double> booster{}; // Fraction of the portable pack still available.
     bool connected() const { return charger >= 0 || booster.has_value(); }

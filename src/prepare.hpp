@@ -384,6 +384,7 @@ struct Scene {
     StationView station{};
     SystemView system{};
     Lift bay{};
+    double truckLimitKmh{};
     std::optional<Lift> parkedLift{};
     Pallets pallets{};
     Vec pickupBin{};

@@ -705,6 +705,62 @@ static void seatedDriver() {
     REQUIRE(update(bump, {.reset = true}).rider == SeatedBody{});
 }
 
+static void loadedDriving() {
+    auto pump = [](double height) {
+        State s = opening();
+        auto &lift = s.bay.lifts[Central];
+        lift.lift = height;
+        lift.truck.position = {0,0,7};
+        s.bay.pallets[0] = {lift.truck.position + forward*forkReach + up*(height-slot),0,Support::Forks};
+        return s;
+    };
+    // From travel height to the top rack, all four tyres should stay down
+    // throughout acceleration, lift-off regen, service braking and reversal.
+    for (double height : {.26,.8,1.35,2.25}) {
+        auto check = [](State &s, int ticks, Vec axes) {
+            for (int i=0; i<ticks; ++i) {
+                s = update(s,{.thrustAxes=axes});
+                REQUIRE(s.bay.lifts[Central].tip == Tip{});
+            }
+        };
+        auto start = pump(height);
+        check(start,260,forward);
+        REQUIRE(start.bay.lifts[Central].truck.speed > 1.75);
+        auto coast = start, brake = start;
+        check(coast,540,{});
+        check(brake,540,up);
+        const auto &v = brake.bay.lifts[Central].truck, &released = coast.bay.lifts[Central].truck;
+        REQUIRE(v.speed == 0 && released.speed == 0 && v.position.z > released.position.z);
+        REQUIRE(start.bay.lifts[Central].truck.position.z - v.position.z < 3.);
+        check(start,580,forward*-1);
+        REQUIRE(start.bay.lifts[Central].truck.speed < -.5);
+        auto backing = pump(height);
+        check(backing,260,forward*-1);
+        REQUIRE(backing.bay.lifts[Central].truck.speed < -1.);
+        check(backing,200,up);
+        REQUIRE(!backing.bay.lifts[Central].truck.speed);
+    }
+
+    auto s = update(pump(2.25),{.wheel=-2});
+    REQUIRE(!s.bay.lifts[Central].truck.speed && prepare(s).truckLimitKmh < 4);
+    s = fly(s,300,{.thrustAxes=forward,.fine=true});
+    auto slow = prepare(s);
+    REQUIRE(slow.bay.creep && slow.bay.travelSetting == 3);
+    auto corner = fly(s,640,{.thrustAxes=forward+right,.fine=true});
+    REQUIRE(corner.bay.lifts[Central].truck.heading > .8 && corner.bay.lifts[Central].tip == Tip{});
+    REQUIRE(std::abs(slow.bay.truck.speed-.36) < .01 && slow.truckLimitKmh < 1.3);
+    s = fly(s,250,{.thrustAxes=forward});
+    REQUIRE(!prepare(s).bay.creep && std::abs(s.bay.lifts[Central].truck.speed-1.08) < .01);
+    auto lower = update(s,{.wheel=-100});
+    REQUIRE(lower.bay.lifts[Central].travelSetting == 1 && lower.bay.lifts[Central].truck.speed > 1.);
+    REQUIRE(update(s,{.wheel=100}).bay.lifts[Central].travelSetting == 5);
+    REQUIRE(update(s,{.zoomWheel=1}).bay.lifts[Central].travelSetting == 3);
+    auto phone = update(s,{.phone=PhoneAction::Toggle});
+    REQUIRE(update(phone,{.wheel=1}).bay.lifts[Central].travelSetting == 3);
+    auto empty = update(opening(),{.wheel=-4});
+    REQUIRE(prepare(empty).truckLimitKmh > 2 && prepare(empty).truckLimitKmh < 2.1);
+}
+
 static void stability() {
     auto pickIron = [](double reach) {
         auto s = opening();
@@ -864,6 +920,7 @@ int main() {
     groundVehicles();
     brakingPitch();
     seatedDriver();
+    loadedDriving();
     stability();
     hydraulics();
     warehouse();

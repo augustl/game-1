@@ -986,7 +986,15 @@ void liftCab(Canvas &p, const Scene &s) {
         if (i % 4 == 0)
             p.text(cx + 43 * dx, cy + 43 * dy - 5, fmt("%.0f", i * .5), 10, paint, .5);
     }
-    p.text(cx, cy + 35, "KM/H", 10, paint, .5);
+    // The green marker follows the loaded speed limit. The five lamps
+    // show the setting even at rest, with amber for the inching pedal.
+    const auto marker = s.bay.creep ? amber : mint;
+    double limit = angle(s.truckLimitKmh);
+    p.line(cx+54*std::cos(limit),cy+54*std::sin(limit),
+           cx+70*std::cos(limit),cy+70*std::sin(limit),marker,6);
+    p.text(cx, cy + 33, "KM/H", 10, paint, .5);
+    for (int i=0; i<5; ++i)
+        p.box(cx-27+11*i,cy+51,9,7,i+.5 < s.bay.driveSetting() ? marker : edge);
     double a = angle(std::min(12., std::abs(s.bay.truck.speed) * 3.6));
     double dx = std::cos(a), dy = std::sin(a);
     p.line(cx - 11 * dx, cy - 11 * dy, cx + 59 * dx, cy + 59 * dy, needle, 3);

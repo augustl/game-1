@@ -873,6 +873,7 @@ static Scene prepareVehicle(const State &s, View camera) {
         }
         scene.depot = site;
         scene.bay = lift;
+        scene.truckLimitKmh = lift.speedLimit(carrying(s.bay,site)) * 3.6;
         if (scene.showWarehouse && s.bay.parked(site)) scene.parkedLift = s.bay.spare;
         scene.pallets = s.bay.pallets;
         scene.pickupBin = s.bay.pickup(site);

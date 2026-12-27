@@ -192,6 +192,28 @@ LiftPose liftPose(const Lift &lift) {
     return {lift.truck.position + yaw.apply(pivot), turn(yaw.apply(axis) * tip.angle)};
 }
 
+constexpr double counterweightOffset = .14;
+
+// Use payload mass as a proxy for hydraulic pressure. The controller assumes
+// a fully seated pallet. Only the balance model knows the actual load centre.
+static VehicleSpec traction(const Lift &lift, double kg, double gravity) {
+    auto drive = forklift;
+    const double setting = lift.driveSetting();
+    drive.motorTorque *= .25 + .15 * setting;
+    if (!kg) return drive;
+    const double axle = forklift.wheelbase / 2;
+    const double margin = forklift.massKg * (axle + counterweightOffset) - kg * (forkReach - axle);
+    const double moment = forklift.massKg * forklift.centreHeight + kg * (lift.lift - slot + .8);
+    // Backing up and braking forward both unload the rear axle. Keep a
+    // minimum output for heavy loads, even when there is no safe margin.
+    const double minimum = .07 + .0625 * (setting - 1);
+    const double limit = std::max(minimum, gravity * margin / moment) * (forklift.massKg + kg) * forklift.radius;
+    drive.reverseTorque = .82 * limit;
+    drive.regenTorque = std::min(drive.regenTorque, .76 * limit);
+    if (lift.truck.speed > 0) drive.brakeTorque = std::min(drive.brakeTorque, .96 * limit);
+    return drive;
+}
+
 // Compare the overturning moment with the restoring moment at each
 // support edge. A brief brake tap need not roll the truck all the way over.
 static void balance(Lift &lift, const Vehicle &before, Payload load, double offset,
@@ -201,7 +223,7 @@ static void balance(Lift &lift, const Vehicle &before, Payload load, double offs
     const double mass = forklift.massKg + load.massKg;
     const double height = (forklift.massKg * forklift.centreHeight + load.massKg * load.height) / mass;
     // The iron counterweight puts the unloaded centre 14 cm behind the midpoint.
-    const double ahead = (load.massKg * load.ahead - forklift.massKg * .14) / mass;
+    const double ahead = (load.massKg * load.ahead - forklift.massKg * counterweightOffset) / mass;
     const double across = load.massKg * offset / mass;
     const double braking = (before.speed - v.speed) / seconds;
     const double outward = -v.speed * (v.heading - before.heading) / seconds;
@@ -293,8 +315,9 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
     // A raised rear axle cannot steer. A grounded skid drags on the floor.
     if (lift.tip.side && lift.tip.angle > 30 * rad) lever = 0;
     bool dragging = lift.tip.grounded || lift.tip.angle > 30 * rad;
-    truck = roll(previousTruck, forklift, forklift.massKg + payloadKg, gravity,
-                 loaded ? 1.8 : 2.8, dragging ? 0 : pedal, steer, brake || dragging, seconds);
+    const auto driveSpec = dragging ? forklift : traction(lift, payloadKg, gravity);
+    truck = roll(previousTruck, driveSpec, forklift.massKg + payloadKg, gravity, lift.speedLimit(loaded),
+                 dragging ? 0 : pedal, steer, brake || dragging, seconds);
     if (!lift.tip.side && lift.tip.angle > .01) {
         truck.heading = previousTruck.heading;
         truck.position = previousTruck.position + facing(truck.heading) * (.5 * (truck.speed + previousTruck.speed) * seconds);

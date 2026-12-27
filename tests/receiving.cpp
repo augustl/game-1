@@ -333,7 +333,7 @@ static void sideLanes() {
         CHECK(p.support == Support::Forks && grossKg(p) == tag.kg);
         CHECK(tag.kind != Freight::Ballast || lift.lift < original.y+.65);
         CHECK(tag.kind != Freight::Filters || lift.lift > original.y+.26);
-        run(s, original.y ? 249 : 135, forward * -1);
+        run(s, original.y ? 260 : 225, forward * -1);
         run(s, 220, up);
         run(s, 530, {}, 1);
         CHECK(p.support == Support::Floor && length(p.position-original) > .4 && !p.leaking);
@@ -367,8 +367,8 @@ static void cylinders() {
     auto rushed = s;
     run(rushed,490,forward);
     CHECK(rushed.bay.pallets[2].leaking);
-    run(s,237,forward);
-    run(s,180,up);
+    run(s,170,forward);
+    run(s,400,up);
     run(s,180,{},1);
     CHECK(gas.support == Support::Ship && !gas.leaking && s.ship.massKg == empty+960);
     CHECK(s.bay.pallets[0].position == palletStand && !s.phone.verified);
@@ -704,7 +704,7 @@ static void valve(State s) {
     CHECK(prepare(s).loadStatus == LoadStatus::Aligned);
     run(s, 320, {}, -1);
     CHECK(s.bay.pallets[1].support == Support::Forks);
-    run(s, 175, back);
+    run(s, 264, back);
     run(s, 300, up);
     run(s, 50, left);
     run(s, 290, forward + left);

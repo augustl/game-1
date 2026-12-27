@@ -10,6 +10,7 @@ struct VehicleSpec {
     bool rearSteer;
     double motorTorque, regenTorque, brakeTorque; // Total at the wheels, Nm
     double motorResponse, grip;
+    double reverseTorque{}; // Optional negative wheel torque limit for the inverter.
     double spring, damping, travel; // N/m, Ns/m and metres per corner
 };
 

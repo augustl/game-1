@@ -87,6 +87,8 @@ Press **F3** or the backtick key to open the [developer menu](docs/flight.md#dev
 
 **Every warehouse pallet is fair game.** Run `./run --forklift` and look left of the pump for the [compressed gas rack](docs/freight.md#side-lane-stock). Scan it, load it or see what happens when you hit it with raised forks. The phone keeps Dispatch open while you take other jobs.
 
+**Hold Shift to crawl up to a pallet.** Scroll to set the forklift’s travel speed limit. The green mark on the speedometer shows the limit and turns amber while you hold Shift. Start braking earlier with a raised load.
+
 **Try [tipping the forklift](docs/freight.md#forklift-stability).** Pick up the iron ballast with the forks only partway in. Watch the rear wheels in **V** and lower the load with **Q** to regain steering. For a sideways roll, take a tight turn at speed with the pump raised high.
 
 **Try `./run --forklift` to hear the warehouse.** The electric motor changes pitch as you drive. Raise the forks with **E** to hear the pump and lower them with **Q** to hear the return valve. After setting a pallet on the ship, lift the forks slightly off the deck before reversing to avoid scraping it.

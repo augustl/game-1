@@ -55,7 +55,7 @@ HelpPage helpPage(const Scene &s) {
                     {"WHEEL + / -", "THROTTLE"}, {"SHIFT", "FINE CONTROL"},
                     {"X", "THRUST REVERSER"}}},
                 {"ESC", "MENU"}, s.school.hint,
-                s.school.lesson == Lesson::Forks ? "THE TRAINING PHONE IS DOCKED" :
+                s.school.lesson == Lesson::Forks ? "WHEEL   SPEED LIMIT     SHIFT   CRAWL     THE TRAINING PHONE IS DOCKED" :
                 "1 FORWARD   2 OVERHEAD   3 COMPUTER   4 THROTTLE   RIGHT TAP FORWARD"};
     if (s.school.desktop())
         return {s.district.active ? "FLAT 3C / TRAINING PC" : "WAREHOUSE / TRAINING PC",
@@ -111,13 +111,14 @@ HelpPage helpPage(const Scene &s) {
         return {"WAREHOUSE / FORKLIFT",
                 {"DRIVING", {
                     {"W / S", "FORWARD / REVERSE"}, {"A / D", "STEER REAR WHEELS"},
-                    {"SPACE", "BRAKE"}, {"E", "RAISE FORKS"}, {"Q", "LOWER FORKS"},
-                    {"F", "GET OUT WHEN STOPPED"}, {"V", "CAB / CHASE VIEW"}}},
+                    {"WHEEL + / -", "SPEED LIMIT"}, {"SHIFT", "HOLD TO CRAWL"},
+                    {"SPACE", "BRAKE"}, {"E / Q", "RAISE / LOWER FORKS"},
+                    {"F", "GET OUT WHEN STOPPED"}}},
                 {"VIEW", {
                     {"RIGHT DRAG", "LOOK OR ORBIT"}, {"DRAG + WHEEL", "ZOOM"}, {"RIGHT TAP", "RESET VIEW"},
-                    {"MAST", "UPPER CAMERA"}, {"L TIP", "LEFT FORK CAMERA"},
+                    {"V", "CAB / CHASE VIEW"}, {"MAST / L TIP", "FORK CAMERAS"},
                     {"HEIGHT", "FORK HEIGHT IN CM"}, {"DECK", "LOADING SILL IN CM"}}},
-                {"T", "PHONE"}, "CLASS F   DOCK PHONE TO DRIVE OR LIFT    KEEP LOADS LOW IN TURNS"};
+                {"T", "PHONE"}, "CLASS F   DOCK PHONE TO DRIVE OR LIFT    GREEN MARK   SPEED LIMIT    AMBER   CRAWL"};
     constexpr auto views = "1 FORWARD   2 OVERHEAD   3 COMPUTER   4 THROTTLE   RIGHT TAP FORWARD";
     if (!s.displays || s.onBattery || (s.phase == Phase::Flying && !s.ground.engines))
         return {"MF-10 / ELECTRICAL POWER",

@@ -24,6 +24,7 @@ Vehicle roll(Vehicle v, const VehicleSpec &spec, double mass, double gravity, do
         // The speed governor tapers torque in the last part of the speed range.
         request *= std::clamp((speedLimit - std::abs(oldSpeed)) / .32, -1., 1.);
     }
+    if (spec.reverseTorque) request = std::max(request, -spec.reverseTorque);
     v.torque += (request - v.torque) * (1 - std::exp(-seconds / spec.motorResponse));
     v.braking = brake || oldSpeed * v.torque < 0;
     double torque = v.torque;
