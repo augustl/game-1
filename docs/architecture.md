@@ -104,7 +104,7 @@ While the surface changes, the simulation copies the film at 30 Hz. Other ticks 
 
 Near each surface and in low orbit the simulation uses the local inverse-square field alone. Farther out it smoothly introduces the other field. This approximation keeps the existing pad and station tests repeatable. The [transfer tests](../tests/transfer.cpp) check both directions, a full coast, a mirrored return, the loaded ship and the atmospheric approach.
 
-**Render only the local atmosphere and terrain.** The [distant view](../shaders/globes.glsl) intersects both spheres in camera coordinates. Home shares its coastline function with the detailed surface. The distant clouds and lunar shading approximate the close view. The cloud patterns on the disc stay fixed. Local weather samples simulation time when it comes into range, so there is no weather history to replay.
+**Trace cloud volumes only near Home.** The [distant view](../shaders/globes.glsl) intersects both spheres in camera coordinates. Home shares its coastline and [cloud banks](../shaders/cloud-banks.glsl) with the detailed view. The globe estimates cloud cover at a few heights along each ray. It fades in individual cells as they grow large enough to see. Both views sample the same winds and simulation clock, so there is no weather history to replay.
 
 The renderer fades from the distant view to local terrain between 80 and 30 km above the moon and between 160 and 65 km above Home. During cruise it skips both height maps and the volumetric weather pass. The nearest detail map updates only below 600 m on the moon or 5 km on Home. The two view distances are independent of the physics origin.
 

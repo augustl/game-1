@@ -20,6 +20,8 @@ Follow the view flags from [`prepare`](../src/prepare.cpp) to `pass` and `first`
 
 **Check the camera as well as the player’s location.** Looking aft into the bay can select the bay path from the seat. A visible HOLD monitor can see a forklift behind the pilot. The optional `feeds` pass uses the warehouse data even when the main camera uses flight data. Home in the lunar sky is a [shaded sphere](../shaders/globes.glsl). Seeing it does not run the practice planet’s weather and terrain passes.
 
+**Check cloud motion and alignment with `./run --transfer-smoke`.** Compare `build/transfer-clouds.png` with `build/transfer-clouds-later.png`. Only the weather clock advances ten minutes. At 110 km above Home, `transfer-clouds-globe.png` and `transfer-clouds-local.png` show the same instant from the same camera. Look for the same banks and gaps over the coast. The local view adds cloud depth, shadows and atmospheric haze.
+
 ## Refresh the title page
 
 **Run `./run --title-shots` to capture the orbital sunrise and the sunset above the clouds.** The [camera setups](../src/main.cpp) point away from the ship and hide the HUD. Inspect `build/orbit.png` and `build/sunset.png` before replacing the two stills in the browser demo.

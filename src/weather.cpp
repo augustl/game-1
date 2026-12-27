@@ -15,7 +15,7 @@ NoisePair weatherNoise(int x, int z) {
 }
 
 namespace {
-// Match field() in weather.frag, including interpolation across tile edges.
+// Match field() in cloud-banks.glsl, including interpolation across tile edges.
 using vec3 = Vec;
 float smoothstep(double a, double b, double x) {
     double t = std::clamp((x - a) / (b - a), 0., 1.);
