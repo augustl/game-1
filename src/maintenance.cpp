@@ -99,6 +99,10 @@ State maintenanceStart() {
     return s;
 }
 
+static Vec servicePoint(Vec eye, Vec direction, double z) {
+    return eye + direction*((z-eye.z)/direction.z);
+}
+
 // Match the service camera's vertical field of view. A click uses the
 // displayed snapshot, then the simulation checks the current mechanism.
 Touch serviceHit(const State &s, double x, double y) {
@@ -106,8 +110,7 @@ Touch serviceHit(const State &s, double x, double y) {
     Lance v = lance(s.wash);
     Vec d = unit(v.aim + (v.lateral*x + cross(v.lateral,v.aim)*y)*.64);
     if (d.z >= 0) return {};
-    auto point = [&](double z) { return v.eye + d*((z-v.eye.z)/d.z); };
-    Vec tray = point(s.wash.platform.z + trayZ) - s.wash.platform;
+    Vec tray = servicePoint(v.eye, d, s.wash.platform.z + trayZ) - s.wash.platform;
     if (std::abs(tray.x) < .51 && std::abs(tray.y-1.036) < .095) {
         for (int j=0; j<4; ++j)
             if (std::abs(tray.x-(j-1.5)*.24) < .101)
@@ -119,10 +122,10 @@ Touch serviceHit(const State &s, double x, double y) {
         if (length(centre-v.eye) > 1.62) continue;
         auto &o = s.maintenance.loops[i];
         // Fixed latch on the lower sill stays accessible with the lid up.
-        Vec latch = point(centre.z+.13)-centre;
+        Vec latch = servicePoint(v.eye, d, centre.z+.13)-centre;
         if (std::abs(latch.x)<.16 && std::abs(latch.y+.278)<.049) return {Tool::Cover,i};
         if (o.cover != coverTicks) continue;
-        Vec p = point(centre.z+.093)-centre;
+        Vec p = servicePoint(v.eye, d, centre.z+.093)-centre;
         if (std::abs(p.y+.015) > .116) continue;
         if (std::abs(p.x+.313)<.086) return {Tool::Fill,i};
         if (std::abs(p.x+.045)<.095) return {Tool::Filter,i};

@@ -123,6 +123,15 @@ Shift parseShift(std::string text) {
     return shift;
 }
 
+std::optional<std::string> shiftValidationError(const std::string &text) {
+    try {
+        parseShift(text);
+        return std::nullopt;
+    } catch (const std::runtime_error &e) {
+        return e.what();
+    }
+}
+
 const Shift &openingShift() {
     static const Shift shift = [] {
         std::ifstream file(SHIFT_FILE);

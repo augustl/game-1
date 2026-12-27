@@ -15,7 +15,7 @@ struct Amount {
 };
 
 Amount amount(const State &s, int from = 0, int to = Coating::rows * Coating::panels) {
-    Amount a;
+    Amount a{};
     for (int i = from * Coating::width; i < to * Coating::width; ++i) {
         const Film &t = s.wash.film->cells[i];
         CHECK(t.soil >= 0 && t.mud >= 0 && t.foam >= 0 && t.water >= 0);

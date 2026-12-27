@@ -95,15 +95,19 @@ bool followCollar(State &s, bool press) {
 
 static bool sweep(Vec a, Vec b, Vec centre, Vec half) {
     double enter = 0, exit = 1;
-    auto axis = [&](double x, double dx, double extent) {
-        if (std::abs(dx) < 1e-10) return std::abs(x) <= extent;
+    Vec d = b-a, p = a-centre;
+    struct Axis { double x, dx, extent; };
+    for (auto [x, dx, extent] : {Axis{p.x,d.x,half.x}, Axis{p.y,d.y,half.y}, Axis{p.z,d.z,half.z}}) {
+        if (std::abs(dx) < 1e-10) {
+            if (!(std::abs(x) <= extent)) return false;
+            continue;
+        }
         double lo = (-extent - x) / dx, hi = (extent - x) / dx;
         enter = std::max(enter, std::min(lo, hi));
         exit = std::min(exit, std::max(lo, hi));
-        return enter <= exit;
-    };
-    Vec d = b-a, p = a-centre;
-    return axis(p.x,d.x,half.x) && axis(p.y,d.y,half.y) && axis(p.z,d.z,half.z);
+        if (enter > exit) return false;
+    }
+    return true;
 }
 
 void stationContact(State &s, Vec previous, Rotation attitude) {

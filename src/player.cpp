@@ -10,6 +10,10 @@ static Vec blend(Vec a, Vec b, double t) {
     return a + (b - a) * t;
 }
 
+static double blendAngle(double a, double b, double t) {
+    return a + std::remainder(b - a, 360 * rad) * t;
+}
+
 // Approach the open side before crossing the seat. A pilot coming from
 // behind the backrest must first pass around one of its shoulders.
 static Vec climb(Vec from, Vec to, double t, bool truck, Rotation yaw) {
@@ -48,15 +52,14 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
     Vec seat = truck ? pose.apply(lift.truck.position + up * chassis.heave) + vehicle.apply({0,2.15,.35}) : pilotEye;
     Vec eye = t == 0 ? standing : t == 1 ? seat : climb(standing, seat, t, truck, yaw);
     eye = eye + vehicle.apply(sway) * seated;
-    auto angle = [&](double a, double b) { return a + std::remainder(b - a, 360 * rad) * seated; };
     const double pitch = (truck ? 18 : 12) * rad;
     double dip = .26 * std::sin(180 * rad * t);
-    Rotation gaze = turn(up * -angle(foot.x, heading + cab.x)) *
+    Rotation gaze = turn(up * -blendAngle(foot.x, heading + cab.x, seated)) *
                     turn(right * -(foot.y + (cab.y + pitch - foot.y) * seated + dip));
     if (t == 1)
         gaze = vehicle * head * turn(up * -cab.x) * turn(right * -cab.y) * turn(right * -pitch);
     double zoom = foot.zoom + (cab.zoom - foot.zoom) * seated;
-    Rotation body = t == 1 ? vehicle : turn(up * -angle(foot.x, heading));
+    Rotation body = t == 1 ? vehicle : turn(up * -blendAngle(foot.x, heading, seated));
     if (truck && t < 1 && lift.tip.angle) {
         Vec axis = lift.tip.side ? forward * lift.tip.side : right * -1;
         Rotation tilt = turn(yaw.apply(axis) * (lift.tip.angle * seated));
@@ -112,7 +115,7 @@ PlayerView playerView(const State &s, const Lift &lift, Ride chassis, Stick stic
         a.knee = blend(knee,body.apply(bent) - lean,seated);
         a.shoulder = p.chest + body.apply(torso.apply({side * .202,.059,0}));
         Vec hand = body.apply({side * .298,-.79,-.031}) - s.player.step * (.19 * swing);
-        Vec grip;
+        Vec grip{};
         if (truck) {
             // Left hand on the wheel rim, right hand on the lift lever.
             double wheel = lift.truck.steering * 2.1;

@@ -221,7 +221,7 @@ void groundControls(State &s, const Controls &c) {
     auto &g = s.ground;
     const Depot site = nearestDepot(s.position);
     auto &bridge = g.bridges[site];
-    auto hit = [&](Switch sw) { return !s.phone.held && c.clicks[size_t(sw)]; };
+    const Clicks clicks = s.phone.held ? Clicks{} : c.clicks;
     // Only the initial press sends a command. A blocked door still lets the
     // cap move, and holding it down never retries the command.
     const bool inside = g.feet.z <= hatch;
@@ -233,48 +233,48 @@ void groundControls(State &s, const Controls &c) {
     if (g.place == Place::Foot) {
         for (Switch sw : {Switch::OpenHatch, Switch::CloseHatch, Switch::OpenStair,
                           Switch::CloseStair, Switch::BridgeRequest})
-            if (hit(sw)) g.rearButtons[rearButton(sw, inside)] = buttonCycle;
-        if (hit(Switch::HoldCamera)) g.aisleCamera = FreightCamera::Hold;
-        if (hit(Switch::RearCamera)) g.aisleCamera = FreightCamera::Rear;
-        if (hit(Switch::DockCamera)) g.aisleCamera = FreightCamera::Dock;
+            if (clicks[size_t(sw)]) g.rearButtons[rearButton(sw, inside)] = buttonCycle;
+        if (clicks[size_t(Switch::HoldCamera)]) g.aisleCamera = FreightCamera::Hold;
+        if (clicks[size_t(Switch::RearCamera)]) g.aisleCamera = FreightCamera::Rear;
+        if (clicks[size_t(Switch::DockCamera)]) g.aisleCamera = FreightCamera::Dock;
     }
     const bool connected = atBerth(s);
     const bool canTurn = g.place == Place::Foot && connected && bridge.connecting;
-    turnHandle(g.shutter, canTurn && !inside && hit(Switch::HatchLock));
-    turnHandle(g.airstair, canTurn && inside && hit(Switch::StairLock));
+    turnHandle(g.shutter, canTurn && !inside && clicks[size_t(Switch::HatchLock)]);
+    turnHandle(g.airstair, canTurn && inside && clicks[size_t(Switch::StairLock)]);
     const bool stopped = s.phase == Phase::Parked && !g.gear.speed;
     if (stopped && !g.engines && g.parking) {
-        if (g.place == Place::Foot && hit(Switch::BridgeRequest) &&
+        if (g.place == Place::Foot && clicks[size_t(Switch::BridgeRequest)] &&
             !g.shutter.travel && !g.airstair.travel) {
             const auto a = approach(s);
             if (a.contact && !bridge.stroke) bridge = {0, true, a.gap, a.offset, a.yaw};
             else if (connected && g.shutter.locked() && g.airstair.locked() && bridgeClear(s.bay, site))
                 bridge.connecting = false;
         }
-        if (g.place == Place::Foot && hit(Switch::PalletLever) && g.shutter.travel == doorTime &&
+        if (g.place == Place::Foot && clicks[size_t(Switch::PalletLever)] && g.shutter.travel == doorTime &&
             onDeck(s.bay) && allForksClear(s.bay, site))
             g.secured = !g.secured;
         // The pressure shutter must be clear and the seal held. A release
         // in this tick drops the interlock before either door can open.
         const bool sealed = connected && bridge.connecting;
         if (sealed && hatchClear(s.bay, site)) {
-            if (g.place == Place::Foot && !g.shutter.bolts && hit(Switch::OpenHatch)) g.shutter.open = true;
-            if (g.place == Place::Foot && hit(Switch::CloseHatch)) g.shutter.open = false;
+            if (g.place == Place::Foot && !g.shutter.bolts && clicks[size_t(Switch::OpenHatch)]) g.shutter.open = true;
+            if (g.place == Place::Foot && clicks[size_t(Switch::CloseHatch)]) g.shutter.open = false;
         }
         bool clear = g.place != Place::Foot || std::abs(g.feet.x - stairX) > .87 ||
                      g.feet.z > hatch + swingReach + .25 || g.feet.z < hatch - .45;
         if (g.place == Place::Foot && clear) {
-            if (sealed && !g.airstair.bolts && hit(Switch::OpenStair)) g.airstair.open = true;
-            if (hit(Switch::CloseStair)) g.airstair.open = false;
+            if (sealed && !g.airstair.bolts && clicks[size_t(Switch::OpenStair)]) g.airstair.open = true;
+            if (clicks[size_t(Switch::CloseStair)]) g.airstair.open = false;
         }
     }
     for (auto a : {&g.shutter, &g.airstair})
         a->travel = std::clamp(a->travel + (a->open ? 1 : -1), 0, doorTime);
     if (!inBay(s)) {
         // The dock authorises a switch operation. Removing the phone leaves both switches alone.
-        if (s.phase == Phase::Parked && hit(Switch::Parking) && (!g.parking || dockHasRating(s, ShipRating::T)))
+        if (s.phase == Phase::Parked && clicks[size_t(Switch::Parking)] && (!g.parking || dockHasRating(s, ShipRating::T)))
             g.parking = !g.parking;
-        if (hit(Switch::Engines)) {
+        if (clicks[size_t(Switch::Engines)]) {
             if (g.engines) g.engines = false;
             else if (dockHasRating(s, s.ship.required) && cellOnline(s) &&
                      (s.phase == Phase::Flying || (stopped && onFlightPad(s))))

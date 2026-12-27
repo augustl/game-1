@@ -95,7 +95,7 @@ static void vehicleAccess() {
     pilot.ground.engines = false;
     pilot.ground.parking = true;
     pilot.cockpit.steering = Steering::Taxi;
-    Controls park, arm;
+    Controls park{}, arm{};
     park.clicks.set(size_t(Switch::Parking));
     arm.clicks.set(size_t(Switch::Engines));
     pilot.phone.licence = {ShipRating::None,true};
@@ -151,7 +151,7 @@ static void vehicleAccess() {
 static void verticalLift() {
     // Compare steady lift on the two worlds at the same initial mass.
     auto lunar = dispatch();
-    State planet;
+    State planet{};
     for (auto *s : {&lunar, &planet}) {
         s->throttle = s->actualThrottle = s->output.lift = 1;
         *s = update(*s, {up});
@@ -169,7 +169,7 @@ static void verticalLift() {
 }
 
 static void liftSettings() {
-    State planet;
+    State planet{};
     auto lunar = dispatch();
     REQUIRE(lunar.ship == planet.ship && lunar.ship.type == freighter);
     REQUIRE(lunar.ship.owner == "CENTRAL FREIGHT");
@@ -467,7 +467,7 @@ static void approaches() {
 
 static void freeLook() {
     // A preset replaces earlier drags, then yields to free look on the next tick.
-    Exchange e;
+    Exchange e{};
     e.latest = std::make_shared<Snapshot>(Snapshot{dispatch(), Clock::now()});
     double remainder = 0;
     send(e, {.panX=50, .zoomWheel=4}, true, false);
@@ -541,6 +541,11 @@ static void orbitCamera() {
     }
 }
 
+static Vec movedCamera(Vec position, Vec pivot) {
+    Vec v = position - pivot;
+    return pivot + Vec{-v.z, v.y + 1, v.x};
+}
+
 static void liftCameras() {
     auto s = dispatch();
     REQUIRE(!prepare(s).liftCameras);
@@ -575,12 +580,9 @@ static void liftCameras() {
     s.bay.lifts[Central].lift += 1;
     REQUIRE(liftMonitorVisible(prepare(s), 1280, 720));
     auto now = prepare(s).liftCameras.value();
-    auto moved = [&](Vec p) {
-        Vec v = p - s.bay.lifts[Central].truck.position;
-        return s.bay.lifts[Central].truck.position + Vec{-v.z, v.y + 1, v.x};
-    };
-    REQUIRE(length(now.mast - moved(start.mast)) < 1e-9);
-    REQUIRE(length(now.leftTip - moved(start.leftTip)) < 1e-9);
+    Vec pivot = s.bay.lifts[Central].truck.position;
+    REQUIRE(length(now.mast - movedCamera(start.mast, pivot)) < 1e-9);
+    REQUIRE(length(now.leftTip - movedCamera(start.leftTip, pivot)) < 1e-9);
 }
 
 static void groundVehicles() {
@@ -629,7 +631,7 @@ static void groundVehicles() {
 
     // One wheel crosses a raised joint. The spring compresses, rebounds
     // and settles without driving the other wheels off the flat floor.
-    Vehicle v;
+    Vehicle v{};
     auto raised = suspend(v, v, forklift, {}, moon.surfaceG, {.012, 0, 0, 0}, dt);
     REQUIRE(raised.wheels[0].rise > 0 && raised.wheels[0].rise < .012);
     REQUIRE(ride(raised, forklift).tilt.v.z < 0 && ride(raised, forklift).tilt.v.x > 0);
@@ -888,16 +890,16 @@ static void warehouse() {
     s = update(s, {.seat = true});
     REQUIRE(s.ground.place == Place::Foot);
     for (int i = 0; i < 900 && s.ground.feet.z > -5.6; ++i) s = update(s, {.thrustAxes = forward});
-    Controls lock;
+    Controls lock{};
     lock.clicks.set(size_t(Switch::PalletLever));
     s = update(s, lock);
     REQUIRE(prepare(s).loadStatus == LoadStatus::Secured && !prepare(s).orderClosed);
-    Controls shut;
+    Controls shut{};
     shut.clicks.set(size_t(Switch::CloseHatch));
     s = fly(update(s, shut), doorTime);
     REQUIRE(!prepare(s).orderClosed && s.phone == home.phone);
     REQUIRE(s.job == Job::Dispatch && !s.ground.shutter.travel);
-    Controls board;
+    Controls board{};
     board.clicks.set(size_t(Switch::OpenStair));
     REQUIRE(update(s, board).ground.airstair.open);
     auto restarted = update(s, {.restart = true});

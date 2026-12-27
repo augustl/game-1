@@ -1,18 +1,19 @@
 #include "warehouse.hpp"
 #include <algorithm>
 
+static void chargeTruck(Lift *lift, double seconds) {
+    if (lift->charger >= 0) lift->charge = std::min(1., lift->charge + seconds/900.);
+    if (lift->booster) {
+        double amount = std::min({*lift->booster, seconds/30., (1.-lift->charge)/boostCapacity});
+        *lift->booster -= amount;
+        lift->charge += amount*boostCapacity;
+    }
+}
+
 void chargeTrucks(Warehouse &w, double seconds) {
     if (w.benchPack) *w.benchPack = std::min(1., *w.benchPack + seconds/60.);
-    auto charge = [seconds](Lift &lift) {
-        if (lift.charger >= 0) lift.charge = std::min(1., lift.charge + seconds/900.);
-        if (lift.booster) {
-            double amount = std::min({*lift.booster, seconds/30., (1.-lift.charge)/boostCapacity});
-            *lift.booster -= amount;
-            lift.charge += amount*boostCapacity;
-        }
-    };
-    for (auto &lift : w.lifts) charge(lift);
-    if (w.spare) charge(*w.spare);
+    for (auto &lift : w.lifts) chargeTruck(&lift, seconds);
+    if (w.spare) chargeTruck(&*w.spare, seconds);
 }
 
 static Vec facing(double angle) {
@@ -65,7 +66,9 @@ static bool overDeck(const Lift &lift) {
 }
 
 bool onDeck(const Warehouse &w) {
-    return std::any_of(w.pallets.begin(), w.pallets.end(), [](auto &p) { return p.support == Support::Ship; });
+    for (const auto &p : w.pallets)
+        if (p.support == Support::Ship) return true;
+    return false;
 }
 
 double deckKg(const Warehouse &w) {
@@ -120,18 +123,20 @@ static bool atRack(Vec centre, double yaw, double width, double depth, bool post
     return false;
 }
 
+static bool hitsTruck(const Lift &other, Vec point, double margin) {
+    Vec q = turn(up * other.truck.heading).apply(point-other.truck.position);
+    return std::abs(q.x) < (q.z < -1.1 ? .64 : 1.) + margin &&
+           q.z > -3.11-margin && q.z < 1.45+margin;
+}
+
 static bool blocked(const Warehouse &w, Depot site, const Pallet *carried, int &hit) {
     const auto &lift = w.lifts[site];
     Vec fork = tines(lift), tip = fork + facing(lift.truck.heading);
     if (auto *other = w.parked(site)) {
         // The counterweight, mast and blades can all hit a parked truck.
-        auto hits = [&](Vec point, double margin) {
-            Vec q = turn(up * other->truck.heading).apply(point-other->truck.position);
-            return std::abs(q.x) < (q.z < -1.1 ? .64 : 1.) + margin &&
-                   q.z > -3.11-margin && q.z < 1.45+margin;
-        };
-        if (hits(lift.truck.position,1.17) || hits(fork,.67) || hits(tip,.66) ||
-            (carried && hits(carried->position,1.05))) return true;
+        if (hitsTruck(*other, lift.truck.position, 1.17) || hitsTruck(*other, fork, .67) ||
+            hitsTruck(*other, tip, .66) || (carried && hitsTruck(*other, carried->position, 1.05)))
+            return true;
     }
     const double end = w.parked(site) ? 17.65 : 15.;
     if (entersWall(lift.truck.position, 1.45, end) || entersWall(tip, .7, end) || lift.truck.position.z < hatch + 1.06)
@@ -214,6 +219,27 @@ static VehicleSpec traction(const Lift &lift, double kg, double gravity) {
     return drive;
 }
 
+static double floorContact(double floor, double above, double ahead) {
+    double y = above - forklift.radius, x = ahead - forklift.wheelbase / 2;
+    return std::atan2(y, x) + std::asin((forklift.radius - floor) / std::hypot(x, y));
+}
+
+static bool touchesWall(Lift lift, Payload load, double offset, Rotation yaw, double end, double angle) {
+    lift.tip.angle = angle;
+    auto pose = liftPose(lift);
+    for (double side : {-1., 1.}) {
+        Vec mast{side * .74, lift.lift + 2.9, -.96};
+        Vec p = pose.apply(lift.truck.position + yaw.apply(mast));
+        if (std::abs(p.x) > 9.5 || p.z > end) return true;
+        if (load.massKg) {
+            Vec corner{offset + side * 1.02, load.height + .8, -load.ahead - .73};
+            p = pose.apply(lift.truck.position + yaw.apply(corner));
+            if (std::abs(p.x) > 9.5 || p.z > end) return true;
+        }
+    }
+    return false;
+}
+
 // Compare the overturning moment with the restoring moment at each
 // support edge. A brief brake tap need not roll the truck all the way over.
 static void balance(Lift &lift, const Vehicle &before, Payload load, double offset,
@@ -254,13 +280,9 @@ static void balance(Lift &lift, const Vehicle &before, Payload load, double offs
     double limit = 90 * rad;
     if (!tip.side) {
         double floor = overDeck(lift) ? deck : 0;
-        auto contact = [&](double above, double ahead) {
-            double y = above - forklift.radius, x = ahead - forklift.wheelbase / 2;
-            return std::atan2(y, x) + std::asin((forklift.radius - floor) / std::hypot(x, y));
-        };
-        limit = contact(lift.lift - .08, forkReach + 1.01);
+        limit = floorContact(floor, lift.lift - .08, forkReach + 1.01);
         if (load.massKg)
-            limit = std::min(limit, contact(lift.lift - slot, load.ahead + .73));
+            limit = std::min(limit, floorContact(floor, lift.lift - slot, load.ahead + .73));
     }
     if (limit <= 0) {
         tip = {};
@@ -269,27 +291,13 @@ static void balance(Lift &lift, const Vehicle &before, Payload load, double offs
     // The raised mast or the far edge of the load can reach a side
     // wall before the truck reaches the floor. Check the swept corners.
     Rotation yaw = turn(up * -v.heading);
-    auto touchesWall = [&](double angle) {
-        Lift trial = lift;
-        trial.tip.angle = angle;
-        auto pose = liftPose(trial);
-        auto outside = [&](Vec point) {
-            Vec p = pose.apply(v.position + yaw.apply(point));
-            return std::abs(p.x) > 9.5 || p.z > end;
-        };
-        for (double side : {-1., 1.}) {
-            if (outside({side * .74, lift.lift + 2.9, -.96})) return true;
-            if (load.massKg && outside({offset + side * 1.02, load.height + .8, -load.ahead - .73}))
-                return true;
-        }
-        return false;
-    };
-    if (touchesWall(std::min(limit, tip.angle))) {
-        double hi = std::min(limit, tip.angle);
-        double lo = previousAngle < hi && !touchesWall(previousAngle) ? previousAngle : 0;
+    double hi = std::min(limit, tip.angle);
+    if (touchesWall(lift, load, offset, yaw, end, hi)) {
+        double lo = previousAngle < hi && !touchesWall(lift, load, offset, yaw, end, previousAngle)
+                    ? previousAngle : 0;
         for (int i = 0; i < 12; ++i) {
             double mid = .5 * (lo + hi);
-            if (touchesWall(mid)) hi = mid;
+            if (touchesWall(lift, load, offset, yaw, end, mid)) hi = mid;
             else lo = mid;
         }
         limit = lo;
@@ -398,7 +406,7 @@ Warehouse drive(Warehouse w, Depot site, bool secured, double pedal, double stee
     lift.charge = std::max(0.,lift.charge - std::abs(lift.truck.speed)*seconds/10000.
                             - std::max(0.,height-lift.lift)/2400.);
     lift.lift = height;
-    std::array<double, 4> ground;
+    std::array<double, 4> ground{};
     Rotation yaw = turn(up * -lift.truck.heading);
     for (int i = 0; i < 4; ++i)
         ground[i] = floorHeight(lift.truck.position.z + yaw.apply(wheelCentre(forklift, i)).z);

@@ -29,4 +29,5 @@ struct Shift {
 
 constexpr int dispatcherCycle = 1680;
 Shift parseShift(std::string text);
+std::optional<std::string> shiftValidationError(const std::string &text);
 const Shift &openingShift();

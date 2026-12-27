@@ -90,7 +90,7 @@ void serviceVisit() {
 }
 
 void wear() {
-    OilLoop gentle, hard;
+    OilLoop gentle{}, hard{};
     for (int i=0; i<36001; ++i) {
         circulate(gentle,.18,true,1.);
         circulate(hard,powerLimit(hard),true,1.);
@@ -103,10 +103,10 @@ void wear() {
     CHECK(powerLimit(hard) < 1);
     CHECK(hard.hours == gentle.hours || readOil(hard,true).seized);
     // The clock is a maintenance record, not a failure trigger.
-    OilLoop fresh;
+    OilLoop fresh{};
     fresh.hours = fresh.filter->hours = fresh.pump->hours = inspectionHours;
     CHECK(powerLimit(fresh) == 1 && !readOil(fresh,true).lowPressure);
-    OilLoop hot;
+    OilLoop hot{};
     hot.litres = .22;
     for (int i=0; i<120*45; ++i) circulate(hot,powerLimit(hot),true,dt);
     CHECK(readOil(hot,true).hot);

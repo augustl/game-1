@@ -22,23 +22,26 @@ static void click(State &s, Switch key, Vec point) {
     double x = k * dot(delta, scene.viewRight), y = -k * dot(delta, scene.viewUp);
     CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
     CHECK(pointerHit(scene, x, y).control == key);
-    Controls c;
+    Controls c{};
     c.clicks.set(size_t(key));
     s = update(s, c);
+}
+
+static Vec terminalPosition(Rotation frame, double x, double y, double z) {
+    return frame.apply({x, moon.radius + y, z});
 }
 
 static void freightFootprint() {
     auto s = dispatch();
     for (auto site : {Central, NorthRidge}) {
         s.attitude = terminalFrame(site);
-        auto point = [&](double x, double y, double z) { return s.attitude.apply({x, moon.radius + y, z}); };
-        s.position = point(0, 3, 84);
+        s.position = terminalPosition(s.attitude, 0, 3, 84);
         CHECK(blockedByTerminal(s, s.position));
-        CHECK(!blockedByTerminal(s, point(0, 5, 135)));
-        CHECK(!blockedByTerminal(s, point(0, 24, 135)));
-        CHECK(!blockedByTerminal(s, point(0, 3, terminalEnd + 12)));
+        CHECK(!blockedByTerminal(s, terminalPosition(s.attitude, 0, 5, 135)));
+        CHECK(!blockedByTerminal(s, terminalPosition(s.attitude, 0, 24, 135)));
+        CHECK(!blockedByTerminal(s, terminalPosition(s.attitude, 0, 3, terminalEnd + 12)));
         for (double x : {-16., 16.})
-            CHECK(groundHeight(point(x, 0, terminalEnd), moon) == 0);
+            CHECK(groundHeight(terminalPosition(s.attitude, x, 0, terminalEnd), moon) == 0);
     }
 }
 

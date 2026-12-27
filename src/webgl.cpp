@@ -1,6 +1,7 @@
 #include "render.hpp"
 #include <GLES3/gl3.h>
 #include <emscripten/html5_webgl.h>
+#include <array>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -10,12 +11,12 @@ GLuint shader(GLenum type, const char *source, const char *name) {
     auto id = glCreateShader(type);
     glShaderSource(id, 1, &source, nullptr);
     glCompileShader(id);
-    GLint ok;
+    GLint ok{};
     glGetShaderiv(id, GL_COMPILE_STATUS, &ok);
     if (!ok) {
-        char log[2048]{};
-        glGetShaderInfoLog(id, sizeof log, nullptr, log);
-        throw std::runtime_error(std::string(name) + " " + log);
+        std::array<char, 2048> log{};
+        glGetShaderInfoLog(id, int(log.size()), nullptr, log.data());
+        throw std::runtime_error(std::string(name) + " " + log.data());
     }
     return id;
 }
@@ -27,12 +28,12 @@ GLuint program(const char *vertex, const char *fragment, const char *name) {
         glDeleteShader(stage);
     }
     glLinkProgram(id);
-    GLint ok;
+    GLint ok{};
     glGetProgramiv(id, GL_LINK_STATUS, &ok);
     if (!ok) {
-        char log[2048]{};
-        glGetProgramInfoLog(id, sizeof log, nullptr, log);
-        throw std::runtime_error(std::string(name) + " " + log);
+        std::array<char, 2048> log{};
+        glGetProgramInfoLog(id, int(log.size()), nullptr, log.data());
+        throw std::runtime_error(std::string(name) + " " + log.data());
     }
     return id;
 }
@@ -98,10 +99,15 @@ void outputSize(Display &d, int &w, int &h) {
     d.height = h;
 }
 
+static void releaseTexture(Texture *t) {
+    glDeleteFramebuffers(1, &t->framebuffer);
+    glDeleteTextures(1, &t->texture);
+}
+
 Texture *texture(Display &, int w, int h, SDL_PixelFormat format, SDL_TextureAccess access) {
-    auto *t = new Texture{w, h, format};
+    auto t = std::make_unique<Texture>(Texture{w, h, format});
     glGenTextures(1, &t->texture);
-    bindTexture(0, t);
+    bindTexture(0, t.get());
     glTexStorage2D(GL_TEXTURE_2D, 1, format == SDL_PIXELFORMAT_RGBA64_FLOAT ? GL_RGBA16F : GL_RGBA8, w, h);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -112,19 +118,18 @@ Texture *texture(Display &, int w, int h, SDL_PixelFormat format, SDL_TextureAcc
         glBindFramebuffer(GL_FRAMEBUFFER, t->framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->texture, 0);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            destroy(t);
+            releaseTexture(t.get());
             throw std::runtime_error("Could not create WebGL 2 render target.");
         }
     }
-    return t;
+    return t.release(); // Display owns the texture until destroy().
 }
 
 void destroy(Texture *&t) {
     if (!t) return;
-    glDeleteFramebuffers(1, &t->framebuffer);
-    glDeleteTextures(1, &t->texture);
-    delete t;
+    std::unique_ptr<Texture> owned(t);
     t = nullptr;
+    releaseTexture(owned.get());
 }
 
 void upload(Texture *t, const SDL_Color *pixels) {
@@ -195,16 +200,20 @@ void copyScene(Display &d, Texture *scene, const SDL_FRect *source, const SDL_FR
     }
 }
 
-void crosshair(Display &d, SDL_FRect dest, float k) {
+static void crosshairBar(std::span<SDL_Vertex, 6> vertices, float l, float t, float r, float b) {
     SDL_FColor red{1, 62.f/255, 37.f/255, 215.f/255};
+    SDL_Vertex a{{l,t},red,{}}, c{{r,t},red,{}}, e{{l,b},red,{}}, f{{r,b},red,{}};
+    vertices[0] = a;
+    vertices[1] = vertices[4] = c;
+    vertices[2] = vertices[3] = e;
+    vertices[5] = f;
+}
+
+void crosshair(Display &d, SDL_FRect dest, float k) {
     float x = dest.x + dest.w/2, y = dest.y + dest.h/2;
-    std::vector<SDL_Vertex> lines;
-    auto box = [&](float l, float t, float r, float b) {
-        SDL_Vertex a{{l,t},red,{}}, c{{r,t},red,{}}, e{{l,b},red,{}}, f{{r,b},red,{}};
-        lines.insert(lines.end(), {a,c,e,e,c,f});
-    };
-    box(dest.x + 9*k, y, dest.x + dest.w - 9*k, y+1);
-    box(x, y-6*k, x+1, y+6*k);
+    std::array<SDL_Vertex, 12> lines{};
+    crosshairBar(std::span(lines).first<6>(), dest.x + 9*k, y, dest.x + dest.w - 9*k, y+1);
+    crosshairBar(std::span(lines).last<6>(), x, y-6*k, x+1, y+6*k);
     geometry(d, nullptr, lines);
 }
 

@@ -22,15 +22,18 @@ float smoothstep(double a, double b, double x) {
     return float(t * t * (3 - 2 * t));
 }
 
+double column(int x, int z, double v) {
+    auto pair = weatherNoise(x, z);
+    return std::lerp(pair.lower, pair.upper, v) / 255.;
+}
+
 float field(Vec p) {
     int x = int(std::floor(p.x)), y = int(std::floor(p.y)), z = int(std::floor(p.z));
     double u = smoothstep(x, x + 1, p.x), v = smoothstep(y, y + 1, p.y), w = smoothstep(z, z + 1, p.z);
-    auto column = [&](int dx, int dz) {
-        auto pair = weatherNoise(x + 37 * y + dx, z + 17 * y + dz);
-        return std::lerp(pair.lower, pair.upper, v) / 255.;
-    };
-    return float(std::lerp(std::lerp(column(0, 0), column(1, 0), u),
-                           std::lerp(column(0, 1), column(1, 1), u), w));
+    x += 37 * y;
+    z += 17 * y;
+    return float(std::lerp(std::lerp(column(x, z, v), column(x + 1, z, v), u),
+                           std::lerp(column(x, z + 1, v), column(x + 1, z + 1, v), u), w));
 }
 
 using std::cos;

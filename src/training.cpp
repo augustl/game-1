@@ -78,14 +78,20 @@ static bool inBayBox(const State &m) {
            std::abs(taxiHeading(m)) <= 6;
 }
 
+static void fail(Training &t, std::string_view why) {
+    t.session = Session::Failed;
+    t.result = why;
+}
+
+static bool hit(const Controls &c, Switch key) { return c.clicks[size_t(key)]; }
+
 void train(State &s, const Controls &c) {
     auto &t = s.training;
-    auto hit = [&](Switch key) { return c.clicks[size_t(key)]; };
-    if (hit(Switch::SchoolExit) || hit(Switch::SchoolMenu)) {
-        t = {.session = hit(Switch::SchoolExit) ? Session::Off : Session::Menu, .passed = t.passed};
+    if (hit(c, Switch::SchoolExit) || hit(c, Switch::SchoolMenu)) {
+        t = {.session = hit(c, Switch::SchoolExit) ? Session::Off : Session::Menu, .passed = t.passed};
         return;
     }
-    if (hit(Switch::SchoolPause)) {
+    if (hit(c, Switch::SchoolPause)) {
         // Escape releases the mouse. Return the spring-loaded stick without
         // advancing the vehicle or cancelling its angular velocity.
         if (!t.paused && inExercise(t.session) && (t.machine->stickX || t.machine->stickY)) {
@@ -96,12 +102,12 @@ void train(State &s, const Controls &c) {
         t.paused = !t.paused;
         return;
     }
-    if (hit(Switch::SchoolRetry) && t.machine) return start(t,t.lesson);
+    if (hit(c, Switch::SchoolRetry) && t.machine) return start(t,t.lesson);
     if (t.paused) return;
     auto &card = s.phone.licence;
     if (t.session == Session::Menu) {
         for (int i=0; i<int(courses.size()); ++i)
-            if (hit(Switch(int(Switch::SchoolForks)+i)) && unlocked(Lesson(i),card)) {
+            if (hit(c, Switch(int(Switch::SchoolForks)+i)) && unlocked(Lesson(i),card)) {
                 start(t,Lesson(i));
                 return;
             }
@@ -136,25 +142,22 @@ void train(State &s, const Controls &c) {
     Vec nose = t.machine->attitude.apply(forward);
     t.machine = std::make_shared<const State>(update(*t.machine,input));
     auto &m = *t.machine;
-    auto fail = [&](std::string_view why) {
-        t.session = Session::Failed;
-        t.result = why;
-    };
-    if (m.phase == Phase::Crashed) return fail("IMPACT");
-    if (m.pilot.unconsciousTicks) return fail("BLACKOUT");
+
+    if (m.phase == Phase::Crashed) return fail(t, "IMPACT");
+    if (m.pilot.unconsciousTicks) return fail(t, "BLACKOUT");
     if (t.lesson == Lesson::Forks) {
         const auto &lift = m.bay.lifts[Central];
         const auto &p = m.bay.pallets[0];
-        if (lift.tip.angle > 8*rad) return fail("TRUCK TIPPED");
+        if (lift.tip.angle > 8*rad) return fail(t, "TRUCK TIPPED");
         if (std::abs(lift.truck.position.x)>3 || std::abs(lift.truck.position.z-7)>6)
-            return fail("LEFT THE AISLE");
+            return fail(t, "LEFT THE AISLE");
         if (p.support == Support::Forks && p.position.y >= .12) t.reached = true;
         if (t.reached && p.support == Support::Floor && length(p.position-inbound)<.65 &&
             std::abs(lift.truck.speed)<.05) pass(t,card);
     } else if (t.lesson == Lesson::Taxi) {
         const auto p = m.position;
         const double speed = m.ground.gear.speed;
-        if (std::abs(p.x)>23 || std::abs(p.z)>20) return fail("LEFT THE YARD");
+        if (std::abs(p.x)>23 || std::abs(p.z)>20) return fail(t, "LEFT THE YARD");
         if (previousZ > taxiGate.z && p.z <= taxiGate.z && speed > 0 &&
             std::abs(p.x-taxiGate.x) <= taxiGateHalfWidth) t.reached = true;
         // The vehicle centre must cross the open end of the second bay in reverse.
@@ -163,22 +166,22 @@ void train(State &s, const Controls &c) {
         if (t.backedIn && inBayBox(m) && !speed && m.ground.parking) pass(t,card);
     } else if (t.lesson == Lesson::Dock) {
         if (m.collar.mode == Capture::Locked) pass(t,card);
-        else if (length(relativeMotion(m,stationAt(m.tick,1)).point)>48) fail("LOST CONTACT");
+        else if (length(relativeMotion(m,stationAt(m.tick,1)).point)>48) fail(t, "LOST CONTACT");
     } else if (t.lesson == Lesson::Burn) {
         if (m.output.main < -.01) t.reached = true;
         if (t.reached && std::abs(burn(t)-60) <= 3 && std::abs(m.output.main)<.01) ++t.held;
         else t.held = 0;
         if (t.held >= 120) pass(t,card);
-        else if (std::abs(burn(t)) > 200) fail("MISSED WINDOW");
+        else if (std::abs(burn(t)) > 200) fail(t, "MISSED WINDOW");
     } else {
         const double height = clearance(m.position,m.body);
-        if (height>55 || distanceFromPad(m)>12) return fail("OUT OF RANGE");
+        if (height>55 || distanceFromPad(m)>12) return fail(t, "OUT OF RANGE");
         const bool centred = distanceFromPad(m)<3 && dot(m.attitude.apply(up),up)>.98;
         if (t.lesson == Lesson::Hover) {
             if (centred && std::abs(height-10)<1 && length(m.velocity)<.5) ++t.held;
             else t.held = 0;
             if (t.held >= 1200) pass(t,card);
-            else if (m.phase == Phase::Parked) fail("TOUCHED DOWN");
+            else if (m.phase == Phase::Parked) fail(t, "TOUCHED DOWN");
         } else if (t.lesson == Lesson::Turn) {
             if (!t.reached) {
                 if (centred && std::abs(height-10)<2) {
@@ -190,7 +193,7 @@ void train(State &s, const Controls &c) {
             if (m.phase == Phase::Parked && t.reached && centred) pass(t,card);
         } else if (m.phase == Phase::Parked) {
             if (centred && m.impactSink <= 2) pass(t,card);
-            else fail("HARD LANDING");
+            else fail(t, "HARD LANDING");
         }
     }
 }

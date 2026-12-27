@@ -1,6 +1,7 @@
 #include "audio.hpp"
 #include "freight.hpp"
 #include <algorithm>
+#include <array>
 
 // The dashboard is tilted with the resting gaze. The overhead and the
 // chair are already in ship axes. Keep the source fixed as the head turns.
@@ -33,22 +34,29 @@ static Vec switchPosition(Switch sw, const State &s) {
 
 constexpr Vec shutterMotor{0,3.54,hatch}, stairMotor{stairX,deck,hatch};
 
+static void cueAt(Cues *cues, Cue cue, Vec source, float strength = 1) {
+    cues->flags.set(size_t(cue));
+    cues->sources[size_t(cue)] = source;
+    cues->strength[size_t(cue)] = strength;
+}
+
+static void boltCues(Cues *cues, Actuator old, Actuator now, Vec spindle) {
+    if (old.locking != now.locking) cueAt(cues, Cue::Switch, spindle);
+    if (old.bolts != now.bolts && (now.bolts == 0 || now.bolts == lockTicks))
+        cueAt(cues, Cue::Bolt, spindle);
+}
+
 Cues soundCues(const State &a, const State &b, const Controls &c) {
-    Cues cues;
+    Cues cues{};
     auto &events = cues.flags;
-    auto at = [&](Cue cue, Vec source, float strength = 1) {
-        events.set(size_t(cue));
-        cues.sources[size_t(cue)] = source;
-        cues.strength[size_t(cue)] = strength;
-    };
     if (a.training.session != Session::Off || b.training.session != Session::Off) {
+        Vec speaker = trainingScreen(b.district) - up*.24;
         const auto &x = a.training, &y = b.training;
-        auto beep = [&](Cue cue) { at(cue,trainingScreen(b.district) - up*.24); };
-        if (x.paused != y.paused) beep(Cue::PcKey);
+        if (x.paused != y.paused) cueAt(&cues, Cue::PcKey, speaker);
         else if (x.session != y.session) {
-            if (y.session == Session::Failed) beep(Cue::PcCrash);
-            else if (y.session == Session::Passed) beep(Cue::PcPass);
-            else beep(Cue::PcKey);
+            if (y.session == Session::Failed) cueAt(&cues, Cue::PcCrash, speaker);
+            else if (y.session == Session::Passed) cueAt(&cues, Cue::PcPass, speaker);
+            else cueAt(&cues, Cue::PcKey, speaker);
         } else if (!y.paused && x.machine && y.machine && y.session == Session::Running) {
             const auto &old = x.machine->bay.lifts[Central], &now = y.machine->bay.lifts[Central];
             if ((std::abs(old.truck.speed) > .25 && !now.truck.speed) ||
@@ -57,8 +65,8 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
                 x.machine->ground.parking != y.machine->ground.parking ||
                 x.machine->collar.mode != y.machine->collar.mode ||
                 x.machine->reverser.ticksLeft == 1 || x.machine->phase != y.machine->phase)
-                beep(Cue::PcClank);
-            else if (c.clicks.any() || !c.taps.empty()) beep(Cue::PcKey);
+                cueAt(&cues, Cue::PcClank, speaker);
+            else if (c.clicks.any() || !c.taps.empty()) cueAt(&cues, Cue::PcKey, speaker);
         }
         return cues;
     }
@@ -76,27 +84,22 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
         int left = b.ground.rearButtons[i];
         if (!left) continue;
         Vec key = i == dockButton ? aisleKey(3) : serviceButton(i % 4, i >= 4);
-        if (left == buttonCycle) at(Cue::ButtonDown, key);
+        if (left == buttonCycle) cueAt(&cues, Cue::ButtonDown, key);
         // Leave three ticks for the recording's lead-in before the spring tops out.
-        if (left == 3 && a.ground.rearButtons[i] == 4) at(Cue::ButtonUp, key);
+        if (left == 3 && a.ground.rearButtons[i] == 4) cueAt(&cues, Cue::ButtonUp, key);
     }
     auto stops = [](Actuator old, Actuator now) {
         return old.travel != now.travel && (now.travel == 0 || now.travel == doorTime);
     };
-    if (stops(a.ground.shutter,b.ground.shutter)) at(Cue::HatchStop, shutterMotor);
-    if (stops(a.ground.airstair,b.ground.airstair)) at(Cue::StairStop, stairMotor);
-    auto bolt = [&](Actuator old, Actuator now, Vec spindle) {
-        if (old.locking != now.locking) at(Cue::Switch, spindle);
-        if (old.bolts != now.bolts && (now.bolts == 0 || now.bolts == lockTicks))
-            at(Cue::Bolt, spindle);
-    };
-    bolt(a.ground.shutter,b.ground.shutter,hatchSpindle);
-    bolt(a.ground.airstair,b.ground.airstair,stairSpindle);
-    if (a.ground.secured != b.ground.secured) at(Cue::Switch,palletGrip(b.ground.secured));
+    if (stops(a.ground.shutter,b.ground.shutter)) cueAt(&cues, Cue::HatchStop, shutterMotor);
+    if (stops(a.ground.airstair,b.ground.airstair)) cueAt(&cues, Cue::StairStop, stairMotor);
+    boltCues(&cues, a.ground.shutter,b.ground.shutter,hatchSpindle);
+    boltCues(&cues, a.ground.airstair,b.ground.airstair,stairSpindle);
+    if (a.ground.secured != b.ground.secured) cueAt(&cues, Cue::Switch,palletGrip(b.ground.secured));
     if (!b.phone.held && !a.pilot.unconsciousTicks && !a.wash.active) {
         for (int i = 0; i <= int(Switch::DockCamera); ++i)
             if (c.clicks[i] || (Switch(i) == Switch::WipeMode && c.wiperSteps))
-                at(Cue::Switch, switchPosition(Switch(i),a));
+                cueAt(&cues, Cue::Switch, switchPosition(Switch(i),a));
     }
     if (a.ground.place==Place::Pilot && b.ground.place==Place::Pilot) {
         auto was = thrustKeyPositions(a), is = thrustKeyPositions(b);
@@ -105,7 +108,7 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             for (size_t i=0; i<faces.size(); ++i) {
                 if (was[i]==is[i]) continue;
                 Vec key = pilotEye + seatPivot + turn(up*chairAngle(b)).apply(faces[i].centre-seatPivot);
-                at(is[i] ? Cue::ButtonDown : Cue::ButtonUp, key, .32f);
+                cueAt(&cues, is[i] ? Cue::ButtonDown : Cue::ButtonUp, key, .32f);
             }
         }
     }
@@ -113,7 +116,7 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
         const auto &p = b.bay.pallets[i];
         if (p.leaking && !a.bay.pallets[i].leaking) {
             auto pose = p.support == Support::Forks ? liftPose(b.bay.carrier(p)) : LiftPose{};
-            at(Cue::Rupture,pose.apply(p.position + up*1.57));
+            cueAt(&cues, Cue::Rupture,pose.apply(p.position + up*1.57));
         }
     }
     if (inBay(b)) {
@@ -123,21 +126,21 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
         if (lift.tip.grounded && !old.grounded && old.rate > .08) {
             Vec contact = old.side ? Vec{old.side * .85,2.6,0} : Vec{0,lift.lift-.08,-forkReach-1};
             Vec point = lift.truck.position + turn(up * -lift.truck.heading).apply(contact);
-            at(Cue::Bump, liftPose(lift).apply(point), float(std::min(1., old.rate * 1.5)));
+            cueAt(&cues, Cue::Bump, liftPose(lift).apply(point), float(std::min(1., old.rate * 1.5)));
         }
     }
     if (a.bay.carriedPack.has_value() != b.bay.carriedPack.has_value()) {
         auto site = nearestDepot(b.position);
-        if (a.bay.benchPack.has_value() != b.bay.benchPack.has_value()) at(Cue::Cell,boostCradle);
+        if (a.bay.benchPack.has_value() != b.bay.benchPack.has_value()) cueAt(&cues, Cue::Cell,boostCradle);
         else if (a.bay.spare && b.bay.spare && a.bay.spare->booster.has_value() != b.bay.spare->booster.has_value())
-            at(Cue::Cell,chargePort(*b.bay.spare));
-        else at(Cue::Cell,chargePort(b.bay.lifts[site]));
+            cueAt(&cues, Cue::Cell,chargePort(*b.bay.spare));
+        else cueAt(&cues, Cue::Cell,chargePort(b.bay.lifts[site]));
     }
     if (a.bay.spare && b.bay.spare && !driving(a) && !driving(b)) {
         for (int i : {0,1}) {
             Vec before = plugPosition(i,a.bay.lifts[Central],*a.bay.spare);
             Vec after = plugPosition(i,b.bay.lifts[Central],*b.bay.spare);
-            if (before != after) at(Cue::Bolt,before);
+            if (before != after) cueAt(&cues, Cue::Bolt,before);
         }
     }
     if (driving(a) && driving(b)) {
@@ -149,24 +152,24 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
         float strike = float(std::min(1.,std::abs(old.liftSpeed)/.64));
         // A normal valve closure coasts to rest. Only an abrupt stop hits metal.
         if (!now.liftSpeed && std::abs(old.liftSpeed) > .035)
-            at(Cue::MastStop, fork - yaw.apply(forward), .18f+.82f*strike);
+            cueAt(&cues, Cue::MastStop, fork - yaw.apply(forward), .18f+.82f*strike);
         for (size_t i=0; i<b.bay.pallets.size(); ++i) {
             const auto &p = b.bay.pallets[i];
             if (a.bay.pallets[i].support == p.support || !present(p,site)) continue;
             Cue contact = p.support == Support::Forks ? Cue::Pickup :
                           p.support == Support::Ship ? Cue::Deck : Cue::SetDown;
-            at(contact,p.position,.23f+.77f*strike);
+            cueAt(&cues, contact,p.position,.23f+.77f*strike);
         }
         // Ignore the last centimetres of creep against a stop after impact.
         // Service braking never removes this much speed in one tick.
         float speed = float(std::abs(old.truck.speed));
         if (!truck.speed && speed > .25f)
-            at(Cue::Bump, old.truck.speed > 0 ? fork
+            cueAt(&cues, Cue::Bump, old.truck.speed > 0 ? fork
                                               : truck.position - yaw.apply(forward)*1.32 + up*.45,
                std::min(1.f,.14f+.38f*speed));
         for (int axle : {0,2}) {
             if (old.truck.wheels[axle].ground < .002 && truck.wheels[axle].ground >= .002 && speed > .15f)
-                at(Cue::Joint,truck.position + yaw.apply(forward)*(-wheelCentre(forklift,axle).z), speed/2.8f);
+                cueAt(&cues, Cue::Joint,truck.position + yaw.apply(forward)*(-wheelCentre(forklift,axle).z), speed/2.8f);
         }
     }
     if (a.ground.place == Place::Foot && b.ground.place == Place::Foot) {
@@ -175,17 +178,17 @@ Cues soundCues(const State &a, const State &b, const Controls &c) {
             double side = std::sin(b.player.stride) > 0 ? .128 : -.128;
             Vec foot = b.ground.feet + b.player.step*.275 + turn(up*-b.cabLook.x).apply(right)*side;
             float force = float(length(b.player.step));
-            at(foot.z < bridgeThreshold ? Cue::MetalStep : Cue::ConcreteStep,foot,force);
+            cueAt(&cues, foot.z < bridgeThreshold ? Cue::MetalStep : Cue::ConcreteStep,foot,force);
         }
         if (a.bay.carried != b.bay.carried || a.bay.carriedCell != b.bay.carriedCell) {
             const auto site = nearestDepot(b.position);
             const auto &old = a.bay.counters[site], &now = b.bay.counters[site];
             for (int i=0; i<3; ++i)
-                if (old.shelf[i] != now.shelf[i]) at(Cue::Carton,shelf(i),b.bay.carried < 0 ? 1.f : .46f);
-            if (old.tray != now.tray) at(Cue::Carton,tray,b.bay.carried < 0 ? 1.f : .46f);
+                if (old.shelf[i] != now.shelf[i]) cueAt(&cues, Cue::Carton,shelf(i),b.bay.carried < 0 ? 1.f : .46f);
+            if (old.tray != now.tray) cueAt(&cues, Cue::Carton,tray,b.bay.carried < 0 ? 1.f : .46f);
             for (int i=0; i<2; ++i)
-                if (old.rack[i] != now.rack[i]) at(Cue::Cell,rack(i),b.bay.carriedCell ? .55f : 1.f);
-            if (a.bay.socket != b.bay.socket) at(Cue::Cell,cellSocket,b.bay.socket ? 1.f : .55f);
+                if (old.rack[i] != now.rack[i]) cueAt(&cues, Cue::Cell,rack(i),b.bay.carriedCell ? .55f : 1.f);
+            if (a.bay.socket != b.bay.socket) cueAt(&cues, Cue::Cell,cellSocket,b.bay.socket ? 1.f : .55f);
         }
     }
     if (!a.output.main && b.output.main) events.set(size_t(Cue::Ignite));
@@ -244,31 +247,33 @@ static bool rubbing(const Warehouse &bay, Depot site, Vec fork, Vec ahead) {
     return false;
 }
 
+static void addSource(AudioScene *out, Sound sound, Vec point, float gain, float rate,
+                      float cutoff, float path = 1) {
+    Vec delta = point - out->ear;
+    float range = float(std::max(.3,length(delta)));
+    float side = float(dot(delta,out->earRight))/range;
+    float behind = std::max(0.f,-float(dot(delta,out->gaze))/range);
+    auto &layer = out->loops[size_t(sound)];
+    float volume = path*gain/(1+.32f*range);
+    if (volume > layer.gain)
+        layer = {volume,rate,cutoff/(1+.09f*range+1.3f*behind),.68f*side};
+}
+
 static void warehouseLoops(AudioScene &out, const State &s, const Scene &scene, float aperture) {
     const bool hall = out.room == Room::Warehouse;
     // The depot's extraction fans carry into the hold through the open doors.
     float through = hall ? 1.f : float(scene.dock.door)*aperture;
     if (out.room == Room::Outside) return;
-    auto source = [&](Sound sound, Vec point, float gain, float rate, float cutoff, float path = 1) {
-        Vec delta = point - out.ear;
-        float range = float(std::max(.3,length(delta)));
-        float side = float(dot(delta,out.earRight))/range;
-        float behind = std::max(0.f,-float(dot(delta,out.gaze))/range);
-        auto &layer = out.loops[size_t(sound)];
-        float volume = path*gain/(1+.32f*range);
-        if (volume > layer.gain)
-            layer = {volume,rate,cutoff/(1+.09f*range+1.3f*behind),.68f*side};
-    };
     for (const auto &p : s.bay.pallets) {
         if (!p.leaking || p.lostGasKg >= gasKg || !present(p,scene.depot)) continue;
         bool crossesDoor = hall == (p.support == Support::Ship);
         float path = crossesDoor ? float(scene.dock.door)*aperture : 1.f;
         float pressure = float(1 - p.lostGasKg/gasKg);
         auto pose = p.support == Support::Forks ? liftPose(s.bay.carrier(p)) : LiftPose{};
-        source(Sound::Leak,pose.apply(p.position+up*1.57),1.2f*std::sqrt(pressure),.7f+.45f*pressure,12000,path);
+        addSource(&out, Sound::Leak,pose.apply(p.position+up*1.57),1.2f*std::sqrt(pressure),.7f+.45f*pressure,12000,path);
     }
     if (!through) return;
-    source(Sound::Fans,{0,6,4},.127f,1,3200,through);
+    addSource(&out, Sound::Fans,{0,6,4},.127f,1,3200,through);
     if (!driving(s)) return;
 
     const auto &lift = s.bay.lifts[scene.depot];
@@ -281,12 +286,30 @@ static void warehouseLoops(AudioScene &out, const State &s, const Scene &scene, 
     float load = carrying(s.bay,scene.depot) ? 1.f : 0.f;
     float rise = float(std::max(0.,lift.liftSpeed)/.70);
     float fall = float(std::max(0.,-lift.liftSpeed)/.64);
-    source(Sound::Motor,drive,.25f*speed + .29f*torque,.26f+1.38f*speed,v.braking ? 1400 : 4600);
-    source(Sound::Tyres,v.position,.23f*speed,.55f+.76f*speed,1100);
-    source(Sound::Hoist,v.position-ahead*.53+up*.63,(.42f+.28f*load)*rise,.66f+.46f*rise,4200);
-    source(Sound::Valve,liftPose(lift).apply(fork-ahead),.34f*fall,.74f+.36f*fall,5800);
+    addSource(&out, Sound::Motor,drive,.25f*speed + .29f*torque,.26f+1.38f*speed,v.braking ? 1400 : 4600);
+    addSource(&out, Sound::Tyres,v.position,.23f*speed,.55f+.76f*speed,1100);
+    addSource(&out, Sound::Hoist,v.position-ahead*.53+up*.63,(.42f+.28f*load)*rise,.66f+.46f*rise,4200);
+    addSource(&out, Sound::Valve,liftPose(lift).apply(fork-ahead),.34f*fall,.74f+.36f*fall,5800);
     if (speed && rubbing(s.bay,scene.depot,fork,ahead))
-        source(Sound::Scrape,fork,.55f*std::sqrt(speed),.53f+.66f*speed,6200);
+        addSource(&out, Sound::Scrape,fork,.55f*std::sqrt(speed),.53f+.66f*speed,6200);
+}
+
+// Ringback comes from the handset, even with the ship powered down.
+static void ringback(AudioScene *out, const Phone &phone, bool cab) {
+    const auto &call = phone.call;
+    if (cab && call && call->ringing() && call->ticks % 180 < 94)
+        out->loops[size_t(Sound::Ringback)] = {phone.held ? .32f : .11f, 1, 2600, phone.held ? -.15f : .32f};
+}
+
+static float panAt(const AudioScene &scene, Vec delta) {
+    return .74f * float(dot(delta,scene.earRight) / std::max(.3,length(delta)));
+}
+
+static void doorMotor(AudioScene *out, size_t channel, Actuator door, Vec source, float speed) {
+    if (door.travel == 0 || door.travel == doorTime) return;
+    Vec delta = source - out->ear;
+    float level = .31f / (1 + .36f*float(length(delta)));
+    out->loops[channel] = {level, speed, 4900, panAt(*out,delta)};
 }
 
 AudioScene prepareAudio(const State &s, const Scene &scene) {
@@ -298,7 +321,7 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     // Use the sky's 5.3 km scale height. Let the low end carry further than the hiss.
     const float air = s.body == practice ? std::exp(-height / 5300.f) : 0;
     const float outside = air < .001f ? 0 : std::sqrt(air);
-    AudioScene result;
+    AudioScene result{};
     result.volume = cab ? 1 : outside;
     result.room = warehouse ? Room::Warehouse : cab ? Room::Cabin : Room::Outside;
     if (inBay(s)) {
@@ -332,19 +355,13 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
         return result;
     }
 
-    // Ringback comes from the handset, even with the ship powered down.
-    auto handset = [&] {
-        auto call = s.phone.call;
-        if (cab && call && call->ringing() && call->ticks % 180 < 94)
-            layer[size_t(Sound::Ringback)] = {s.phone.held ? .32f : .11f, 1, 2600, s.phone.held ? -.15f : .32f};
-    };
     if (s.district.active) {
-        handset();
+        ringback(&result, s.phone, cab);
         return result;
     }
     if (warehouse && (!scene.dock.approach.contact || !scene.dock.door)) {
         warehouseLoops(result,s,scene,0);
-        handset();
+        ringback(&result, s.phone, cab);
         return result;
     }
 
@@ -392,9 +409,6 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
     // Sound reaches the loading lane through both openings. A closed
     // door still conducts a muffled hum through the connected structure.
     const auto &g = s.ground;
-    auto side = [&](Vec delta) {
-        return .74f * float(dot(delta,result.earRight) / std::max(.3,length(delta)));
-    };
     float cargo = float(g.shutter.travel)/doorTime;
     float stair = float(g.airstair.travel)/doorTime;
     float aperture = std::min(1.f,cargo + .55f*stair);
@@ -405,71 +419,76 @@ AudioScene prepareAudio(const State &s, const Scene &scene) {
         for (auto &loop : layer) {
             loop.gain *= gain;
             loop.cutoff = std::min(loop.cutoff,(480.f + 8700*aperture)/(1 + .09f*range));
-            loop.pan = side(delta);
+            loop.pan = panAt(result,delta);
         }
     }
     warehouseLoops(result,s,scene,aperture);
-    handset();
-    auto motor = [&](size_t channel, Actuator door, Vec at, float speed) {
-        if (!cab || door.travel == 0 || door.travel == doorTime) return;
-        Vec delta = at - result.ear;
-        float level = .31f / (1 + .36f*float(length(delta)));
-        layer[channel] = {level, speed, 4900, side(delta)};
-    };
-    motor(hatchLoop,g.shutter,shutterMotor,1.12f);
-    motor(stairLoop,g.airstair,stairMotor,.69f);
+    ringback(&result, s.phone, cab);
+    if (cab) {
+        doorMotor(&result,hatchLoop,g.shutter,shutterMotor,1.12f);
+        doorMotor(&result,stairLoop,g.airstair,stairMotor,.69f);
+    }
     return result;
+}
+
+static void playEffect(Mixer *m, Sound sound, float gain, float rate, double delay = 0) {
+    m->effects[m->next++ % m->effects.size()] = {sound, -delay * sampleRate, gain, rate};
+}
+
+static void playLocalEffects(Mixer *m, const Cues &events) {
+    struct Recording { Cue cue; Sound sound; float gain, rate; };
+    constexpr auto recordings = std::to_array<Recording>({
+        {Cue::PcKey, Sound::PcKey, .48f, 1},
+        {Cue::PcPass, Sound::PcPass, .50f, 1},
+        {Cue::PcClank, Sound::PcClank, .60f, 1},
+        {Cue::PcCrash, Sound::PcCrash, .82f, 1},
+        {Cue::Switch, Sound::Switch, .41f, .87f},
+        {Cue::ButtonDown, Sound::Switch, .55f, .76f},
+        {Cue::ButtonUp, Sound::Switch, .26f, 1.24f},
+        {Cue::Bolt, Sound::Lock, .52f, .77f},
+        {Cue::HatchStop, Sound::Lock, .36f, 1.17f},
+        {Cue::StairStop, Sound::Lock, .31f, .89f},
+        {Cue::Pickup, Sound::Clank, .57f, 1.19f},
+        {Cue::Pickup, Sound::Rattle, .34f, .96f},
+        {Cue::SetDown, Sound::Thump, .91f, .93f},
+        {Cue::SetDown, Sound::Rattle, .32f, .83f},
+        {Cue::Deck, Sound::Thump, .78f, .86f},
+        {Cue::Deck, Sound::Clank, .58f, .73f},
+        {Cue::MastStop, Sound::Rattle, .46f, .83f},
+        {Cue::Rupture, Sound::Clank, .91f, 1.42f},
+        {Cue::Rupture, Sound::Thump, 1.f, 1.21f},
+        {Cue::Bump, Sound::Thump, 1.f, .72f},
+        {Cue::Bump, Sound::Clank, .62f, .88f},
+        {Cue::Joint, Sound::Thump, .19f, 1.24f},
+        {Cue::Carton, Sound::Thump, .27f, 1.48f},
+        {Cue::Cell, Sound::Clank, .28f, 1.42f},
+        {Cue::ConcreteStep, Sound::Thump, .17f, 1.36f},
+        {Cue::MetalStep, Sound::Thump, .16f, 1.14f},
+        {Cue::MetalStep, Sound::Rattle, .09f, .68f},
+    });
+    for (auto [cue, sound, gain, rate] : recordings) {
+        const auto i = size_t(cue);
+        if (events.flags[i])
+            m->effects[m->next++ % m->effects.size()] = {
+                sound, 0, gain * events.strength[i], rate, events.sources[i]};
+    }
 }
 
 static void trigger(Mixer &m, const Cues &events, bool local) {
     const auto &cues = events.flags;
-    auto play = [&](Sound sound, float gain, float rate, double delay = 0) {
-        m.effects[m.next++ % m.effects.size()] = {sound, -delay * sampleRate, gain, rate};
-    };
-    auto point = [&](Cue cue, Sound sound, float gain, float rate) {
-        if (local && cues[size_t(cue)])
-            m.effects[m.next++ % m.effects.size()] = {
-                sound, 0, gain * events.strength[size_t(cue)], rate, events.sources[size_t(cue)]};
-    };
-    point(Cue::PcKey,Sound::PcKey,.48f,1);
-    point(Cue::PcPass,Sound::PcPass,.50f,1);
-    point(Cue::PcClank,Sound::PcClank,.60f,1);
-    point(Cue::PcCrash,Sound::PcCrash,.82f,1);
-    point(Cue::Switch, Sound::Switch, .41f, .87f);
-    point(Cue::ButtonDown, Sound::Switch, .55f, .76f);
-    point(Cue::ButtonUp, Sound::Switch, .26f, 1.24f);
-    point(Cue::Bolt, Sound::Lock, .52f, .77f);
-    point(Cue::HatchStop, Sound::Lock, .36f, 1.17f);
-    point(Cue::StairStop, Sound::Lock, .31f, .89f);
-    point(Cue::Pickup, Sound::Clank, .57f, 1.19f);
-    point(Cue::Pickup, Sound::Rattle, .34f, .96f);
-    point(Cue::SetDown, Sound::Thump, .91f, .93f);
-    point(Cue::SetDown, Sound::Rattle, .32f, .83f);
-    point(Cue::Deck, Sound::Thump, .78f, .86f);
-    point(Cue::Deck, Sound::Clank, .58f, .73f);
-    point(Cue::MastStop, Sound::Rattle, .46f, .83f);
-    point(Cue::Rupture, Sound::Clank, .91f, 1.42f);
-    point(Cue::Rupture, Sound::Thump, 1.f, 1.21f);
-    point(Cue::Bump, Sound::Thump, 1.f, .72f);
-    point(Cue::Bump, Sound::Clank, .62f, .88f);
-    point(Cue::Joint, Sound::Thump, .19f, 1.24f);
-    point(Cue::Carton, Sound::Thump, .27f, 1.48f);
-    point(Cue::Cell, Sound::Clank, .28f, 1.42f);
-    point(Cue::ConcreteStep, Sound::Thump, .17f, 1.36f);
-    point(Cue::MetalStep, Sound::Thump, .16f, 1.14f);
-    point(Cue::MetalStep, Sound::Rattle, .09f, .68f);
-    if (cues[size_t(Cue::Ignite)]) play(Sound::Ignition, .32f, .91f);
-    if (cues[size_t(Cue::Lift)]) play(Sound::Ignition, .19f, 1.33f);
-    if (cues[size_t(Cue::Release)]) play(Sound::Vent, .105f, .58f);
-    if (cues[size_t(Cue::Hydraulic)]) play(Sound::Vent, .16f, .84f);
+    if (local) playLocalEffects(&m, events);
+    if (cues[size_t(Cue::Ignite)]) playEffect(&m, Sound::Ignition, .32f, .91f);
+    if (cues[size_t(Cue::Lift)]) playEffect(&m, Sound::Ignition, .19f, 1.33f);
+    if (cues[size_t(Cue::Release)]) playEffect(&m, Sound::Vent, .105f, .58f);
+    if (cues[size_t(Cue::Hydraulic)]) playEffect(&m, Sound::Vent, .16f, .84f);
     if (cues[size_t(Cue::Lock)]) {
-        play(Sound::Lock, .44f, .95f);
-        play(Sound::Vent, .12f, .72f, .37);
+        playEffect(&m, Sound::Lock, .44f, .95f);
+        playEffect(&m, Sound::Vent, .12f, .72f, .37);
     }
-    if (cues[size_t(Cue::Touchdown)]) play(Sound::Lock, .48f, .66f);
+    if (cues[size_t(Cue::Touchdown)]) playEffect(&m, Sound::Lock, .48f, .66f);
     if (cues[size_t(Cue::Impact)]) {
-        play(Sound::Lock, .89f, .53f);
-        play(Sound::Ignition, .65f, .61f, .09);
+        playEffect(&m, Sound::Lock, .89f, .53f);
+        playEffect(&m, Sound::Ignition, .65f, .61f, .09);
     }
 }
 
@@ -478,6 +497,10 @@ static Stereo sample(const std::vector<Stereo> &clip, double position) {
     const float t = float(position - i);
     const auto a = clip[i], b = clip[i + 1 == clip.size() ? 0 : i + 1];
     return {a.left + t * (b.left - a.left), a.right + t * (b.right - a.right)};
+}
+
+static float tap(const Mixer &m, size_t delay) {
+    return m.reflections[(m.write + m.reflections.size() - delay) % m.reflections.size()];
 }
 
 void mix(Mixer &m, const Samples &samples, const AudioScene &scene, Cues cues, std::span<Stereo> output) {
@@ -553,11 +576,8 @@ void mix(Mixer &m, const Samples &samples, const AudioScene &scene, Cues cues, s
     const bool hall = scene.room == Room::Warehouse;
     const float wet = hall ? .23f : local ? .10f : 0;
     for (auto &frame : output) {
-        auto tap = [&](size_t delay) {
-            return m.reflections[(m.write + m.reflections.size() - delay) % m.reflections.size()];
-        };
-        float left = tap(hall ? 1559 : 239) + .66f*tap(hall ? 3581 : 563);
-        float right = tap(hall ? 2047 : 313) + .66f*tap(hall ? 4021 : 661);
+        float left = tap(m, hall ? 1559 : 239) + .66f*tap(m, hall ? 3581 : 563);
+        float right = tap(m, hall ? 2047 : 313) + .66f*tap(m, hall ? 4021 : 661);
         float reflected = (hall ? .18f : .09f) * (left + right);
         m.damped += .32f * (.5f*(frame.left+frame.right) + reflected - m.damped);
         if (!local || std::abs(m.damped) < 1e-12f) m.damped = 0;

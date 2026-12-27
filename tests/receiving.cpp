@@ -9,7 +9,7 @@ static void run(State &s, int ticks, Vec motion = {}, double lever = 0) {
     for (int i = 0; i < ticks; ++i) s = update(s, {.thrustAxes = motion, .rotation = up * lever});
 }
 static void press(State &s, Switch sw) {
-    Controls c;
+    Controls c{};
     c.clicks.set(size_t(sw));
     s = update(s, c);
 }
@@ -422,8 +422,7 @@ static State receipt(State s) {
 static void swapCell(State &s) {
     double mass = s.ship.massKg, fuel = s.fuelKg;
     auto &rackCells = s.bay.counters[nearestDepot(s.position)].rack;
-    auto socket = [&] { click(s, {2.12,0,-6.45}, cellSocket, Switch::Socket); };
-    socket();
+    click(s, {2.12,0,-6.45}, cellSocket, Switch::Socket);
     CHECK(!s.bay.socket && !s.fuelKg && s.bay.carriedCell == fuel && s.ship.massKg == mass - fuel);
     click(s, {4.48,0,-1.85}, rack(1), Switch::RackRight);
     CHECK(s.bay.carriedCell == fuel && rackCells[1] == 54.);
@@ -431,7 +430,7 @@ static void swapCell(State &s) {
     CHECK(!s.bay.carriedCell && rackCells[0] == fuel);
     click(s, {4.48,0,-1.85}, rack(1), Switch::RackRight);
     CHECK(!rackCells[1] && s.bay.carriedCell == 54.);
-    socket();
+    click(s, {2.12,0,-6.45}, cellSocket, Switch::Socket);
     CHECK(s.bay.socket && s.fuelKg == 54 && !s.bay.carriedCell && s.ship.massKg == mass - fuel + 54);
 }
 

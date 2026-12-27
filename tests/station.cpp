@@ -4,7 +4,7 @@
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr,"Station line %d: %s\n",__LINE__,#x); std::exit(1); } } while (false)
 
 static State press(State s) {
-    Controls c;
+    Controls c{};
     c.clicks.set(size_t(Switch::Dock));
     return update(s, c);
 }

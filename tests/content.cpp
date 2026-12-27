@@ -1,7 +1,6 @@
 #include "prepare.hpp"
 #include <cstdio>
 #include <cstdlib>
-#include <stdexcept>
 
 #define CHECK(x)                                                                                       \
     do {                                                                                               \
@@ -108,13 +107,8 @@ static void staffOneTower() {
 static void invalid(std::string_view before, std::string_view after, std::string_view message,
                     std::string text = localJob) {
     text.replace(text.find(before), before.size(), after);
-    try {
-        parseShift(text);
-    } catch (const std::runtime_error &e) {
-        CHECK(std::string_view(e.what()).find(message) != std::string_view::npos);
-        return;
-    }
-    CHECK(false);
+    auto error = shiftValidationError(text);
+    CHECK(error && error->find(message) != std::string::npos);
 }
 
 int main() {
@@ -135,6 +129,7 @@ waybill = "NR-3154"
 credits = 40
 )";
     auto custom = std::string(localJob) + gig;
+    CHECK(!shiftValidationError(custom));
     auto offers = parseShift(custom).offers;
     CHECK(!offers[0] && offers[1]->credits == 40 && offers[1]->cargo == "BORON");
     CHECK(offers[1]->returnCargo.empty());

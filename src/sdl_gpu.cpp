@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include <array>
 #include <memory>
 
 #ifdef __APPLE__
@@ -73,13 +74,14 @@ void release(Display &d, Pass &p) {
     if (p.shader) SDL_ReleaseGPUShader(d.gpu, p.shader);
 }
 
+static SDL_GPUTexture *gpuTexture(SDL_Texture *texture) {
+    auto props = SDL_GetTextureProperties(texture);
+    auto *handle = SDL_GetPointerProperty(props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr);
+    check(handle);
+    return static_cast<SDL_GPUTexture *>(handle);
+}
+
 void load(Display &d, Pass &p, const char *path, std::initializer_list<TextureBinding> textures) {
-    auto gpuTexture = [](SDL_Texture *texture) {
-        auto props = SDL_GetTextureProperties(texture);
-        auto *handle = SDL_GetPointerProperty(props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr);
-        check(handle);
-        return static_cast<SDL_GPUTexture *>(handle);
-    };
     SDL_GPUShaderCreateInfo shader{};
     std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path, &shader.code_size),
                                                      SDL_free);
@@ -94,7 +96,7 @@ void load(Display &d, Pass &p, const char *path, std::initializer_list<TextureBi
     check(p.shader);
     SDL_GPURenderStateCreateInfo info{};
     info.fragment_shader = p.shader;
-    std::vector<SDL_GPUTextureSamplerBinding> bindings;
+    std::vector<SDL_GPUTextureSamplerBinding> bindings{};
     for (auto binding : textures) bindings.push_back({gpuTexture(binding.texture), d.skySampler});
     info.num_sampler_bindings = bindings.size();
     info.sampler_bindings = bindings.data();
@@ -109,8 +111,8 @@ void drawPass(Display &d, const Pass &p, Texture *source, Texture *target,
     check(SDL_SetGPURenderStateFragmentUniforms(p.state, 0, uniforms, bytes));
     check(SDL_SetGPURenderState(r, p.state));
     if (warm) {
-        SDL_Vertex triangle[3]{};
-        check(SDL_RenderGeometry(r, source, triangle, 3, nullptr, 0));
+        std::array<SDL_Vertex, 3> triangle{};
+        check(SDL_RenderGeometry(r, source, triangle.data(), int(triangle.size()), nullptr, 0));
     } else check(SDL_RenderTexture(r, source, nullptr, nullptr));
     check(SDL_SetGPURenderState(r, nullptr));
 }

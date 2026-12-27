@@ -11,7 +11,7 @@ static void run(State &s, int ticks, Vec motion = {}, double lever = 0) {
 }
 
 static void press(State &s, Switch sw) {
-    Controls c;
+    Controls c{};
     c.clicks.set(size_t(sw));
     s = update(s,c);
 }
@@ -24,8 +24,8 @@ static void click(State &s, Switch sw) {
     if (monitor && s.ground.place == Place::Pilot) view.cabLook = {-1.32, .11, 2.6};
     auto scene = prepare(view);
     int i = int(sw) - int(Switch::Parking) + 1;
-    Vec point;
-    double focal;
+    Vec point{};
+    double focal = scene.warehouseView ? 360 / .62 : focalLength * cockpitScale;
     if (scene.warehouseView) {
         Vec cap = sw == Switch::PalletLever ? palletGrip(s.ground.secured)
                 : serviceButton(int(sw) - int(Switch::OpenHatch), scene.berthEye.z < hatch);
@@ -39,13 +39,11 @@ static void click(State &s, Switch sw) {
         for (int k = 0; k < int(std::size(aisleKeys)); ++k)
             if (sw == aisleKeys[k]) cap = aisleKey(k);
         point = cap - scene.berthEye;
-        focal = 360 / .62;
     } else {
         Vec local = overheadCentre + right * ((overheadX(i)-480)*overheadScale) + unit({0,-1,1})*.030;
         for (int k = 0; k < 3; ++k)
             if (sw == cameraKeys[k]) local = freightKey(k);
         point = s.attitude.apply(local);
-        focal = focalLength * cockpitScale;
     }
     double k = focal * scene.zoom / dot(point,scene.viewForward);
     double x = dot(point,scene.viewRight)*k, y = -dot(point,scene.viewUp)*k;
@@ -460,6 +458,14 @@ static State board() {
     return s;
 }
 
+static void checkOverheadKey(Rotation attitude, const Scene &cab, Vec local, Switch key) {
+    Vec point = attitude.apply(local - cockpitRest.apply(cab.cabinEye));
+    double scale = focalLength * cockpitScale / dot(point, cab.viewForward);
+    double x = scale * dot(point, cab.viewRight), y = -scale * dot(point, cab.viewUp);
+    CHECK(std::abs(x) < 640 && std::abs(y) < 360);
+    CHECK(pointerHit(cab, x, y).control == key);
+}
+
 static void depart() {
     auto s=board();
     // Plan the departure pad as the first stop while still in the berth.
@@ -468,16 +474,9 @@ static void depart() {
     s=update(s,{.panY=-345});
     // Check both rows from the overhead preset using their actual control centres.
     auto cab = prepare(update(s,{.pilotView=PilotView::Overhead}));
-    auto hit = [&](Vec local,Switch key) {
-        Vec point = s.attitude.apply(local - cockpitRest.apply(cab.cabinEye));
-        double scale = focalLength * cockpitScale / dot(point,cab.viewForward);
-        double x = scale*dot(point,cab.viewRight), y = -scale*dot(point,cab.viewUp);
-        CHECK(std::abs(x)<640 && std::abs(y)<360);
-        CHECK(pointerHit(cab,x,y).control == key);
-    };
     for (int i=0; i<6; ++i) {
-        hit(lightKey(i), lightKeys[i]);
-        hit(powerKey(i), powerKeys[i]);
+        checkOverheadKey(s.attitude, cab, lightKey(i), lightKeys[i]);
+        checkOverheadKey(s.attitude, cab, powerKey(i), powerKeys[i]);
     }
     auto loose = s;
     loose.ground.airstair = {true, doorTime};
@@ -553,6 +552,10 @@ static void depart() {
     CHECK(update(s,{.restart=true}).ground==newGame().ground);
 }
 
+static Vec approachPosition(Rotation frame, double x, double z, double height = 0) {
+    return frame.apply({x, moon.radius + eyeHeight + height, z});
+}
+
 static void surfaceInstruments() {
     auto s = receiving();
     CHECK(prepare(s).freightCamera == FreightCamera::Rear);
@@ -588,21 +591,18 @@ static void surfaceInstruments() {
         flight.phase = Phase::Flying;
         auto frame = terminalFrame(site);
         flight.attitude = frame;
-        auto at = [&](double x, double z, double height) {
-            return frame.apply({x,moon.radius+eyeHeight+height,z});
-        };
         flight.computer.active = directRoute(site);
         flight.computer.draft = directRoute(site == Central ? NorthRidge : Central);
-        flight.position = at(-10,100,50);
+        flight.position = approachPosition(frame, -10,100,50);
         flight.velocity = frame.apply({2,-1,-3});
         auto panel = prepare(flight).hud;
         CHECK(panel.surface == SurfacePage::Landing && panel.padRight > 9 && panel.padAhead > 99);
         CHECK(panel.driftRight > 1.9 && panel.driftAhead > 2.9 && panel.climb < -.9);
-        flight.position = at(0,162,20);
+        flight.position = approachPosition(frame, 0,162,20);
         CHECK(prepare(flight).hud.surface == SurfacePage::Navigation);
-        flight.position = at(0,0,91);
+        flight.position = approachPosition(frame, 0,0,91);
         CHECK(prepare(flight).hud.surface == SurfacePage::Navigation);
-        flight.position = at(0,0,.001);
+        flight.position = approachPosition(frame, 0,0,.001);
         flight.computer.active.legs[0] = Fix::East;
         CHECK(prepare(flight).hud.surface == SurfacePage::Navigation);
         flight.computer.active = directRoute(site);
@@ -612,11 +612,11 @@ static void surfaceInstruments() {
 
         flight.computer.active = *flight.computer.draft;
         flight.ground.engines = false;
-        flight.position = at(-1,30,0);
+        flight.position = approachPosition(frame, -1,30,0);
         auto lane = prepare(flight);
         CHECK(lane.depot == site && lane.hud.surface == SurfacePage::Lane);
         CHECK(lane.hud.gearPoint.x < -.99 && lane.dock.approach.offset < -.99);
-        flight.position = at(.22,dockStop-tailArm-2,0);
+        flight.position = approachPosition(frame, .22,dockStop-tailArm-2,0);
         flight.ground.gear.speed = .7; // Pulling forward to correct alignment.
         auto close = prepare(flight);
         CHECK(close.hud.surface == SurfacePage::Coupling && !close.dock.approach.contact);
@@ -630,16 +630,19 @@ static void surfaceInstruments() {
 static void taxiLighting() {
     for (auto site : {Central,NorthRidge}) {
         auto frame = terminalFrame(site);
-        auto point = [&](double x, double z, double y = 0) {
-            return frame.apply({x,moon.radius+eyeHeight+y,z});
-        };
-        CHECK(!hitsDepot(point(0,65), point(0,25), moon));
+        CHECK(!hitsDepot(approachPosition(frame, 0, 65), approachPosition(frame, 0, 25), moon));
         for (int side : {-1,1}) for (int row = -1; row <= 1; ++row) {
             double z = lampStation(side,row);
-            CHECK(hitsDepot(point(side*taxiHalfWidth,z-4),point(side*taxiHalfWidth,z+4),moon));
-            CHECK(hitsDepot(point(side*taxiLamp.x,z,12),point(side*taxiLamp.x,z,6),moon));
+            CHECK(hitsDepot(approachPosition(frame, side * taxiHalfWidth, z - 4),
+                            approachPosition(frame, side * taxiHalfWidth, z + 4), moon));
+            CHECK(hitsDepot(approachPosition(frame, side * taxiLamp.x, z, 12),
+                            approachPosition(frame, side * taxiLamp.x, z, 6), moon));
         }
     }
+}
+
+static Vec dockingPosition(Rotation frame, Rotation attitude, double x, double gap) {
+    return approachPosition(frame, x, dockStop - gap) + attitude.apply(forward) * tailArm;
 }
 
 static void automaticLink() {
@@ -649,19 +652,15 @@ static void automaticLink() {
         s.ground.bridges[NorthRidge] = {};
         const double yaw = (site == Central ? 1 : -1) * 5.9 * rad;
         s.attitude = frame * turn(up * -yaw);
-        auto place = [&](double x, double gap) {
-            s.position = frame.apply({x, moon.radius+eyeHeight, dockStop-gap})
-                       + s.attitude.apply(forward)*tailArm;
-        };
         atPanel(s);
-        place(.61,.72);
+        s.position = dockingPosition(frame, s.attitude, .61,.72);
         CHECK(!prepare(s).dock.approach.contact && prepare(s).dock.banner == "NO LINK");
         click(s,Switch::BridgeRequest);
         click(s,Switch::OpenStair);
         CHECK(!s.ground.airstair.open && !s.ground.bridges[site].stroke);
-        place(.59,.76);
+        s.position = dockingPosition(frame, s.attitude, .59,.76);
         CHECK(!approach(s).contact);
-        place(.59,.72);
+        s.position = dockingPosition(frame, s.attitude, .59,.72);
         run(s,2);
         const auto a = approach(s);
         CHECK(a.contact && prepare(s).dock.status == "STOWED");
@@ -700,7 +699,7 @@ static void automaticLink() {
         CHECK(prepare(s).dock.banner == "DOCKED");
         CHECK(length(s.position-parked) < 1e-6 && std::abs(approach(s).yaw-yaw) < 1e-12);
         auto release = s;
-        Controls both;
+        Controls both{};
         both.clicks.set(size_t(Switch::BridgeRequest));
         both.clicks.set(size_t(Switch::OpenStair));
         release = update(release,both);
@@ -717,7 +716,7 @@ static void automaticLink() {
         click(s,Switch::BridgeRequest);
         run(s,bridgeOpen);
         CHECK(!atBerth(s) && approach(s).contact);
-        place(.59,.78);
+        s.position = dockingPosition(frame, s.attitude, .59,.78);
         CHECK(!approach(s).contact);
     }
 }
@@ -1019,6 +1018,18 @@ static void staffEntranceRun() {
     CHECK(s.bay.spare->charge>.42 && s.bay.lifts[Central].charge<.86);
 }
 
+static void useCharger(State *s, Switch control, Vec point, double offset) {
+    s->ground.feet = {point.x, 0, point.z + offset};
+    s->cabLook = {offset > 0 ? 0. : 180 * rad, std::atan((1.65 - point.y) / std::abs(offset))};
+    CHECK(pointerHit(prepare(*s), 0, 0).control == control);
+    press(*s, control);
+}
+
+static void togglePlug(State *s) {
+    Vec point = plugPosition(1, s->bay.lifts[Central], *s->bay.spare);
+    useCharger(s, Switch::ChargeRight, point, 1.);
+}
+
 static void poolTrucks() {
     State s = newGame();
     s = update(s,{.phone=PhoneAction::Toggle});
@@ -1031,19 +1042,11 @@ static void poolTrucks() {
     CHECK(plugged.bay.lifts[Central].truck.position==other.truck.position);
     CHECK(plugged.bay.lifts[Central].lift==.09);
 
-    auto plug = [&] {
-        Vec pos = plugPosition(1,s.bay.lifts[Central],*s.bay.spare);
-        s.ground.feet = {pos.x,0,pos.z+1.};
-        s.cabLook = {0,std::atan(1.65-pos.y)};
-        auto sw = pointerHit(prepare(s),0,0).control;
-        CHECK(sw==Switch::ChargeRight);
-        press(s,sw);
-    };
-    plug();
+    togglePlug(&s);
     CHECK(s.bay.spare->charger<0);
-    plug();
+    togglePlug(&s);
     CHECK(s.bay.spare->charger==1);
-    plug();
+    togglePlug(&s);
 
     // The aisle between two trucks can be within reach of both seats.
     auto close = s;
@@ -1076,15 +1079,9 @@ static void boostTruck() {
     auto &lift = s.bay.lifts[Central];
     lift.charge = 0;
     lift.truck.position = {0,0,10};
-    auto use = [&](Switch control, Vec point, int side) {
-        s.ground.feet = {point.x,0,point.z+side*1.45};
-        s.cabLook = {side>0 ? 0. : 180*rad, std::atan((1.65-point.y)/1.45)};
-        CHECK(pointerHit(prepare(s),0,0).control == control);
-        press(s,control);
-    };
-    use(Switch::BoostCradle,boostCradle,-1);
+    useCharger(&s, Switch::BoostCradle, boostCradle, -1.45);
     CHECK(s.bay.carriedPack == 1. && !s.bay.benchPack);
-    use(Switch::TruckPort,chargePort(lift),1);
+    useCharger(&s, Switch::TruckPort, chargePort(lift), 1.45);
     CHECK(!s.bay.carriedPack && lift.booster);
     run(s,1200);
     CHECK(lift.charge > .009 && lift.charge < .011);
@@ -1092,10 +1089,10 @@ static void boostTruck() {
     s.ground.feet = lift.truck.position + right*1.38;
     auto plugged = update(s,{.seat=true});
     CHECK(driving(plugged) && !liftEnabled(plugged));
-    use(Switch::TruckPort,chargePort(lift),1);
+    useCharger(&s, Switch::TruckPort, chargePort(lift), 1.45);
     CHECK(!lift.connected() && s.bay.carriedPack);
     double remaining = *s.bay.carriedPack;
-    use(Switch::BoostCradle,boostCradle,-1);
+    useCharger(&s, Switch::BoostCradle, boostCradle, -1.45);
     CHECK(!s.bay.carriedPack && *s.bay.benchPack > remaining);
     s.ground.feet = lift.truck.position + right*1.38;
     s = update(s,{.seat=true});

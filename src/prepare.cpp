@@ -107,7 +107,7 @@ static double visionLoss(Pilot pilot) {
 }
 
 static EnginePanel enginePanel(const State &s) {
-    EnginePanel panel;
+    EnginePanel panel{};
     panel.zeroThrottle = s.primaryThrustRequested && s.throttle == 0;
     const auto &r = s.reverser;
     panel.caution = r.reverseSelected || r.ticksLeft;
@@ -146,30 +146,67 @@ Stick displayedStick(const State &s) {
     return stick;
 }
 
+// Finger paddles wrap over the forward lip, pinky to index.
+static GripFace paddle(Vec grip, bool held, double x) {
+    Vec normal{0,.96,.28};
+    Vec centre = grip + Vec{x,.048,-.066} - normal*(held ? .007 : 0);
+    return {centre,right,{0,.28,-.96},.028,.043,.026};
+}
+
+static GripFace thumbRocker(Vec grip, Vec axis, Vec top, double side) {
+    return {grip+Vec{.093,.019,0}+top*(side*.020),axis,top,.042,.039,.019};
+}
+
 GripFaces gripFaces(const State &s, Stick stick) {
     const auto held = thrustKeyPositions(s);
     Vec grip = throttleGrip(s.throttle);
     auto frame = stickFrame(stick,s.cockpit.steering);
-    // Finger paddles wrap over the forward lip, pinky to index.
-    auto paddle = [&](int i, double x) -> GripFace {
-        Vec normal{0,.96,.28};
-        Vec centre = grip + Vec{x,.048,-.066} - normal*(held[i] ? .007 : 0);
-        return {centre,right,{0,.28,-.96},.028,.043,.026};
-    };
     // Both halves share one pivot. Pressing either end raises the other.
     Vec thumbAxis{.8,-.6,0};
     Vec thumbTop = turn(thumbAxis*((int(held[6])-int(held[2]))*.29)).apply(forward);
-    auto rocker = [&](double side) -> GripFace {
-        return {grip+Vec{.093,.019,0}+thumbTop*(side*.020),thumbAxis,thumbTop,.042,.039,.019};
-    };
     Vec lever = grip + Vec{.060,held[0] ? .066 : .029,held[0] ? .068 : .058};
     // The trigger has an inboard lip visible beside the index finger.
     Vec trigger = frame.point({-.078,.114,held[1] ? .002 : -.016});
     return {{
         {lever,right,{0,.6,-.8},.050,.025,.019},
         {trigger,frame.x,frame.y*.6-frame.z*.8,.043,.032,.020},
-        rocker(1), paddle(3,-.070), paddle(4,-.010), paddle(5,-.040), rocker(-1), paddle(7,.020)
+        thumbRocker(grip,thumbAxis,thumbTop,1),
+        paddle(grip,held[3],-.070), paddle(grip,held[4],-.010), paddle(grip,held[5],-.040),
+        thumbRocker(grip,thumbAxis,thumbTop,-1), paddle(grip,held[7],.020)
     }};
+}
+
+static bool aimed(Vec eye, Vec ray, Vec pos, double radius) {
+    Vec delta = pos - eye;
+    double t = dot(delta, ray);
+    return t > 0 && length(delta) <= 2.23 && length(delta-ray*t) < radius;
+}
+
+static bool portHit(Vec eye, Vec ray, const Lift &lift, bool carriedPack) {
+    if (lift.charger >= 0 || lift.tip.angle || (!lift.booster && !carriedPack)) return false;
+    Vec port = chargePort(lift);
+    return dot(eye-port,rearward(lift)) > 0 && aimed(eye, ray, port,.22);
+}
+
+static Switch doorButton(const Scene &s, Vec ray, bool inside) {
+    Vec eye = s.berthEye;
+    Vec normal = inside ? right : forward * -1;
+    for (int i = 0; i < 4; ++i) {
+        Vec cap = serviceButton(i, inside) - normal * s.buttonDepth[(inside ? 4 : 0) + i];
+        double distance = dot(cap - eye, normal) / dot(ray, normal);
+        if (distance <= 2.65 && length(eye + ray * distance - cap) <= capRadius)
+            return Switch(int(Switch::OpenHatch) + i);
+    }
+    return Switch::None;
+}
+
+static Vec relativeHit(Vec eye, Vec ray, Vec centre) {
+    return eye + ray * ((centre.z - eye.z) / ray.z) - centre;
+}
+
+static bool buttonHit(Vec eye, Vec ray, Vec button) {
+    Vec p = relativeHit(eye, ray, button);
+    return std::abs(p.x) <= buttonWidth / 2 && std::abs(p.y) <= buttonHeight / 2;
 }
 
 Switch cockpitHit(const Scene &s, double x, double y) {
@@ -200,28 +237,18 @@ Switch cockpitHit(const Scene &s, double x, double y) {
         }
         Switch facility = facilityHit(s.district, eye, ray);
         if (s.district.active || facility != Switch::None) return facility;
-        auto aimed = [&](Vec pos, double radius) {
-            Vec delta = pos - eye;
-            double t = dot(delta, ray);
-            return t > 0 && length(delta) <= 2.23 && length(delta-ray*t) < radius;
-        };
         if (s.parkedLift) {
-            if (aimed(boostCradle,.25)) return Switch::BoostCradle;
+            if (aimed(eye, ray, boostCradle,.25)) return Switch::BoostCradle;
             for (int i : {0,1}) {
                 Vec plug = plugPosition(i,s.bay,*s.parkedLift);
                 auto *lift = connectedTruck(i,s.bay,*s.parkedLift);
                 Vec normal = lift ? rearward(*lift) : forward * -1.;
-                if (dot(eye-plug,normal) > 0 && aimed(plug + normal*.1,.18))
+                if (dot(eye-plug,normal) > 0 && aimed(eye, ray, plug + normal*.1,.18))
                     return i ? Switch::ChargeRight : Switch::ChargeLeft;
             }
         }
-        auto portHit = [&](const Lift &lift) {
-            if (lift.charger >= 0 || lift.tip.angle || (!lift.booster && !s.carriedPack)) return false;
-            Vec port = chargePort(lift);
-            return dot(eye-port,rearward(lift)) > 0 && aimed(port,.22);
-        };
-        if (portHit(s.bay)) return Switch::TruckPort;
-        if (s.parkedLift && portHit(*s.parkedLift)) return Switch::SparePort;
+        if (portHit(eye, ray, s.bay, s.carriedPack.has_value())) return Switch::TruckPort;
+        if (s.parkedLift && portHit(eye, ray, *s.parkedLift, s.carriedPack.has_value())) return Switch::SparePort;
         if (auto sw = freightHit(eye, ray); sw != Switch::None) return sw;
         // Only the exposed side of a shut door has a handle. Match the
         // projecting lever, including its hub, in the local face plane.
@@ -240,16 +267,6 @@ Switch cockpitHit(const Scene &s, double x, double y) {
             if (visible && t > 0 && t < 2.35 && length(delta - arm*along) < .047)
                 return inside ? Switch::StairLock : Switch::HatchLock;
         }
-        auto doorButton = [&](bool inside) {
-            Vec normal = inside ? right : forward * -1;
-            for (int i = 0; i < 4; ++i) {
-                Vec cap = serviceButton(i, inside) - normal * s.buttonDepth[(inside ? 4 : 0) + i];
-                double distance = dot(cap - eye, normal) / dot(ray, normal);
-                if (distance <= 2.65 && length(eye + ray * distance - cap) <= capRadius)
-                    return Switch(int(Switch::OpenHatch) + i);
-            }
-            return Switch::None;
-        };
         if (ray.x < 0 && eye.x > stairPanel.x && eye.x < -1.5 && s.ground.feet.y == deck) {
             for (int i = 0; i < int(std::size(aisleKeys)); ++i) {
                 Vec key = aisleKey(i);
@@ -259,7 +276,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
                 if (distance > 0 && distance < 1.4 && std::abs(delta.z) < (i < 3 ? .048 : .065) &&
                     std::abs(delta.y) < (i < 3 ? .024 : .04)) return aisleKeys[i];
             }
-            return doorButton(true);
+            return doorButton(s, ray, true);
         }
         if (ray.z >= 0 || eye.z <= hatch) return Switch::None;
         if (s.ground.shutter.travel == doorTime) {
@@ -273,7 +290,7 @@ Switch cockpitHit(const Scene &s, double x, double y) {
                 return Switch::PalletLever;
         }
         if (eye.z <= servicePanel.z) return Switch::None;
-        return doorButton(false);
+        return doorButton(s, ray, false);
     }
     const auto q = s.cabinToView;
     const Vec ray = Rotation{q.w, q.v * (-1)}.apply({x, -y, -focalLength * cockpitScale * s.zoom});
@@ -349,19 +366,12 @@ Switch cockpitHit(const Scene &s, double x, double y) {
                 return Switch(int(Switch::Parking) + i - 1);
     }
     if (ray.z >= 0) return Switch::None;
-    auto relativeHit = [&](Vec centre) {
-        return s.cabinEye + ray * ((centre.z - s.cabinEye.z) / ray.z) - centre;
-    };
-    auto hits = [&](Vec button) {
-        Vec p = relativeHit(button);
-        return std::abs(p.x) <= buttonWidth / 2 && std::abs(p.y) <= buttonHeight / 2;
-    };
-    if (hits(gloveButton)) return Switch::Glovebox;
-    Vec lever = relativeHit(gearHandle(s.gearLeverUp));
+    if (buttonHit(s.cabinEye, ray, gloveButton)) return Switch::Glovebox;
+    Vec lever = relativeHit(s.cabinEye, ray, gearHandle(s.gearLeverUp));
     if (std::abs(lever.x)<.043 && std::abs(lever.y)<.031) return Switch::Gear;
     for (int i = int(Switch::Wipe); i <= int(Switch::Tint); ++i)
-        if (hits(firstButton - up * (i * buttonStep))) return Switch(i);
-    Vec p = relativeHit(stripCentre);
+        if (buttonHit(s.cabinEye, ray, firstButton - up * (i * buttonStep))) return Switch(i);
+    Vec p = relativeHit(s.cabinEye, ray, stripCentre);
     double u = strip.w / 2 + p.x / stripScale, v = strip.h / 2 - p.y / stripScale;
     if (rocker(0).contains(u, v)) return Switch::Cabin;
     if (cooler.contains(u, v)) return Switch::Cooler;
@@ -389,6 +399,15 @@ static double busAmps(const State &s, Gear gear, bool amber, bool red, bool whit
     if (gear == Gear::Lowering || gear == Gear::Raising) watts += 1120;
     if (c.coverTicks > 0 && c.coverTicks < coverTravel) watts += 28;
     return watts / 28;
+}
+
+static double cameraBound(double coordinate, double delta, double extent, double end) {
+    if (delta > 0 && coordinate + delta * end > extent) return (extent - coordinate) / delta;
+    return 1;
+}
+
+static bool aboveGround(Vec eye, Body body) {
+    return length(eye) >= body.radius + groundHeight(eye, body) + 1.5;
 }
 
 // Orbit in vehicle coordinates. Keep the vehicle centred even when
@@ -419,13 +438,10 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
         const double mouth = bridgeThreshold + .4;
         if (std::min(pivot.z, pivot.z + arm.z) < mouth) {
             double end = arm.z > 0 ? std::clamp((mouth - pivot.z) / arm.z, 0., 1.) : 1.;
-            auto bound = [&](double coordinate, double delta, double extent) {
-                if (delta > 0 && coordinate + delta * end > extent)
-                    limit = std::min(limit, (extent - coordinate) / delta);
-            };
-            bound(pivot.x, arm.x, freightPort.width / 2 - .25);
-            bound(-pivot.x, -arm.x, freightPort.width / 2 - .25);
-            bound(pivot.y, arm.y, freightPort.height - .25);
+            double width = freightPort.width / 2 - .25;
+            limit = std::min({limit, cameraBound(pivot.x, arm.x, width, end),
+                              cameraBound(-pivot.x, -arm.x, width, end),
+                              cameraBound(pivot.y, arm.y, freightPort.height - .25, end)});
             if (pivot.z >= mouth && arm.z < 0 && limit < 1)
                 limit = std::max(limit, (mouth - pivot.z) / arm.z);
         }
@@ -434,11 +450,7 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
         const Vec vertical = unit(pivot);
         // Raising the arm moves its tip sideways too. Recheck clearance
         // along that arc when the camera would be inside a hillside.
-        auto aboveGround = [&](Vec offset) {
-            Vec eye = pivot + offset;
-            return length(eye) >= s.body.radius + groundHeight(eye, s.body) + 1.5;
-        };
-        if (!aboveGround(arm)) {
+        if (!aboveGround(pivot + arm, s.body)) {
             double low = dot(arm, vertical), high = distance;
             Vec tangent = arm - vertical * low;
             if (length(tangent) < 1e-7) tangent = heading.apply(up);
@@ -447,7 +459,7 @@ static void chaseView(Scene &scene, const State &s, Rotation vehicle) {
             for (int i = 0; i < 15; ++i) {
                 double h = (low + high) / 2;
                 Vec trial = vertical * h + tangent * std::sqrt(distance * distance - h * h);
-                if (aboveGround(trial)) {
+                if (aboveGround(pivot + trial, s.body)) {
                     arm = trial;
                     high = h;
                 } else low = h;
@@ -505,6 +517,10 @@ static double pathHeight(double range, bool pad) {
     return pad ? std::clamp(.10 * range, 8., 40.) : 40.;
 }
 
+static Vec routePoint(Vec target, Vec axis, double radius, double distance) {
+    return turn(axis * (-distance / radius)).apply(target);
+}
+
 static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
     const auto &c = s.computer;
     auto &h = scene.hud;
@@ -518,7 +534,7 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
         from = to;
     }
     if (!c.active.count || s.phase == Phase::Crashed) return;
-    Director d;
+    Director d{};
     d.fix = c.active.legs[0];
     const bool pad = waypoint(d.fix).pad;
     Vec target = fixNormal(d.fix, radius);
@@ -546,9 +562,8 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
     axis = length(axis) > 1e-9 ? unit(axis) : unit(cross(ahead, target));
     Vec along = cross(axis, target);
     double before = radius * std::atan2(-dot(here, along), dot(here, target));
-    auto point = [&](double distance) { return turn(axis * (-distance / radius)).apply(target); };
     double lookAhead = std::clamp(4 * h.speed, 60., 240.);
-    Vec intercept = point(std::max(0., before - lookAhead));
+    Vec intercept = routePoint(target, axis, radius, std::max(0., before - lookAhead));
     d.bearing = d.range < .1 ? 0 : std::atan2(dot(intercept, across), dot(intercept, ahead)) / rad;
     // Compare requested and actual flight paths, independent of ship attitude.
     const double track = h.speed < .1 ? 0 : std::atan2(h.driftRight, h.driftAhead) / rad;
@@ -566,10 +581,14 @@ static void guidance(Scene &scene, const State &s, Vec across, Vec ahead) {
     if (d.landing) return;
     // Quantize along the route, never relative to the camera.
     for (double m = 100 * std::floor((before - 35) / 100); m >= 100 && ar.count < 4; m -= 100) {
-        Vec normal = point(m);
+        Vec normal = routePoint(target, axis, radius, m);
         double height = groundHeight(normal, s.body) + eyeHeight + pathHeight(m, pad);
         ar.gates[ar.count++] = normal * (radius + height) - scene.eye;
     }
+}
+
+static double strokeFraction(int stroke, int a, int b) {
+    return std::clamp(double(stroke - a) / (b - a), 0., 1.);
 }
 
 static DockView dockView(const State &s, Depot site) {
@@ -598,11 +617,8 @@ static DockView dockView(const State &s, Depot site) {
         else if (stroke == bridgeOpen && (g.shutter.sealFault || g.airstair.sealFault)) monitor = "SEAL FAULT";
         else if (stroke == bridgeOpen) monitor = status == "BLOCKED" ? "BLOCKED" : "DOCKED / 101 KPA";
     }
-    auto fraction = [stroke](int a, int b) {
-        return std::clamp(double(stroke - a) / (b - a), 0., 1.);
-    };
-    return {a, fraction(0, extended), fraction(extended, clamped),
-            DockView::bridgeKPa * gapPressureFraction(g,b), fraction(sealEqualized, bridgeOpen),
+    return {a, strokeFraction(stroke, 0, extended), strokeFraction(stroke, extended, clamped),
+            DockView::bridgeKPa * gapPressureFraction(g,b), strokeFraction(stroke, sealEqualized, bridgeOpen),
             status, banner, monitor};
 }
 
@@ -676,16 +692,18 @@ static SystemView systemView(const State &s, Vec eye) {
             height > 24000 && s.phase == Phase::Flying};
 }
 
+static bool overlapsView(double coord, int size, double focal, double depth, double radius) {
+    double slope = .5 * size / focal;
+    return std::abs(coord) <= depth * slope + radius * std::hypot(1., slope);
+}
+
 // Test a sphere around the glass against all four view planes. Coordinates
 // here are relative to the eye, with positive depth in front of the lens.
 static bool visibleGlass(const Scene &s, int width, int height, double radius,
                          double x, double y, double depth) {
     double focal = s.bayFocal * s.zoom * std::min(width / 1180., height / 720.);
-    auto overlaps = [&](double coord, int size) {
-        double slope = .5 * size / focal;
-        return std::abs(coord) <= depth * slope + radius * std::hypot(1., slope);
-    };
-    return depth >= -radius && overlaps(x,width) && overlaps(y,height);
+    return depth >= -radius && overlapsView(x, width, focal, depth, radius) &&
+           overlapsView(y, height, focal, depth, radius);
 }
 
 bool aisleMonitorVisible(const Scene &s, int width, int height) {
@@ -713,9 +731,9 @@ bool liftMonitorVisible(const Scene &s, int width, int height) {
     Vec delta = centre - s.berthEye;
     if (dot(delta, chassis.apply(monitorNormal)) > .001) return false;
     Rotation local = s.lookingIntoBay ? s.worldToShip : Rotation{};
-    auto project = [&](Vec axis) { return dot(delta,local.apply(axis)); };
     return visibleGlass(s,width,height,.5 * std::hypot(monitorWidth, monitorHeight),
-                        project(s.viewRight),project(s.viewUp),project(s.viewForward));
+                        dot(delta,local.apply(s.viewRight)), dot(delta,local.apply(s.viewUp)),
+                        dot(delta,local.apply(s.viewForward)));
 }
 
 // The pilot seat and windows are only visible through the doorway.
@@ -738,7 +756,7 @@ static bool flightDeckVisible(Vec eye, Vec gaze) {
 }
 
 static SpillView prepareSpill(const Coffee &coffee, Rotation chair) {
-    SpillView view;
+    SpillView view{};
     view.lid = coffee.lid->pose;
     for (int i=0; i<int(coffee.drops.size()); ++i) {
         const auto &drop = coffee.drops[i];
@@ -762,6 +780,64 @@ static SpillView prepareSpill(const Coffee &coffee, Rotation chair) {
         view.spots[view.count++] = {p,n,0,i};
     }
     return view;
+}
+
+static void prepareBay(Scene *scene, const State &s, Depot site, const PlayerView &player,
+                       const Ride &chassis, double amps) {
+    const auto &lift = s.bay.lifts[site];
+    const auto &cab = s.cockpit;
+    const bool live = busLive(s);
+    scene->power = s.power;
+    scene->bus = live;
+    scene->onBattery = live && !cellOnline(s);
+    scene->displays = avionicsLive(s);
+    scene->fuelAvailable = hasFuel(s);
+    scene->gearLeverUp = cab.gearUp;
+    scene->lightSwitches = {cab.headlights,cab.floods,cab.hazards,cab.nav,cab.beacon,cab.strobe};
+    scene->busAmps = amps;
+    for (size_t i = 0; i < scene->buttonDepth.size(); ++i) {
+        int left = s.ground.rearButtons[i];
+        double t = std::min({1., double(buttonCycle + 1 - left) / buttonStroke,
+                             double(left) / buttonReturn});
+        scene->buttonDepth[i] = (i == dockButton ? .018 : .012) * t * t * (3 - 2*t);
+    }
+    scene->player = player.pose;
+    scene->drinks = drinkPoses(s);
+    auto q = scene->drinks[0].attitude;
+    scene->waterNormal = Rotation{q.w,q.v*-1}.apply(s.water.normal);
+    scene->ripple = std::min(1.,length(s.water.spin)/9.);
+    scene->openCup = s.coffee.lid.has_value();
+    if (scene->openCup) scene->spill = prepareSpill(s.coffee,turn(up*player.pose.seatYaw));
+    scene->chassis = chassis;
+    scene->bayFocal = std::lerp(360. / .62, focalLength * cockpitScale, player.pilotWeight);
+    scene->showWarehouse = scene->atDock || driving(s) ||
+                          (s.ground.place == Place::Foot && s.ground.feet.z > hatch);
+    if (scene->showWarehouse && (scene->warehouseView || scene->lookingIntoBay)) {
+        Vec carriage = lift.truck.position + up * lift.lift;
+        Rotation yaw = turn(up * -lift.truck.heading);
+        auto pose = liftPose(lift);
+        scene->liftCameras = LiftCameras{pose.apply(carriage + yaw.apply({0, 2.85, -1.05})),
+                                       pose.apply(carriage + yaw.apply({-.46, -.04, -forkReach - 1.02}))};
+    }
+    scene->depot = site;
+    scene->bay = lift;
+    scene->truckLimitKmh = lift.speedLimit(carrying(s.bay,site)) * 3.6;
+    if (scene->showWarehouse && s.bay.parked(site)) scene->parkedLift = s.bay.spare;
+    scene->pallets = s.bay.pallets;
+    scene->pickupBin = s.bay.pickup(site);
+    scene->benchPack = s.bay.benchPack;
+    scene->carriedPack = s.bay.carriedPack;
+    for (auto &p : scene->pallets)
+        if (p.site == site && p.support == Support::Forks)
+            p.position = liftPose(s.bay.carrier(p)).apply(p.position);
+    scene->counter = s.bay.counters[site];
+    scene->socket = s.bay.socket;
+    scene->shipFuel = s.fuelKg;
+    scene->carried = s.bay.carried;
+    scene->carriedCell = s.bay.carriedCell;
+    scene->dispatchOrder = s.content.order;
+    scene->consignments = s.consignments;
+    scene->orderClosed = paid(s.phone);
 }
 
 static Scene prepareVehicle(const State &s, View camera) {
@@ -838,63 +914,11 @@ static Scene prepareVehicle(const State &s, View camera) {
     bool amber = live && cab.hazards && s.tick % 90 < 45;
     bool red = live && cab.beacon && s.tick % 144 < 24;
     bool white = live && cab.strobe && s.tick % 120 < 10;
-    auto prepareBay = [&](Scene &scene) {
-        scene.power = s.power;
-        scene.bus = live;
-        scene.onBattery = live && !cellOnline(s);
-        scene.displays = avionicsLive(s);
-        scene.fuelAvailable = hasFuel(s);
-        scene.gearLeverUp = cab.gearUp;
-        scene.lightSwitches = {cab.headlights,cab.floods,cab.hazards,cab.nav,cab.beacon,cab.strobe};
-        scene.busAmps = busAmps(s, gear, amber, red, white);
-        for (size_t i = 0; i < scene.buttonDepth.size(); ++i) {
-            int left = s.ground.rearButtons[i];
-            double t = std::min({1., double(buttonCycle + 1 - left) / buttonStroke,
-                                 double(left) / buttonReturn});
-            scene.buttonDepth[i] = (i == dockButton ? .018 : .012) * t * t * (3 - 2*t);
-        }
-        scene.player = player.pose;
-        scene.drinks = drinkPoses(s);
-        auto q = scene.drinks[0].attitude;
-        scene.waterNormal = Rotation{q.w,q.v*-1}.apply(s.water.normal);
-        scene.ripple = std::min(1.,length(s.water.spin)/9.);
-        scene.openCup = s.coffee.lid.has_value();
-        if (scene.openCup) scene.spill = prepareSpill(s.coffee,turn(up*player.pose.seatYaw));
-        scene.chassis = chassis;
-        scene.bayFocal = std::lerp(360. / .62, focalLength * cockpitScale, player.pilotWeight);
-        scene.showWarehouse = scene.atDock || driving(s) ||
-                              (s.ground.place == Place::Foot && s.ground.feet.z > hatch);
-        if (scene.showWarehouse && (scene.warehouseView || scene.lookingIntoBay)) {
-            Vec carriage = lift.truck.position + up * lift.lift;
-            Rotation yaw = turn(up * -lift.truck.heading);
-            auto pose = liftPose(lift);
-            scene.liftCameras = LiftCameras{pose.apply(carriage + yaw.apply({0, 2.85, -1.05})),
-                                           pose.apply(carriage + yaw.apply({-.46, -.04, -forkReach - 1.02}))};
-        }
-        scene.depot = site;
-        scene.bay = lift;
-        scene.truckLimitKmh = lift.speedLimit(carrying(s.bay,site)) * 3.6;
-        if (scene.showWarehouse && s.bay.parked(site)) scene.parkedLift = s.bay.spare;
-        scene.pallets = s.bay.pallets;
-        scene.pickupBin = s.bay.pickup(site);
-        scene.benchPack = s.bay.benchPack;
-        scene.carriedPack = s.bay.carriedPack;
-        for (auto &p : scene.pallets)
-            if (p.site == site && p.support == Support::Forks)
-                p.position = liftPose(s.bay.carrier(p)).apply(p.position);
-        scene.counter = s.bay.counters[site];
-        scene.socket = s.bay.socket;
-        scene.shipFuel = s.fuelKg;
-        scene.carried = s.bay.carried;
-        scene.carriedCell = s.bay.carriedCell;
-        scene.dispatchOrder = s.content.order;
-        scene.consignments = s.consignments;
-        scene.orderClosed = paid(s.phone);
-    };
+    const double amps = busAmps(s, gear, amber, red, white);
     if (driving(s)) {
         Scene bay{};
         bay.warehouseView = true;
-        prepareBay(bay);
+        prepareBay(&bay, s, site, player, chassis, amps);
         bay.ground = s.ground;
         bay.dock = dockView(s, site);
         bay.camera = camera;
@@ -942,7 +966,7 @@ static Scene prepareVehicle(const State &s, View camera) {
     const Vec target = s.body == practice ? up : padNormal(reference);
     const Vec home = target * (radius + eyeHeight) - s.position;
 
-    Instruments h;
+    Instruments h{};
     h.taxiDisplay = s.phase == Phase::Parked && !s.ground.engines && s.body == moon;
     h.clearance = std::max(0., clearance(s.position, s.body) + gearRetraction(s.cockpit));
     h.climb = dot(vertical, s.velocity);
@@ -1148,7 +1172,7 @@ static Scene prepareVehicle(const State &s, View camera) {
     // Keep the aisle in view while crossing the backrest.
     scene.lookingIntoBay = !walking && camera == View::Cab &&
                            (s.player.move.remaining || scene.worldToShip.apply(scene.viewForward).z > .25);
-    prepareBay(scene);
+    prepareBay(&scene, s, site, player, chassis, amps);
     if (camera == View::Chase) {
         // The exterior model places the headrest 2.29 m behind the nose.
         Vec exteriorSeat{0, 3.46, -9.15};

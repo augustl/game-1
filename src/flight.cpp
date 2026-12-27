@@ -82,17 +82,21 @@ static bool hitsStructure(Vec start, Vec end, Structure building) {
     Vec local = start - up * (moon.radius + eyeHeight) - building.centre;
     Vec delta = end - start;
     double lo = 0, hi = 1;
-    auto overlaps = [&](double x, double dx, double half) {
+    Vec h = building.halfSize;
+    struct Axis { double x, dx, half; };
+    for (auto [x, dx, half] : {Axis{local.x, delta.x, h.x}, Axis{local.y, delta.y, h.y},
+                               Axis{local.z, delta.z, h.z}}) {
         half += 1.5;
-        if (std::abs(dx) < 1e-10) return std::abs(x) < half;
+        if (std::abs(dx) < 1e-10) {
+            if (!(std::abs(x) < half)) return false;
+            continue;
+        }
         double a = (-half - x) / dx, b = (half - x) / dx;
         lo = std::max(lo, std::min(a, b));
         hi = std::min(hi, std::max(a, b));
-        return lo <= hi;
-    };
-    Vec h = building.halfSize;
-    return overlaps(local.x, delta.x, h.x) && overlaps(local.y, delta.y, h.y) &&
-           overlaps(local.z, delta.z, h.z);
+        if (lo > hi) return false;
+    }
+    return true;
 }
 
 // Sweep the ship past each base in its local frame.
@@ -170,6 +174,10 @@ double nextLift(double output, double throttle, bool firing) {
     return firing ? follow(output, throttle, .10) : follow(output, 0, .035);
 }
 
+static double jet(double axis, double duty) {
+    return axis == 0 ? 0. : std::copysign(duty, axis);
+}
+
 static void fireEngines(State &s, Controls c) {
     const Vec axes = c.thrustAxes;
     const bool main = axes.z < 0 && !c.fine;
@@ -192,8 +200,7 @@ static void fireEngines(State &s, Controls c) {
 
     // Jets are on or off. Integrate each full-power fine pulse within this tick.
     const double duty = c.fine ? .2 : 1.;
-    auto jet = [duty](double axis) { return axis == 0 ? 0. : std::copysign(duty, axis); };
-    out.jets = {jet(axes.x), axes.y < 0 ? -1. : 0., main ? 0. : jet(axes.z)};
+    out.jets = {jet(axes.x, duty), axes.y < 0 ? -1. : 0., main ? 0. : jet(axes.z, duty)};
 }
 
 // Slew within a five-degree cone. Limit the combined deflection so a
@@ -214,7 +221,7 @@ struct Burn {
 };
 
 static Burn vectorThrust(State &s, Vec command, double sensitivity, double mainN, double liftN) {
-    Burn burn;
+    Burn burn{};
     // Keep steering sense when the exhaust is redirected forward. During
     // spool-down the outgoing thrust still has its original sign.
     const bool reverse = mainN < 0 || (mainN == 0 && s.reverser.reverseSelected);
@@ -314,13 +321,13 @@ static void wetGlass(Windscreen &glass, double rain, int before, int after) {
 static void electrical(State &s, const Controls &c) {
     auto &p = s.power;
     const bool seated = !inBay(s) && !s.phone.held;
-    auto pressed = [&](Switch key) { return seated && c.clicks[size_t(key)]; };
-    if (pressed(Switch::Battery)) p.battery = !p.battery;
-    if (pressed(Switch::Feed)) p.feed = !p.feed;
-    if (pressed(Switch::Coolant)) p.coolant = !p.coolant;
-    if (pressed(Switch::Avionics)) p.avionics = !p.avionics;
-    p.starting = seated && (c.heldButton == Switch::Start || pressed(Switch::Start));
-    p.stopping = seated && (c.heldButton == Switch::Stop || pressed(Switch::Stop));
+    const Clicks clicks = seated ? c.clicks : Clicks{};
+    if (clicks[size_t(Switch::Battery)]) p.battery = !p.battery;
+    if (clicks[size_t(Switch::Feed)]) p.feed = !p.feed;
+    if (clicks[size_t(Switch::Coolant)]) p.coolant = !p.coolant;
+    if (clicks[size_t(Switch::Avionics)]) p.avionics = !p.avionics;
+    p.starting = seated && (c.heldButton == Switch::Start || clicks[size_t(Switch::Start)]);
+    p.stopping = seated && (c.heldButton == Switch::Stop || clicks[size_t(Switch::Stop)]);
 
     const bool live = busLive(s);
     p.pressure = std::clamp(p.pressure + (live && p.feed && hasFuel(s) ? 1 : -2), 0, primeTicks);
@@ -412,6 +419,10 @@ static void ventCargo(State &s) {
         p.lostGasKg += loss;
         if (p.support == Support::Ship) s.ship.massKg -= loss;
     }
+}
+
+static double gripAxis(double keyboard, const Clicks &pressed, Switch positive, Switch negative) {
+    return std::clamp(keyboard + pressed[size_t(positive)] - pressed[size_t(negative)], -1., 1.);
 }
 
 State update(State s, Controls c) {
@@ -591,18 +602,15 @@ State update(State s, Controls c) {
     const bool taxiMode = steering == Steering::Taxi && s.phase == Phase::Parked;
     // Physical keys share the same inputs as the keyboard. Apply the
     // grip controls after the taxi mapping so LIFT never operates a brake.
-    auto clicked = [&](Switch key) { return !s.phone.held && c.clicks[size_t(key)]; };
-    auto pressed = [&](Switch key) { return clicked(key) || (!s.phone.held && c.heldButton == key); };
-    if (clicked(Switch::Fine)) s.cockpit.fineLatched = !s.cockpit.fineLatched;
+    Clicks pressed = s.phone.held ? Clicks{} : c.clicks;
+    if (pressed[size_t(Switch::Fine)]) s.cockpit.fineLatched = !s.cockpit.fineLatched;
     c.fine |= s.cockpit.fineLatched;
-    c.toggleReverser |= clicked(Switch::Reverse);
-    auto axis = [&](double keyboard, Switch positive, Switch negative) {
-        return std::clamp(keyboard + pressed(positive) - pressed(negative), -1., 1.);
-    };
-    const bool pedalBrake = !s.ground.engines && pressed(Switch::LeftPedal);
+    c.toggleReverser |= pressed[size_t(Switch::Reverse)];
+    if (!s.phone.held && momentaryFlightKey(c.heldButton)) pressed[size_t(c.heldButton)] = true;
+    const bool pedalBrake = !s.ground.engines && pressed[size_t(Switch::LeftPedal)];
     s.ground.serviceBrake = !s.ground.engines && (c.thrustAxes.y > 0 || pedalBrake);
     if (s.ground.engines)
-        c.rotation.y = axis(c.rotation.y, Switch::LeftPedal, Switch::RightPedal);
+        c.rotation.y = gripAxis(c.rotation.y, pressed, Switch::LeftPedal, Switch::RightPedal);
     s.rotationKeys = c.rotation;
     if (!s.ground.engines) {
         // WASD and the arrows move the same two-axis stick during taxi.
@@ -614,9 +622,9 @@ State update(State s, Controls c) {
         c.toggleReverser = false;
         s.output = {};
     }
-    s.thrustKeys = {axis(c.thrustAxes.x, Switch::Starboard, Switch::Port),
-                    axis(c.thrustAxes.y, Switch::Lift, Switch::Down),
-                    axis(c.thrustAxes.z, Switch::Aft, Switch::Main)};
+    s.thrustKeys = {gripAxis(c.thrustAxes.x, pressed, Switch::Starboard, Switch::Port),
+                    gripAxis(c.thrustAxes.y, pressed, Switch::Lift, Switch::Down),
+                    gripAxis(c.thrustAxes.z, pressed, Switch::Aft, Switch::Main)};
     if (s.ground.engines) c.thrustAxes = s.thrustKeys;
     s.fine = c.fine;
     s.throttle = std::clamp(s.throttle + c.wheel * (c.fine ? .01 : .05), 0., 1.);

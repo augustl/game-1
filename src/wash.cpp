@@ -20,50 +20,52 @@ int cell(Vec p) {
     return (panel*rows + std::clamp(int(v*10),0,rows-1))*width + std::clamp(int(u*10),0,width-1);
 }
 
+void clip(double &enter, double &leave, double a, double b) {
+    if (b > 0) leave = std::min(leave,-a/b);
+    else if (b < 0) enter = std::max(enter,-a/b);
+    else if (a > 0) leave = -1;
+}
+
+double section(Vec origin, Vec d, double hit, Vec centre, Vec size, bool round, double bottom) {
+    Vec p = origin - centre;
+    double enter = 0, leave = hit;
+    clip(enter, leave, p.z-size.z,d.z);
+    clip(enter, leave, -p.z-size.z,-d.z);
+    clip(enter, leave, bottom-origin.y,-d.y);
+    if (round) {
+        double x=p.x/size.x, y=p.y/size.y, dx=d.x/size.x, dy=d.y/size.y;
+        double a=dx*dx+dy*dy, b=x*dx+y*dy, c=x*x+y*y-1;
+        double disc=b*b-a*c;
+        if (disc<0 || (a==0 && c>0)) return hit;
+        if (a>0) {
+            enter=std::max(enter,(-b-std::sqrt(disc))/a);
+            leave=std::min(leave,(-b+std::sqrt(disc))/a);
+        }
+        if (centre.x == 0) clip(enter, leave, .82*p.y-p.z-size.z,.82*d.y-d.z);
+    } else {
+        clip(enter, leave, p.x-size.x,d.x);
+        clip(enter, leave, -p.x-size.x,-d.x);
+        clip(enter, leave, p.y-size.y,d.y);
+        if (centre.z < -8.) {
+            clip(enter, leave, .46*p.y-p.z-size.z,.46*d.y-d.z);
+            clip(enter, leave, -.68*p.y-p.z-size.z,-.68*d.y-d.z);
+        }
+    }
+    return enter <= leave ? enter : hit;
+}
+
 // First impact on the pressure envelope. The small lamps, tyres and
 // trim share their backing panel. Hollow exhausts stop the spray too.
 double reach(Vec origin, Vec d) {
     double hit = 10.;
-    auto section = [&](Vec centre, Vec size, bool round, double bottom) {
-        Vec p = origin - centre;
-        double enter = 0, leave = hit;
-        auto clip = [&](double a, double b) {
-            if (b > 0) leave = std::min(leave,-a/b);
-            else if (b < 0) enter = std::max(enter,-a/b);
-            else if (a > 0) leave = -1;
-        };
-        clip(p.z-size.z,d.z);
-        clip(-p.z-size.z,-d.z);
-        clip(bottom-origin.y,-d.y);
-        if (round) {
-            double x=p.x/size.x, y=p.y/size.y, dx=d.x/size.x, dy=d.y/size.y;
-            double a=dx*dx+dy*dy, b=x*dx+y*dy, c=x*x+y*y-1;
-            double disc=b*b-a*c;
-            if (disc<0 || (a==0 && c>0)) return;
-            if (a>0) {
-                enter=std::max(enter,(-b-std::sqrt(disc))/a);
-                leave=std::min(leave,(-b+std::sqrt(disc))/a);
-            }
-            if (centre.x == 0) clip(.82*p.y-p.z-size.z,.82*d.y-d.z);
-        } else {
-            clip(p.x-size.x,d.x);
-            clip(-p.x-size.x,-d.x);
-            clip(p.y-size.y,d.y);
-            if (centre.z < -8.) {
-                clip(.46*p.y-p.z-size.z,.46*d.y-d.z);
-                clip(-.68*p.y-p.z-size.z,-.68*d.y-d.z);
-            }
-        }
-        if (enter <= leave) hit = enter;
-    };
-    section({0,2.7,-3.76},{2.86,1.8,3.82},false,.43);
-    section({0,4.42,-3.88},{3.05,1.67,3.7},true,4.42);
-    section({0,2.58,-9.16},{2.47,1.87,1.79},false,1.05);
+    hit = section(origin, d, hit, {0,2.7,-3.76},{2.86,1.8,3.82},false,.43);
+    hit = section(origin, d, hit, {0,4.42,-3.88},{3.05,1.67,3.7},true,4.42);
+    hit = section(origin, d, hit, {0,2.58,-9.16},{2.47,1.87,1.79},false,1.05);
     for (double side : {-1.,1.}) {
-        section({4.46*side,3.18,-5.25},{1.63,1.63,4.1},true,0);
+        hit = section(origin, d, hit, {4.46*side,3.18,-5.25},{1.63,1.63,4.1},true,0);
         for (double y : {1.82,4.54})
-            section({4.46*side,y,.74},{1.12,.105,.86},false,y-.105);
-        section({6.25*side,2.91,-5.31},{.54,.54,2.72},true,0);
+            hit = section(origin, d, hit, {4.46*side,y,.74},{1.12,.105,.86},false,y-.105);
+        hit = section(origin, d, hit, {6.25*side,2.91,-5.31},{.54,.54,2.72},true,0);
     }
     return hit;
 }
@@ -91,6 +93,18 @@ void spray(Coating &f, const Wash &w) {
             t.water += .007f;
         }
     }
+}
+
+void pour(Film &below, float out, float mud, float soap, float fraction) {
+    // Some grit sticks as the stream crosses each 10 cm of paint.
+    // Foam keeps more in suspension. Clear water carries no grit.
+    float incoming = mud * fraction;
+    float exposed = std::max(0.f, 1.f - below.soil);
+    float deposit = incoming * .065f * exposed / (1 + 3 * below.foam);
+    below.soil += deposit;
+    below.water += out*fraction;
+    below.mud += incoming - deposit;
+    below.foam += soap*fraction;
 }
 
 bool runoff(Coating &f) {
@@ -127,20 +141,8 @@ bool runoff(Coating &f) {
         }
         int offset = (seed & 256) ? 1 : -1;
         if (i%width==0 || i%width==width-1) offset = 0;
-        auto pour = [&](int column, float fraction) {
-            auto &below = f.cells[i-width+column];
-            // Some grit sticks as the stream crosses each 10 cm of paint.
-            // Foam keeps more in suspension. Clear water carries no grit.
-            float incoming = mud * fraction;
-            float exposed = std::max(0.f, 1.f - below.soil);
-            float deposit = incoming * .065f * exposed / (1 + 3 * below.foam);
-            below.soil += deposit;
-            below.water += out*fraction;
-            below.mud += incoming - deposit;
-            below.foam += soap*fraction;
-        };
-        pour(0,.85f);
-        pour(offset,.15f);
+        pour(f.cells[i-width], out, mud, soap, .85f);
+        pour(f.cells[i-width+offset], out, mud, soap, .15f);
     }
     return flowing;
 }

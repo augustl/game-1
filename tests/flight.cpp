@@ -4,6 +4,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <type_traits>
+
+// These records travel by value with each snapshot.
+static_assert(std::is_trivially_copyable_v<Vehicle>);
+static_assert(std::is_trivially_copyable_v<Pallet>);
+static_assert(std::is_trivially_copyable_v<Maintenance>);
 
 #define CHECK(condition)                                                                               \
     do {                                                                                               \
@@ -226,17 +232,18 @@ void thrusters() {
     }
 }
 
+static Scene firing(const State &s, Vec axes, Vec rotation, bool fine = false) {
+    return prepare(update(s, {.thrustAxes = axes, .rotation = rotation, .fine = fine}), View::Chase);
+}
+
 void exhaust() {
     auto s = airborne(500);
-    auto firing = [&](Vec axes, Vec rotation, bool fine = false) {
-        return prepare(update(s, {.thrustAxes = axes, .rotation = rotation, .fine = fine}), View::Chase);
-    };
-    auto strafe = firing(right, {});
-    auto yaw = firing({}, up);
-    auto pitch = firing({}, right);
-    auto roll = firing({}, forward * -1);
-    auto trim = firing(forward + right, {}, true);
-    auto down = firing(up * -1 + forward * -1, {});
+    auto strafe = firing(s, right, {});
+    auto yaw = firing(s, {}, up);
+    auto pitch = firing(s, {}, right);
+    auto roll = firing(s, {}, forward * -1);
+    auto trim = firing(s, forward + right, {}, true);
+    auto down = firing(s, up * -1 + forward * -1, {});
     for (int i = 0; i < 4; ++i) {
         bool port = i < 2, aft = i % 2;
         CHECK(strafe.vents[i].x == (port ? 1 : 0));
@@ -252,7 +259,13 @@ void exhaust() {
     CHECK(coasting.rates.y > 0);
     for (auto vent : coasting.vents) CHECK(vent == Vec{});
     s.phase = Phase::Parked;
-    for (auto vent : firing({}, up).vents) CHECK(vent == Vec{});
+    for (auto vent : firing(s, {}, up).vents) CHECK(vent == Vec{});
+}
+
+static double launchDensity(State start, Depot site, double x, double z) {
+    start.attitude = terminalFrame(site);
+    start.position = unit(start.attitude.apply({x, moon.radius, z})) * (moon.radius + eyeHeight);
+    return prepare(burn(start, up, 10)).dust.waves[0].density;
 }
 
 void lunarDust() {
@@ -280,17 +293,11 @@ void lunarDust() {
     away.attitude = turn(right * (180 * rad));
     CHECK(!prepare(burn(away, up, 10)).dust.count);
 
-    auto launch = [&](Depot site, double x, double z) {
-        auto start = s;
-        start.attitude = terminalFrame(site);
-        start.position = unit(start.attitude.apply({x, moon.radius, z})) * (moon.radius + eyeHeight);
-        return prepare(burn(start, up, 10)).dust.waves[0].density;
-    };
     for (Depot site : {Central, NorthRidge}) {
         // The same attitude over a curved surface changes bell clearance slightly.
-        CHECK(near(launch(site, 32, 0), pad.waves[0].density, .0001));
-        CHECK(near(launch(site, 0, 54), pad.waves[0].density, .0001));
-        CHECK(launch(site, 64, 0) > 3 * pad.waves[0].density);
+        CHECK(near(launchDensity(s, site, 32, 0), pad.waves[0].density, .0001));
+        CHECK(near(launchDensity(s, site, 0, 54), pad.waves[0].density, .0001));
+        CHECK(launchDensity(s, site, 64, 0) > 3 * pad.waves[0].density);
     }
 
     // A short burn leaves a pair of expanding rings. Neither a change of
@@ -514,51 +521,52 @@ void instruments() {
 }
 
 Controls click(Switch button) {
-    Controls c;
+    Controls c{};
     c.clicks.set(size_t(button));
     return c;
 }
 
+static State holdStart(State s, int ticks) {
+    for (int i = 0; i < ticks; ++i) s = update(s, {.heldButton = Switch::Start});
+    return s;
+}
+
 void electricalPower() {
     auto s = coldStart();
-    auto press = [&](Switch key) { s = update(s, click(key)); };
-    auto holdStart = [&](int ticks) {
-        for (int i = 0; i < ticks; ++i) s = update(s, {.heldButton = Switch::Start});
-    };
     CHECK(!prepare(s).bus && !prepare(s).displays && prepare(s).busAmps == 0);
     CHECK(update(s, {.phone = PhoneAction::Toggle}).phone.held);
-    press(Switch::Engines);
+    s = update(s, click(Switch::Engines));
     s.throttle = .25;
-    press(Switch::Head);
-    press(Switch::Feed);
+    s = update(s, click(Switch::Head));
+    s = update(s, click(Switch::Feed));
     s = burn(s, up, primeTicks);
     CHECK(!s.ground.engines && s.output == EngineOutput{} && !s.power.pressure);
     CHECK(!prepare(s).headlights && prepare(s).lightSwitches[0]);
-    press(Switch::Battery);
+    s = update(s, click(Switch::Battery));
     CHECK(prepare(s).headlights && prepare(s).onBattery && !prepare(s).displays);
-    holdStart(startTicks);
+    s = holdStart(s, startTicks);
     CHECK(s.power.pressure == primeTicks && !s.power.flow && !s.power.starter);
-    press(Switch::Coolant);
+    s = update(s, click(Switch::Coolant));
     s = burn(s, {}, flowTicks);
     auto primed = s;
     s.bay.socket = false;
-    holdStart(startTicks);
+    s = holdStart(s, startTicks);
     CHECK(!prepare(s).fuelAvailable && !s.power.starter);
     s = primed;
-    holdStart(startTicks - 1);
+    s = holdStart(s, startTicks - 1);
     CHECK(!cellOnline(s) && s.power.starter == startTicks - 1);
     s = burn(s, {}, startTicks / 2);
     CHECK(!s.power.starter);
-    holdStart(startTicks);
-    press(Switch::Battery);
+    s = holdStart(s, startTicks);
+    s = update(s, click(Switch::Battery));
     CHECK(cellOnline(s) && prepare(s).bus && !prepare(s).onBattery);
-    press(Switch::Engines);
+    s = update(s, click(Switch::Engines));
     s = burn(s, up, 520);
     CHECK(s.phase == Phase::Flying && !prepare(s).displays);
-    press(Switch::Avionics);
+    s = update(s, click(Switch::Avionics));
     CHECK(prepare(s).displays);
-    press(Switch::Gear);
-    press(Switch::Coolant);
+    s = update(s, click(Switch::Gear));
+    s = update(s, click(Switch::Coolant));
     CHECK(cellOnline(s)); // Residual flow keeps the contactor closed briefly.
     s = burn(s, {}, flowTicks / 8);
     CHECK(!busLive(s) && !s.ground.engines && !prepare(s).displays);
@@ -566,20 +574,20 @@ void electricalPower() {
     int travel = s.cockpit.retractionTicks;
     s = burn(s, {}, 10);
     CHECK(travel > 0 && s.cockpit.retractionTicks == travel);
-    press(Switch::Battery);
+    s = update(s, click(Switch::Battery));
     CHECK(prepare(s).onBattery && prepare(s).displays && s.cockpit.retractionTicks > travel);
     auto instruments = prepare(s).hud;
     CHECK(!instruments.taxiDisplay && instruments.director && !instruments.director->reverseAvailable);
-    press(Switch::Coolant);
+    s = update(s, click(Switch::Coolant));
     s = burn(s, {}, flowTicks);
     CHECK(!cellOnline(s));
-    holdStart(startTicks);
+    s = holdStart(s, startTicks);
     CHECK(cellOnline(s) && !s.ground.engines && s.phase == Phase::Flying);
-    press(Switch::Engines);
+    s = update(s, click(Switch::Engines));
     CHECK(s.ground.engines);
-    press(Switch::Stop);
+    s = update(s, click(Switch::Stop));
     CHECK(!cellOnline(s) && !s.ground.engines && prepare(s).onBattery);
-    press(Switch::Battery);
+    s = update(s, click(Switch::Battery));
     CHECK(!prepare(s).bus && !prepare(s).headlights);
 }
 
@@ -669,16 +677,17 @@ void gimbals() {
     CHECK(dry.rate == last.rate && dry.output == EngineOutput{});
 }
 
+static Switch powerControlHit(Rotation attitude, const Scene &scene, Vec key) {
+    Vec ray = attitude.apply(key - cockpitRest.apply(scene.cabinEye));
+    double k = focalLength * cockpitScale * scene.zoom / dot(ray, scene.viewForward);
+    double x = k * dot(ray, scene.viewRight), y = -k * dot(ray, scene.viewUp);
+    CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
+    CHECK(!tabletHit(scene, x, y));
+    return cockpitHit(scene, x, y);
+}
+
 void powerControls() {
     auto s = update(dispatch(), {.pilotView = PilotView::Throttle});
-    auto hit = [&](const Scene &scene, Vec key) {
-        Vec ray = s.attitude.apply(key - cockpitRest.apply(scene.cabinEye));
-        double k = focalLength * cockpitScale * scene.zoom / dot(ray, scene.viewForward);
-        double x = k * dot(ray, scene.viewRight), y = -k * dot(ray, scene.viewUp);
-        CHECK(k > 0 && std::abs(x) < 640 && std::abs(y) < 360);
-        CHECK(!tabletHit(scene, x, y));
-        return cockpitHit(scene, x, y);
-    };
     Vec hand = prepare(s).player.left.hand;
     for (double setting : {0., .5, 1.}) {
         auto moved = update(s, {.wheel = setting * 20});
@@ -686,15 +695,15 @@ void powerControls() {
         CHECK(view.throttle == setting && (setting == 0 || view.actualThrottle < setting));
         CHECK(moved.output == EngineOutput{} && moved.fuelKg == s.fuelKg);
         CHECK(near(length(view.player.left.hand - hand), setting * throttleTravel));
-        CHECK(hit(view, throttleGrip(setting) + throttleDrag) == Switch::Throttle);
+        CHECK(powerControlHit(s.attitude, view, throttleGrip(setting) + throttleDrag) == Switch::Throttle);
         for (size_t i=0; i<thrustKeys.size(); ++i) {
             if (thrustKeys[i] == Switch::Main) continue;
-            CHECK(hit(view,view.grips[i].centre) == thrustKeys[i]);
+            CHECK(powerControlHit(s.attitude, view, view.grips[i].centre) == thrustKeys[i]);
             auto pushed = prepare(update(moved,click(thrustKeys[i])));
             CHECK(pushed.grips[i].centre != view.grips[i].centre);
-            CHECK(hit(pushed,pushed.grips[i].centre) == thrustKeys[i]);
+            CHECK(powerControlHit(s.attitude, pushed, pushed.grips[i].centre) == thrustKeys[i]);
         }
-        CHECK(hit(view,{-.297,-.543,-.454}) == Switch::None); // Former panel.
+        CHECK(powerControlHit(s.attitude, view, {-.297,-.543,-.454}) == Switch::None); // Former panel.
         auto lifting = prepare(update(moved,{up}));
         auto dropping = prepare(update(moved,{up*-1}));
         auto hinge = [](const Scene &v) { return (v.grips[2].centre+v.grips[6].centre)*.5; };
@@ -708,7 +717,7 @@ void powerControls() {
         ship.cabLook = {.86,.58,2.4};
         for(double x : {-1.,0.,1.}) for(double y : {-1.,0.,1.}) {
             auto view = prepare(update(ship,{.mouseX=150*x,.mouseY=150*y}));
-            CHECK(hit(view,view.grips[1].centre) == Switch::Main);
+            CHECK(powerControlHit(s.attitude, view, view.grips[1].centre) == Switch::Main);
             CHECK(view.grips[2].centre == prepare(ship).grips[2].centre);
         }
     }
@@ -716,7 +725,7 @@ void powerControls() {
     s.cabLook = {0,.84,1.4};
     for (int side : {-1,1}) {
         auto pedal = side < 0 ? Switch::LeftPedal : Switch::RightPedal;
-        CHECK(hit(prepare(s), pedalFace(side,0)) == pedal);
+        CHECK(powerControlHit(s.attitude, prepare(s), pedalFace(side,0)) == pedal);
         for (auto mode : {Steering::Rcs, Steering::Gimbal}) {
             auto ship = s;
             ship.cockpit.steering = mode;
@@ -724,7 +733,7 @@ void powerControls() {
             CHECK(pushed == update(ship, {.thrustAxes = up, .rotation = up * -side}));
             auto view = prepare(pushed);
             CHECK(view.leftPedal - view.rightPedal == -side);
-            CHECK(hit(view, pedalFace(side,1)) == pedal);
+            CHECK(powerControlHit(s.attitude, view, pedalFace(side,1)) == pedal);
         }
     }
     auto arrows = prepare(update(s, {.rotation = {1,0,-1}}));
@@ -1027,7 +1036,7 @@ void practiceWeather() {
 
     // The initial storm is visible ahead of a dry pad. It moves over
     // the parked ship and clears again without changing presets.
-    State local;
+    State local{};
     CHECK(rainfall(local) == 0);
     local.position = unit({5, 600, -14}) * (radius + eyeHeight);
     CHECK(rainfall(local) > 0);
@@ -1104,7 +1113,7 @@ void replay() {
         State s{.throttle = 1};
         int display = 0;
         for (int i = 0; i < 930; ++i) {
-            Controls c;
+            Controls c{};
             if (i < 495 || (i >= 575 && i < 755)) c.thrustAxes = up;
             s = update(s, c);
             display += hz;
@@ -1123,7 +1132,7 @@ void replay() {
 }
 
 void browserFrames() {
-    Exchange e;
+    Exchange e{};
     double remainder = 0;
     Controls input{.thrustAxes = up, .wheel = 19, .toggleReverser = true};
     send(e, input, true, false);
@@ -1146,7 +1155,7 @@ void browserFrames() {
 
 void stallDisplay() {
     using namespace std::chrono_literals;
-    Exchange e;
+    Exchange e{};
     send(e, {.thrustAxes = up, .wheel = 19, .toggleReverser = true}, true, false);
     auto old = readSnapshot(e);
     auto scene = prepare(old->state);
@@ -1163,6 +1172,10 @@ void stallDisplay() {
                 std::chrono::duration<double, std::milli>(Clock::now() - latest->published).count());
 }
 
+static State tap(const State &s, NavKey key, int i = 0) {
+    return update(s, {.taps = {{key, i}}});
+}
+
 void navigation() {
     auto s = dispatch();
     auto first = prepare(s);
@@ -1172,33 +1185,32 @@ void navigation() {
     CHECK(first.hud.director->lateralCue > 0 && first.hud.director->verticalCue > 0);
     CHECK(first.corridor.count == 0 && !first.glasses);
     CHECK(!prepare({}).hud.director);
-    auto tap = [&](NavKey key, int i = 0) { s = update(s, {.taps = {{key, i}}}); };
-    tap(NavKey::Insert);
-    tap(NavKey::Execute);
+    s = tap(s, NavKey::Insert);
+    s = tap(s, NavKey::Execute);
     CHECK(s.computer.draft && !connected(*s.computer.draft));
     CHECK(s.computer.active == directRoute(NorthRidge));
-    tap(NavKey::Choose, int(Fix::Ridge));
+    s = tap(s, NavKey::Choose, int(Fix::Ridge));
     CHECK(!connected(*s.computer.draft));
-    tap(NavKey::Choose, int(Fix::East));
+    s = tap(s, NavKey::Choose, int(Fix::East));
     CHECK(prepare(s).hud.director == first.hud.director);
-    tap(NavKey::Execute);
+    s = tap(s, NavKey::Execute);
     CHECK(s.computer.active.count == 2 && !s.computer.draft);
     auto east = prepare(s).hud.director.value();
     CHECK(east.fix == Fix::East && near(east.range, std::hypot(300., 1000.)));
     CHECK(east.fixRight > 400 && east.fixAhead > 900);
     CHECK(s.phone == first.phone);
     CHECK(near(prepare(s).hud.padDistance, routeLength));
-    tap(NavKey::Row, 1);
-    tap(NavKey::Direct);
+    s = tap(s, NavKey::Row, 1);
+    s = tap(s, NavKey::Direct);
     CHECK(s.computer.draft->count == 1 && s.computer.draft->legs[0] == Fix::Ridge);
-    tap(NavKey::Cancel);
+    s = tap(s, NavKey::Cancel);
     CHECK(s.computer.active.count == 2 && !s.computer.draft);
     s.phase = Phase::Flying;
     Vec eastNormal = fixNormal(Fix::East, moon.radius);
     s.position = eastNormal * (moon.radius + groundHeight(eastNormal, moon) + 50);
     s.velocity = forward * 22;
     auto coast = update(s, {});
-    tap(NavKey::Glasses);
+    s = tap(s, NavKey::Glasses);
     CHECK(s.position == coast.position && s.velocity == coast.velocity && s.attitude == coast.attitude);
     CHECK(s.computer.active.count == 1 && s.computer.active.legs[0] == Fix::Ridge);
     auto ar = prepare(s);
@@ -1209,9 +1221,9 @@ void navigation() {
     s.rider.compression = .04;
     auto moved = prepare(s);
     CHECK(length(moved.corridor.gates[0] + moved.eye - ar.corridor.gates[0] - ar.eye) < 1e-7);
-    tap(NavKey::Inertial);
+    s = tap(s, NavKey::Inertial);
     CHECK(prepare(s).hud.referenceVelocity == s.velocity + moonAt(s.tick).velocity && prepare(s).corridor.count == 4);
-    tap(NavKey::Surface);
+    s = tap(s, NavKey::Surface);
     CHECK(prepare(s).hud.referenceVelocity != s.velocity);
     s.position = padNormal(NorthRidge) * (moon.radius + 13);
     s.velocity = right * 4;
@@ -1226,20 +1238,31 @@ void navigation() {
     CHECK(s.job == Job::Arrived && !prepare(s).hud.director);
 
     s = dispatch();
-    tap(NavKey::Remove);
-    tap(NavKey::Execute);
+    s = tap(s, NavKey::Remove);
+    s = tap(s, NavKey::Execute);
     CHECK(!prepare(s).hud.director && s.job == Job::Dispatch);
     s = update(s, {.phone = PhoneAction::Toggle});
-    tap(NavKey::Insert);
+    s = tap(s, NavKey::Insert);
     CHECK(!s.computer.draft && s.phone.held);
     s = update(s, {.restart = true});
     CHECK(!s.pilot.glasses && s.computer.active == directRoute(NorthRidge));
 
     s = dispatch();
-    Exchange e;
+    Exchange e{};
     send(e, {.taps = {{NavKey::Insert}}}, true, false);
     send(e, {.taps = {{NavKey::Choose, int(Fix::West)}, {NavKey::Execute}}}, true, false);
     CHECK(update(s, e.pending).computer.active.legs[0] == Fix::West);
+}
+
+static NavTap tabletTap(Rotation attitude, const Scene &view, TouchArea area) {
+    Vec n = unit(tabletCentre * -1), x = unit(cross(up, n));
+    Vec point = tabletCentre + x * ((area.x + area.w / 2 - tablet.w / 2) * tabletScale) -
+                cross(n, x) * ((area.y + area.h / 2 - tablet.h / 2) * tabletScale);
+    Vec p = attitude.apply(point + up * (moon.radius + eyeHeight)) - view.eye;
+    double k = focalLength * cockpitScale * view.zoom / dot(view.viewForward, p);
+    auto pointer = pointerHit(view, k * dot(p, view.viewRight), -k * dot(p, view.viewUp));
+    CHECK(pointer.tablet && pointer.interactive() == (pointer.tablet->key != NavKey::None));
+    return *pointer.tablet;
 }
 
 void tabletInput() {
@@ -1247,20 +1270,10 @@ void tabletInput() {
     s.cabLook = {1.36, .32, 2.5};
     s.rider.lean = {.04, 0, -.02};
     const auto view = prepare(s);
-    Vec n = unit(tabletCentre * -1), x = unit(cross(up, n));
-    auto hit = [&](TouchArea area) {
-        Vec point = tabletCentre + x * ((area.x + area.w / 2 - tablet.w / 2) * tabletScale) -
-                    cross(n, x) * ((area.y + area.h / 2 - tablet.h / 2) * tabletScale);
-        Vec p = s.attitude.apply(point + up * (moon.radius + eyeHeight)) - view.eye;
-        double k = focalLength * cockpitScale * view.zoom / dot(view.viewForward, p);
-        auto pointer = pointerHit(view, k * dot(p, view.viewRight), -k * dot(p, view.viewUp));
-        CHECK(pointer.tablet && pointer.interactive() == (pointer.tablet->key != NavKey::None));
-        return pointer.tablet;
-    };
-    CHECK(hit(navTab(4)) == (NavTap{NavKey::Tab, 4}));
-    CHECK(hit(editKey(4))->key == NavKey::Execute);
-    CHECK(hit(routeRow(1)) == (NavTap{NavKey::Row, 1}));
-    CHECK(hit({2, 120, 3, 3})->key == NavKey::None);
+    CHECK(tabletTap(s.attitude, view, navTab(4)) == (NavTap{NavKey::Tab, 4}));
+    CHECK(tabletTap(s.attitude, view, editKey(4)).key == NavKey::Execute);
+    CHECK(tabletTap(s.attitude, view, routeRow(1)) == (NavTap{NavKey::Row, 1}));
+    CHECK(tabletTap(s.attitude, view, {2, 120, 3, 3}).key == NavKey::None);
     CHECK(!tabletHit(prepare(s, View::Chase), 0, 0));
     s.phone.held = true;
     CHECK(!tabletHit(prepare(s), 0, 0));

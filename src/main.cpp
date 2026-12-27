@@ -51,7 +51,7 @@ static int menuInput(Display &d, Overlay &ui, const SDL_Event &event) {
     bool motion = event.type == SDL_EVENT_MOUSE_MOTION;
     if (motion || ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
                    && event.button.button == SDL_BUTTON_LEFT)) {
-        int w, h;
+        int w{}, h{};
         check(SDL_GetWindowSize(d.window, &w, &h));
         int hit = windowMenuHit(ui.screen, w, h, motion ? event.motion.x : event.button.x,
                                 motion ? event.motion.y : event.button.y);
@@ -85,48 +85,52 @@ static bool pointing(const Overlay &ui, const State &s, const Scene &scene,
     return windowHit(scene,w,h,x,y).interactive();
 }
 
+static void releaseControls(Overlay *ui, Controls *c) {
+    ui->drag = 0;
+    ui->scrubbing = false;
+    ui->knob = Switch::None;
+    ui->heldButton = Switch::None;
+    ui->detentMotion = 0;
+    ui->stepped = false;
+    c->center = true;
+    c->mouseX = c->mouseY = 0;
+}
+
+static void selectPilotView(const State &shown, Overlay *ui, Controls *c, PilotView view) {
+    if (shown.ground.place != Place::Pilot || shown.wash.active || shown.phone.held ||
+        shown.pilot.unconsciousTicks || shown.phase == Phase::Crashed) return;
+    if (momentaryFlightKey(ui->heldButton) || ui->knob == Switch::Throttle || ui->knob == Switch::Reverse)
+        releaseControls(ui, c);
+    ui->camera = View::Cab;
+    c->pilotView = view;
+    c->orbit = c->recenterView = false;
+    c->panX = c->panY = c->zoomWheel = 0;
+    if (ui->drag == SDL_BUTTON_RIGHT) ui->lookMotion = 5; // Releasing this drag is not a tap.
+}
+
+static Vec menuPoint(SDL_Window *window, double x, double y) {
+    int w{}, h{};
+    check(SDL_GetWindowSize(window, &w, &h));
+    double scale = panelScale(w, h);
+    return Vec{x / scale - devLeft(w / scale), y / scale, 0};
+}
+
 static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
     const State &shown = controlledVehicle(outer);
     const bool school = outer.training.session != Session::Off;
     const bool compact = compactDevMenu(shown);
     const bool desktop = school && &shown == &outer;
-    Controls c;
+    Controls c{};
     c.orbit = ui.camera == View::Chase;
     bool changed = false;
-    auto release = [&] {
-        ui.drag = 0;
-        ui.scrubbing = false;
-        ui.knob = Switch::None;
-        ui.heldButton = Switch::None;
-        ui.detentMotion = 0;
-        ui.stepped = false;
-        c.center = true;
-        c.mouseX = c.mouseY = 0;
-    };
-    auto pilotView = [&](PilotView view) {
-        if (shown.ground.place != Place::Pilot || shown.wash.active || shown.phone.held ||
-            shown.pilot.unconsciousTicks || shown.phase == Phase::Crashed) return;
-        if (momentaryFlightKey(ui.heldButton) || ui.knob == Switch::Throttle || ui.knob == Switch::Reverse) release();
-        ui.camera = View::Cab;
-        c.pilotView = view;
-        c.orbit = c.recenterView = false;
-        c.panX = c.panY = c.zoomWheel = 0;
-        if (ui.drag == SDL_BUTTON_RIGHT) ui.lookMotion = 5; // Releasing this drag is not a tap.
-    };
-    auto menuPoint = [&](double x, double y) {
-        int w, h;
-        check(SDL_GetWindowSize(d.window, &w, &h));
-        double scale = panelScale(w, h);
-        return Vec{x / scale - devLeft(w / scale), y / scale, 0};
-    };
-    SDL_Event event;
+    SDL_Event event{};
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             return false;
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
             ui.unfocused = true;
             ui.pressed = -1;
-            release();
+            releaseControls(&ui, &c);
         }
         if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) ui.unfocused = false;
         if (ui.unfocused || c.clicks[size_t(Switch::SchoolPause)]) continue;
@@ -153,16 +157,16 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             continue;
         }
         if (school && key == SDL_SCANCODE_ESCAPE) {
-            release();
+            releaseControls(&ui, &c);
             c = {.center = true};
             c.clicks.set(size_t(Switch::SchoolPause));
             changed = true;
             continue;
         }
         if (desktop && key != SDL_SCANCODE_F1) {
-            release();
+            releaseControls(&ui, &c);
             if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
-                int w,h;
+                int w{}, h{};
                 check(SDL_GetWindowSize(d.window,&w,&h));
                 auto hit = windowHit(prepare(outer),w,h,event.button.x,event.button.y).control;
                 if (hit != Switch::None) {
@@ -180,7 +184,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             if (shown.wash.active && !ui.dev) {
                 if (shown.wash.hands && event.button.button == SDL_BUTTON_LEFT &&
                     ui.camera == View::Cab && !ui.drag) {
-                    int w, h;
+                    int w{}, h{};
                     check(SDL_GetWindowSize(d.window, &w, &h));
                     auto hit = serviceHit(shown, (2.*event.button.x-w)/h, (h-2.*event.button.y)/h);
                     if (hit.tool != Tool::None) c.serviceTouches.push_back(hit);
@@ -191,11 +195,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             }
             if (ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
-                auto p = menuPoint(event.button.x, event.button.y);
+                auto p = menuPoint(d.window, event.button.x, event.button.y);
                 if (devPanel(shown.body,compact).contains(p.x, p.y)) {
                     if (event.button.button == SDL_BUTTON_LEFT) {
                         if (devReset(shown.body,compact).contains(p.x,p.y)) {
-                            release();
+                            releaseControls(&ui, &c);
                             ui = {};
                             c = {.center = true, .reset = true};
                             changed = true;
@@ -226,13 +230,13 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             if (shown.wash.active) break;
             if (shown.phone.held && !(shown.ground.place == Place::Foot && event.button.button == SDL_BUTTON_RIGHT)) {
                 if (ui.drag || event.button.button != SDL_BUTTON_LEFT) break;
-                int w, h;
+                int w{}, h{};
                 check(SDL_GetWindowSize(d.window, &w, &h));
                 c.phone = windowHit(prepare(shown),w,h,event.button.x,event.button.y).phone;
                 changed = true;
             } else if (!ui.drag && shown.phase != Phase::Crashed && !shown.pilot.unconsciousTicks) {
                 if (event.button.button == SDL_BUTTON_LEFT && !driving(shown)) {
-                    int w, h;
+                    int w{}, h{};
                     check(SDL_GetWindowSize(d.window, &w, &h));
                     auto target = windowHit(prepare(shown,ui.camera),w,h,event.button.x,event.button.y);
                     if (target.tablet) {
@@ -268,11 +272,11 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             if (ui.drag && event.button.button == ui.drag) {
                 if (ui.drag == SDL_BUTTON_RIGHT && ui.lookMotion <= 4 &&
                     event.button.timestamp - ui.lookStart <= SDL_MS_TO_NS(240)) {
-                    if (shown.ground.place == Place::Pilot) pilotView(PilotView::Forward);
+                    if (shown.ground.place == Place::Pilot) selectPilotView(shown, &ui, &c, PilotView::Forward);
                     else c.recenterView = true;
                 }
                 if (ui.knob == Switch::WipeMode && !ui.stepped) c.clicks.set(size_t(ui.knob));
-                release();
+                releaseControls(&ui, &c);
                 changed = true;
             }
             break;
@@ -283,7 +287,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                 c.panY += event.motion.yrel;
                 changed = true;
             } else if (ui.scrubbing) {
-                auto p = menuPoint(event.motion.x, event.motion.y);
+                auto p = menuPoint(d.window, event.motion.x, event.motion.y);
                 c.setSun = solarHit(shown.solar, p.x, p.y, true);
                 changed = true;
             } else if (ui.drag == SDL_BUTTON_RIGHT) {
@@ -321,7 +325,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
         case SDL_EVENT_MOUSE_WHEEL: {
             if (ui.scrubbing) break;
             if (ui.dev && !ui.drag) {
-                auto p = menuPoint(event.wheel.mouse_x, event.wheel.mouse_y);
+                auto p = menuPoint(d.window, event.wheel.mouse_x, event.wheel.mouse_y);
                 if (devPanel(shown.body,compact).contains(p.x, p.y)) break;
             }
             // One detent can arrive as several lines. Preserve fractional trackpad motion.
@@ -341,30 +345,30 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
             if (event.key.repeat) break;
             changed = true;
             switch (event.key.scancode) {
-            case SDL_SCANCODE_1: pilotView(PilotView::Forward); break;
-            case SDL_SCANCODE_2: pilotView(PilotView::Overhead); break;
-            case SDL_SCANCODE_3: pilotView(PilotView::Computer); break;
-            case SDL_SCANCODE_4: pilotView(PilotView::Throttle); break;
+            case SDL_SCANCODE_1: selectPilotView(shown, &ui, &c, PilotView::Forward); break;
+            case SDL_SCANCODE_2: selectPilotView(shown, &ui, &c, PilotView::Overhead); break;
+            case SDL_SCANCODE_3: selectPilotView(shown, &ui, &c, PilotView::Computer); break;
+            case SDL_SCANCODE_4: selectPilotView(shown, &ui, &c, PilotView::Throttle); break;
             case SDL_SCANCODE_F6:
                 if (shown.wash.active || canService(shown)) {
                     c.serviceBay = true;
-                    release();
+                    releaseControls(&ui, &c);
                     ui = {};
                 }
                 break;
             case SDL_SCANCODE_F3:
             case SDL_SCANCODE_GRAVE:
                 ui.dev = !ui.dev;
-                release();
+                releaseControls(&ui, &c);
                 break;
             case SDL_SCANCODE_T:
                 ui.dev = false;
-                release();
+                releaseControls(&ui, &c);
                 c.phone = PhoneAction::Toggle;
                 break;
             case SDL_SCANCODE_ESCAPE:
             case SDL_SCANCODE_F1:
-                release();
+                releaseControls(&ui, &c);
                 ui.dev = false;
                 ui.selection = 0;
                 ui.pressed = -1;
@@ -374,18 +378,19 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
                 if (!shown.wash.active) {
                     ui.camera = View::Cab;
                     c.seat = true;
-                    release();
+                    releaseControls(&ui, &c);
                 }
                 break;
             case SDL_SCANCODE_V:
                 if (shown.ground.place == Place::Foot) break;
-                if (ui.drag == SDL_BUTTON_RIGHT || ui.knob != Switch::None || momentaryFlightKey(ui.heldButton)) release();
+                if (ui.drag == SDL_BUTTON_RIGHT || ui.knob != Switch::None || momentaryFlightKey(ui.heldButton))
+                    releaseControls(&ui, &c);
                 if (!shown.pilot.unconsciousTicks)
                     ui.camera = ui.camera == View::Cab ? View::Chase : View::Cab;
                 break;
             case SDL_SCANCODE_F5:
                 c.restart = true;
-                release();
+                releaseControls(&ui, &c);
                 ui = {};
                 break;
             case SDL_SCANCODE_M:
@@ -415,7 +420,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
         return true;
     }
     if (desktop || c.clicks[size_t(Switch::SchoolPause)]) {
-        release();
+        releaseControls(&ui, &c);
         send(e, c, changed, false);
         return true;
     }
@@ -434,7 +439,7 @@ static bool poll(Display &d, Exchange &e, Overlay &ui, const State &outer) {
     c.fine = key[SDL_SCANCODE_LSHIFT] || key[SDL_SCANCODE_RSHIFT];
     if ((shown.phone.held && shown.ground.place != Place::Foot) || shown.pilot.unconsciousTicks ||
         shown.phase == Phase::Crashed || c.phone == PhoneAction::Toggle)
-        release();
+        releaseControls(&ui, &c);
     if (shown.wash.active && !ui.dev && !c.reset) {
         auto buttons = SDL_GetMouseState(nullptr, nullptr);
         c.foam = buttons & SDL_BUTTON_RMASK;
@@ -454,7 +459,7 @@ static int scenarioIndex(std::string_view option) {
 }
 
 static int pollTitle(Display &d, Overlay &ui) {
-    SDL_Event event;
+    SDL_Event event{};
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
             return exitGame;
@@ -479,8 +484,8 @@ static void displayFrame(Display &d, const Overlay &ui, Playback &audio, const S
     auto scene = prepare(state, ui.camera);
     // The camera and controls can move under a stationary pointer.
     if (d.arrow && d.glove) {
-        int w, h;
-        float x, y;
+        int w{}, h{};
+        float x{}, y{};
         check(SDL_GetWindowSize(d.window,&w,&h));
         SDL_GetMouseState(&x,&y);
         bool hover = SDL_GetMouseFocus() == d.window && pointing(ui, controlledVehicle(state), scene, w,h,x,y);
@@ -495,13 +500,13 @@ static void displayFrame(Display &d, const Overlay &ui, Playback &audio, const S
 
 #ifdef __EMSCRIPTEN__
 struct Browser {
-    Display display;
-    std::optional<Exchange> exchange;
-    Overlay ui;
-    Playback audio;
+    Display display{};
+    std::optional<Exchange> exchange{};
+    Overlay ui{};
+    Playback audio{};
     int choice{-1};
     std::optional<LoadStage> stage{LoadStage::Displays};
-    Clock::time_point previous;
+    Clock::time_point previous{};
     double remainder{};
 };
 
@@ -582,7 +587,7 @@ static void frame(void *data) {
         auto now = Clock::now();
         simulateFrame(e, game.remainder, std::chrono::duration<double>(now - game.previous).count());
         game.previous = now;
-        Cues sounds;
+        Cues sounds{};
         auto snapshot = readSnapshot(e, &sounds);
         if (snapshot->state.ground.place != place) {
             ui.camera = View::Cab;
@@ -596,7 +601,7 @@ static void frame(void *data) {
 }
 
 static void run(std::string_view option) {
-    static Browser game;
+    static Browser game{};
     game.choice = scenarioIndex(option);
     openDevice(game.display, WindowMode::Play);
     if (!loading(game.display, *game.stage)) return;
@@ -609,123 +614,155 @@ static void capturePointer(Display &d, const Overlay &ui, bool wash = false) {
         check(SDL_SetWindowRelativeMouseMode(d.window, relative));
 }
 
+struct InputTest {
+    Display *display{};
+    State *state{};
+    Overlay ui{};
+    int w{}, h{};
+};
+
+static InputTest windowTest(Display *display, State *state) {
+    InputTest test{display, state};
+    check(SDL_GetWindowSize(display->window, &test.w, &test.h));
+    return test;
+}
+
+static void pushKey(SDL_Scancode code) {
+    SDL_Event event{};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.scancode = code;
+    check(SDL_PushEvent(&event));
+}
+
+static void mouseInput(InputTest *test, Uint32 type, Uint8 button = 0) {
+    auto &d = *test->display;
+    auto &s = *test->state;
+    auto &ui = test->ui;
+    SDL_Event event{};
+    event.type = type;
+    if (type == SDL_EVENT_MOUSE_MOTION)
+        event.motion.xrel = 45;
+    else if (type == SDL_EVENT_MOUSE_WHEEL)
+        event.wheel.y = 1;
+    else
+        event.button.button = button;
+    check(SDL_PushEvent(&event));
+    Exchange e{};
+    if (!poll(d, e, ui, s)) throw std::runtime_error("Mouse check interrupted");
+    if (e.paused != (ui.screen != Screen::Play)) throw std::runtime_error("Focus changed the simulation pause");
+    capturePointer(d, ui);
+    if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
+        throw std::runtime_error("Mouse capture did not follow the drag");
+    s = update(s, e.pending);
+}
+
+static void pilotPreset(InputTest *test, SDL_Scancode key) {
+    auto &d = *test->display;
+    auto &s = *test->state;
+    auto &ui = test->ui;
+    pushKey(key);
+    Exchange e{};
+    if (!poll(d, e, ui, s) || ui.camera != View::Cab || !e.pending.pilotView)
+        throw std::runtime_error("Pilot view key missed");
+    s = update(s, e.pending);
+}
+
 // Exercise button routing, capture and release through SDL.
 static void checkMouse(Display &d) {
-    Overlay ui;
     State s{};
     s.phase = Phase::Flying;
     s.position.y += 500;
-    auto input = [&](Uint32 type, Uint8 button = 0) {
-        SDL_Event event{};
-        event.type = type;
-        if (type == SDL_EVENT_MOUSE_MOTION)
-            event.motion.xrel = 45;
-        else if (type == SDL_EVENT_MOUSE_WHEEL)
-            event.wheel.y = 1;
-        else
-            event.button.button = button;
-        check(SDL_PushEvent(&event));
-        Exchange e;
-        if (!poll(d, e, ui, s)) throw std::runtime_error("Mouse check interrupted");
-        if (e.paused != (ui.screen != Screen::Play)) throw std::runtime_error("Focus changed the simulation pause");
-        capturePointer(d, ui);
-        if (SDL_GetWindowRelativeMouseMode(d.window) != (ui.drag != 0))
-            throw std::runtime_error("Mouse capture did not follow the drag");
-        s = update(s, e.pending);
-    };
-    input(SDL_EVENT_MOUSE_MOTION);
+    InputTest test{&d, &s};
+    auto &ui = test.ui;
+    mouseInput(&test, SDL_EVENT_MOUSE_MOTION);
     if (s.stickX || s.cabLook.x) throw std::runtime_error("Free pointer moved the ship");
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
-    input(SDL_EVENT_MOUSE_MOTION);
+    mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
+    mouseInput(&test, SDL_EVENT_MOUSE_MOTION);
     if (!s.stickX || !s.rate.z) throw std::runtime_error("Left drag missed the stick");
     Vec rate = s.rate;
-    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
-    input(SDL_EVENT_MOUSE_MOTION);
+    mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
+    mouseInput(&test, SDL_EVENT_MOUSE_MOTION);
     if (ui.drag || s.stickX || s.rate != rate) throw std::runtime_error("Left release changed roll");
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
-    input(SDL_EVENT_WINDOW_FOCUS_LOST);
-    input(SDL_EVENT_MOUSE_WHEEL);
+    mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
+    mouseInput(&test, SDL_EVENT_WINDOW_FOCUS_LOST);
+    mouseInput(&test, SDL_EVENT_MOUSE_WHEEL);
     if (ui.screen == Screen::Pause || ui.drag || s.throttle || s.stickX)
         throw std::runtime_error("Focus loss paused play or left controls active");
-    input(SDL_EVENT_WINDOW_FOCUS_GAINED);
+    mouseInput(&test, SDL_EVENT_WINDOW_FOCUS_GAINED);
     ui.screen = Screen::Pause;
-    input(SDL_EVENT_WINDOW_FOCUS_LOST);
-    input(SDL_EVENT_WINDOW_FOCUS_GAINED);
+    mouseInput(&test, SDL_EVENT_WINDOW_FOCUS_LOST);
+    mouseInput(&test, SDL_EVENT_WINDOW_FOCUS_GAINED);
     if (ui.screen != Screen::Pause) throw std::runtime_error("Switching windows cancelled manual pause");
     ui.screen = Screen::Play;
-    auto preset = [&](SDL_Scancode key) {
-        SDL_Event event{};
-        event.type = SDL_EVENT_KEY_DOWN;
-        event.key.scancode = key;
-        check(SDL_PushEvent(&event));
-        Exchange e;
-        if (!poll(d, e, ui, s) || ui.camera != View::Cab || !e.pending.pilotView)
-            throw std::runtime_error("Pilot view key missed");
-        s = update(s, e.pending);
-    };
     ui.camera = View::Chase;
-    preset(SDL_SCANCODE_2);
+    pilotPreset(&test, SDL_SCANCODE_2);
     if (s.cabLook.y >= -1) throw std::runtime_error("Overhead view missed");
-    preset(SDL_SCANCODE_3);
+    pilotPreset(&test, SDL_SCANCODE_3);
     if (s.cabLook.x <= 1 || s.cabLook.zoom != 3) throw std::runtime_error("Computer view missed");
-    preset(SDL_SCANCODE_4);
+    pilotPreset(&test, SDL_SCANCODE_4);
     if (s.cabLook.x >= 0 || s.cabLook.y <= 0) throw std::runtime_error("Throttle view missed");
-    preset(SDL_SCANCODE_1);
+    pilotPreset(&test, SDL_SCANCODE_1);
     if (s.cabLook != Look{} || s.rate != rate) throw std::runtime_error("Forward view missed");
     for (auto camera : {View::Cab, View::Chase}) {
         ui.camera = camera;
         auto &view = camera == View::Cab ? s.cabLook : s.orbit;
-        input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
-        input(SDL_EVENT_MOUSE_MOTION);
+        mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+        mouseInput(&test, SDL_EVENT_MOUSE_MOTION);
         if (!view.x || s.rate != rate) throw std::runtime_error("Right drag failed to look around");
-        input(SDL_EVENT_MOUSE_WHEEL);
+        mouseInput(&test, SDL_EVENT_MOUSE_WHEEL);
         if (view.zoom <= 1 || s.throttle != 0) throw std::runtime_error("Zoom changed throttle");
         double glance = view.x;
-        input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+        mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
         if (ui.drag || view.zoom <= 1 || view.x != glance || s.rate != rate)
             throw std::runtime_error("Right release failed to hold the view");
-        input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
-        input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+        mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+        mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
         if (ui.drag || ui.camera != View::Cab || s.cabLook != Look{} || s.rate != rate)
             throw std::runtime_error("Right tap failed to return to the forward cockpit view");
     }
     s = newGame();
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
-    input(SDL_EVENT_MOUSE_MOTION);
+    mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
+    mouseInput(&test, SDL_EVENT_MOUSE_MOTION);
     if (!s.cabLook.x || !ui.drag || !s.phone.held)
         throw std::runtime_error("Could not look around with the phone out");
-    input(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
+    mouseInput(&test, SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
     if (ui.drag || !s.phone.held) throw std::runtime_error("Phone did not regain the pointer");
 }
 
-static void checkSwitches(Display &d, State s) {
-    int w, h;
-    check(SDL_GetWindowSize(d.window, &w, &h));
-    Overlay ui;
+static void clickSwitch(InputTest *test, int x, int y, Switch expected) {
+    auto &d = *test->display;
+    auto &s = *test->state;
+    auto &ui = test->ui;
+    const int w = test->w, h = test->h;
     const float k = panelScale(w, h) * cockpitScale;
-    auto click = [&](int x, int y, Switch expected) {
-        SDL_Event event{};
-        event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-        event.button.button = SDL_BUTTON_LEFT;
-        event.button.x = w * .5f + (x - 640) * k;
-        event.button.y = h * .5f + (y - 360) * k;
-        check(SDL_PushEvent(&event));
-        event.type = SDL_EVENT_MOUSE_BUTTON_UP;
-        check(SDL_PushEvent(&event));
-        Exchange e;
-        if (!poll(d, e, ui, s) || !e.pending.clicks[size_t(expected)] || ui.drag)
-            throw std::runtime_error("Cockpit switch missed");
-        s = update(s, e.pending);
-    };
-    click(1187, 510, Switch::Glovebox);
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = w * .5f + (x - 640) * k;
+    event.button.y = h * .5f + (y - 360) * k;
+    check(SDL_PushEvent(&event));
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    check(SDL_PushEvent(&event));
+    Exchange e{};
+    if (!poll(d, e, ui, s) || !e.pending.clicks[size_t(expected)] || ui.drag)
+        throw std::runtime_error("Cockpit switch missed");
+    s = update(s, e.pending);
+}
+
+static void checkSwitches(Display &d, State s) {
+    auto test = windowTest(&d, &s);
+    const int w = test.w, h = test.h;
+    auto &ui = test.ui;
+    const float k = panelScale(w, h) * cockpitScale;
+    clickSwitch(&test, 1187, 510, Switch::Glovebox);
     s.cabLook = {.55, .51, 2};
     for (int i = 0; i < 3; ++i) {
         auto scene = prepare(s);
         Vec label = selectorCentre + selectorUp * ((1-i) * selectorPitch) + right * .02;
         Vec point = s.attitude.apply(label - cockpitRest.apply(scene.cabinEye));
         double scale = focalLength * scene.zoom / dot(point, scene.viewForward);
-        click(640 + scale * dot(point, scene.viewRight), 360 - scale * dot(point, scene.viewUp),
-              Switch(int(Switch::Taxi) + i));
+        clickSwitch(&test, 640 + scale * dot(point, scene.viewRight), 360 - scale * dot(point, scene.viewUp),
+                    Switch(int(Switch::Taxi) + i));
     }
     s.cabLook = {};
     if (s.cockpit.steering != Steering::Gimbal) throw std::runtime_error("Gimbal selector missed");
@@ -734,25 +771,23 @@ static void checkSwitches(Display &d, State s) {
         auto scene = prepare(s);
         Vec point = s.attitude.apply(lightKey(i) - cockpitRest.apply(scene.cabinEye));
         double scale = focalLength / dot(point, scene.viewForward);
-        click(640 + scale * dot(point, scene.viewRight), 360 - scale * dot(point, scene.viewUp), lightKeys[i]);
+        clickSwitch(&test, 640 + scale * dot(point, scene.viewRight), 360 - scale * dot(point, scene.viewUp),
+                    lightKeys[i]);
     }
     s = update(s,{.pilotView=PilotView::Forward});
-    click(117, 587, Switch::Wipe);
+    clickSwitch(&test, 117, 587, Switch::Wipe);
     for (int i = 0; i < 48; ++i) s = update(s, {});
     render(d, prepare(s), {}, "switches.png");
     auto closeup = update(s, {.tintDelta = .37, .panX = -259, .panY = 78});
     render(d, prepare(update(closeup, {.zoomWheel = 10})), {}, "dials.png");
     render(d, prepare(s, View::Chase), {}, "floods.png");
-    click(1187, 510, Switch::Glovebox);
-    SDL_Event key{};
-    key.type = SDL_EVENT_KEY_DOWN;
-    key.key.scancode = SDL_SCANCODE_C;
-    check(SDL_PushEvent(&key));
-    Exchange selectorInput;
+    clickSwitch(&test, 1187, 510, Switch::Glovebox);
+    pushKey(SDL_SCANCODE_C);
+    Exchange selectorInput{};
     if (!poll(d, selectorInput, ui, s)) throw std::runtime_error("Selector check interrupted");
     s = update(s, selectorInput.pending);
     if (s.cockpit.steering != Steering::Rcs) throw std::runtime_error("C did not return the selector to RCS");
-    click(117, 621, Switch::WipeMode);
+    clickSwitch(&test, 117, 621, Switch::WipeMode);
     SDL_Event turn{};
     turn.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
     turn.button.button = SDL_BUTTON_LEFT;
@@ -765,79 +800,84 @@ static void checkSwitches(Display &d, State s) {
     check(SDL_PushEvent(&move));
     turn.type = SDL_EVENT_MOUSE_BUTTON_UP;
     check(SDL_PushEvent(&turn));
-    Exchange tint;
+    Exchange tint{};
     if (!poll(d, tint, ui, s) || tint.pending.tintDelta != 1 || ui.drag)
         throw std::runtime_error("Tint drag missed");
     s = update(s, tint.pending);
-    click(406, 448, Switch::Cabin);
-    click(612, 448, Switch::Cooler);
-    click(750, 448, Switch::Warmer);
+    clickSwitch(&test, 406, 448, Switch::Cabin);
+    clickSwitch(&test, 612, 448, Switch::Cooler);
+    clickSwitch(&test, 750, 448, Switch::Warmer);
     for (int i = 0; i < 120; ++i) s = update(s, {});
     render(d, prepare(s), {}, "tinted.png");
     if (s.cockpit.gloveboxOpen || s.cockpit.tint != 1 || s.cockpit.gearUp || s.stickX || s.stickY)
         throw std::runtime_error("Cockpit switches changed flight controls or failed");
 }
 
+static void sunMenuInput(InputTest *test, Uint32 type, double x = 0, double y = 0,
+                         SDL_Scancode key = SDL_SCANCODE_F3) {
+    auto &d = *test->display;
+    auto &s = *test->state;
+    auto &ui = test->ui;
+    const int w = test->w, h = test->h;
+    SDL_Event event{};
+    event.type = type;
+    double scale = panelScale(w, h);
+    x += devLeft(w / scale);
+    if (type == SDL_EVENT_KEY_DOWN)
+        event.key.scancode = key;
+    else if (type == SDL_EVENT_MOUSE_MOTION) {
+        event.motion.x = x * scale;
+        event.motion.y = y * scale;
+    } else {
+        event.button.button = SDL_BUTTON_LEFT;
+        event.button.x = x * scale;
+        event.button.y = y * scale;
+    }
+    check(SDL_PushEvent(&event));
+    Exchange e{};
+    if (!poll(d, e, ui, s) || ui.drag) throw std::runtime_error("Solar control captured the stick");
+    s = update(s, e.pending);
+}
+
 static void checkSunMenu(Display &d, State s) {
-    Overlay ui;
-    int w, h;
-    check(SDL_GetWindowSize(d.window, &w, &h));
-    auto input = [&](Uint32 type, double x = 0, double y = 0, SDL_Scancode key = SDL_SCANCODE_F3) {
-        SDL_Event event{};
-        event.type = type;
-        double scale = panelScale(w, h);
-        x += devLeft(w / scale);
-        if (type == SDL_EVENT_KEY_DOWN)
-            event.key.scancode = key;
-        else if (type == SDL_EVENT_MOUSE_MOTION) {
-            event.motion.x = x * scale;
-            event.motion.y = y * scale;
-        } else {
-            event.button.button = SDL_BUTTON_LEFT;
-            event.button.x = x * scale;
-            event.button.y = y * scale;
-        }
-        check(SDL_PushEvent(&event));
-        Exchange e;
-        if (!poll(d, e, ui, s) || ui.drag) throw std::runtime_error("Solar control captured the stick");
-        s = update(s, e.pending);
-    };
+    auto test = windowTest(&d, &s);
+    auto &ui = test.ui;
     const auto flight = s;
     s = newGame();
     s.ground.feet.z -= 1;
-    input(SDL_EVENT_KEY_DOWN,0,0,SDL_SCANCODE_R);
+    sunMenuInput(&test, SDL_EVENT_KEY_DOWN,0,0,SDL_SCANCODE_R);
     if (s.ground.feet == staffEntrance) throw std::runtime_error("R reset the warehouse");
-    input(SDL_EVENT_KEY_DOWN);
+    sunMenuInput(&test, SDL_EVENT_KEY_DOWN);
     render(d,prepare(s),ui,"dev-warehouse.png");
     auto reset = devReset(moon,true);
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN,reset.x+50,reset.y+12);
-    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN,reset.x+50,reset.y+12);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_UP);
     if (ui.dev || s.ground.feet != staffEntrance || !s.phone.held)
         throw std::runtime_error("Developer reset missed the staff entrance");
     for (Place place : {Place::Forklift, Place::Pilot}) {
         s.ground.place = place;
         s.phone.held = false;
         s.ground.engines = true;
-        input(SDL_EVENT_KEY_DOWN);
+        sunMenuInput(&test, SDL_EVENT_KEY_DOWN);
         reset = devReset(moon,place == Place::Forklift);
-        input(SDL_EVENT_MOUSE_BUTTON_DOWN,reset.x+50,reset.y+12);
-        input(SDL_EVENT_MOUSE_BUTTON_UP);
+        sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN,reset.x+50,reset.y+12);
+        sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_UP);
         if (ui.dev || s.ground.place != Place::Foot || !s.phone.held)
             throw std::runtime_error("Vehicle reset lost the warehouse start");
     }
     s = flight;
-    input(SDL_EVENT_KEY_DOWN);
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 80, 93);
-    input(SDL_EVENT_MOUSE_MOTION, 178, 95);
-    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    sunMenuInput(&test, SDL_EVENT_KEY_DOWN);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, 80, 93);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_MOTION, 178, 95);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_UP);
     if (ui.scrubbing || std::abs(s.solar.hour - 12) > .01) throw std::runtime_error("Missed solar slider");
     render(d, prepare(s, View::Chase), ui, "noon.png");
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 288, 130);
-    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, 288, 130);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_UP);
     if (prepare(s).sunVisible || s.throttle || s.stickX || s.stickY)
         throw std::runtime_error("Night preset missed or moved the controls");
     render(d, prepare(s, View::Chase), ui, "dev-night.png");
-    input(SDL_EVENT_KEY_DOWN);
+    sunMenuInput(&test, SDL_EVENT_KEY_DOWN);
     if (ui.dev) throw std::runtime_error("Solar menu did not close");
     render(d, prepare(s), ui, "central-night.png");
     render(d, prepare(s, View::Chase), ui, "central-beacon.png");
@@ -860,29 +900,35 @@ static void checkSunMenu(Display &d, State s) {
     render(d, prepare(s, View::Chase), ui, "sunset.png");
 
     s = State{};
-    input(SDL_EVENT_KEY_DOWN);
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 215, 243);
-    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    sunMenuInput(&test, SDL_EVENT_KEY_DOWN);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, 215, 243);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_UP);
     if (s.weather != Weather::Rain || s.stickX || s.stickY)
         throw std::runtime_error("Rain preset missed or moved the stick");
     for (int i = 0; i < 180; ++i) s = update(s, {});
-    input(SDL_EVENT_MOUSE_BUTTON_DOWN, 290, 309);
-    input(SDL_EVENT_MOUSE_BUTTON_UP);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_DOWN, 290, 309);
+    sunMenuInput(&test, SDL_EVENT_MOUSE_BUTTON_UP);
     if (s.wind != Wind::Gale || s.stickX || s.stickY)
         throw std::runtime_error("Wind preset missed or moved the stick");
     render(d, prepare(s), ui, "practice-rain.png");
-    input(SDL_EVENT_KEY_DOWN);
-    Controls wipe;
+    sunMenuInput(&test, SDL_EVENT_KEY_DOWN);
+    Controls wipe{};
     wipe.clicks.set(size_t(Switch::Wipe));
     s = update(s, wipe);
     for (int i = 1; i < 54; ++i) s = update(s, {});
     render(d, prepare(s), ui, "practice-wipe.png");
 }
 
+static double redChannel(SDL_Surface *image, int x, int y) {
+            Uint8 r{};
+            check(SDL_ReadSurfacePixel(image, x, y, &r, nullptr, nullptr, nullptr));
+            return double(r);
+}
+
 static void checkSkyline(Display &d, State s) {
     // Measure a clear snow line over four phases of a single scene pixel.
     // Snow has a much stronger red channel than the sky just above it.
-    int w, h;
+    int w{}, h{};
     check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
     double scale = std::max(1., std::sqrt(double(w) * h / practicePixels));
     double pitch = scale / (focalLength * cockpitScale * panelScale(w, h));
@@ -897,15 +943,10 @@ static void checkSkyline(Display &d, State s) {
             SDL_LoadPNG(name.c_str()), SDL_DestroySurface);
         check(bool(image));
         for (int x = w / 16; x < w * 28 / 100; x += 2) {
-            auto red = [&](int y) {
-                Uint8 r;
-                check(SDL_ReadSurfacePixel(image.get(), x, y, &r, nullptr, nullptr, nullptr));
-                return double(r);
-            };
             int y = h * 36 / 100;
-            while (y < h / 2 && red(y) < 127) ++y;
+            while (y < h / 2 && redChannel(image.get(), x, y) < 127) ++y;
             int radius = int(std::round(4 * scale));
-            double sky = red(y - radius), snow = red(y + radius);
+            double sky = redChannel(image.get(), x, y - radius), snow = redChannel(image.get(), x, y + radius);
             double last = previous[x];
             previous[x] = 0;
             if (snow - sky < 48) continue;
@@ -913,7 +954,7 @@ static void checkSkyline(Display &d, State s) {
             // most weight. Integrate the sky fraction for subpixel height.
             double edge = y - radius;
             for (int j = y - radius; j <= y + radius; ++j) {
-                double a = std::clamp((red(j) - sky) / (snow - sky), 0., 1.);
+                double a = std::clamp((redChannel(image.get(), x, j) - sky) / (snow - sky), 0., 1.);
                 width += 4 * a * (1 - a) / scale;
                 edge += 1 - a;
             }
@@ -932,6 +973,13 @@ static void checkSkyline(Display &d, State s) {
     std::printf("Ridge edge width %.2f, quarter-pixel pan error %.2f scene pixels\n", width, motionError);
     if (width > 1.6) throw std::runtime_error("Distant ridge is blurred");
     if (motionError > .22) throw std::runtime_error("Distant ridge steps during a slow pan");
+}
+
+static void flyOver(Display *d, State s, Vec axis, double distance, double clearance, const char *name) {
+    s.attitude = turn(unit(axis) * (distance / practice.radius));
+    Vec vertical = s.attitude.apply(up);
+    s.position = vertical * (practice.radius + groundHeight(vertical, practice) + eyeHeight + clearance);
+    render(*d, prepare(s, View::Chase), {}, name);
 }
 
 static void checkWeatherViews(Display &d) {
@@ -974,16 +1022,10 @@ static void checkWeatherViews(Display &d) {
 
     // Fly low along the snow line, then move far enough to replace
     // both terrain maps before approaching the lake.
-    auto flyOver = [&](Vec axis, double distance, double clearance, const char *name) {
-        s.attitude = turn(unit(axis) * (distance / practice.radius));
-        Vec vertical = s.attitude.apply(up);
-        s.position = vertical * (practice.radius + groundHeight(vertical, practice) + eyeHeight + clearance);
-        render(d, prepare(s, View::Chase), {}, name);
-    };
     s.orbit = {-71.5 * rad, -12 * rad};
-    flyOver({-.01745, 0, 1}, 13000, 50, "practice-summit.png");
+    flyOver(&d, s, {-.01745, 0, 1}, 13000, 50, "practice-summit.png");
     s.orbit = {-21.5 * rad, -8 * rad};
-    flyOver(right, 34000, 1200, "practice-lake.png");
+    flyOver(&d, s, right, 34000, 1200, "practice-lake.png");
 }
 
 static void timeFrames(Display &d, const char *label, std::span<const Scene> frames) {
@@ -998,6 +1040,13 @@ static void timeFrames(Display &d, const char *label, std::span<const Scene> fra
 
 static void timeView(Display &d, const char *label, const Scene &frame) {
     timeFrames(d, label, {&frame, 1});
+}
+
+static void fromWarehouse(Display *d, State observer, const char *file) {
+    observer.ground.place = Place::Foot;
+    observer.ground.feet = {0,0,bridgeThreshold+1.35};
+    observer.cabLook = {};
+    render(*d, prepare(observer), {}, file);
 }
 
 static void departureViews(Display &d) {
@@ -1093,7 +1142,7 @@ static void departureViews(Display &d) {
     render(d, prepare(planned), {}, "bay-flight-computer.png");
     s.orbit = {1.07,.12,1.24};
     render(d,prepare(s,View::Chase),{},"bay-connected.png");
-    Controls release;
+    Controls release{};
     release.clicks.set(size_t(Switch::BridgeRequest));
     s.ground.place = Place::Foot;
     s.ground.feet = {stairX,deck,stairPanel.z};
@@ -1101,22 +1150,15 @@ static void departureViews(Display &d) {
     s.ground.place = Place::Pilot;
     if (s.ground.bridges[0].connecting) throw std::runtime_error("Bridge failed to release");
     // Inspect the moving shutter from a fixed point on the warehouse floor.
-    auto fromWarehouse = [&](const char *file) {
-        auto observer = s;
-        observer.ground.place = Place::Foot;
-        observer.ground.feet = {0,0,bridgeThreshold+1.35};
-        observer.cabLook = {};
-        render(d,prepare(observer),{},file);
-    };
     while (s.ground.bridges[0].stroke > (bridgeOpen+sealEqualized)/2) s = update(s,{});
-    fromWarehouse("bay-closing.png");
+    fromWarehouse(&d, s, "bay-closing.png");
     while (s.ground.bridges[0].stroke > (clamped+sealEqualized)/2) s = update(s,{});
-    fromWarehouse("bay-sealed.png");
+    fromWarehouse(&d, s, "bay-sealed.png");
     s.cabLook = {0,-1.03};
     render(d,prepare(s),{},"bay-release.png");
     s.cabLook = {};
     while (s.ground.bridges[0].stroke > extended/2) s = update(s,{});
-    fromWarehouse("bay-withdraw.png");
+    fromWarehouse(&d, s, "bay-withdraw.png");
     render(d,prepare(s,View::Chase),{},"bay-retract.png");
     while (s.ground.bridges[0].stroke) s = update(s,{});
     s.orbit = {};
@@ -1170,6 +1212,17 @@ static State dustApproach(int ticks = 300) {
     return s;
 }
 
+static void landscape(Display *d, State s, double yaw, double pitch, double roll,
+                      double zoom, const char *path) {
+    // Put the camera ahead of the nose and look away from the ship.
+    s.attitude = turn(up * (yaw * rad)) * turn(right * (pitch * rad)) * turn(forward * (-roll * rad));
+    s.orbit = {158.5 * rad, -chaseElevation(false), zoom};
+    auto view = prepare(s, View::Chase);
+    view.viewRight = s.attitude.apply(right);
+    view.viewForward = s.attitude.apply(forward);
+    render(*d, view, {.hideHud = true}, path);
+}
+
 // Stage the stills for the browser title page with the normal flight shaders.
 static void titleShots(Display &d) {
     check(SDL_SetWindowSize(d.window, 1600, 1000));
@@ -1178,27 +1231,27 @@ static void titleShots(Display &d) {
     // Metal adopts the new drawable size after the first present.
     check(SDL_RenderClear(d.renderer));
     present(d, nullptr);
-    auto landscape = [&](State s, double yaw, double pitch, double roll, double zoom, const char *path) {
-        // Put the camera ahead of the nose and look away from the ship.
-        s.attitude = turn(up * (yaw * rad)) * turn(right * (pitch * rad)) * turn(forward * (-roll * rad));
-        s.orbit = {158.5 * rad, -chaseElevation(false), zoom};
-        auto view = prepare(s, View::Chase);
-        view.viewRight = s.attitude.apply(right);
-        view.viewForward = s.attitude.apply(forward);
-        render(d, view, {.hideHud = true}, path);
-    };
     auto arrival = transferStart(openingShift(), true);
     arrival.solar.hour = 5.024;
-    landscape(arrival, -54.05, -20.72, -53.86, 1.68, "orbit.png");
+    landscape(&d, arrival, -54.05, -20.72, -53.86, 1.68, "orbit.png");
 
     State dusk{.solar = {18.09}, .phase = Phase::Flying};
     dusk.position.y = practice.radius + 5300;
-    landscape(dusk, 162, 8, 0, 1.8, "sunset.png");
+    landscape(&d, dusk, 162, 8, 0, 1.8, "sunset.png");
+}
+
+static void timePan(Display *d, const char *label, State s) {
+    std::vector<Scene> frames{};
+    for (int i = 0; i < 30; ++i) {
+        s.cabLook.x = (i - 15) * .008;
+        frames.push_back(prepare(s));
+    }
+    timeFrames(*d, label, frames);
 }
 
 // Use the normal drawable size and scene budget without waiting for refresh.
 static void lunarBenchmark(Display &d) {
-    int w, h;
+    int w{}, h{};
     check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
     std::printf("Output %d x %d, 30 frames per view after warmup\n", w, h);
     timeView(d, "Dispatch 17 forklift cab", prepare(opening()));
@@ -1218,27 +1271,19 @@ static void lunarBenchmark(Display &d) {
     timeView(d, "Crater", lunarView(195, -490, 255, 37, 38));
     timeView(d, "North Ridge cockpit", prepare(receiving()));
     // Exercise a full cabin redraw on every frame as well as the parked case.
-    auto pan = [&](const char *label, State s) {
-        std::vector<Scene> frames;
-        for (int i = 0; i < 30; ++i) {
-            s.cabLook.x = (i - 15) * .008;
-            frames.push_back(prepare(s));
-        }
-        timeFrames(d, label, frames);
-    };
-    pan("Pad 01 pan", dispatch());
-    pan("North Ridge pan", receiving());
+    timePan(&d, "Pad 01 pan", dispatch());
+    timePan(&d, "North Ridge pan", receiving());
     auto braking = transferStart();
     braking.throttle = braking.actualThrottle = 1;
     braking.reverser.reverseSelected = true;
     braking.cabLook = {-1.07,.35,1.65};
-    std::vector<Scene> spray;
+    std::vector<Scene> spray{};
     for (int i=0; i<150; ++i) {
         braking = update(braking,{.thrustAxes=forward});
         if (i>=77 && i<107) spray.push_back(prepare(braking));
     }
     timeFrames(d,"Coffee in flight",spray);
-    pan("Cockpit after spill",braking);
+    timePan(&d, "Cockpit after spill",braking);
 }
 
 static void dustViews(Display &d) {
@@ -1299,73 +1344,81 @@ static void dustViews(Display &d) {
     render(d, prepare(landing, View::Chase), {}, "dust-settled.png");
 }
 
-static State settle(State s, int ticks) {
-    for (int i=0; i<ticks; ++i) s = update(s, {});
+static State settle(State s, int ticks, const Controls &input = {}) {
+    for (int i=0; i<ticks; ++i) s = update(s, input);
     return s;
+}
+
+static void districtShot(Display *d, State *s, const char *name, double x, double z,
+                         double angle, double tilt = .10) {
+    s->ground.feet = {x,0,z};
+    s->cabLook = {angle*rad,tilt};
+    auto file = std::string("central-")+name+".png";
+    render(*d, prepare(*s), {.hideHud=true}, file.c_str());
+}
+
+static void pressSchoolControl(InputTest *test, double x, double y, Switch key) {
+    auto &d = *test->display;
+    auto &s = *test->state;
+    auto &ui = test->ui;
+    const int w = test->w, h = test->h;
+    SDL_Event e{};
+    e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.x = w*.5+x*panelScale(w,h);
+    e.button.y = h*.5+y*panelScale(w,h);
+    check(SDL_PushEvent(&e));
+    e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    check(SDL_PushEvent(&e));
+    Exchange input{};
+    if (!poll(d, input, ui, s) || !input.pending.clicks[size_t(key)])
+        throw std::runtime_error("Missed PC control " + std::to_string(int(key)) +
+                                 " in " + std::to_string(int(s.training.session)));
+    s = update(s, input.pending);
+}
+
+static void schoolKey(InputTest *test, SDL_Scancode code) {
+    auto &d = *test->display;
+    auto &s = *test->state;
+    auto &ui = test->ui;
+    pushKey(code);
+    Exchange input{};
+    if (!poll(d, input, ui, s)) throw std::runtime_error("PC key ended session");
+    s = update(s, input.pending);
 }
 
 static void districtViews(Display &d) {
     auto s = quarters();
-    auto shot = [&](const char *name, double x, double z, double angle, double tilt=.10) {
-        s.ground.feet = {x,0,z};
-        s.cabLook = {angle*rad,tilt};
-        auto file = std::string("central-")+name+".png";
-        render(d,prepare(s),{.hideHud=true},file.c_str());
-    };
-    shot("home",-.55,78.8,5);
-    shot("bunk",1.6,74.5,-142);
+    districtShot(&d, &s, "home",-.55,78.8,5);
+    districtShot(&d, &s, "bunk",1.6,74.5,-142);
     s.district.open = true;
     s.district.door = flatTravel;
     s.district.tramTick = 300;
     s.tick = 300;
-    shot("hall",.04,72.,0);
+    districtShot(&d, &s, "hall",.04,72.,0);
     timeView(d,"Central concourse",prepare(s));
     s.district.carried = Lunch::Soup;
-    shot("lunch",.15,79.25,180,.46);
+    districtShot(&d, &s, "lunch",.15,79.25,180,.46);
     s.district.carried = Lunch::None;
     s.district.desk = Lunch::Soup;
-    shot("desk",.15,79.25,180,.46);
+    districtShot(&d, &s, "desk",.15,79.25,180,.46);
     auto flat = s;
-    int w,h;
-    check(SDL_GetWindowSize(d.window,&w,&h));
-    Overlay desktop;
-    auto press = [&](double x,double y,Switch key) {
-        SDL_Event e{};
-        e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-        e.button.button = SDL_BUTTON_LEFT;
-        e.button.x = w*.5+x*panelScale(w,h);
-        e.button.y = h*.5+y*panelScale(w,h);
-        check(SDL_PushEvent(&e));
-        e.type = SDL_EVENT_MOUSE_BUTTON_UP;
-        check(SDL_PushEvent(&e));
-        Exchange input;
-        if (!poll(d,input,desktop,s) || !input.pending.clicks[size_t(key)])
-            throw std::runtime_error("Missed PC control " + std::to_string(int(key)) + " in " + std::to_string(int(s.training.session)));
-        s = update(s,input.pending);
-    };
-    auto key = [&](SDL_Scancode code) {
-        SDL_Event e{};
-        e.type = SDL_EVENT_KEY_DOWN;
-        e.key.scancode = code;
-        check(SDL_PushEvent(&e));
-        Exchange input;
-        if (!poll(d,input,desktop,s)) throw std::runtime_error("PC key ended session");
-        s = update(s,input.pending);
-    };
+    auto test = windowTest(&d, &s);
+    auto &desktop = test.ui;
     auto deskView = prepare(s);
     auto delta = homeScreen-deskView.berthEye;
     double k = deskView.bayFocal/dot(delta,deskView.viewForward);
-    press(k*dot(delta,deskView.viewRight),-k*dot(delta,deskView.viewUp),Switch::TrainingPC);
+    pressSchoolControl(&test, k*dot(delta,deskView.viewRight),-k*dot(delta,deskView.viewUp),Switch::TrainingPC);
     render(d,prepare(s),{},"school-menu.png");
     for (int i=0; i<int(courses.size()); ++i) {
         s.phone.licence.ship = ShipRating::A;
         auto b = lessonButton(i);
-        press(b.x+10-560,b.y+20-315,Switch(int(Switch::SchoolForks)+i));
+        pressSchoolControl(&test, b.x+10-560,b.y+20-315,Switch(int(Switch::SchoolForks)+i));
         if (s.training.session!=Session::Ready) throw std::runtime_error("Missed lesson");
         auto file = std::string("school-")+courses[i].code+".png";
         render(d,prepare(s),{},file.c_str());
         if (i==int(Lesson::Taxi) || i==int(Lesson::Dock)) {
-            key(SDL_SCANCODE_2);
+            schoolKey(&test, SDL_SCANCODE_2);
             auto scene = prepare(s);
             if (s.training.elapsed) throw std::runtime_error("Looking around started exercise");
             auto sw = i==int(Lesson::Taxi) ? Switch::Parking : Switch::Dock;
@@ -1374,8 +1427,8 @@ static void districtViews(Display &d) {
             Vec point = s.training.machine->attitude.apply(local);
             double k = focalLength*cockpitScale*scene.zoom/dot(point,scene.viewForward);
             render(d,scene,{},"school-overhead.png");
-            press(k*dot(point,scene.viewRight),-k*dot(point,scene.viewUp),sw);
-            key(SDL_SCANCODE_1);
+            pressSchoolControl(&test, k*dot(point,scene.viewRight),-k*dot(point,scene.viewUp),sw);
+            schoolKey(&test, SDL_SCANCODE_1);
         }
         if (i==int(Lesson::Taxi)) {
             if (s.training.machine->ground.parking) throw std::runtime_error("Taxi brake stayed set");
@@ -1383,17 +1436,17 @@ static void districtViews(Display &d) {
             render(d,prepare(s),{},"school-taxi.png");
         }
         if (i==int(Lesson::Hover)) {
-            key(SDL_SCANCODE_V);
+            schoolKey(&test, SDL_SCANCODE_V);
             render(d,prepare(s,desktop.camera),{},"school-chase.png");
-            key(SDL_SCANCODE_V);
+            schoolKey(&test, SDL_SCANCODE_V);
             s = update(s,{.panX=1047});
             render(d,prepare(s),{},"school-aft.png");
-            key(SDL_SCANCODE_1);
+            schoolKey(&test, SDL_SCANCODE_1);
             for(int j=0; j<600; ++j) s=update(s,{up});
-            key(SDL_SCANCODE_ESCAPE);
+            schoolKey(&test, SDL_SCANCODE_ESCAPE);
             if (!s.training.paused || desktop.screen!=Screen::Play) throw std::runtime_error("Outer pause in school");
             render(d,prepare(s),{},"school-pause.png");
-            press(0,-32,Switch::SchoolPause);
+            pressSchoolControl(&test, 0,-32,Switch::SchoolPause);
             for(int j=0; j<600; ++j) s=update(s,{up});
             if (s.training.session!=Session::Passed) throw std::runtime_error("Lost hover on resume");
             render(d,prepare(s),{},"school-pass.png");
@@ -1402,37 +1455,37 @@ static void districtViews(Display &d) {
             for (int j=0;j<550 && s.training.session!=Session::Failed;++j) s=update(s,{up*-1});
             s=settle(s,25);
             render(d,prepare(s),{},"school-impact.png");
-            press(-450,260,Switch::SchoolRetry);
+            pressSchoolControl(&test, -450,260,Switch::SchoolRetry);
         }
-        if (inExercise(s.training.session)) key(SDL_SCANCODE_ESCAPE);
-        press(-252,260,Switch::SchoolMenu);
+        if (inExercise(s.training.session)) schoolKey(&test, SDL_SCANCODE_ESCAPE);
+        pressSchoolControl(&test, -252,260,Switch::SchoolMenu);
     }
-    press(450,260,Switch::SchoolExit);
+    pressSchoolControl(&test, 450,260,Switch::SchoolExit);
     if (s.training.session!=Session::Off || s.ground.feet!=flat.ground.feet)
         throw std::runtime_error("PC failed to release the desk");
-    key(SDL_SCANCODE_ESCAPE);
+    schoolKey(&test, SDL_SCANCODE_ESCAPE);
     if (desktop.screen!=Screen::Pause) throw std::runtime_error("No outer pause after leaving school");
-    key(SDL_SCANCODE_ESCAPE);
+    schoolKey(&test, SDL_SCANCODE_ESCAPE);
     s = flat;
     s.district.meal = Lunch::Stew;
-    shot("cafe",1.2,63.,90);
-    shot("stop",.1,66.,-90);
-    shot("rail",-5.45,67.2,32);
-    shot("shop",1.12,48.,90);
+    districtShot(&d, &s, "cafe",1.2,63.,90);
+    districtShot(&d, &s, "stop",.1,66.,-90);
+    districtShot(&d, &s, "rail",-5.45,67.2,32);
+    districtShot(&d, &s, "shop",1.12,48.,90);
     s.district.model = 2;
-    shot("sleeper",2.24,48.,90,-.06);
-    shot("switches",.88,75.1,10);
-    shot("board",1.34,31.,90);
-    shot("market",0,25.,0);
-    shot("return",.12,68.,180);
+    districtShot(&d, &s, "sleeper",2.24,48.,90,-.06);
+    districtShot(&d, &s, "switches",.88,75.1,10);
+    districtShot(&d, &s, "board",1.34,31.,90);
+    districtShot(&d, &s, "market",0,25.,0);
+    districtShot(&d, &s, "return",.12,68.,180);
     timeView(d,"Central residences",prepare(s));
     s = opening();
     s.ground.place = Place::Foot;
-    shot("warehouse",1.97,13.,-166);
-    shot("terminal",0,19.4,180);
-    press(0,0,Switch::TrainingPC);
+    districtShot(&d, &s, "warehouse",1.97,13.,-166);
+    districtShot(&d, &s, "terminal",0,19.4,180);
+    pressSchoolControl(&test, 0,0,Switch::TrainingPC);
     render(d,prepare(s),{},"central-school.png");
-    press(450,260,Switch::SchoolExit);
+    pressSchoolControl(&test, 450,260,Switch::SchoolExit);
     render(d,lunarView(-49,142,35,13,22),{.hideHud=true},"central-exterior.png");
     render(d,titleView(0),{.screen=Screen::Demos,.selection=backButton-1},"central-menu.png");
 }
@@ -1508,29 +1561,30 @@ static void playerViews(Display &d) {
     render(d,prepare(settle(start,phoneTicks/2)),{},"reach.png");
 }
 
+static void captureTransfer(Display *d, const State &s, const char *name) {
+    auto scene = prepare(s);
+    std::printf("%s at %.1f s, home %.1f km, moon %.1f km, local %.2f\n",name,
+                s.tick*dt,scene.system.planet.altitude*.001,scene.system.lunar.altitude*.001,
+                scene.system.detail);
+    std::string stem = std::string("transfer-") + name;
+    render(*d, scene, {}, (stem + ".png").c_str());
+    render(*d, prepare(s, View::Chase), {}, (stem + "-ship.png").c_str());
+}
+
+static Scene lookAtHome(State shot) {
+    shot.orbit = {158.5 * rad, -chaseElevation(false)};
+    auto view = prepare(shot, View::Chase);
+    view.viewForward = unit(view.system.home);
+    view.viewRight = unit(cross(view.viewForward, up));
+    view.viewUp = cross(view.viewRight, view.viewForward);
+    return view;
+}
+
 static void transferViews(Display &d) {
     auto s = transferStart();
-    auto capture = [&](const char *name) {
-        auto scene = prepare(s);
-        std::printf("%s at %.1f s, home %.1f km, moon %.1f km, local %.2f\n",name,
-                    s.tick*dt,scene.system.planet.altitude*.001,scene.system.lunar.altitude*.001,
-                    scene.system.detail);
-        std::string stem = std::string("transfer-") + name;
-        render(d, scene, {}, (stem + ".png").c_str());
-        render(d, prepare(s, View::Chase), {}, (stem + "-ship.png").c_str());
-    };
     // Hold the camera and light fixed so only Home's weather changes.
-    auto lookAtHome = [&] {
-        auto shot = s;
-        shot.orbit = {158.5 * rad, -chaseElevation(false)};
-        auto view = prepare(shot, View::Chase);
-        view.viewForward = unit(view.system.home);
-        view.viewRight = unit(cross(view.viewForward, up));
-        view.viewUp = cross(view.viewRight, view.viewForward);
-        return view;
-    };
-    capture("outbound");
-    auto disc = lookAtHome();
+    captureTransfer(&d, s, "outbound");
+    auto disc = lookAtHome(s);
     disc.zoom = 3;
     render(d, disc, {.hideHud=true}, "transfer-clouds.png");
     disc.weatherSeconds += 600;
@@ -1540,11 +1594,11 @@ static void transferViews(Display &d) {
     s.orbit = {};
     for (int i=0;i<20000 && s.body==moon;++i) {
         auto next = update(s,{});
-        if (next.body != s.body) capture("before");
+        if (next.body != s.body) captureTransfer(&d, s, "before");
         s = next;
     }
     if (s.body!=practice) throw std::runtime_error("No lunar departure");
-    capture("after");
+    captureTransfer(&d, s, "after");
     s.orbit = {132*rad,-14*rad};
     render(d,prepare(s,View::Chase),{},"transfer-moon.png");
     s.orbit = {};
@@ -1552,10 +1606,10 @@ static void transferViews(Display &d) {
             {{1000000,"cruise"},{180000,"arrival"},{110000,"blend"},{65000,"air"},{9300,"pass"}}}) {
         while (s.tick<1100/dt && altitude(s.position,s.body)>height) s = update(s,{});
         if (s.tick>=1100/dt || s.phase!=Phase::Flying) throw std::runtime_error("Missed flyby");
-        capture(name);
+        captureTransfer(&d, s, name);
         if (height == 110000) {
             // Compare both sides of the blend at the same position and instant.
-            auto view = lookAtHome();
+            auto view = lookAtHome(s);
             view.system.detail = 0;
             render(d, view, {.hideHud=true}, "transfer-clouds-globe.png");
             view.system.detail = 1;
@@ -1571,7 +1625,7 @@ static void stationViews(Display &d) {
     s.cabLook = {0,-1.03};
     render(d, prepare(s), {}, "orbit-switch.png");
     s.cabLook = {.0,.31,1.85};
-    Controls arm;
+    Controls arm{};
     arm.clicks.set(size_t(Switch::Dock));
     s = update(s,arm);
     for (int i=0;i<70;++i) s = update(s,{.thrustAxes={0,0,1}});
@@ -1591,41 +1645,45 @@ static void stationViews(Display &d) {
     render(d, prepare(s, View::Chase), {}, "orbit-release.png");
 }
 
+static void captureScene(Display *d, const std::string &dir, const Scene &scene, const char *name) {
+    render(*d, scene, {}, (dir + name).c_str());
+}
+
+static void captureService(Display *d, const std::string &dir, const State &s, const char *name,
+                           View view = View::Cab) {
+    captureScene(d, dir, prepare(s, view), name);
+}
+
 static void maintenanceViews(Display &d, const std::string &dir) {
     auto s = maintenanceStart();
-    auto shot = [&](const char *name) { render(d, prepare(s), {}, (dir+name).c_str()); };
-    auto click = [&](Tool tool) { s = update(s, {.serviceTouches = {{tool,0}}}); };
-    shot("oil.png");
+    captureService(&d, dir, s, "oil.png");
     s = update(s, {.serviceBay = true});
-    shot("covers.png");
-    click(Tool::Cover);
+    captureService(&d, dir, s, "covers.png");
+    s = update(s, {.serviceTouches = {{Tool::Cover, 0}}});
     for(int i=0; i<coverTicks; ++i) s = update(s,{});
-    click(Tool::Test);
-    shot("open.png");
-    click(Tool::Filter);
+    s = update(s, {.serviceTouches = {{Tool::Test, 0}}});
+    captureService(&d, dir, s, "open.png");
+    s = update(s, {.serviceTouches = {{Tool::Filter, 0}}});
     s = update(s, {.panY = 282});
-    shot("rack.png");
-    click(Tool::RackFilter);
+    captureService(&d, dir, s, "rack.png");
+    s = update(s, {.serviceTouches = {{Tool::RackFilter, 0}}});
     s = update(s, {.panY = -282});
-    click(Tool::Filter);
+    s = update(s, {.serviceTouches = {{Tool::Filter, 0}}});
     for (int j=0; j<6; ++j) {
-        click(Tool::Fill);
+        s = update(s, {.serviceTouches = {{Tool::Fill, 0}}});
         for (int i=0; i<24; ++i) s = update(s,{});
     }
-    click(Tool::Test);
-    shot("refill.png");
-    click(Tool::Cover);
+    s = update(s, {.serviceTouches = {{Tool::Test, 0}}});
+    captureService(&d, dir, s, "refill.png");
+    s = update(s, {.serviceTouches = {{Tool::Cover, 0}}});
     for (int i=0; i<coverTicks; ++i) s = update(s,{});
     s = update(s, {.serviceBay = true});
-    shot("oil-ok.png");
+    captureService(&d, dir, s, "oil-ok.png");
 }
 
 static void washViews(Display &d, const std::string &dir) {
     auto s = washStart();
-    auto shot = [&](const char *name, View view = View::Cab) {
-        render(d, prepare(s,view), {}, (dir+name).c_str());
-    };
-    shot("wash.png");
+    captureService(&d, dir, s, "wash.png");
     auto aisle = s;
     aisle.wash.pitch = -.5;
     aisle.wash.platform.x = 8.85;
@@ -1634,18 +1692,18 @@ static void washViews(Display &d, const std::string &dir) {
     render(d, prepare(aisle), {}, (dir+"deck-right.png").c_str());
     for (int i=0; i<180; ++i)
         s = update(s, {.foam=true, .panX=1.65*std::cos(i*.04)});
-    shot("foam.png");
+    captureService(&d, dir, s, "foam.png");
     for (int i=0; i<200; ++i) s = update(s, {});
     for (int i=0; i<55; ++i) s = update(s, {.rinse=true});
-    shot("rinse.png");
+    captureService(&d, dir, s, "rinse.png");
     for (int i=0; i<160; ++i) s = update(s, {});
-    shot("drain.png");
+    captureService(&d, dir, s, "drain.png");
     for (int i=0; i<520; ++i) s = update(s, {.thrustAxes={0,0,-1}, .rotation={0,-1,0}});
     s=update(s,{.panY=240});
-    shot("lift.png",View::Chase);
-    shot("roof.png");
+    captureService(&d, dir, s, "lift.png",View::Chase);
+    captureService(&d, dir, s, "roof.png");
     s = update(s, {.serviceBay = true});
-    shot("serviced.png", View::Chase);
+    captureService(&d, dir, s, "serviced.png", View::Chase);
 }
 
 static void renderSmoke(Display &d) {
@@ -1654,74 +1712,71 @@ static void renderSmoke(Display &d) {
     const std::string dir = std::string("visual/") + SDL_GetGPUDeviceDriver(d.gpu) + "/";
     check(SDL_CreateDirectory(dir.c_str()));
     if (!loading(d, LoadStage::Depot, (dir + "loading.png").c_str())) return;
-    auto capture = [&](const Scene &scene, const char *name) {
-        render(d, scene, {}, (dir + name).c_str());
-    };
     auto s = dispatch();
     maintenanceViews(d,dir);
     washViews(d,dir);
-    capture(prepare(transferStart()), "transfer.png");
-    capture(prepare(transferStart(openingShift(),true), View::Chase), "arrival.png");
-    capture(prepare(orbitalStart()), "station-cab.png");
-    capture(prepare(orbitalStart(), View::Chase), "station.png");
-    capture(prepare(s), "cockpit.png");
-    capture(prepare(s, View::Chase), "chase.png");
-    capture(lunarView(195, -490, 255, 37, 38), "crater.png");
-    capture(lunarView(630, -980, 6, 0, 3), "floor.png");
+    captureScene(&d, dir, prepare(transferStart()), "transfer.png");
+    captureScene(&d, dir, prepare(transferStart(openingShift(),true), View::Chase), "arrival.png");
+    captureScene(&d, dir, prepare(orbitalStart()), "station-cab.png");
+    captureScene(&d, dir, prepare(orbitalStart(), View::Chase), "station.png");
+    captureScene(&d, dir, prepare(s), "cockpit.png");
+    captureScene(&d, dir, prepare(s, View::Chase), "chase.png");
+    captureScene(&d, dir, lunarView(195, -490, 255, 37, 38), "crater.png");
+    captureScene(&d, dir, lunarView(630, -980, 6, 0, 3), "floor.png");
     auto lift = dustLift(69);
-    capture(prepare(lift, View::Chase), "dust.png");
+    captureScene(&d, dir, prepare(lift, View::Chase), "dust.png");
     lift.cabLook.y = .33;
-    capture(prepare(lift), "dust-cab.png");
-    capture(prepare(State{}), "weather.png");
+    captureScene(&d, dir, prepare(lift), "dust-cab.png");
+    captureScene(&d, dir, prepare(State{}), "weather.png");
     auto taxi = opening();
     taxi.ground.place = Place::Pilot;
     taxi.ground.bridges[Central] = {};
     taxi.ground.shutter = {};
     taxi.solar.hour = 0;
     taxi.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,lampStation(1,1)});
-    capture(prepare(taxi), "taxi-cab.png");
+    captureScene(&d, dir, prepare(taxi), "taxi-cab.png");
     auto lane = taxi;
     lane.position = lane.attitude.apply({-1,moon.radius+eyeHeight,24});
     lane.cabLook = {0,.27,2};
-    capture(prepare(lane), "lane.png");
+    captureScene(&d, dir, prepare(lane), "lane.png");
     auto monitor = receiving();
     monitor.cabLook = {-1.32, .11, 2.6};
-    capture(prepare(monitor), "rear.png");
+    captureScene(&d, dir, prepare(monitor), "rear.png");
     auto stowed = monitor;
     stowed.ground.bridges[NorthRidge] = {};
     stowed.solar.hour = 0;
-    capture(prepare(stowed), "contact.png");
+    captureScene(&d, dir, prepare(stowed), "contact.png");
     stowed.position = stowed.attitude.apply({.82,moon.radius+eyeHeight,54});
-    capture(prepare(stowed), "reverse.png");
+    captureScene(&d, dir, prepare(stowed), "reverse.png");
     auto swivel = settle(update(receiving(),{.seat=true}),seatTicks/2);
-    capture(prepare(swivel), "swivel.png");
+    captureScene(&d, dir, prepare(swivel), "swivel.png");
     auto emptySeat = settle(swivel,seatTicks);
     emptySeat.cabLook = {1.63,.67};
-    capture(prepare(emptySeat),"chair.png");
+    captureScene(&d, dir, prepare(emptySeat),"chair.png");
     auto freeCab = dispatch();
     freeCab.phase = Phase::Flying;
     freeCab.position.y += 500;
     freeCab = settle(update(freeCab,{.seat=true}),seatTicks);
     freeCab.cabLook = {.7,.27};
-    capture(prepare(freeCab),"walking-flight.png");
+    captureScene(&d, dir, prepare(freeCab),"walking-flight.png");
     auto harness = receiving();
     harness.cabLook = {0,1.25};
-    capture(prepare(harness), "harness.png");
+    captureScene(&d, dir, prepare(harness), "harness.png");
     auto aft = monitor;
     aft.ground.place = Place::Foot;
     aft.ground.feet = {-1.88,deck,stairPanel.z-.15};
     aft.cabLook = {-90*rad,.02};
-    capture(prepare(aft), "aft-console.png");
+    captureScene(&d, dir, prepare(aft), "aft-console.png");
     aft.ground.bridges[NorthRidge] = {};
-    capture(prepare(aft), "aft-release.png");
+    captureScene(&d, dir, prepare(aft), "aft-release.png");
     auto miss = aft;
     miss.position = miss.position + miss.attitude.apply({.84,0,-.5});
-    capture(prepare(miss), "aft-miss.png");
+    captureScene(&d, dir, prepare(miss), "aft-miss.png");
     auto approach = aft;
     approach.position = approach.position + approach.attitude.apply({.86,0,-.60});
     approach.attitude = approach.attitude * turn(up * (-5*rad));
     const auto wall = prepare(approach);
-    capture(wall, "aft-link.png");
+    captureScene(&d, dir, wall, "aft-link.png");
     // The cursor changes at the real button, even with the pressure lock on.
     if (!pointing({},approach,wall,1280,720,880,550) ||
         pointing({},approach,wall,1280,720,950,300) ||
@@ -1729,99 +1784,101 @@ static void renderSmoke(Display &d) {
         throw std::runtime_error("Incorrect pointer at the rear console");
     auto brakeOff = approach;
     brakeOff.ground.parking = false;
-    capture(prepare(brakeOff), "aft-brake.png");
+    captureScene(&d, dir, prepare(brakeOff), "aft-brake.png");
     auto scope = approach;
     scope.ground.place = Place::Pilot;
     scope.cabLook = {0,.27,2};
-    capture(prepare(scope), "coupling-offset.png");
+    captureScene(&d, dir, prepare(scope), "coupling-offset.png");
     Controls stairs, request;
     stairs.clicks.set(size_t(Switch::OpenStair));
     request.clicks.set(size_t(Switch::BridgeRequest));
     auto pressed = settle(update(approach,stairs),buttonStroke);
-    capture(prepare(pressed), "aft-press.png");
+    captureScene(&d, dir, prepare(pressed), "aft-press.png");
     approach = settle(pressed,doorTime-buttonStroke);
     if (approach.ground.airstair.travel) throw std::runtime_error("Stairs opened into vacuum");
     approach = settle(update(approach,request),bridgeOpen-1);
     if (!atBerth(approach)) throw std::runtime_error("Offset bridge did not open");
-    capture(prepare(approach), "aft-connected.png");
-    Controls unlock;
+    captureScene(&d, dir, prepare(approach), "aft-connected.png");
+    Controls unlock{};
     unlock.clicks.set(size_t(Switch::StairLock));
     approach = settle(update(approach,unlock),lockTicks);
     approach = settle(update(approach,stairs),doorTime);
     approach.ground.feet = {stairX,deck,hatch-.65};
     approach.cabLook = {180*rad,.54};
-    capture(prepare(approach), "stair-connected.png");
+    captureScene(&d, dir, prepare(approach), "stair-connected.png");
 
     aft.ground.aisleCamera = FreightCamera::Hold;
-    capture(prepare(aft), "aft-hold.png");
+    captureScene(&d, dir, prepare(aft), "aft-hold.png");
     monitor.cockpit.freightCamera = FreightCamera::Dock;
-    capture(prepare(monitor), "dock-cam.png");
+    captureScene(&d, dir, prepare(monitor), "dock-cam.png");
     stowed.cockpit.freightCamera = FreightCamera::Dock;
-    capture(prepare(stowed), "no-signal.png");
+    captureScene(&d, dir, prepare(stowed), "no-signal.png");
     monitor.cockpit.freightCamera = FreightCamera::Hold;
-    capture(prepare(monitor), "hold.png");
+    captureScene(&d, dir, prepare(monitor), "hold.png");
     monitor.ground.shutter = {true,doorTime};
-    capture(prepare(monitor), "hold-open.png");
+    captureScene(&d, dir, prepare(monitor), "hold-open.png");
     monitor.cabLook = {0, .27, 2};
-    capture(prepare(monitor), "coupling.png");
+    captureScene(&d, dir, prepare(monitor), "coupling.png");
     auto final = dispatch();
     final.phase = Phase::Flying;
     final.attitude = terminalFrame(NorthRidge);
     final.position = final.attitude.apply({-12,moon.radius+eyeHeight+24,35});
     final.velocity = final.attitude.apply({1,-2,-4});
     final.cabLook = {0, .27, 2};
-    capture(prepare(final), "landing.png");
+    captureScene(&d, dir, prepare(final), "landing.png");
     taxi.position = terminalFrame(Central).apply({0,moon.radius+eyeHeight,52});
-    capture(prepare(taxi, View::Chase), "taxi-lane.png");
-    capture(prepare(opening()), "warehouse.png");
+    captureScene(&d, dir, prepare(taxi, View::Chase), "taxi-lane.png");
+    captureScene(&d, dir, prepare(opening()), "warehouse.png");
     auto ramp = receiving();
     ramp.ground.place = Place::Foot;
     ramp.ground.shutter = {true,doorTime};
     ramp.ground.feet = {-1.06,0,hatch+.96};
     ramp.cabLook = {-.16,.13};
-    capture(prepare(ramp), "pallet-locked.png");
-    Controls shut;
+    captureScene(&d, dir, prepare(ramp), "pallet-locked.png");
+    Controls shut{};
     shut.clicks.set(size_t(Switch::CloseHatch));
-    capture(prepare(settle(update(ramp,shut),buttonStroke)), "hatch-press.png");
+    captureScene(&d, dir, prepare(settle(update(ramp,shut),buttonStroke)), "hatch-press.png");
     ramp.ground.secured = false;
-    capture(prepare(ramp), "pallet-free.png");
+    captureScene(&d, dir, prepare(ramp), "pallet-free.png");
     ramp.ground.airstair = {true,doorTime};
     ramp.ground.feet = {stairX,deck,hatch-1.32};
     ramp.cabLook = {};
-    capture(prepare(ramp), "stair-entry.png");
+    captureScene(&d, dir, prepare(ramp), "stair-entry.png");
     ramp.cabLook = {-.99,.4};
-    capture(prepare(ramp), "stair-panel.png");
+    captureScene(&d, dir, prepare(ramp), "stair-panel.png");
     s.cabLook = {.26,.93};
-    capture(prepare(s), "pilot.png");
+    captureScene(&d, dir, prepare(s), "pilot.png");
     auto foot = settle(update(opening(),{.seat=true}),seatTicks);
     foot.cabLook = {1.25,.1};
-    capture(prepare(foot), "empty-lift.png");
+    captureScene(&d, dir, prepare(foot), "empty-lift.png");
     foot.ground.feet = {-1.52, deck, hatch-7.15};
     foot.cabLook = {.63,.17};
-    capture(prepare(foot), "aisle.png");
+    captureScene(&d, dir, prepare(foot), "aisle.png");
     auto scan = receiving();
     scan.ground.place = Place::Foot;
     scan.ground.feet = {5.28, 0, -1.2};
     scan.cabLook.y = .155;
     scan = update(scan, {.phone = PhoneAction::Toggle});
     scan = update(scan, {.phone = PhoneAction::Scanner});
-    capture(prepare(settle(scan, phoneTicks)), "scanner.png");
+    captureScene(&d, dir, prepare(settle(scan, phoneTicks)), "scanner.png");
+}
+
+static void faceTarget(State *s, Vec feet, Vec target) {
+    s->ground.feet = feet;
+    Vec v = target - feet - up * 1.65;
+    s->cabLook = {std::atan2(v.x,-v.z), -std::atan2(v.y,std::hypot(v.x,v.z))};
+}
+
+static State tapPhone(const State &s, PhoneAction a) {
+    auto next = update(s, {.phone = a});
+    if (a == PhoneAction::Toggle) next = settle(next, phoneTicks);
+    return next;
 }
 
 static void freightViews(Display &d) {
     State s = receiving();
     s.ground.place = Place::Foot;
     s.ground.shutter = {true, doorTime};
-    auto face = [&](Vec feet, Vec target) {
-        s.ground.feet = feet;
-        Vec v = target - feet - up * 1.65;
-        s.cabLook = {std::atan2(v.x,-v.z), -std::atan2(v.y,std::hypot(v.x,v.z))};
-    };
-    auto capture = [&](const char *name) { render(d, prepare(s), {}, name); };
-    auto tap = [&](PhoneAction a) {
-        s = update(s, {.phone = a});
-        if (a == PhoneAction::Toggle) s = settle(s, phoneTicks);
-    };
     auto start = newGame();
     render(d,prepare(start),{},"phone-tasks.png");
     render(d,prepare(update(start,{.phone=PhoneAction::Gigs})),{},"phone-gigs.png");
@@ -1840,82 +1897,82 @@ static void freightViews(Display &d) {
     auto empty = update(State{},{.phone=PhoneAction::Toggle});
     empty = settle(update(empty,{.phone=PhoneAction::Wms}),phoneTicks);
     render(d,prepare(empty),{},"phone-empty.png");
-    face({0,0,-4.5},cellSocket);
-    capture("cell.png");
-    face({-2.5,0,12.5},{.8,2.5,1});
-    capture("ridge-bay.png");
-    face({5,0,-.4},badge);
-    capture("desk.png");
-    face({-5.85,0,-1.2},shelf(1));
-    capture("parcels.png");
-    face({0,0,-6.3},{0,deck+1.02,hatch-.16});
-    tap(PhoneAction::Toggle);
-    tap(PhoneAction::Scanner);
-    tap(PhoneAction::Read);
+    faceTarget(&s, {0,0,-4.5},cellSocket);
+    render(d, prepare(s), {}, "cell.png");
+    faceTarget(&s, {-2.5,0,12.5},{.8,2.5,1});
+    render(d, prepare(s), {}, "ridge-bay.png");
+    faceTarget(&s, {5,0,-.4},badge);
+    render(d, prepare(s), {}, "desk.png");
+    faceTarget(&s, {-5.85,0,-1.2},shelf(1));
+    render(d, prepare(s), {}, "parcels.png");
+    faceTarget(&s, {0,0,-6.3},{0,deck+1.02,hatch-.16});
+    s = tapPhone(s, PhoneAction::Toggle);
+    s = tapPhone(s, PhoneAction::Scanner);
+    s = tapPhone(s, PhoneAction::Read);
     if (!s.phone.verified) throw std::runtime_error("Could not scan the load");
-    capture("scan.png");
+    render(d, prepare(s), {}, "scan.png");
     s.bay.pallets[0] = {inbound, 0, Support::Floor, s.content.destination};
-    face({5,0,-1.15}, badge);
-    tap(PhoneAction::Read);
+    faceTarget(&s, {5,0,-1.15}, badge);
+    s = tapPhone(s, PhoneAction::Read);
     if (!paid(s.phone)) throw std::runtime_error("Missing signed receipt");
-    capture("signed.png");
-    tap(PhoneAction::Home);
-    capture("phone-home.png");
-    tap(PhoneAction::Licence);
-    capture("phone-licence.png");
-    tap(PhoneAction::Home);
+    render(d, prepare(s), {}, "signed.png");
+    s = tapPhone(s, PhoneAction::Home);
+    render(d, prepare(s), {}, "phone-home.png");
+    s = tapPhone(s, PhoneAction::Licence);
+    render(d, prepare(s), {}, "phone-licence.png");
+    s = tapPhone(s, PhoneAction::Home);
     render(d, prepare(s), {.screen=Screen::Help}, "phone-help.png");
-    tap(PhoneAction::Wallet);
-    capture("phone-wallet.png");
-    tap(PhoneAction::Home);
-    tap(PhoneAction::Dialler);
-    capture("phone-numbers.png");
-    tap(PhoneAction::HomeLine);
-    capture("phone-dial.png");
+    s = tapPhone(s, PhoneAction::Wallet);
+    render(d, prepare(s), {}, "phone-wallet.png");
+    s = tapPhone(s, PhoneAction::Home);
+    s = tapPhone(s, PhoneAction::Dialler);
+    render(d, prepare(s), {}, "phone-numbers.png");
+    s = tapPhone(s, PhoneAction::HomeLine);
+    render(d, prepare(s), {}, "phone-dial.png");
     s = settle(s, 500);
-    capture("phone-call.png");
-    tap(PhoneAction::HangUp);
-    tap(PhoneAction::Home);
-    tap(PhoneAction::Store);
-    capture("phone-store.png");
-    tap(PhoneAction::DownloadAxle);
+    render(d, prepare(s), {}, "phone-call.png");
+    s = tapPhone(s, PhoneAction::HangUp);
+    s = tapPhone(s, PhoneAction::Home);
+    s = tapPhone(s, PhoneAction::Store);
+    render(d, prepare(s), {}, "phone-store.png");
+    s = tapPhone(s, PhoneAction::DownloadAxle);
     s = settle(s, 140);
-    tap(PhoneAction::DownloadRush);
-    capture("phone-download.png");
+    s = tapPhone(s, PhoneAction::DownloadRush);
+    render(d, prepare(s), {}, "phone-download.png");
     s = settle(s, installTicks);
-    tap(PhoneAction::Axle);
-    capture("phone-locked.png");
-    tap(PhoneAction::Home);
-    capture("phone-installed.png");
-    tap(PhoneAction::Rush);
-    capture("phone-register.png");
-    tap(PhoneAction::Register);
-    capture("phone-rush.png");
-    tap(PhoneAction::Book);
-    capture("phone-booked.png");
-    tap(PhoneAction::Gigs);
-    capture("gigs.png");
-    tap(PhoneAction::AcceptParcel);
-    tap(PhoneAction::Toggle);
-    face({-5.85,0,-1.2},shelf(1));
-    Controls take;
+    s = tapPhone(s, PhoneAction::Axle);
+    render(d, prepare(s), {}, "phone-locked.png");
+    s = tapPhone(s, PhoneAction::Home);
+    render(d, prepare(s), {}, "phone-installed.png");
+    s = tapPhone(s, PhoneAction::Rush);
+    render(d, prepare(s), {}, "phone-register.png");
+    s = tapPhone(s, PhoneAction::Register);
+    render(d, prepare(s), {}, "phone-rush.png");
+    s = tapPhone(s, PhoneAction::Book);
+    render(d, prepare(s), {}, "phone-booked.png");
+    s = tapPhone(s, PhoneAction::Gigs);
+    render(d, prepare(s), {}, "gigs.png");
+    s = tapPhone(s, PhoneAction::AcceptParcel);
+    s = tapPhone(s, PhoneAction::Toggle);
+    faceTarget(&s, {-5.85,0,-1.2},shelf(1));
+    Controls take{};
     auto hit = cockpitHit(prepare(s),0,0);
     if (hit != Switch::ShelfMiddle) throw std::runtime_error("Missed parcel slot");
     take.clicks.set(size_t(hit));
     s = update(s,take);
-    capture("in-hand.png");
+    render(d, prepare(s), {}, "in-hand.png");
 
     s = opening();
     s.ground.place = Place::Foot;
-    face({-4.98,0,3.5}, {-7.55,1.02,3.5});
-    capture("stock-gas.png");
-    tap(PhoneAction::Toggle);
-    tap(PhoneAction::Scanner);
-    tap(PhoneAction::Read);
+    faceTarget(&s, {-4.98,0,3.5}, {-7.55,1.02,3.5});
+    render(d, prepare(s), {}, "stock-gas.png");
+    s = tapPhone(s, PhoneAction::Toggle);
+    s = tapPhone(s, PhoneAction::Scanner);
+    s = tapPhone(s, PhoneAction::Read);
     if (s.phone.scanCode != "CT-441" || s.phone.verified) throw std::runtime_error("Stock tag mismatch");
-    capture("stock-scan.png");
-    tap(PhoneAction::Gigs);
-    capture("gigs-dispatch.png");
+    render(d, prepare(s), {}, "stock-scan.png");
+    s = tapPhone(s, PhoneAction::Gigs);
+    render(d, prepare(s), {}, "gigs-dispatch.png");
     s = opening();
     auto &lift = s.bay.lifts[Central];
     lift.truck.position = {-2.5,0,3.5};
@@ -1924,25 +1981,25 @@ static void freightViews(Display &d) {
     for (int i=0; i<330 && !s.bay.pallets[2].leaking; ++i) s = update(s, {.thrustAxes=forward});
     if (!s.bay.pallets[2].leaking) throw std::runtime_error("Expected a broken valve");
     s = settle(s, 83);
-    capture("stock-strike.png");
+    render(d, prepare(s), {}, "stock-strike.png");
     s.ground.place = Place::Foot;
-    face({-4.6,0,5.67}, {-7.55,1.42,3.5});
-    capture("stock-vent.png");
+    faceTarget(&s, {-4.6,0,5.67}, {-7.55,1.42,3.5});
+    render(d, prepare(s), {}, "stock-vent.png");
     s = settle(s, 610);
-    capture("stock-empty.png");
+    render(d, prepare(s), {}, "stock-empty.png");
     s = opening();
-    capture("licence-dock.png");
+    render(d, prepare(s), {}, "licence-dock.png");
     s = dispatch();
     s.phase = Phase::Crashed;
     s = update(s, {.reset = true});
-    capture("licence-rescue.png");
-    tap(PhoneAction::Toggle);
-    capture("licence-revoked.png");
-    tap(PhoneAction::Toggle);
+    render(d, prepare(s), {}, "licence-rescue.png");
+    s = tapPhone(s, PhoneAction::Toggle);
+    render(d, prepare(s), {}, "licence-revoked.png");
+    s = tapPhone(s, PhoneAction::Toggle);
     s.ground.place = Place::Pilot;
-    capture("licence-reader.png");
+    render(d, prepare(s), {}, "licence-reader.png");
     s = update(s,{.pilotView=PilotView::Overhead});
-    capture("licence-overhead.png");
+    render(d, prepare(s), {}, "licence-overhead.png");
 
     s = opening();
     lift.truck.position = {-2,0,8};
@@ -1952,7 +2009,7 @@ static void freightViews(Display &d) {
     if (!lift.tip.grounded) throw std::runtime_error("Expected the iron skid to catch the floor");
     s.orbit = {-118 * rad, -16 * rad};
     render(d, prepare(s, View::Chase), {}, "lift-overload.png");
-    capture("lift-nose.png");
+    render(d, prepare(s), {}, "lift-nose.png");
 
     s = opening();
     lift.truck.position = {-2,0,8};
@@ -1963,107 +2020,131 @@ static void freightViews(Display &d) {
     if (!lift.onSide()) throw std::runtime_error("Expected a rollover");
     s.orbit = {-22 * rad, -4 * rad};
     render(d, prepare(s, View::Chase), {}, "lift-roll.png");
-    capture("lift-side.png");
+    render(d, prepare(s), {}, "lift-side.png");
+}
+
+static void operatePanel(InputTest *test, Vec at, Switch expected, int hold = 0, int drag = 0) {
+    auto &d = *test->display;
+    auto &s = *test->state;
+    auto &ui = test->ui;
+    const int w = test->w, h = test->h;
+    auto scene = prepare(s);
+    Vec v = s.attitude.apply(at - cockpitRest.apply(scene.cabinEye));
+    double f = focalLength*cockpitScale*scene.zoom*panelScale(w,h)/dot(v,scene.viewForward);
+    SDL_Event e{};
+    e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.x = w*.5+f*dot(v,scene.viewRight);
+    e.button.y = h*.5-f*dot(v,scene.viewUp);
+    if (windowHit(scene,w,h,e.button.x,e.button.y).control != expected)
+        throw std::runtime_error("Missed cockpit control " + std::to_string(int(expected)));
+    check(SDL_PushEvent(&e));
+    if (drag) {
+        SDL_Event motion{};
+        motion.type = SDL_EVENT_MOUSE_MOTION;
+        motion.motion.yrel = float(drag);
+        check(SDL_PushEvent(&motion));
+    }
+    Exchange input{};
+    if (!poll(d,input,ui,s)) throw std::runtime_error("Interrupted panel test");
+    s = update(s,input.pending);
+    for (int i=1; i<hold; ++i) {
+        s = update(s,{.heldButton=input.pending.heldButton});
+        if (i==90) render(d, prepare(s), ui, expected==Switch::Start ? "cold-cranking.png" : "cold-lifting.png");
+        if (i==60 && expected==Switch::Lift)
+            render(d, prepare(update(s, {.pilotView=PilotView::Forward})), ui, "cold-hover.png");
+    }
+    e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    check(SDL_PushEvent(&e));
+    Exchange release{};
+    if (!poll(d,release,ui,s) || ui.drag || ui.heldButton!=Switch::None)
+        throw std::runtime_error("Control failed to release");
+    s = update(s,release.pending);
 }
 
 // Exercise the same hold, release and drag events as the pilot.
 static void coldViews(Display &d) {
     State s = coldStart();
-    int w,h;
-    check(SDL_GetWindowSize(d.window,&w,&h));
-    Overlay ui;
-    auto frame = [&](const char *name) { render(d,prepare(s),ui,name); };
-    auto mouse = [&](Vec at, Switch expected, int hold=0, int drag=0) {
-        auto scene = prepare(s);
-        Vec v = s.attitude.apply(at - cockpitRest.apply(scene.cabinEye));
-        double f = focalLength*cockpitScale*scene.zoom*panelScale(w,h)/dot(v,scene.viewForward);
-        SDL_Event e{};
-        e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-        e.button.button = SDL_BUTTON_LEFT;
-        e.button.x = w*.5+f*dot(v,scene.viewRight);
-        e.button.y = h*.5-f*dot(v,scene.viewUp);
-        if (windowHit(scene,w,h,e.button.x,e.button.y).control != expected)
-            throw std::runtime_error("Missed cockpit control " + std::to_string(int(expected)));
-        check(SDL_PushEvent(&e));
-        if (drag) {
-            SDL_Event motion{};
-            motion.type = SDL_EVENT_MOUSE_MOTION;
-            motion.motion.yrel = float(drag);
-            check(SDL_PushEvent(&motion));
-        }
-        Exchange input;
-        if (!poll(d,input,ui,s)) throw std::runtime_error("Interrupted panel test");
-        s = update(s,input.pending);
-        for (int i=1; i<hold; ++i) {
-            s = update(s,{.heldButton=input.pending.heldButton});
-            if (i==90) frame(expected==Switch::Start ? "cold-cranking.png" : "cold-lifting.png");
-            if (i==60 && expected==Switch::Lift)
-                render(d, prepare(update(s, {.pilotView=PilotView::Forward})), ui, "cold-hover.png");
-        }
-        e.type = SDL_EVENT_MOUSE_BUTTON_UP;
-        check(SDL_PushEvent(&e));
-        Exchange release;
-        if (!poll(d,release,ui,s) || ui.drag || ui.heldButton!=Switch::None)
-            throw std::runtime_error("Control failed to release");
-        s = update(s,release.pending);
-    };
-    frame("cold-cabin.png");
+    auto test = windowTest(&d, &s);
+    auto &ui = test.ui;
+    render(d, prepare(s), ui, "cold-cabin.png");
     render(d, prepare(update(s,{.pilotView=PilotView::Throttle})),ui,"cold-rail.png");
     s = update(s,{.pilotView=PilotView::Overhead});
-    frame("cold-roof.png");
+    render(d, prepare(s), ui, "cold-roof.png");
     render(d, prepare(s), {.screen = Screen::Help}, "cold-help.png");
-    for (int i : {0,1,2}) mouse(powerKey(i),powerKeys[i]);
+    for (int i : {0,1,2}) operatePanel(&test, powerKey(i),powerKeys[i]);
     s = settle(s,flowTicks);
-    frame("cold-primed.png");
-    mouse(powerKey(3),Switch::Start,startTicks);
-    mouse(powerKey(5),Switch::Avionics);
-    for (int i : {0,1,3,4}) mouse(lightKey(i),lightKeys[i]);
-    mouse(overheadCentre + right*(420*overheadScale),Switch::Engines);
+    render(d, prepare(s), ui, "cold-primed.png");
+    operatePanel(&test, powerKey(3),Switch::Start,startTicks);
+    operatePanel(&test, powerKey(5),Switch::Avionics);
+    for (int i : {0,1,3,4}) operatePanel(&test, lightKey(i),lightKeys[i]);
+    operatePanel(&test, overheadCentre + right*(420*overheadScale),Switch::Engines);
     if (!s.ground.engines || !prepare(s).displays) throw std::runtime_error("Cold start failed");
-    frame("cold-running.png");
+    render(d, prepare(s), ui, "cold-running.png");
     s = update(s,{.pilotView=PilotView::Forward});
-    frame("cold-panel.png");
+    render(d, prepare(s), ui, "cold-panel.png");
     s = update(s,{.pilotView=PilotView::Throttle});
-    frame("cold-throttle.png");
-    auto cap = [&](int i) { return prepare(s).grips[i].centre; };
-    mouse(throttleGrip(0) + throttleDrag,Switch::Throttle,0,-50);
+    render(d, prepare(s), ui, "cold-throttle.png");
+    operatePanel(&test, throttleGrip(0) + throttleDrag,Switch::Throttle,0,-50);
     if (s.throttle!=.25 || s.stickX || s.stickY) throw std::runtime_error("Throttle drag missed");
-    frame("cold-quarter.png");
-    mouse(cap(0),Switch::Reverse);
+    render(d, prepare(s), ui, "cold-quarter.png");
+    operatePanel(&test, prepare(s).grips[0].centre,Switch::Reverse);
     if (s.reverser.reverseSelected) throw std::runtime_error("Reverse latch moved without a pull");
-    mouse(cap(0),Switch::Reverse,0,-32);
-    mouse(cap(3),Switch::Fine);
+    operatePanel(&test, prepare(s).grips[0].centre,Switch::Reverse,0,-32);
+    operatePanel(&test, prepare(s).grips[3].centre,Switch::Fine);
     if (!s.fine || !s.reverser.reverseSelected) throw std::runtime_error("Missed thrust switches");
-    frame("cold-fine.png");
-    mouse(cap(3),Switch::Fine);
-    mouse(cap(2),Switch::Lift,370);
+    render(d, prepare(s), ui, "cold-fine.png");
+    operatePanel(&test, prepare(s).grips[3].centre,Switch::Fine);
+    operatePanel(&test, prepare(s).grips[2].centre,Switch::Lift,370);
     if (s.primaryThrustRequested || s.fine) throw std::runtime_error("Thrust key failed to release");
-    mouse(cap(0),Switch::Reverse,0,32);
+    operatePanel(&test, prepare(s).grips[0].centre,Switch::Reverse,0,32);
     if (s.reverser.reverseSelected) throw std::runtime_error("Reverse latch failed to stow");
-    mouse(throttleGrip(.25)+throttleDrag,Switch::Throttle,0,-150);
+    operatePanel(&test, throttleGrip(.25)+throttleDrag,Switch::Throttle,0,-150);
     if (s.throttle != 1 || s.stickX || s.stickY) throw std::runtime_error("Full travel missed");
-    frame("cold-full.png");
+    render(d, prepare(s), ui, "cold-full.png");
     auto strafe = update(s,{.thrustAxes=right-up});
     render(d,prepare(strafe),ui,"cold-rocker.png");
     s.cabLook = {.86,.58,2.4};
-    frame("cold-trigger.png");
-    mouse(cap(1),Switch::Main,2);
+    render(d, prepare(s), ui, "cold-trigger.png");
+    operatePanel(&test, prepare(s).grips[1].centre,Switch::Main,2);
     if (s.primaryThrustRequested) throw std::runtime_error("Trigger failed to release");
     auto pulled = update(s,{forward});
     render(d,prepare(pulled),ui,"cold-pulled.png");
     s.cabLook = {0,.84,1.4};
-    frame("cold-pedals.png");
-    mouse(pedalFace(-1,0),Switch::LeftPedal,2);
+    render(d, prepare(s), ui, "cold-pedals.png");
+    operatePanel(&test, pedalFace(-1,0),Switch::LeftPedal,2);
     if (s.rate.y<=0 || prepare(s).leftPedal) throw std::runtime_error("Left pedal missed");
     s = update(s,{.pilotView=PilotView::Forward});
     if (s.phase!=Phase::Flying) throw std::runtime_error("No lift after start");
-    mouse(cockpitRest.apply(gearHandle(false)),Switch::Gear,0,-35);
+    operatePanel(&test, cockpitRest.apply(gearHandle(false)),Switch::Gear,0,-35);
     if (!s.cockpit.gearUp || s.stickX || s.stickY) throw std::runtime_error("Gear lever missed");
     s.cabLook = {-.81,.22,2.5};
-    frame("cold-gear.png");
-    mouse(cockpitRest.apply(gearHandle(true)),Switch::Gear,0,35);
+    render(d, prepare(s), ui, "cold-gear.png");
+    operatePanel(&test, cockpitRest.apply(gearHandle(true)),Switch::Gear,0,35);
     if (s.cockpit.gearUp) throw std::runtime_error("Gear lever failed to lower");
-    frame("cold-down.png");
+    render(d, prepare(s), ui, "cold-down.png");
+}
+
+static void phoneInput(Display *d, State *s, SDL_Event event, PhoneAction expected) {
+    Exchange input{};
+    Overlay ui{};
+    check(SDL_PushEvent(&event));
+    if (!poll(*d, input, ui, *s) || input.pending.phone != expected)
+        throw std::runtime_error("Phone input missed its control, expected " +
+            std::to_string(int(expected)) + ", got " + std::to_string(int(input.pending.phone)) +
+            (ui.screen == Screen::Pause ? " while paused" : ""));
+    *s = update(*s, input.pending);
+    if (expected == PhoneAction::Toggle) *s = settle(*s, phoneTicks);
+}
+
+static void touchPhone(InputTest *test, TouchArea area, PhoneAction expected) {
+    const int w = test->w, h = test->h;
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = w*.5f + (area.x + area.w*.5 - 170)*panelScale(w,h);
+    event.button.y = h*.5f + (area.y + area.h*.5 - 328)*panelScale(w,h);
+    phoneInput(test->display, test->state, event, expected);
 }
 
 static void smoke(Display &d) {
@@ -2083,48 +2164,32 @@ static void smoke(Display &d) {
     render(d, prepare(s), {}, "pad.png");
     render(d, prepare(State{}), {}, "practice.png");
     // Exercise the same SDL key, pointer and window-to-device conversion as a player.
-    auto phoneInput = [&](SDL_Event event, PhoneAction expected) {
-        Exchange input;
-        Overlay ui;
-        check(SDL_PushEvent(&event));
-        if (!poll(d, input, ui, s) || input.pending.phone != expected)
-            throw std::runtime_error("Phone input missed its control, expected " +
-                std::to_string(int(expected)) + ", got " + std::to_string(int(input.pending.phone)) +
-                (ui.screen == Screen::Pause ? " while paused" : ""));
-        s = update(s, input.pending);
-        if (expected == PhoneAction::Toggle) s = settle(s, phoneTicks);
-    };
     SDL_Event event{};
     event.type = SDL_EVENT_KEY_DOWN;
     event.key.scancode = SDL_SCANCODE_T;
     const SDL_Event toggle = event;
-    phoneInput(toggle, PhoneAction::Toggle);
+    phoneInput(&d, &s, toggle, PhoneAction::Toggle);
     render(d, prepare(s), {}, "phone.png");
-    int w, h;
-    check(SDL_GetWindowSize(d.window, &w, &h));
+    auto phoneTest = windowTest(&d, &s);
+    const int w = phoneTest.w, h = phoneTest.h;
     event = {};
     event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
     event.button.button = SDL_BUTTON_LEFT;
     event.button.x = w * .5f + 75 * panelScale(w, h);
     event.button.y = h * .5f - 190 * panelScale(w, h);
-    phoneInput(event, PhoneAction::Waybill);
+    phoneInput(&d, &s, event, PhoneAction::Waybill);
     render(d, prepare(s), {}, "bill.png");
     event.button.y = h * .5f + 185 * panelScale(w, h);
-    phoneInput(event, PhoneAction::None);
-    auto touchPhone = [&](TouchArea area, PhoneAction expected) {
-        event.button.x = w*.5f + (area.x + area.w*.5 - 170)*panelScale(w,h);
-        event.button.y = h*.5f + (area.y + area.h*.5 - 328)*panelScale(w,h);
-        phoneInput(event,expected);
-    };
-    touchPhone(homeKey,PhoneAction::Home);
-    touchPhone(appTile(int(App::Store)),PhoneAction::Store);
-    touchPhone(storeButton(0),PhoneAction::DownloadRush);
-    touchPhone(homeKey,PhoneAction::Home);
-    touchPhone(appTile(int(App::Wms)),PhoneAction::Wms);
+    phoneInput(&d, &s, event, PhoneAction::None);
+    touchPhone(&phoneTest, homeKey,PhoneAction::Home);
+    touchPhone(&phoneTest, appTile(int(App::Store)),PhoneAction::Store);
+    touchPhone(&phoneTest, storeButton(0),PhoneAction::DownloadRush);
+    touchPhone(&phoneTest, homeKey,PhoneAction::Home);
+    touchPhone(&phoneTest, appTile(int(App::Wms)),PhoneAction::Wms);
     if (s.phone.page != PhonePage::Gigs) throw std::runtime_error("WMS missed the gig list");
-    touchPhone(gigRow(0),PhoneAction::ResumeDispatch);
-    touchPhone(billTab,PhoneAction::Waybill);
-    phoneInput(toggle, PhoneAction::Toggle);
+    touchPhone(&phoneTest, gigRow(0),PhoneAction::ResumeDispatch);
+    touchPhone(&phoneTest, billTab,PhoneAction::Waybill);
+    phoneInput(&d, &s, toggle, PhoneAction::Toggle);
     if (!prepare(s).phoneDocked) throw std::runtime_error("Phone did not return to the dock");
     render(d, prepare(s), {}, "cockpit.png");
     // Look down at the right console. A touch must never grab the stick.
@@ -2132,8 +2197,8 @@ static void smoke(Display &d) {
     render(d, prepare(nav), {}, "flight-computer.png");
     event.button.x = w * .5f;
     event.button.y = h * .5f - 115 * panelScale(w, h);
-    Exchange touch;
-    Overlay tabletView;
+    Exchange touch{};
+    Overlay tabletView{};
     check(SDL_PushEvent(&event));
     if (!poll(d, touch, tabletView, nav) || tabletView.drag ||
         update(nav, touch.pending).computer.page != Page::Legs)
@@ -2175,8 +2240,8 @@ static void smoke(Display &d) {
     render(d, prepare(light), {}, "night.png");
     light.cockpit.floods = light.cockpit.headlights = true;
     render(d, prepare(light), {}, "night-lights.png");
-    Overlay camera;
-    Exchange views;
+    Overlay camera{};
+    Exchange views{};
     SDL_Event cycle = toggle;
     cycle.key.scancode = SDL_SCANCODE_V;
     for (auto expected : {View::Chase, View::Cab}) {
@@ -2213,8 +2278,8 @@ static void smoke(Display &d) {
     render(d, prepare(update(s, {.panX = 245, .panY = 188})), {}, "armrest.png");
     constexpr float scrollSteps[][2] = {{3, 1}, {-3, -1}, {.25f, .25f}};
     for (const auto &[amount, expected] : scrollSteps) {
-        Exchange wheel;
-        Overlay controls;
+        Exchange wheel{};
+        Overlay controls{};
         SDL_Event scroll{};
         scroll.type = SDL_EVENT_MOUSE_WHEEL;
         scroll.wheel.y = amount;
@@ -2251,8 +2316,8 @@ static void smoke(Display &d) {
     render(d, prepare(update(s, {.panY = -470})), {}, "roof.png");
     render(d, prepare(update(s, {.panY = 498})), {}, "seat.png");
 
-    Exchange input;
-    Overlay ui;
+    Exchange input{};
+    Overlay ui{};
     event = toggle;
     event.key.scancode = SDL_SCANCODE_X;
     check(SDL_PushEvent(&event));
@@ -2288,31 +2353,27 @@ static void smoke(Display &d) {
     render(d, prepare(update(s, {.panX = -850, .panY = -60, .orbit = true}), View::Chase),
            {}, "bay-orbit.png");
     render(d, prepare(settle(update(s, {.phone = PhoneAction::Toggle}),phoneTicks)), {}, "shift.png");
-    auto driveFor = [&](int ticks, Controls input) {
-        for (int i = 0; i < ticks; ++i)
-            s = update(s, input);
-    };
     auto corner = s;
     for (int i = 0; i < 160; ++i)
         corner = update(corner, {.thrustAxes = forward + (i > 105 ? right : Vec{})});
     corner.orbit = {-112 * rad, -22 * rad, 1.85};
     render(d, prepare(corner, View::Chase), {}, "rear-steer.png");
     render(d, prepare(corner), {}, "turning.png");
-    driveFor(180, {.thrustAxes = forward});
+    s = settle(s, 180, {.thrustAxes = forward});
     render(d, prepare(s), {}, "forks.png");
-    driveFor(220, {.thrustAxes = forward});
+    s = settle(s, 220, {.thrustAxes = forward});
     render(d, prepare(s), {}, "mast.png");
-    driveFor(300, {.rotation = up * (-1)});
+    s = settle(s, 300, {.rotation = up * (-1)});
     render(d, prepare(s), {}, "carrying.png");
-    driveFor(690, {.thrustAxes = forward});
+    s = settle(s, 690, {.thrustAxes = forward});
     render(d, prepare(s), {}, "sill.png");
-    driveFor(510, {.thrustAxes = forward});
+    s = settle(s, 510, {.thrustAxes = forward});
     render(d, prepare(s), {}, "hatch.png");
     render(d, prepare(s, View::Chase), {}, "hold.png");
-    driveFor(250, {.rotation = up});
+    s = settle(s, 250, {.rotation = up});
     if (s.bay.pallets[0].support != Support::Ship) throw std::runtime_error("Pallet missed the cargo deck");
     render(d, prepare(s), {}, "secured.png");
-    driveFor(220, {.thrustAxes = forward * (-1)});
+    s = settle(s, 220, {.thrustAxes = forward * (-1)});
     render(d, prepare(s), {}, "unloaded.png");
     render(d, prepare(s, View::Chase), {}, "loaded.png");
     s = dispatch();
@@ -2361,7 +2422,7 @@ static void smoke(Display &d) {
         render(d, prepare({}), {});
 
     // Go through the same input exchange, worker, preparation and present as live play.
-    Exchange e;
+    Exchange e{};
     std::jthread physics(simulate, std::ref(e));
     auto begin = Clock::now();
     send(e, {.thrustAxes = up, .wheel = 20}, true, false);
@@ -2400,7 +2461,7 @@ static void smoke(Display &d) {
     if (samples > 0)
         std::printf("Mean input to present: %.1f ms over %d changes\n", totalMs / samples, samples);
     // Replay the lift input for the same number of ticks, including engine startup.
-    State expected;
+    State expected{};
     for (uint64_t i = 0; i < latest->state.tick; ++i)
         expected = update(expected, {.thrustAxes = up, .wheel = i == 0 ? 20. : 0.});
     if (!presented || latest->state.phase != Phase::Flying ||
@@ -2446,9 +2507,9 @@ static int mainMenu(Display &d, bool startup, const char *loadingCapture = nullp
 // A session owns its simulation thread. Returning joins it before the next
 // scenario starts, while the display and decoded sounds stay loaded.
 static bool playScenario(Display &d, Playback &audio, State start, bool startup) {
-    Exchange e;
+    Exchange e{};
     e.latest = std::make_shared<const Snapshot>(Snapshot{start, Clock::now()});
-    Overlay ui;
+    Overlay ui{};
     // Let the driver build the first frame before starting the simulation clock.
     render(d, prepare(start), ui);
     if (startup) firstFrame(d);
@@ -2462,7 +2523,7 @@ static bool playScenario(Display &d, Playback &audio, State start, bool startup)
             return true;
         }
         capturePointer(d, ui, shown->state.wash.active && !shown->state.wash.hands);
-        Cues sounds;
+        Cues sounds{};
         auto snapshot = readSnapshot(e, &sounds);
         if (shown->state.ground.place != snapshot->state.ground.place) {
             ui.camera = View::Cab;
@@ -2479,36 +2540,35 @@ static bool playScenario(Display &d, Playback &audio, State start, bool startup)
     return false;
 }
 
+static void clickMenu(int w, int h, Screen screen, int i) {
+    double k = panelScale(w,h);
+    auto area = menuButton(screen, i, w/k, h/k);
+    for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+        SDL_Event event{};
+        event.type = type;
+        event.button.button = SDL_BUTTON_LEFT;
+        event.button.x = float((area.x + area.w/2)*k);
+        event.button.y = float((area.y + area.h/2)*k);
+        check(SDL_PushEvent(&event));
+    }
+}
+
+static void pumpMenu(Display *d, Exchange *e, Overlay *ui, const State &s) {
+    if (!poll(*d, *e, *ui, s)) throw std::runtime_error("Menu check interrupted");
+}
+
 static void menuSmoke(Display &d) {
     render(d, titleView(0), {.screen = Screen::Title}, "menu.png");
     render(d, titleView(24), {.screen = Screen::Title, .selection=demoButton}, "menu-pan.png");
     render(d, titleView(72), {.screen = Screen::Title, .selection=exitButton}, "menu-quit.png");
     render(d, titleView(24), {.screen = Screen::Demos}, "menu-demos.png");
-    int w, h;
+    int w{}, h{};
     check(SDL_GetWindowSize(d.window, &w, &h));
-    auto click = [&](Screen screen, int i) {
-        double k = panelScale(w,h);
-        auto area = menuButton(screen, i, w/k, h/k);
-        for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
-            SDL_Event event{};
-            event.type = type;
-            event.button.button = SDL_BUTTON_LEFT;
-            event.button.x = float((area.x + area.w/2)*k);
-            event.button.y = float((area.y + area.h/2)*k);
-            check(SDL_PushEvent(&event));
-        }
-    };
-    auto key = [](SDL_Scancode code) {
-        SDL_Event event{};
-        event.type = SDL_EVENT_KEY_DOWN;
-        event.key.scancode = code;
-        check(SDL_PushEvent(&event));
-    };
     for (int i = 0; i < scenarioCount; ++i) {
-        if (i == 0) click(Screen::Title, 0);
+        if (i == 0) clickMenu(w, h, Screen::Title, 0);
         else {
-            click(Screen::Title, demoButton);
-            click(Screen::Demos, i - 1);
+            clickMenu(w, h, Screen::Title, demoButton);
+            clickMenu(w, h, Screen::Demos, i - 1);
         }
         const char *capture = i == 0 ? "menu-loading.png" :
                               scenarios[i].flag == "--transfer" ? "menu-loading-demo.png" : nullptr;
@@ -2516,20 +2576,20 @@ static void menuSmoke(Display &d) {
             throw std::runtime_error("Wrong scenario");
         render(d, prepare(menuStart(i)), {}, i == 0 ? "menu-work-order.png" : nullptr);
     }
-    click(Screen::Title, demoButton);
-    click(Screen::Demos, backButton);
-    click(Screen::Title, exitButton);
+    clickMenu(w, h, Screen::Title, demoButton);
+    clickMenu(w, h, Screen::Demos, backButton);
+    clickMenu(w, h, Screen::Title, exitButton);
     if (mainMenu(d, false) != exitGame) throw std::runtime_error("Back or exit failed");
-    key(SDL_SCANCODE_UP);
-    key(SDL_SCANCODE_RETURN);
-    key(SDL_SCANCODE_ESCAPE);
-    key(SDL_SCANCODE_DOWN);
-    key(SDL_SCANCODE_RETURN);
+    pushKey(SDL_SCANCODE_UP);
+    pushKey(SDL_SCANCODE_RETURN);
+    pushKey(SDL_SCANCODE_ESCAPE);
+    pushKey(SDL_SCANCODE_DOWN);
+    pushKey(SDL_SCANCODE_RETURN);
     if (mainMenu(d, false) != scenarioIndex("--forklift")) throw std::runtime_error("New game failed");
-    key(SDL_SCANCODE_DOWN);
-    key(SDL_SCANCODE_DOWN);
-    key(SDL_SCANCODE_RETURN);
-    key(SDL_SCANCODE_RETURN);
+    pushKey(SDL_SCANCODE_DOWN);
+    pushKey(SDL_SCANCODE_DOWN);
+    pushKey(SDL_SCANCODE_RETURN);
+    pushKey(SDL_SCANCODE_RETURN);
     if (mainMenu(d, false) != scenarioIndex("--pad")) throw std::runtime_error("Demo selection failed");
 
     auto arrival = menuStart(0);
@@ -2548,12 +2608,9 @@ static void menuSmoke(Display &d) {
     arrival.cabLook = {180*rad,.02};
     render(d,prepare(arrival),{},"menu-workshop.png");
     State s = opening();
-    Exchange e;
-    Overlay ui;
-    auto pump = [&] {
-        if (!poll(d, e, ui, s)) throw std::runtime_error("Menu check interrupted");
-    };
-    pump();
+    Exchange e{};
+    Overlay ui{};
+    pumpMenu(&d, &e, &ui, s);
     render(d, prepare(s), ui, "menu-playing.png");
     render(d, prepare(dispatch()), {.screen = Screen::Help}, "menu-flight.png");
     render(d, prepare(receiving()), {.screen = Screen::Help}, "menu-taxi.png");
@@ -2561,49 +2618,49 @@ static void menuSmoke(Display &d) {
     render(d, prepare(washStart()), {.screen = Screen::Help}, "menu-wash.png");
     auto service = update(maintenanceStart(), {.serviceBay=true});
     render(d, prepare(service), {.screen = Screen::Help}, "menu-maintenance.png");
-    key(SDL_SCANCODE_H);
-    key(SDL_SCANCODE_P);
-    pump();
+    pushKey(SDL_SCANCODE_H);
+    pushKey(SDL_SCANCODE_P);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.screen == Screen::Help || e.paused) throw std::runtime_error("Old shortcut still active");
-    key(SDL_SCANCODE_F1);
-    pump();
+    pushKey(SDL_SCANCODE_F1);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.screen != Screen::Help || !e.paused) throw std::runtime_error("F1 failed to pause");
     render(d, prepare(s), ui, "menu-help.png");
-    key(SDL_SCANCODE_ESCAPE);
-    pump();
+    pushKey(SDL_SCANCODE_ESCAPE);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.screen == Screen::Help || e.paused) throw std::runtime_error("Escape failed to close help");
-    key(SDL_SCANCODE_F1);
-    pump();
-    key(SDL_SCANCODE_F1);
-    pump();
+    pushKey(SDL_SCANCODE_F1);
+    pumpMenu(&d, &e, &ui, s);
+    pushKey(SDL_SCANCODE_F1);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("F1 failed to close help");
     ui.drag = SDL_BUTTON_RIGHT;
     capturePointer(d, ui);
-    key(SDL_SCANCODE_ESCAPE);
-    key(SDL_SCANCODE_T);
-    key(SDL_SCANCODE_R);
-    pump();
+    pushKey(SDL_SCANCODE_ESCAPE);
+    pushKey(SDL_SCANCODE_T);
+    pushKey(SDL_SCANCODE_R);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.drag || ui.screen != Screen::Pause || !e.paused || e.pending.reset || e.pending.phone != PhoneAction::None)
         throw std::runtime_error("Pause leaked input");
     capturePointer(d, ui);
     if (SDL_GetWindowRelativeMouseMode(d.window)) throw std::runtime_error("Pause kept the pointer");
     render(d, prepare(s), ui, "menu-pause.png");
-    click(Screen::Pause, 0);
-    pump();
+    clickMenu(w, h, Screen::Pause, 0);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("Resume failed");
-    key(SDL_SCANCODE_ESCAPE);
-    pump();
-    key(SDL_SCANCODE_ESCAPE);
-    pump();
+    pushKey(SDL_SCANCODE_ESCAPE);
+    pumpMenu(&d, &e, &ui, s);
+    pushKey(SDL_SCANCODE_ESCAPE);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.screen != Screen::Play || e.paused) throw std::runtime_error("Escape failed to resume");
-    key(SDL_SCANCODE_ESCAPE);
-    click(Screen::Pause, 1);
-    pump();
+    pushKey(SDL_SCANCODE_ESCAPE);
+    clickMenu(w, h, Screen::Pause, 1);
+    pumpMenu(&d, &e, &ui, s);
     if (ui.screen != Screen::Title) throw std::runtime_error("Exit to menu failed");
 }
 
 static void run(std::string_view option) {
-    Display d;
+    Display d{};
     // Keep keyboard and mouse input from other apps out of scripted checks.
     const bool capture = option == "--central-smoke" || option == "--player-smoke" || option == "--drinks-smoke" || option == "--cold-smoke" ||
                          option == "--menu-smoke" || option == "--freight-smoke" ||
@@ -2630,7 +2687,7 @@ static void run(std::string_view option) {
     if (option == "--render-smoke") return renderSmoke(d);
     if (option == "--dust-smoke") return dustViews(d);
     if (option == "--departure-smoke") {
-        int w, h;
+        int w{}, h{};
         check(SDL_GetRenderOutputSize(d.renderer, &w, &h));
         std::printf("Output %d x %d\n", w, h);
         return departureViews(d);
@@ -2640,7 +2697,7 @@ static void run(std::string_view option) {
     if (!loading(d, LoadStage::World)) return;
     openingShift();
     openCursors(d);
-    Playback audio;
+    Playback audio{};
     if (!loading(d, LoadStage::Audio)) return;
     open(audio);
     if (!loading(d, LoadStage::FirstFrame)) return;

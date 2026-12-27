@@ -5,7 +5,7 @@
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr,"Training line %d: %s\n",__LINE__,#x); std::exit(1); } } while (false)
 
 static void click(State &s, Switch key) {
-    Controls c;
+    Controls c{};
     c.clicks.set(size_t(key));
     s = update(s,c);
 }
@@ -212,7 +212,7 @@ static void flights() {
 }
 
 static void speaker() {
-    Samples clips;
+    Samples clips{};
     warehouseSamples(clips);
     auto s = desk();
     click(s,Switch::SchoolHover);
@@ -221,7 +221,7 @@ static void speaker() {
     CHECK(audio.loops[size_t(Sound::PcJet)].gain>0 && !audio.loops[size_t(Sound::Lift)].gain);
     click(running,Switch::SchoolPause);
     CHECK(!prepareAudio(running,prepare(running)).loops[size_t(Sound::PcJet)].gain);
-    Controls tap;
+    Controls tap{};
     tap.clicks.set(size_t(Switch::Head));
     CHECK(soundCues(running,update(running,tap),tap).flags.none());
     click(running,Switch::SchoolPause);
